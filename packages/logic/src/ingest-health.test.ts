@@ -183,4 +183,35 @@ describe("classifySourceHealth", () => {
     });
     expect(failing.health).toBe("failing");
   });
+
+  it("gives youtube-vods a weekly output window instead of a 3-run daily alert", () => {
+    const zeroRuns = (count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        run({
+          completedAt: daysAgo(i + 1),
+          rowsWritten: 0,
+          startedAt: new Date(daysAgo(i + 1).getTime() - 60_000),
+        }),
+      );
+    const statusFor = (recentRuns: ReturnType<typeof zeroRuns>) =>
+      classifySourceHealth({
+        activeRun: null,
+        lastRun: recentRuns[0],
+        now: NOW,
+        recentRuns,
+        source: "youtube-vods",
+      });
+
+    const three = statusFor(zeroRuns(3));
+    expect(three.output.state).toBe("healthy");
+    expect(three.output.consecutiveZeroRuns).toBe(3);
+
+    const thirteen = statusFor(zeroRuns(13));
+    expect(thirteen.output.state).toBe("healthy");
+
+    const fourteen = statusFor(zeroRuns(14));
+    expect(fourteen.output.state).toBe("zero-output");
+    expect(fourteen.output.consecutiveZeroRuns).toBe(14);
+    expect(fourteen.health).toBe("healthy");
+  });
 });

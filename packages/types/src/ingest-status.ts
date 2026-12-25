@@ -56,7 +56,7 @@ export const INGEST_SOURCE_HEALTH_CONFIG: Readonly<Record<string, IngestSourceHe
   twitter: DAILY_REQUIRED,
   "youtube-community": DAILY_REQUIRED,
   "youtube-creators": DAILY_REQUIRED,
-  "youtube-vods": DAILY_REQUIRED,
+  "youtube-vods": DAILY_WEEKLY_OUTPUT,
 };
 
 /**

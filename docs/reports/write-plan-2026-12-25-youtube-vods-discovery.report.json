@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "f01ac33af5cfe72a81d690ad05d0b1dcc56ed3485a5f5558c29d5f22728a9ac3",
+  "subject": "docs/plans/2026-12-25-youtube-vods-discovery.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #588 created directly from the 2026-12-25 triage conversation, assigned to @me, in progress on the Main project board with bug, ready-for-agent, priority:P2, area:ingest labels. Body includes problem, intended outcome, evidence, done criteria, manual QA, and Worktree record for branch fix/youtube-vods at .worktrees/fix-youtube-vods based on 29947c49."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read source config apps/ingest/src/main.ts:169-179, youtube-vod-source.ts:45-50/127-295 and tests, youtube api-client.ts:179-206, packages/ingest-framework/src/watermarked-source.ts:109-164, packages/types/src/ingest-status.ts:26-60, packages/logic/src/ingest-health.ts:16-89 and tests, packages/db ingest-status-firestore.test.ts:118-127, ADR 0011, and the 2026-12-21 source health spec. Verified live read-only status/Firestore/BQ/playlist evidence. Baseline targeted tests pass: youtube-vod-source 6/6 and ingest-health 7/7 on 29947c49."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "Two grilling questions answered by the human: accept one-time re-ingest instead of seeding the Firestore watermark, and give youtube-vods the weekly output window instead of quiet or daily required. Earlier conversation settled adding the 2027 playlist while keeping 2026 and per-video unit identity accepting dropped chunk batching. Remaining implementation details are routine/reversible and recorded in Decisions."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan has frontmatter (title, status draft, date), Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses, two independently verifiable vertical slices, Risks and stop points, and Open questions."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Chosen per-video unit identity reuses createWatermarkedSource so new uploads have fresh ids and old chunk ids are inert. Tradeoffs record lost chunk batching, one-time reprocess cost, static season config, and weekly-output off-season alerts. Alternatives rejected with causes: add playlist only, content-hash chunks, watermark seed, quiet/daily policies, auto-discovery, playlist-prefixed ids."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or ADR required. ADR 0011 already governs append-only raw_items and stable row identity; existing glossary and source-health spec cover the concepts. No CONTEXT.md or ADR edits made."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The human decisions from the conversation are recorded in the plan without tracker comments; ticket #588 captures the problem and outcome.",
+      "impact": "low",
+      "validation": "Human plan approval at the next gate records approval on #588."
+    },
+    {
+      "text": "Live playlists still list the observed 2026/2027 matches and playlist ids; plan check verified playlist titles resolve, while counts came from the earlier live fetch.",
+      "impact": "low",
+      "validation": "Manual QA after deploy triggers youtube-vods and checks ingested matches."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context challenge round 1 passed all 12 plan checks at confidence 89 with no findings and no missing audits. Plan grounded in verified source, tests, ticket, and live read-only evidence. What would raise confidence: plan approval and implementation verification commands.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approval gate: plan remains draft until explicit human approval"
+    ]
+  },
+  "metrics": {
+    "plan.slices": 2,
+    "plan.questions": 2,
+    "plan.rounds": 1,
+    "plan.confidence": 89,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}

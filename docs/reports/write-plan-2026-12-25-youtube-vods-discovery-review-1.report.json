@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "f01ac33af5cfe72a81d690ad05d0b1dcc56ed3485a5f5558c29d5f22728a9ac3",
+  "subject": "docs/plans/2026-12-25-youtube-vods-discovery-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #588 open with PR #590, worktree fix/youtube-vods; review-change-590-round-1 report fail/revise at confidence 84 accepted F1 high/block and F2-F4. Human agreed with recommendation to prevent old VOD reprocessing before this plan was written."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Verified source discovery/work, readLatestRawItems/latestRawItems raw identity semantics, BigQueryClient wiring in main.ts, transcript null path, decision-trainer sink/ingestedAfter, existing source/health tests, review report, and prior plan/spec. Targeted tests rerun: source 9/9, health 8/8."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "Human settled the behavior change (prevent reprocessing rather than accept overwrite risk); agent recorded routine implementation choices: discovery-time existing-identity check via injected lookup, fail-closed read errors, exported playlist constant, helper test seam."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan has frontmatter with Supersedes, Ticket, Scope/non-goals and retained prior scope, Behavior/failure paths, Approach/tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses data reuse, two slices, Risks/stop points including partial rollback hazard, Open questions, Follow-up candidates."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Chosen discovery existing-identity check using readLatestRawItems directly addresses F1 (no null transcript overwrite) and F2 (no fresh ingested_at replay), avoids production Firestore write, fails closed; tradeoffs bounded read and deferred updates recorded. Rejected watermark seed, null-only guard, ingested_at preservation, playlist removal, booting main import."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or ADR required; ADR 0011 append-only/stable identity governs raw_items and existing glossary applies. Plan supersedes prior plan via new dated file rather than rewriting active plan."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1-F1",
+      "severity": "medium",
+      "summary": "Partial rollback hazard when reverting Slice 1 while per-video discovery remains deployed; fixed by explicit pause or full PR revert requirement in slice rollback and risks.",
+      "evidence": "Round 1 plan challenge report; plan Slice 1 rollback and Risks sections updated; round 2 plan challenge pass."
+    },
+    {
+      "id": "R1-F2",
+      "severity": "medium",
+      "summary": "Production identity lookup wiring had no unit test seam; fixed by planning exported loadExistingYouTubeVodIds(client) helper and test asserting query slices, source_item_id mapping, and error conversion.",
+      "evidence": "Round 1 plan challenge report; plan Slice 1 scope/acceptance updated; round 2 pass."
+    },
+    {
+      "id": "R1-F3",
+      "severity": "low",
+      "summary": "Prior DAILY_WEEKLY_OUTPUT health scope and next spec revision name were not stated; fixed by retaining prior plan scope except deltas and naming docs/specs/2026-12-25-youtube-vods-discovery-review-1.md.",
+      "evidence": "Round 1 plan challenge report; plan Ticket/Scope updated; round 2 pass."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Human agreement to the recommendation settles the behavior change to prevent old VOD reprocessing; the plan file itself still needs explicit approval before spec.",
+      "impact": "low",
+      "validation": "Plan approval gate on ticket #588 records approval."
+    },
+    {
+      "text": "Legacy queue state and live production counts were not re-queried during plan challenge.",
+      "impact": "low",
+      "validation": "Existing-identity guard and per-video unit id make old-video processing idempotent; post-deploy QA checks no old reprocessing."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context plan challenge round 2 passed all 12 plan checks at confidence 86 with no findings after round-1 findings fixed. What would raise confidence: plan approval, spec check, implementation tests, full CI, fresh multi-lens review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approval gate: amendment plan remains draft until explicit human approval"
+    ]
+  },
+  "metrics": {
+    "plan.slices": 2,
+    "plan.questions": 0,
+    "plan.rounds": 2,
+    "plan.confidence": 86,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "642d490ca30fb6a0630a09414efee41c7e6582fd47eae1198621616bdf419767",
+  "subject": "cdierkens/pokedojo#590 fix/youtube-vods @ 38c6962f7bad0afe8aa15876e1e03070a9359350",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD is 38c6962f7bad0afe8aa15876e1e03070a9359350 on fix/youtube-vods, matching PR #590 headRefOid; origin/main is ancestor (branch ahead 1), working tree clean, ticket #588 Worktree path and branch match the checkout, and Reviewed head records the commit."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh general subagents ran independently on the diff, ticket #588, active plan, active spec, and challenge reports: behavior and plan conformance (0 findings), architecture and maintainability (0 findings), tests and edge cases (2 findings), security and data safety (2 findings)."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "A separate fresh judge verified the lens claims against source, transcript service, raw_items latest/compaction semantics, decision-trainer input/sink/approval code, and schedules. It merged no duplicates, rejected no finding, accepted F1-F4 (F1 high/block, F2 medium/fix, F3 low/fix, F4 low/fix), and returned verdict fail/revise at confidence 84 because F1 blocks release and F2/F3/F4 need fixes."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected findings: none. Lens claims were merged into four accepted findings; one test-lens summary wording was corrected by the judge from 'does not verify dedupe' to the narrower accepted gap that the test never proves pl-b was queried or contributed a distinct video."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "pass",
+      "evidence": "Behavior/plan lens found no missing acceptance criteria, wrong defaults, broken callers, or scope drift. Judge verified both playlist ids at main.ts:173-174, one unit per matching video with id videoId, legacy chunk ids inert, legacy multi-video units compatible, health threshold mapping daily/weekly, and targeted tests 9/9, 8/8, 13/13."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture lens found no boundary, coupling, contract, shared-state, duplication, or pattern defects. Judge verified watermark framework reuse, dispatch/work payload compatibility, shared health config, composition-root playlist config, and documented tradeoffs."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted F3 (low/fix) and F4 (low/fix): cross-playlist duplicate test uses one mockReturnValue and cannot prove pl-b was scanned; main.ts playlist ids have no automated guard and removing the 2027 playlist leaves all tests green."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Accepted F1 (high/block): forced one-time reprocessing refetches every existing matching video, and a null transcript still appends a new null-transcript row that becomes the newest identity and overwrites good prior transcript data after compaction. Accepted F2 (medium/fix): fresh ingested_at on reprocessed old rows re-feeds them into decision-trainer, whose sink fully overwrites scenarios with status draft. F1 and F2 were not evaluated in the approved plan's accepted one-time reprocess tradeoff."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audits missing. Plan challenge report round 1 passed at confidence 89; spec challenge report round 2 passed at confidence 91; no open missing-audit fields."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Disposition: block. One-time reprocessing can replace existing good VOD transcripts with null-transcript rows for the same identity. work() appends transcript_text: null and transcript_entries: null with fresh ingested_at when getTranscript returns null; newest-wins reads and daily compaction then supersede and delete the prior good transcript.",
+      "evidence": "apps/ingest/src/sources/youtube-vod-source.ts:200-262 builds and appends a row even when transcriptEntries is null and stamps fresh ingested_at at line 251. The prior watermark only has legacy chunk ids, so every matching 2026 and 2027 video is re-emitted on first deploy. apps/ingest/src/youtube/transcript.ts:48-74 returns null for unavailable captions. apps/ingest/src/bigquery/raw-items.ts partitions by (source_item_id, source, content_type) and orders by ingested_at DESC; daily compaction removes superseded rows. The plan accepted only transcript refetch and temporary duplicate rows (plan lines 46, 57). Judge confidence 85, impact high.",
+      "location": "apps/ingest/src/sources/youtube-vod-source.ts:200-263; apps/ingest/src/youtube/transcript.ts:48-74; apps/ingest/src/bigquery/raw-items.ts"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. One-time reprocessing re-feeds already-processed VODs into decision-trainer with fresh ingested_at; the sink fully overwrites existing scenarios and resets status to draft, and old videos incur repeat Gemini passes.",
+      "evidence": "Reprocessed rows keep identity youtube:vod:<videoId> with new ingested_at at youtube-vod-source.ts:251. TransformerRunner uses previous transformer watermark as since; bq-reader-live.ts:41 applies slice.ingestedAfter; decision-trainer pipeline selects youtube vod_transcript under 1h with no processed filter; infra schedules youtube-vods 08:45 UTC and decision-trainer 09:00 UTC. pass-pro-replay.ts:115-131 derives stable slug; sink.ts:34-47 calls set() with status draft and new createdAt; approved scenarios exist as production state (approve-scenarios.ts:54). Judge confidence 78, impact medium.",
+      "location": "apps/ingest/src/sources/youtube-vod-source.ts:251; apps/ingest/src/transform/bq-reader-live.ts:41; apps/ingest/src/transform/decision-trainer/sink.ts:34-47; apps/ingest/src/transform/decision-trainer/pass-pro-replay.ts:115-131"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Disposition: fix. The cross-playlist duplicate test does not prove both playlists were scanned or that a distinct video from the second playlist is discovered.",
+      "evidence": "apps/ingest/src/sources/youtube-vod-source.test.ts:214-235 uses a single mockReturnValue returning [vid1] for every call, no call-argument assertion, and only asserts units ids equal ['vid1']. Truncating discovery to the first playlist leaves the test green. Judge confidence 90, impact low.",
+      "location": "apps/ingest/src/sources/youtube-vod-source.test.ts:214-235"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Disposition: fix. The production playlist id addition has no automated test guard; removing the 2027 playlist leaves the full test suite green.",
+      "evidence": "The two playlist ids appear only in apps/ingest/src/main.ts:173-174 and an unrelated article link. main.ts boots the server at import time, so no test imports or asserts its config. The approved spec chose a grep check, leaving the primary playlist fix regression-prone. Judge confidence 88, impact low.",
+      "location": "apps/ingest/src/main.ts:172-175"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The human-approved plan accepted one-time reprocessing of existing VODs as transcript refetch plus temporary duplicate raw rows; the review found downstream transcript and scenario data-safety effects that were not evaluated in that decision.",
+      "impact": "high",
+      "validation": "Return to write-plan with the human to decide the reprocess/data-safety behavior before spec/implementation fix loop."
+    },
+    {
+      "text": "The production counts of null transcript refetches and existing approved/rejected scenarios derived from the 58 old VOD rows were not queried in this review.",
+      "impact": "medium",
+      "validation": "If reprocessing is retained, inspect production transcript states/scenarios before deploy; otherwise prevent reprocessing or guard overwrites."
+    }
+  ],
+  "openQuestions": [
+    "How often does the GCP-hosted transcript fetch return the 'Captions unavailable' null path versus a hard failure for previously transcribed videos?",
+    "Are there approved or rejected scenario documents in production derived from the 58 existing VOD rows?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Four fresh lenses and a separate judge verified the implementation, user-visible behavior, architecture, test gaps, transcript null path, raw_items newest-wins/compaction, decision-trainer ingestedAfter selection, scenario sink overwrite, and schedules; targeted tests passed 9/9, 8/8, 13/13. Missing audits: 0. Residual risks are the unqueried production null-transcript frequency and existence of approved scenarios. What would raise confidence: a governed plan/spec decision on reprocessing and overwrite guards, failing-then-passing tests for F1/F2/F3/F4, full CI, and post-deploy QA.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "F1 high severity with disposition block prevents a passing review and requires a data-safety fix before release.",
+      "F1/F2 change approved-plan behavior and scope (guard null transcript overwrite and downstream scenario mutation or avoid reprocessing), so per review-change routing they must return to write-plan with the human before write-spec/implement."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 4,
+    "review.findings_accepted": 4,
+    "review.findings_rejected": 0,
+    "review.confidence": 84,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}

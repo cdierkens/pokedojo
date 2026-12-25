@@ -5,7 +5,9 @@
  * Destination: BQ (source='youtube', category='video', content_type='vod_transcript')
  *              + Firestore `videos` collection (tournament linkage)
  * Scheduler:   pokedojo-youtube-vods-daily (ENABLED)
- * Discovery:   Fetches upload playlists, filters for TCG content.
+ * Discovery:   Scans configured season upload playlists, filters for TCG content,
+ *              skips already-ingested video ids, and emits one work unit per
+ *              matching video.
  * Work:        Fetches transcript + video details, links to tournament, writes to BQ.
  */
 import type {
@@ -22,11 +24,13 @@ import {
 } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
 
+import type { BigQueryClient } from "../bigquery/client.js";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { TournamentRef, YouTubeApiClient } from "../youtube/index.js";
 import type { TranscriptService } from "../youtube/index.js";
 
+import { readLatestRawItems } from "../bigquery/reader.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { flattenTranscript, matchVideoToTournament } from "../youtube/index.js";
@@ -42,12 +46,38 @@ export interface YouTubeVodConfig {
 
 // --- Constants ---
 
+export const YOUTUBE_VOD_PLAYLIST_IDS = [
+  "PL1ZXmduPrAdk4aMFw0JTOtry_ahbq8ZUR", // 2026 Season
+  "PLKlaP0LE8p6Q", // 2027 Season
+] as const;
+
 const TCG_TITLE_FILTER = /pok[eé]mon\s+tcg/i;
 const VS_FILTER = /\bvs\.?\b/i;
-/** Videos per work unit. One append covers the whole chunk. */
-const VOD_BATCH_SIZE = 25;
-/** Concurrent transcript fetches within one chunk. */
+/** Concurrent transcript fetches within one work unit. */
 const TRANSCRIPT_FETCH_CONCURRENCY = 5;
+/** Upper bound for existing VOD identities loaded from BigQuery latest rows. */
+const EXISTING_VOD_LOOKUP_LIMIT = 100_000;
+
+export const loadExistingYouTubeVodIds = (
+  client: BigQueryClient,
+): Effect.Effect<ReadonlySet<string>, DiscoverError> =>
+  readLatestRawItems(client, {
+    limit: EXISTING_VOD_LOOKUP_LIMIT,
+    slice: {
+      contentTypes: ["vod_transcript"],
+      sources: ["youtube"],
+    },
+  }).pipe(
+    Effect.map((rows) => new Set(rows.map((row) => row.source_item_id))),
+    Effect.mapError(
+      (cause) =>
+        new DiscoverError({
+          cause,
+          message: `Failed to load existing YouTube VOD identities: ${cause.message}`,
+          source: "youtube-vods",
+        }),
+    ),
+  );
 
 // --- Title parsing ---
 
@@ -108,7 +138,7 @@ function parsePlayers(title: string): ParsedPlayers {
   return { player1: null, player2: null, stage };
 }
 
-/** Read the chunk of videos carried by a work unit. */
+/** Read the videos carried by a work unit. */
 function readBatchVideos(unit: WorkUnit): readonly BatchVideo[] {
   const raw = unit.metadata;
   const record: Record<string, unknown> = raw != null && typeof raw === "object" ? { ...raw } : {};
@@ -127,6 +157,7 @@ function slugify(s: string): string {
 export const makeYouTubeVodSource = (deps: {
   bqIngest: BigQueryIngest;
   config: YouTubeVodConfig;
+  existingVideoIds: () => Effect.Effect<ReadonlySet<string>, DiscoverError>;
   transcript: TranscriptService;
   youtube: YouTubeApiClient;
 }) =>
@@ -134,9 +165,9 @@ export const makeYouTubeVodSource = (deps: {
     discoverItems: (_ctx: WatermarkedDiscoverContext<unknown>) =>
       Effect.gen(function* () {
         const allUnits: WorkUnit[] = [];
+        const existingVideoIds = yield* deps.existingVideoIds();
 
         for (const playlistId of deps.config.playlistIds) {
-          const playlistVideos: Record<string, unknown>[] = [];
           let pageToken: string | undefined;
           let pages = 0;
           const maxPages = 5; // Safety cap
@@ -157,29 +188,28 @@ export const makeYouTubeVodSource = (deps: {
               if (!TCG_TITLE_FILTER.test(item.title)) continue;
               if (!VS_FILTER.test(item.title)) continue;
               if (!isOnTopic(item.title).pass) continue;
+              if (existingVideoIds.has(item.videoId)) continue;
 
-              playlistVideos.push({
-                channelId: item.channelId,
-                channelTitle: item.channelTitle,
-                publishedAt: item.publishedAt,
-                title: item.title,
-                videoId: item.videoId,
+              allUnits.push({
+                id: item.videoId,
+                metadata: {
+                  playlistId,
+                  videos: [
+                    {
+                      channelId: item.channelId,
+                      channelTitle: item.channelTitle,
+                      publishedAt: item.publishedAt,
+                      title: item.title,
+                      videoId: item.videoId,
+                    },
+                  ],
+                },
               });
             }
 
             pageToken = page.nextPageToken ?? undefined;
             pages++;
           } while (pageToken && pages < maxPages);
-
-          // One work unit per CHUNK of videos, not per video. Each unit writes its
-          // whole chunk in a single batched append.
-          for (let i = 0; i < playlistVideos.length; i += VOD_BATCH_SIZE) {
-            const videos = playlistVideos.slice(i, i + VOD_BATCH_SIZE);
-            allUnits.push({
-              id: `${playlistId}:${String(i)}`,
-              metadata: { playlistId, videos },
-            });
-          }
         }
 
         return allUnits;
@@ -193,7 +223,7 @@ export const makeYouTubeVodSource = (deps: {
         const videos = readBatchVideos(unit);
         const videoIds = videos.map((v) => v.videoId);
 
-        // One batched API call for the whole chunk.
+        // One batched API call for the work unit.
         const details = yield* Effect.mapError(
           deps.youtube.getVideoDetails(videoIds),
           (e) => new WorkError(`Failed to get video details for ${unit.id}: ${e.message}`, e),
@@ -270,7 +300,7 @@ export const makeYouTubeVodSource = (deps: {
           return { rowsWritten: 0 };
         }
 
-        // One append for the whole chunk instead of one per video.
+        // One append for the work unit instead of one per video.
         const result = yield* Effect.mapError(
           deps.bqIngest.appendItems(rows),
           (e) => new WorkError(`BQ write failed for VOD batch ${unit.id}: ${String(e)}`, e),

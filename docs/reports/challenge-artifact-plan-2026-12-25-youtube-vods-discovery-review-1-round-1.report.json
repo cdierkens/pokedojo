@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "9faebc9bc566fc8ea04b29aafce61781eaf9d7d3",
+  "subject": "docs/plans/2026-12-25-youtube-vods-discovery-review-1.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "fail",
+      "evidence": "Ticket #588 problem, intended outcome, and done criteria for no re-fetch of already ingested videos map to the amendment's outcome and Slice 1 (filter existing raw_items identities, fail closed, skip old videos under legacy chunk watermarks), and F3/F4 map to Slice 2 (distinct cross-playlist responses and exported playlist-id constant test). The amendment supersedes the approved prior plan but omits a ticket done criterion that was settled in the prior plan: updating the youtube-vods output health policy to DAILY_WEEKLY_OUTPUT and its health test (implemented at packages/types/src/ingest-status.ts:59 and packages/logic/src/ingest-health.test.ts:187). The amendment never mentions that retained scope/decision, so a reader of the superseding plan alone can drop it (R1-F3)."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Chosen approach at lines 59-68 filters discovery candidates against latest raw_items identities via the injected lookup, preventing F1/F2 without touching work(), row shape, decision-trainer, or scenario sink. Tradeoffs are concrete: one bounded BigQuery read per discovery, fail-closed outage behavior that delays new ingestion, frozen old video metadata, and exporting playlist ids from an import-safe module. Rejected alternatives at lines 85-91 cite why Firestore seeding, null-only work() guard, preserving ingested_at, removing 2026, and server-boot tests were not chosen. Grounded in apps/ingest/src/bigquery/reader.ts:30-53, apps/ingest/src/bigquery/raw-items.ts:10-11,137-139, apps/ingest/src/main.ts:81,169-180, and apps/ingest/src/sources/youtube-vod-source.ts:126-277."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Material repo claims resolve in the worktree at HEAD 38c6962f7bad0afe8aa15876e1e03070a9359350, matching PR #590 headRefOid: youtube-vod-source.ts discovery id videoId and work row_id youtube:vod:${videoId} with fresh ingested_at (lines 159-173, 247-262); reader.ts readLatestRawItems slice filters and newest rows (lines 30-53); raw-items.ts identity and latest/compaction semantics (lines 11,53-56,78-87,94-139); main.ts:81 BigQueryStack and :169-180 inline playlist ids, with layer wiring feasible by exposing BigQueryClient and BigQueryIngest together; transcript.ts:42-75 null path; decision-trainer sink.ts:34-47 overwrite as draft; test file has 9 tests including cross-playlist single mockReturnValue test at lines 214-235; test-youtube-e2e.ts:34-43 constructs makeYouTubeVodSource; review report records F1 high/block, F2 medium/fix, F3/F4 low/fix at confidence 84 and is untracked. Baseline rerun this round: youtube-vod-source.test.ts 9/9, ingest-health.test.ts 8/8, watermarked-source.test.ts 13/13 pass. Prior plan is active and unmodified."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Settled decisions at lines 72-75 record the human choice to prevent reprocessing old VODs (superseding the earlier one-time reingest choice) and retain per-video ids plus both playlists from the prior human plan. Agent-recorded choices at lines 77-83 are routine/reversible: discovery-time identity check over out-of-band Firestore seed, fail closed, reuse readLatestRawItems/raw identity columns, export YOUTUBE_VOD_PLAYLIST_IDS from the import-safe source module, and leave work()/legacy units unchanged. These do not contradict ADR 0011 or the prior approved decisions outside the superseded reingest choice."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The product/behavior decision to stop reprocessing old VODs and the retained per-video/playlist decisions are attributed to the human at lines 72-75; no open branch is silently assumed and Open questions is None. Ticket #588 and the repo contain no transcript of that confirmation, so attribution is recorded as an assumption rather than a finding, consistent with the prior plan check. Future-open operational risks (lookup outage retries) are recorded in Risks."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Behavior and systems model at lines 51-57 plus Slice 1 at line 118 cover lookup before playlist scan, existing-id plus previous-watermark filtering, first run after deploy with only legacy chunk ids, subsequent runs where new videos appear in both latest rows and per-video watermark, lookup failure mapped to DiscoverError with zero units and no playlist calls, brand-new null transcript behavior, work failure retry because no row is appended, and unchanged playlist API failure mapping. Playlist config/failure paths for exported ids and cross-playlist duplicate collapse are in Slice 2 lines 132-138. Rollback hazard is recorded separately as R1-F1."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Slice 1 delivers observable data-safety value: old video identities are skipped at discovery while new 2027 matching videos are processed, with source dependency, main.ts wiring, manual script update, and tests in one vertical change. Slice 2 delivers regression guards for both season playlist ids and second-playlist discovery through an exported constant and distinct per-playlist test responses. Each slice has Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback or stop. Ordering is valid (Slice 2 depends on Slice 1 for shared source/test files); neither is a horizontal layer. Rollback wording is addressed under plan-risk."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Slice 1 names targeted source tests, ingest/full typecheck, lint, and full test at line 124, and covers skipping existing ids under legacy watermark, lookup failure with zero units/no playlist call, and existing tests with empty id set. However the production F1/F2 guard depends on main.ts constructing readLatestRawItems with slice.sources=['youtube'], slice.contentTypes=['vod_transcript'] and mapping source_item_id into the injected lookup (acceptance line 123), and no planned test or verification command exercises that wiring; source tests inject a stub lookup and main.ts boots the server at import time. A miswired query slice or field mapping passes all listed commands while leaving F1/F2 unfixed (R1-F2). Slice 2 verification commands and assertions are otherwise concrete."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Risks at lines 142-147 cover lookup outage fail-closed delay, query limit at 58 rows, frozen old metadata, old null-transcript identities, layer duplication, and review loop cap. Slice 1 rollback at line 127 says 'Revert commit; no data migration' without warning that reverting only the Slice 1 identity-filter commit while the per-video discovery commit 38c6962f remains deployed reopens F1/F2: old 2026 video ids were never added to the watermark, so the next discovery emits them, refetches transcripts, and can supersede good transcripts and trigger decision-trainer scenario resets (R1-F1). Slice 2 rollback has no data impact."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Slice 1 docs updates line 125 name the source header comment (existing identities skipped) and plan/spec docs plus review report; Slice 2 docs updates line 136 name none beyond plan/spec because playlist comments stay on the constant entries. No new domain term or ADR is needed: ADR 0011 already governs raw_items identity/append-only reads and the existing glossary covers ingest. The active spec at docs/specs/2026-12-25-youtube-vods-discovery.md still describes the old one-time reprocess and test-youtube-e2e config unchanged, but the plan explicitly lists spec docs as an update; the retained prior-scope clarity issue is tracked in R1-F3."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "## Planning lenses at lines 106-110 selects data with trigger paths (youtube-vod-source.ts discovery against BigQuery raw_items identities, main.ts and reader.ts BigQuery wiring, raw-items.ts identity/supersede semantics). Reused pieces resolve: readLatestRawItems/latestRawItems in apps/ingest/src/bigquery/reader.ts and raw-items.ts for identity lookup; BigQueryClient/BigQueryClientLive in apps/ingest/src/bigquery/client.ts for wiring; createWatermarkedSource/dedupeUnits in packages/ingest-framework/src/watermarked-source.ts for dedupe; work() row shape and existing source/health tests. Missing shared pieces is None; the plan introduces no new shared store, schema, contract, migration, or queue, only a playlist constant in the existing source module and an injected lookup dependency."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "docs/plans/2026-12-25-youtube-vods-discovery-review-1.md is a new dated draft with frontmatter title, status: draft, date: 2026-12-25, and Supersedes pointing to docs/plans/2026-12-25-youtube-vods-discovery.md. The earlier active plan was not rewritten, consistent with write-plan's rule not to edit active dated records. No existing challenge-artifact-plan-2026-12-25-youtube-vods-discovery-review-1 round report exists, so this is round 1."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1-F1",
+      "severity": "medium",
+      "summary": "Location: Slice 1 'Rollback or stop' line 127 and Risks and stop points lines 140-147. Trigger: after deploy, Slice 1 is rolled back by reverting only its commit while the prior per-video discovery commit 38c6962f remains deployed. Because the new identity skip was what kept old 2026 videos out of work, the post-deploy watermark contains only legacy chunk ids and newly processed 2027 video ids; old 2026 video ids were never added. With the skip removed, the next discovery emits those old video ids, work() refetches transcripts, a null transcript appends a newer row that supersedes a prior good transcript (review F1), and the fresh ingested_at re-feeds decision-trainer and resets scenario documents to draft (review F2). Missing evidence: the plan labels rollback as simply 'Revert commit; no data migration' and does not state this partial-revert hazard. Consequence: an operator following the rollback instruction literally can cause the exact transcript/scenario overwrite the amendment exists to prevent. Fix direction: state that rollback must disable/pause youtube-vods or revert the whole PR back to the pre-PR chunk-based discovery at 29947c49 (never leave per-video discovery active without the identity filter), and add that stop/rollback condition to Risks.",
+      "evidence": "docs/plans/2026-12-25-youtube-vods-discovery-review-1.md:127,140-147; commit 38c6962f adds per-video discovery and 2027 playlist; apps/ingest/src/sources/youtube-vod-source.ts:159-173,247-262; packages/ingest-framework/src/watermarked-source.ts:121-164; docs/reports/review-change-590-round-1.report.json F1/F2; apps/ingest/src/transform/decision-trainer/sink.ts:34-47.",
+      "location": "docs/plans/2026-12-25-youtube-vods-discovery-review-1.md: Slice 1 Rollback or stop line 127; Risks and stop points lines 140-147"
+    },
+    {
+      "id": "R1-F2",
+      "severity": "medium",
+      "summary": "Location: Slice 1 Scope line 117, Acceptance criteria line 123, Verification line 124. Trigger: implementing the production existing-identity guard in main.ts by calling readLatestRawItems with slice.sources=['youtube'], slice.contentTypes=['vod_transcript'] and mapping rows by source_item_id, while the planned unit tests inject a stub lookup into makeYouTubeVodSource. main.ts boots the server at import time and is not importable in tests; Verification lists only source tests plus typecheck/lint/test, and TypeScript does not reject an omitted slice filter or a mapping to the wrong field that yields an empty existing-id set. Missing evidence: no test or command verifies the query parameters or source_item_id mapping that make the F1/F2 protection effective in production. Consequence: a miswired production lookup can leave every existing video unsignalled while all listed tests and checks pass, so F1/F2 remain unfixed at deploy. Fix direction: extract an import-safe helper or query builder (for example loadExistingVideoIds(client) using readLatestRawItems) used by main.ts, inject that helper, and unit-test it against a mocked BigQueryClient/query asserting the sources/content_types slice, source_item_id mapping, and error propagation; add that targeted test to Verification and cite the helper in Planning lenses reused pieces.",
+      "evidence": "docs/plans/2026-12-25-youtube-vods-discovery-review-1.md:117,123-124; apps/ingest/src/main.ts:196-205 starts server at import; apps/ingest/src/sources/youtube-vod-source.test.ts:10-31 injects mocks; apps/ingest/src/bigquery/reader.ts:30-53; apps/ingest/src/bigquery/raw-items.ts:94-139.",
+      "location": "docs/plans/2026-12-25-youtube-vods-discovery-review-1.md: Slice 1 lines 117, 123-124"
+    },
+    {
+      "id": "R1-F3",
+      "severity": "low",
+      "summary": "Location: frontmatter line 5, Ticket lines 13-15 and done criteria lines 22-28, Scope lines 32-47. Trigger: reading the amendment as a superseding plan for ticket #588. The prior approved plan, active spec, and commit 38c6962f settled and implemented the ticket's 'Update youtube-vods output health policy if settled during planning' done criterion as DAILY_WEEKLY_OUTPUT plus a youtube-vods health test, but the superseding amendment never mentions DAILY_WEEKLY_OUTPUT or its test and only reuses 'existing source/health tests' at line 109. Missing evidence: no statement that prior plan scope/decisions remain in force except the listed deltas. Consequence: an implementer or release verifier treating the amendment as the complete plan can drop or overlook a completed ticket criterion, and the active spec still says work/config behavior is unchanged and one-time reprocessing applies until it is revised. Fix direction: state explicitly that the prior plan stays in force except the deltas below (or restate retained decisions including DAILY_WEEKLY_OUTPUT and its health test), and name the spec revision that removes the one-time-reprocess and test-youtube-e2e-unchanged statements.",
+      "evidence": "docs/plans/2026-12-25-youtube-vods-discovery-review-1.md:5,13-15,22-28,32-47,109; docs/plans/2026-12-25-youtube-vods-discovery.md:19,63-68,127; docs/specs/2026-12-25-youtube-vods-discovery.md:17,54,63,110-118; packages/types/src/ingest-status.ts:59; packages/logic/src/ingest-health.test.ts:187; ticket #588 done criteria.",
+      "location": "docs/plans/2026-12-25-youtube-vods-discovery-review-1.md: frontmatter line 5; Ticket lines 13-15,22-28; Scope lines 32-47"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The human confirmed preventing old VOD reprocessing rather than accepting the one-time reingest risk as recorded at lines 72-75; ticket #588 and repo history contain no transcript of that confirmation.",
+      "impact": "medium",
+      "validation": "Record the human decision or plan approval on ticket #588 before the plan gate."
+    },
+    {
+      "text": "No pending legacy chunk work units or Cloud Tasks remain for youtube-vods at deploy time. work() is unchanged, so an old queued unit could still append a null transcript row for an already-ingested video.",
+      "impact": "medium",
+      "validation": "Confirm the youtube-vods queue/in-flight units are empty before deploy, or add an existing-identity guard in work() as defense in depth."
+    },
+    {
+      "text": "Live production counts relied on prior plan/ticket evidence still hold: 58 vod_transcript rows, 2026 playlist matches already in BigQuery, and no 2027 playlist matches in BigQuery. They were not re-queried in this check.",
+      "impact": "low",
+      "validation": "Run the read-only BigQuery/ops checks from the prior plan before deploy if current counts matter."
+    },
+    {
+      "text": "The active spec at docs/specs/2026-12-25-youtube-vods-discovery.md will be revised through write-spec to match this amendment before implementation.",
+      "impact": "low",
+      "validation": "After plan approval, update or supersede the spec and rerun the spec checklist."
+    }
+  ],
+  "openQuestions": [
+    "Should work() also skip already-existing identities as defense in depth for any already-queued legacy unit, or is confirming an empty queue at deploy sufficient?",
+    "After approval, should the prior plan status be set to superseded and should the spec be edited or superseded by a new review-1 spec document?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context check read the amendment, prior plan, active spec, ticket #588, review-change round 1 report, PR #590 metadata, and repo sources (youtube-vod-source.ts and tests, main.ts, bigquery/reader.ts, raw-items.ts, client.ts, ingest.ts, transcripts.ts, decision-trainer sink/pass-pro-replay, watermarked-source.ts, ingest-status.ts, test-youtube-e2e.ts, transcript-backfill.ts). Reran targeted vitest files: youtube-vod-source 9/9, ingest-health 8/8, watermarked-source 13/13 pass. Verified HEAD and PR head both 38c6962f, review report untracked, prior plan unmodified, and no existing challenge report for this artifact key (round 1). Risks left open: human decision confirmation is not recorded in repo, pending legacy queue state was not checked, and live production counts were not re-queried. Missing audits: none material; full lint/typecheck/test suite and production read-only checks were not rerun this round. What would raise confidence: revisions resolving R1-F1 through R1-F3, a helper test proving the main.ts query/mapping, rollback wording reverting the whole PR or pausing the source, and a fresh challenge round.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Verdict is revise at confidence 78, below the default 80 threshold, with two medium findings (R1-F1 rollback reopens F1/F2 overwrite path; R1-F2 production identity lookup wiring has no planned verification) and one low finding (R1-F3 superseding plan omits retained health-policy scope).",
+      "The producer needs to revise the plan and run a fresh challenge round before the plan approval gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 78,
+    "challenge.findings_total": 3,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

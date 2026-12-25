@@ -38,6 +38,7 @@ async function main() {
             playlistIds: ["UUimuIKQp7_Wlk9lcoSgtaFA"],
             tournaments: [],
           },
+          existingVideoIds: () => Effect.succeed(new Set<string>()),
           transcript,
           youtube,
         })
