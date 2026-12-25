@@ -6,7 +6,8 @@
  *
  * Destination: BQ (source='rss', category/content_type per feed config)
  * Scheduler:   pokedojo-rss-feeds-daily
- * Discovery:   Plain HTTP fetch of each feed URL → cheerio (xmlMode) parse
+ * Discovery:   Plain HTTP fetch of each feed URL → cheerio (xmlMode) parse;
+ *              filters items already present in BigQuery before batching.
  * Work:        Extract body text from RSS-provided HTML → BQ
  */
 import type {
@@ -24,9 +25,11 @@ import {
 import { Effect } from "effect";
 import { createHash } from "node:crypto";
 
+import type { BigQueryClient } from "../bigquery/client.js";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
+import { readLatestRawItems } from "../bigquery/reader.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { extractArticleBody } from "../pokegym/scraper.js";
@@ -47,6 +50,8 @@ export interface RssFeedConfig {
 // --- Constants ---
 
 const USER_AGENT = "Mozilla/5.0 (compatible; PokeDojo/1.0; +https://pokemon.dierkens.dev)";
+/** Upper bound for existing RSS item identities loaded from BigQuery. */
+const EXISTING_RSS_LOOKUP_LIMIT = 100_000;
 
 // --- Helpers ---
 
@@ -71,13 +76,36 @@ function readChunk(unit: WorkUnit): readonly Record<string, unknown>[] {
   return items.filter((i): i is Record<string, unknown> => i != null && typeof i === "object");
 }
 
+export const loadExistingRssItemIds = (
+  client: BigQueryClient,
+): Effect.Effect<ReadonlySet<string>, DiscoverError> =>
+  readLatestRawItems(client, {
+    limit: EXISTING_RSS_LOOKUP_LIMIT,
+    slice: {
+      contentTypes: ["article", "podcast"],
+      sources: ["rss"],
+    },
+  }).pipe(
+    Effect.map((rows) => new Set(rows.map((row) => row.source_item_id))),
+    Effect.mapError(
+      (cause) =>
+        new DiscoverError({
+          cause,
+          message: `Failed to load existing RSS item identities: ${cause.message}`,
+          source: "rss-feeds",
+        }),
+    ),
+  );
+
 export const makeRssFeedsSource = (deps: {
   bqIngest: BigQueryIngest;
   config: RssFeedConfig;
+  existingItemIds: () => Effect.Effect<ReadonlySet<string>, DiscoverError>;
 }): Source =>
   createWatermarkedSource({
     discoverItems: (_ctx) =>
       Effect.gen(function* () {
+        const existingItemIds = yield* deps.existingItemIds();
         const candidates: Record<string, unknown>[] = [];
 
         for (const feed of deps.config.feeds) {
@@ -126,11 +154,15 @@ export const makeRssFeedsSource = (deps: {
           }
         }
 
-        // One work unit per CHUNK of items, not per item. Each unit writes its
-        // whole chunk in a single batched append.
+        // One work unit per CHUNK of new items, not per item. Existing items
+        // are filtered before chunking so a new item never shifts old chunks.
+        const newCandidates = candidates.filter((candidate) => {
+          const itemId = candidate.itemId;
+          return !(typeof itemId === "string" && existingItemIds.has(itemId));
+        });
         const allUnits: WorkUnit[] = [];
-        for (let i = 0; i < candidates.length; i += RSS_BATCH_SIZE) {
-          const items = candidates.slice(i, i + RSS_BATCH_SIZE);
+        for (let i = 0; i < newCandidates.length; i += RSS_BATCH_SIZE) {
+          const items = newCandidates.slice(i, i + RSS_BATCH_SIZE);
           allUnits.push({
             id: hashUnitId(items.map((it) => String(it.itemId)).join("|")),
             metadata: { items },

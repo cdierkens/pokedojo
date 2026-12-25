@@ -35,7 +35,7 @@ import { makePokemonRulesSource } from "./sources/pokemon-rules-source.js";
 import { makePokemonCardArticleSource } from "./sources/pokemoncard-article-source.js";
 import { makeRedditPostsSource } from "./sources/reddit-posts-source.js";
 import { makeSourceRegistry } from "./sources/registry.js";
-import { makeRssFeedsSource } from "./sources/rss-feeds-source.js";
+import { loadExistingRssItemIds, makeRssFeedsSource } from "./sources/rss-feeds-source.js";
 import { makeTcgdexCardSource } from "./sources/tcgdex-card-source.js";
 import { makeTcgplayerArticleSource } from "./sources/tcgplayer-article-source.js";
 import { makeTwitterSource } from "./sources/twitter-source.js";
@@ -141,6 +141,7 @@ const SourceRegistryLayer = Layer.unwrapEffect(
             },
           ],
         },
+        existingItemIds: () => loadExistingRssItemIds(bqClient),
       }),
       tcgdex: makeTcgdexCardSource({ bqIngest: withDisplayName(bqIngest, "TCGdex") }),
       "tcgplayer-articles": makeTcgplayerArticleSource({ bqIngest: withDisplayName(bqIngest, "TCGPlayer"), browserScraper }),

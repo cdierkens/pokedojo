@@ -1,9 +1,14 @@
+import type { BigQuery } from "@google-cloud/bigquery";
+
+import { DiscoverError } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { BigQueryClient } from "../bigquery/client.js";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 
-import { makeRssFeedsSource } from "./rss-feeds-source.js";
+import { loadExistingRssItemIds, makeRssFeedsSource } from "./rss-feeds-source.js";
 
 const SUBSTACK_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
@@ -58,6 +63,54 @@ const mockBq: BigQueryIngest = {
   appendItems: vi.fn(),
 };
 
+const emptyExistingItemIds = () => Effect.succeed(new Set<string>());
+
+const makeSource = (
+  overrides: Partial<Parameters<typeof makeRssFeedsSource>[0]> = {},
+) =>
+  makeRssFeedsSource({
+    bqIngest: mockBq,
+    config,
+    existingItemIds: emptyExistingItemIds,
+    ...overrides,
+  });
+
+const hashUnitId = (id: string) =>
+  createHash("sha256").update(id).digest("hex");
+
+const SINGLE_FEED_CONFIG = {
+  feeds: [
+    {
+      category: "strategy" as const,
+      contentType: "article" as const,
+      feedKey: "celios-network",
+      feedName: "Celio's Network",
+      url: "https://celiosnetwork.substack.com/feed",
+    },
+  ],
+};
+
+function feedXml(guids: readonly string[]): string {
+  const items = guids
+    .map(
+      (guid) => `<item>
+      <title>Item ${guid}</title>
+      <link>https://example.com/posts/${guid}</link>
+      <guid>${guid}</guid>
+      <pubDate>Sat, 05 Sep 2026 04:00:00 GMT</pubDate>
+      <description><![CDATA[<p>Body for ${guid}.</p>]]></description>
+    </item>`,
+    )
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Test Feed</title>
+    ${items}
+  </channel>
+</rss>`;
+}
+
 /** A work unit is now a chunk of feed items, written in one batched append. */
 function chunkUnit(...items: readonly Record<string, unknown>[]) {
   return { id: "chunk-1", metadata: { items } };
@@ -79,7 +132,7 @@ describe("rss-feeds-source", () => {
         .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(PODCAST_XML) });
       vi.stubGlobal("fetch", fetchFn);
 
-      const source = makeRssFeedsSource({ bqIngest: mockBq, config });
+      const source = makeSource();
 
       const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
 
@@ -97,6 +150,93 @@ describe("rss-feeds-source", () => {
       });
     });
 
+    it("emits only new items when existing identities contain older items", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(feedXml(["item-old", "item-new"])),
+      }));
+
+      const source = makeSource({
+        config: SINGLE_FEED_CONFIG,
+        existingItemIds: () => Effect.succeed(new Set(["item-old"])),
+      });
+      const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
+
+      expect(units).toHaveLength(1);
+      expect(units[0].id).toBe(hashUnitId("item-new"));
+      expect(units[0].metadata).toMatchObject({
+        items: [expect.objectContaining({ itemId: "item-new" })],
+      });
+    });
+
+    it("chunks only new items at 25 per unit", async () => {
+      const new25 = Array.from({ length: 25 }, (_, i) => `new-25-${String(i)}`);
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(feedXml(["item-old", ...new25])),
+      }));
+      const source25 = makeSource({
+        config: SINGLE_FEED_CONFIG,
+        existingItemIds: () => Effect.succeed(new Set(["item-old"])),
+      });
+      const units25 = await Effect.runPromise(source25.discover({ lastRun: null, params: {} }));
+
+      expect(units25).toHaveLength(1);
+      expect(units25[0].id).toBe(hashUnitId(new25.join("|")));
+      expect(units25[0].metadata).toMatchObject({
+        items: new25.map((itemId) => expect.objectContaining({ itemId })),
+      });
+
+      const new26 = Array.from({ length: 26 }, (_, i) => `new-26-${String(i)}`);
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(feedXml(["item-old", ...new26])),
+      }));
+      const source26 = makeSource({
+        config: SINGLE_FEED_CONFIG,
+        existingItemIds: () => Effect.succeed(new Set(["item-old"])),
+      });
+      const units26 = await Effect.runPromise(source26.discover({ lastRun: null, params: {} }));
+
+      expect(units26).toHaveLength(2);
+      expect(units26.map((unit) => {
+        const metadata = unit.metadata;
+        const items = metadata != null && typeof metadata === "object" && "items" in metadata
+          ? metadata.items
+          : [];
+        return Array.isArray(items) ? items.length : 0;
+      })).toEqual([25, 1]);
+      expect(units26[0].id).toBe(hashUnitId(new26.slice(0, 25).join("|")));
+      expect(units26[1].id).toBe(hashUnitId(new26[25] ?? ""));
+    });
+
+    it("fails closed when existing item lookup fails", async () => {
+      const fetchFn = vi.fn();
+      vi.stubGlobal("fetch", fetchFn);
+
+      const source = makeSource({
+        existingItemIds: () =>
+          Effect.fail(
+            new DiscoverError({
+              cause: new Error("bq down"),
+              message: "lookup failed",
+              source: "rss-feeds",
+            }),
+          ),
+      });
+      const result = await Effect.runPromise(
+        Effect.either(source.discover({ lastRun: null, params: {} })),
+      );
+
+      expect(result._tag).toBe("Left");
+      if (result._tag === "Left") {
+        expect(result.left).toBeInstanceOf(DiscoverError);
+        expect(result.left.message).toBe("lookup failed");
+        expect(result.left.source).toBe("rss-feeds");
+      }
+      expect(fetchFn).not.toHaveBeenCalled();
+    });
+
     it("skips a feed that fails to fetch without failing the run", async () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
         ok: false,
@@ -104,10 +244,79 @@ describe("rss-feeds-source", () => {
         text: () => Promise.resolve(""),
       }));
 
-      const source = makeRssFeedsSource({ bqIngest: mockBq, config });
+      const source = makeSource();
 
       const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
       expect(units).toEqual([]);
+    });
+  });
+
+  describe("loadExistingRssItemIds", () => {
+    const row = {
+      category: "strategy",
+      content_hash: "h1",
+      content_type: "article",
+      ingested_at: { value: "2026-12-22T00:00:00.000Z" },
+      metadata: {},
+      published_at: null,
+      row_id: "rss:item-old",
+      run_id: "run-1",
+      source: "rss",
+      source_item_id: "item-old",
+      tags: [],
+      title: "Old Item",
+    };
+
+    interface Captured {
+      params?: Record<string, unknown>;
+      query?: string;
+    }
+
+    function clientQuerying(result: Promise<unknown[]>, captured: Captured = {}): BigQueryClient {
+      const instance = {
+        query: (opts: { params: Record<string, unknown>; query: string }) => {
+          captured.params = opts.params;
+          captured.query = opts.query;
+          return result.then((rows) => [rows]);
+        },
+      };
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- test mock: only query() is used
+      return { dataset: "ds", instance: instance as unknown as BigQuery, table: "tbl" };
+    }
+
+    it("loads existing rss item ids from latest raw items", async () => {
+      const captured: Captured = {};
+      const ids = await Effect.runPromise(
+        loadExistingRssItemIds(clientQuerying(Promise.resolve([row]), captured)),
+      );
+
+      expect(ids).toEqual(new Set(["item-old"]));
+      expect(captured.params?.ri_sources).toEqual(["rss"]);
+      expect(captured.params?.ri_contentTypes).toEqual(["article", "podcast"]);
+      expect(captured.params?.limit).toBe(100000);
+      const sql = (captured.query ?? "").replace(/\s+/g, " ");
+      expect(sql).toContain("source IN UNNEST(@ri_sources)");
+      expect(sql).toContain("content_type IN UNNEST(@ri_contentTypes)");
+    });
+
+    it("maps read and decode failures to DiscoverError", async () => {
+      const readError = await Effect.runPromise(
+        Effect.flip(loadExistingRssItemIds(clientQuerying(Promise.reject(new Error("bq down"))))),
+      );
+      expect(readError).toBeInstanceOf(DiscoverError);
+      expect(readError.message).toContain("bq down");
+      expect(readError.source).toBe("rss-feeds");
+
+      const decodeError = await Effect.runPromise(
+        Effect.flip(
+          loadExistingRssItemIds(
+            clientQuerying(Promise.resolve([{ ...row, source: "not-a-source" }])),
+          ),
+        ),
+      );
+      expect(decodeError).toBeInstanceOf(DiscoverError);
+      expect(decodeError.message).toContain("Failed to decode rows");
+      expect(decodeError.source).toBe("rss-feeds");
     });
   });
 
@@ -115,7 +324,7 @@ describe("rss-feeds-source", () => {
     it("writes a substack article row with body text", async () => {
       vi.mocked(mockBq.appendItems).mockReturnValue(Effect.succeed({ appendedCount: 1, collapsedCount: 0 }));
 
-      const source = makeRssFeedsSource({ bqIngest: mockBq, config });
+      const source = makeSource();
 
       const result = await Effect.runPromise(
         source.work(
@@ -152,7 +361,7 @@ describe("rss-feeds-source", () => {
     it("writes a podcast row with enclosure url", async () => {
       vi.mocked(mockBq.appendItems).mockReturnValue(Effect.succeed({ appendedCount: 1, collapsedCount: 0 }));
 
-      const source = makeRssFeedsSource({ bqIngest: mockBq, config });
+      const source = makeSource();
 
       const result = await Effect.runPromise(
         source.work(
@@ -187,7 +396,7 @@ describe("rss-feeds-source", () => {
         Effect.succeed({ appendedCount: 2, collapsedCount: 0 }),
       );
 
-      const source = makeRssFeedsSource({ bqIngest: mockBq, config });
+      const source = makeSource();
 
       const result = await Effect.runPromise(
         source.work(
