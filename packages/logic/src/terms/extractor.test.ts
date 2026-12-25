@@ -57,4 +57,15 @@ describe("termsToGlossaryEntries", () => {
     expect(sequencing?.sourceRefs).toContainEqual(sourceRef);
     expect(prizeMapping?.frequency).toBe(1);
   });
+
+  it("maps known terms and fallback terms to valid glossary display categories", () => {
+    const counts = new Map<string, number>([
+      ["Unknown Term", 2],
+      ["Uptrading", 1],
+    ]);
+    const sourceRef = { retrievedAt: "2026-01-01", source: "test", url: "https://test.com" };
+    const result = termsToGlossaryEntries(counts, sourceRef);
+    expect(result.find((t) => t.name === "Uptrading")?.category).toBe("Strategy");
+    expect(result.find((t) => t.name === "Unknown Term")?.category).toBe("Game State");
+  });
 });

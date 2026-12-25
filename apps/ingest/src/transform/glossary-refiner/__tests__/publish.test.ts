@@ -162,6 +162,72 @@ describe("publishGlossaryTerms", () => {
     expect(count).toBe(0);
     expect(upserted).toHaveLength(0);
   });
+
+  it("skips retired term name variants whose slug differs from the retired id", async () => {
+    const { queries, upserted } = makeMockQueries([]);
+
+    const aggregated = [
+      {
+        aliases: ["boss"],
+        categories: ["slang" as const],
+        definition: "Retired card verb",
+        frequency: 2,
+        id: "bossed",
+        name: "Bossed",
+        sourceRefs: [{ contentType: "extracted", retrievedAt: "2026-06-03T00:00:00Z", source: "reddit" }],
+        usageContexts: ["got bossed"],
+      },
+    ];
+
+    const count = await Effect.runPromise(publishGlossaryTerms(aggregated, queries));
+
+    expect(count).toBe(0);
+    expect(upserted).toHaveLength(0);
+  });
+
+  it("maps terms to curated docs when the name slug differs from the curated id", async () => {
+    const existingCurated: GlossaryDoc = {
+      aliases: ["cups", "cup", "league cups"],
+      categories: ["format"],
+      confidence: "curated",
+      contentMode: "plain",
+      createdAt: "2026-01-01T00:00:00Z",
+      definition: "A local Play! Pokemon event.",
+      frequency: 3,
+      id: "cups",
+      lastRefinedAt: "2026-01-01T00:00:00Z",
+      name: "League Cup",
+      related: [],
+      sourceRefs: [],
+      usageContexts: [],
+      weight: 0.9,
+    };
+    const { queries, upserted } = makeMockQueries([existingCurated]);
+
+    const aggregated = [
+      {
+        aliases: ["league cups"],
+        categories: ["format" as const],
+        definition: "A local event.",
+        frequency: 5,
+        id: "league-cup",
+        name: "League Cup",
+        sourceRefs: [{ contentType: "extracted", retrievedAt: "2026-06-03T00:00:00Z", source: "reddit" }],
+        usageContexts: ["played at a league cup"],
+      },
+    ];
+
+    const count = await Effect.runPromise(publishGlossaryTerms(aggregated, queries));
+
+    expect(count).toBe(1);
+    expect(upserted).toHaveLength(1);
+    expect(upserted[0]).toMatchObject({
+      confidence: "curated",
+      frequency: 8,
+      id: "cups",
+      name: "League Cup",
+    });
+  });
 });
 
 describe("publishDefinedTerms", () => {

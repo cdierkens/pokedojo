@@ -30,6 +30,11 @@ export interface BuildSeedDocsOptions {
   readonly now?: string;
 }
 
+export interface GlossaryDocumentSummary {
+  readonly confidence?: GlossaryDoc["confidence"];
+  readonly id: string;
+}
+
 export interface GlossarySyncPlan {
   readonly deletes: readonly string[];
   readonly upserts: readonly GlossaryDoc[];
@@ -84,39 +89,55 @@ export function buildSeedDocs(options: BuildSeedDocsOptions = {}): GlossaryDoc[]
 export function planGlossarySync(
   existingDocs: readonly GlossaryDoc[],
   seedDocs: readonly GlossaryDoc[],
+  existingSummaries: readonly GlossaryDocumentSummary[] = [],
 ): GlossarySyncPlan {
   const seedIds = new Set(seedDocs.map((doc) => doc.id));
   const existingById = new Map(existingDocs.map((doc) => [doc.id, doc]));
   const deletes = new Set<string>();
+  const summaries = new Map<string, GlossaryDoc["confidence"] | undefined>();
+
+  for (const summary of existingSummaries) {
+    summaries.set(summary.id, summary.confidence);
+  }
+  for (const doc of existingDocs) {
+    summaries.set(doc.id, doc.confidence);
+  }
 
   for (const id of RETIRED_GLOSSARY_IDS) {
     if (!seedIds.has(id)) deletes.add(id);
   }
 
-  for (const doc of existingDocs) {
-    if (seedIds.has(doc.id)) continue;
+  for (const [id, confidence] of summaries) {
+    if (seedIds.has(id)) continue;
     if (
-      isRetiredGlossaryId(doc.id) ||
-      doc.confidence === "curated" ||
-      doc.confidence === "verified"
+      isRetiredGlossaryId(id) ||
+      confidence === "curated" ||
+      confidence === "verified"
     ) {
-      deletes.add(doc.id);
+      deletes.add(id);
     }
   }
 
-  const upserts = seedDocs.map((seed) => {
+  const upserts: GlossaryDoc[] = [];
+  for (const seed of seedDocs) {
     const existing = existingById.get(seed.id);
-    if (!existing) return seed;
+    if (!existing) {
+      upserts.push(seed);
+      continue;
+    }
+    if (seed.confidence === "extracted") {
+      continue;
+    }
 
-    return {
+    upserts.push({
       ...seed,
       createdAt: existing.createdAt,
       frequency: existing.frequency,
       lastRefinedAt: existing.lastRefinedAt,
       sourceRefs: existing.sourceRefs,
       usageContexts: existing.usageContexts,
-    };
-  });
+    });
+  }
 
   return {
     deletes: [...deletes].sort(),
@@ -140,7 +161,7 @@ function mdxFileToDoc(
       createdAt: now,
       definedBy: confidence === "curated" ? "human" : "llm",
       definition,
-      discipline: confidence === "curated" ? frontmatter.category : undefined,
+      discipline: frontmatter.category,
       frequency: frontmatter.frequency ?? 0,
       id: frontmatter.id,
       lastRefinedAt: now,

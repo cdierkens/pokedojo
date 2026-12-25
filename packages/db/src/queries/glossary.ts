@@ -12,6 +12,11 @@ import {
 
 // --- Errors ---
 
+export interface GlossaryDocumentSummary {
+  readonly confidence?: GlossaryDoc["confidence"];
+  readonly id: string;
+}
+
 export interface GlossaryQueries {
   readonly batchUpsert: (terms: GlossaryDoc[]) => Effect.Effect<number, GlossaryWriteError>;
 
@@ -20,6 +25,8 @@ export interface GlossaryQueries {
   readonly getById: (id: string) => Effect.Effect<GlossaryDoc, FirestoreDecodeError | GlossaryNotFoundError | GlossaryQueryError>;
 
   readonly list: (opts?: ListOptions) => Effect.Effect<GlossaryDoc[], GlossaryQueryError>;
+
+  readonly listSummaries: () => Effect.Effect<GlossaryDocumentSummary[], GlossaryQueryError>;
 
   readonly search: (query: string, opts?: SearchOptions) => Effect.Effect<GlossaryDoc[], GlossaryQueryError>;
 

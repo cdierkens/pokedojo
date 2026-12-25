@@ -35,6 +35,7 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
         const allowed = new Set(order.slice(order.indexOf(min)));
         return Effect.succeed(fakeState.docs.filter((doc) => allowed.has(doc.confidence)));
       },
+      listSummaries: () => Effect.succeed([]),
       search: () => Effect.die("unused"),
       upsert: () => Effect.void,
     }),

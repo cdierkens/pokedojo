@@ -51,11 +51,11 @@ function buildMockDb(docs: Record<string, unknown>[]) {
   };
 
   return {
-    batch: vi.fn().mockReturnValue({
+    batch: vi.fn().mockImplementation(() => ({
       commit: vi.fn().mockResolvedValue([]),
       delete: vi.fn(),
       set: vi.fn(),
-    }),
+    })),
     collection: vi.fn().mockReturnValue(mockCollection),
   } as unknown as FirebaseFirestore.Firestore;
 }
@@ -115,21 +115,114 @@ describe("makeGlossaryQueries", () => {
   });
 
   it("list applies minConfidence as an inclusive confidence filter", async () => {
-    const db = buildMockDb([mockTerm]);
+    const mockDocs = [
+      { data: () => mockTerm, exists: true, id: "gusting" },
+      { data: () => ({ ...mockTerm, confidence: "draft", id: "draft" }), exists: true, id: "draft" },
+    ];
+    const filteredDocs = [{ data: () => mockTerm, exists: true, id: "gusting" }];
+    const mockQuery = {
+      get: vi.fn().mockResolvedValue({ docs: filteredDocs, empty: false }),
+      where: vi.fn().mockReturnThis(),
+    };
+    const mockCollection = {
+      get: vi.fn().mockResolvedValue({ docs: mockDocs, empty: false }),
+      where: vi.fn().mockReturnValue(mockQuery),
+    };
+    const db = {
+      collection: vi.fn().mockReturnValue(mockCollection),
+    } as unknown as FirebaseFirestore.Firestore;
     const queries = makeGlossaryQueries(db);
-    await Effect.runPromise(queries.list({ minConfidence: "verified" }));
-    const collection = (db.collection as any).mock.results[0].value;
-    expect(collection.where).toHaveBeenCalledWith("confidence", "in", ["verified", "curated"]);
+
+    const results = await Effect.runPromise(queries.list({ minConfidence: "verified" }));
+
+    expect(mockCollection.where).toHaveBeenCalledWith("confidence", "in", ["verified", "curated"]);
+    expect(mockQuery.get).toHaveBeenCalled();
+    expect(results.map((r) => r.id)).toEqual(["gusting"]);
+  });
+
+  it("listSummaries returns raw ids and confidence including undecodable docs", async () => {
+    const malformed = { confidence: "curated", id: "legacy" };
+    const mockDocs = [
+      {
+        data: () => mockTerm,
+        exists: true,
+        get: (field: string) => (mockTerm as Record<string, unknown>)[field],
+        id: "gusting",
+      },
+      {
+        data: () => malformed,
+        exists: true,
+        get: (field: string) => malformed[field as "confidence" | "id"],
+        id: "legacy",
+      },
+    ];
+    const mockCollection = {
+      get: vi.fn().mockResolvedValue({ docs: mockDocs, empty: false }),
+    };
+    const db = {
+      collection: vi.fn().mockReturnValue(mockCollection),
+    } as unknown as FirebaseFirestore.Firestore;
+    const queries = makeGlossaryQueries(db);
+
+    const summaries = await Effect.runPromise(queries.listSummaries());
+
+    expect(summaries).toEqual([
+      { confidence: "verified", id: "gusting" },
+      { confidence: "curated", id: "legacy" },
+    ]);
   });
 
   it("deleteMany deletes docs in batches and returns count", async () => {
     const db = buildMockDb([]);
     const queries = makeGlossaryQueries(db);
     const count = await Effect.runPromise(queries.deleteMany(["old-one", "old-two"]));
+    const collection = (db.collection as any).mock.results[0].value;
     const batch = (db.batch as any).mock.results[0].value;
     expect(count).toBe(2);
+    expect(collection.doc).toHaveBeenCalledWith("old-one");
+    expect(collection.doc).toHaveBeenCalledWith("old-two");
     expect(batch.delete).toHaveBeenCalledTimes(2);
     expect(batch.commit).toHaveBeenCalledTimes(1);
+  });
+
+  it("deleteMany splits more than 500 ids into two batches", async () => {
+    const db = buildMockDb([]);
+    const queries = makeGlossaryQueries(db);
+    const ids = Array.from({ length: 501 }, (_, index) => `term-${index}`);
+
+    const count = await Effect.runPromise(queries.deleteMany(ids));
+
+    expect(count).toBe(501);
+    expect(db.batch).toHaveBeenCalledTimes(2);
+    const firstBatch = (db.batch as any).mock.results[0].value;
+    const secondBatch = (db.batch as any).mock.results[1].value;
+    expect(firstBatch.delete).toHaveBeenCalledTimes(500);
+    expect(secondBatch.delete).toHaveBeenCalledTimes(1);
+    expect(firstBatch.commit).toHaveBeenCalledTimes(1);
+    expect(secondBatch.commit).toHaveBeenCalledTimes(1);
+  });
+
+  it("deleteMany classifies commit failures", async () => {
+    const batch = {
+      commit: vi.fn().mockRejectedValue(new Error("write down")),
+      delete: vi.fn(),
+    };
+    const db = {
+      batch: vi.fn().mockReturnValue(batch),
+      collection: vi.fn().mockReturnValue({ doc: vi.fn() }),
+    } as unknown as FirebaseFirestore.Firestore;
+    const queries = makeGlossaryQueries(db);
+
+    const exit = await Effect.runPromiseExit(queries.deleteMany(["old-one"]));
+
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag !== "Failure") return;
+    expect(exit.cause._tag).toBe("Fail");
+    if (exit.cause._tag !== "Fail") return;
+    expect(exit.cause.error).toMatchObject({
+      _tag: "FirestoreUnknownError",
+      operation: "glossary.deleteMany",
+    });
   });
 
   it("deleteMany returns 0 for empty ids", async () => {

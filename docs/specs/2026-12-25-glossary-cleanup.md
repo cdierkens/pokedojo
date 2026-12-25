@@ -31,8 +31,12 @@ ordering that makes the page hard to scan.
   preserving hidden extracted and draft docs.
 - Preserve pipeline-writable fields on reseed and union TCG and MDX aliases.
 - Remove `card-verb` from the refiner prompt, schema, types, and seed path, and
-  make the refiner skip retired IDs.
-- Reuse the shared glossary MDX frontmatter parser and schema in the seed.
+  make the refiner resolve curated and retired variants by normalized name and
+  aliases.
+- Reuse the shared glossary MDX frontmatter parser and schema in the seed, keep
+  generator categories compatible, and preserve extracted discipline.
+- Make the seed reconciliation dry-run by default with an explicit `--apply`
+  gate and target project/database logging.
 - Correct the Check-Step KO, Lethal, and Regional Championship definitions, and
   retire the stale `concepts.json` and `seed-glossary.js` copies.
 
@@ -42,12 +46,14 @@ Local curated sources remain `apps/ingest/src/context/tcg-glossary.ts` and
 `apps/web/app/content/glossary/*.mdx`. `scripts/lib/glossary-seed.ts` builds the
 curated seed set and plans reconciliation, including the retired-ID list in
 `apps/ingest/src/context/glossary-hygiene.ts`. `scripts/seed-glossary-firestore.mts`
-upserts the curated set and deletes stale curated/verified docs plus retired IDs,
-with a `--dry-run` option. TCG entries no longer map `relatedCards` into the
-glossary `related` ID array. MDX overlays use the shared frontmatter parser,
-union TCG and MDX aliases, and only override frequency or weight when the MDX
-frontmatter declares them. Reseeding preserves existing `createdAt`,
-`lastRefinedAt`, `frequency`, `sourceRefs`, and `usageContexts`.
+upserts the curated set and deletes stale curated/verified docs plus retired IDs.
+Seeding is dry-run by default and requires `--apply` to write. TCG entries no
+longer map `relatedCards` into the glossary `related` ID array. MDX overlays use
+the shared frontmatter parser, union TCG and MDX aliases, and only override
+frequency or weight when the MDX frontmatter declares them. Reseeding preserves
+existing `createdAt`, `lastRefinedAt`, `frequency`, `sourceRefs`, and
+`usageContexts`, and does not overwrite an existing refined draft with a
+generated MDX stub.
 
 The web loader reads Firestore through `GlossaryQueries` and filters to
 `minConfidence: "verified"`. `searchGlossary` sorts by name when the query is
@@ -57,12 +63,13 @@ empty; non-empty queries keep weighted relevance ranking.
 
 - `packages/logic` tests cover alphabetical empty-query ordering, case-insensitive
   name sorting, and the ID tiebreaker.
-- `apps/ingest` and `scripts` tests cover the curated glossary contents, removed
-  card verbs, retired IDs, overlay merge behavior, reconciliation deletes, and
-  related/alias invariants.
-- `apps/web` tests cover the loader confidence filter, database `deleteMany`, the
-  shared MDX frontmatter parser, and the confidence `where` clause.
+- `apps/ingest`, `packages/logic`, `packages/db`, `apps/web`, and `scripts` tests
+  cover the curated glossary contents, removed card verbs, retired-name
+  variants, generated category compatibility, overlay merge behavior,
+  reconciliation deletes, delete batching and failure mapping, related/alias
+  invariants, the loader confidence filter, and case-insensitive alphabetical
+  sorting.
 - Firestore verification checks live curated count, no draft or extracted docs
-  visible, no `card-verb` categories, no retired IDs, and all curated `related`
-  IDs resolve.
+  visible, no `card-verb` categories, no retired IDs, all curated `related` IDs
+  resolve, and restored pre-cleanup pipeline metadata.
 - `pnpm lint`, `pnpm typecheck`, and `pnpm test`.

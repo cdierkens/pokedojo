@@ -9,33 +9,37 @@
  * preserving hidden extracted and draft docs that were not retired.
  *
  * Usage:
- *   pnpm tsx scripts/seed-glossary-firestore.mts [--dry-run]
+ *   pnpm tsx scripts/seed-glossary-firestore.mts [--apply]
  *
+ * Dry run is the default. Pass --apply to write and delete Firestore docs.
  * Expects GOOGLE_APPLICATION_CREDENTIALS or gcloud auth in environment.
  */
-import { GlossaryQueries, GlossaryQueriesLive } from "@pokedojo/db";
+import { firestoreDatabaseId, firestoreProjectId, GlossaryQueries, GlossaryQueriesLive } from "@pokedojo/db";
 import { Effect, Logger, LogLevel } from "effect";
 
 import { buildSeedDocs, planGlossarySync } from "./lib/glossary-seed.ts";
 
-const dryRun = process.argv.includes("--dry-run");
+const apply = process.argv.includes("--apply");
 
 const program = Effect.gen(function* () {
+  yield* Effect.logInfo(`Target: project=${firestoreProjectId()}, database=${firestoreDatabaseId()}`);
+
   const glossary = yield* GlossaryQueries;
   const existing = yield* glossary.list({});
+  const summaries = yield* glossary.listSummaries();
   const seedDocs = buildSeedDocs();
-  const plan = planGlossarySync(existing, seedDocs);
+  const plan = planGlossarySync(existing, seedDocs, summaries);
 
   yield* Effect.logInfo(
-    `Glossary sync: ${plan.upserts.length} upserts, ${plan.deletes.length} deletes, ${existing.length} existing`,
+    `Glossary sync: ${plan.upserts.length} upserts, ${plan.deletes.length} deletes, ${existing.length} decoded docs, ${summaries.length} raw docs`,
   );
 
   if (plan.deletes.length > 0) {
     yield* Effect.logInfo(`Stale ids to delete: ${plan.deletes.join(", ")}`);
   }
 
-  if (dryRun) {
-    yield* Effect.logInfo("Dry run, no Firestore writes");
+  if (!apply) {
+    yield* Effect.logInfo("Dry run, no Firestore writes. Pass --apply to write.");
     return;
   }
 

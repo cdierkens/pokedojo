@@ -9,7 +9,7 @@ export interface KnownTerm {
 export const KNOWN_TERMS: KnownTerm[] = [
   { aliases: ["turn order", "sequence"], category: "Game State", name: "Sequencing" },
   { aliases: ["prize map", "prize race"], category: "Strategy", name: "Prize Mapping" },
-  { aliases: ["uptrade", "up trade"], category: "Prize Exchange", name: "Uptrading" },
+  { aliases: ["uptrade", "up trade"], category: "Strategy", name: "Uptrading" },
   { aliases: ["check step ko", "checkstep ko"], category: "Game State", name: "Check-Step KO" },
   { aliases: ["fail searching", "search fail"], category: "Strategy", name: "Fail Search" },
   { aliases: ["slot confliction", "bench conflict"], category: "Game State", name: "Slot Conflict" },
@@ -46,7 +46,7 @@ export function termsToGlossaryEntries(
     const knownTerm = KNOWN_TERMS.find((t) => t.name === name);
     entries.push({
       aliases: knownTerm?.aliases ?? [],
-      category: knownTerm?.category ?? "Uncategorized",
+      category: knownTerm?.category ?? "Game State",
       definition: "",
       examples: [],
       frequency,

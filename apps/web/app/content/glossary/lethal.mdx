@@ -14,14 +14,14 @@ A board state where the player can take their final prize cards this turn to win
   variant="positive"
   title="Final Turn Lethal"
   conditions={[
-    "Opponent has 1 Prize card remaining",
-    "Your Active Pokémon can take that final prize this turn",
-    "The needed attack is affordable this turn"
+    "You can take all of your remaining Prize cards this turn",
+    "Your line can take one or more prizes as needed",
+    "Opponent cannot prevent the final Knock Out"
   ]}
   actions={[
-    "Attach the remaining Energy",
-    "Use the attack that takes the final prize",
-    "Win before the opponent's next turn"
+    "Play the search and draw cards needed for the line",
+    "Take the final Knock Out or multi-prize line",
+    "Win the game this turn"
   ]}
   metadata={[
     { label: "State", value: "Winning" }
@@ -29,4 +29,4 @@ A board state where the player can take their final prize cards this turn to win
 />
 
 ## Dojo Discipline
-> Count the opponent's remaining 'Outs' (Gusts, Disruption). If Outs == 0 and you have a path to take your remaining prizes, you have lethal. Execute the win condition immediately.
+> A player has lethal when they can take all of their remaining Prize cards this turn, whether with one attack, a multi-prize Knock Out, a gust, or a multi-step line. Do not confuse lethal with checkmate: a locked board can also be checkmate, but lethal only requires a path to the final prizes.

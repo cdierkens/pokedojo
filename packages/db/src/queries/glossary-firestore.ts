@@ -38,6 +38,18 @@ function classifyGlossaryError(operation: string, err: unknown): GlossaryQueryEr
   }
 }
 
+function parseConfidence(value: unknown): GlossaryDoc["confidence"] | undefined {
+  switch (value) {
+    case "curated":
+    case "draft":
+    case "extracted":
+    case "verified":
+      return value;
+    default:
+      return undefined;
+  }
+}
+
 export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQueries => ({
   batchUpsert: (terms: GlossaryDoc[]) =>
     Effect.tryPromise({
@@ -122,6 +134,18 @@ export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQu
 
       return opts?.limit ? sorted.slice(0, opts.limit) : sorted;
     }).pipe(Effect.withSpan("db.glossary.list")),
+
+  listSummaries: () =>
+    Effect.gen(function* () {
+      const snapshot = yield* Effect.tryPromise({
+        catch: (err) => classifyGlossaryError("glossary.listSummaries", err),
+        try: () => db.collection(COLLECTION).get(),
+      });
+      return snapshot.docs.map((doc) => ({
+        confidence: parseConfidence(doc.get("confidence")),
+        id: doc.id,
+      }));
+    }).pipe(Effect.withSpan("db.glossary.listSummaries")),
 
   search: (queryText: string, opts?: SearchOptions) =>
     Effect.gen(function* () {

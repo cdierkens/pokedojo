@@ -5,7 +5,7 @@ import { Effect } from "effect";
 import type { AggregatedTerm } from "./aggregate-terms.js";
 import type { DefinitionResult } from "./pass-definition.js";
 
-import { isRetiredGlossaryId } from "../../context/glossary-hygiene.js";
+import { isRetiredGlossaryTerm, normalizeGlossaryKey } from "../../context/glossary-hygiene.js";
 
 // ---------------------------------------------------------------------------
 // Minimal interface for the queries we need (avoids coupling to full service)
@@ -15,10 +15,6 @@ interface GlossaryQueriesSubset {
   readonly batchUpsert: (terms: GlossaryDoc[]) => Effect.Effect<number, unknown>;
   readonly list: (opts?: { readonly category?: string; readonly limit?: number }) => Effect.Effect<GlossaryDoc[], unknown>;
 }
-
-// ---------------------------------------------------------------------------
-// Publish
-// ---------------------------------------------------------------------------
 
 /**
  * Apply improved definitions to Firestore terms.
@@ -38,7 +34,7 @@ export function publishDefinedTerms(
     const toUpsert: GlossaryDoc[] = [];
 
     for (const result of results) {
-      if (isRetiredGlossaryId(result.termId)) {
+      if (isRetiredGlossaryTerm(result.termId)) {
         yield* Effect.logDebug(`[glossary-define] Skipping retired term: ${result.termId}`);
         continue;
       }
@@ -72,10 +68,6 @@ export function publishDefinedTerms(
   });
 }
 
-// ---------------------------------------------------------------------------
-// Publish Definitions (Pass 2)
-// ---------------------------------------------------------------------------
-
 /**
  * Publish aggregated extracted terms to Firestore.
  * Respects human-curated terms: only updates frequency, sourceRefs, usageContexts.
@@ -90,17 +82,22 @@ export function publishGlossaryTerms(
 
     const existing = yield* queries.list({});
     const existingMap = new Map(existing.map((doc) => [doc.id, doc]));
+    const curatedLookup = buildCuratedLookup(existing);
 
     const now = new Date().toISOString();
     const toUpsert: GlossaryDoc[] = [];
 
     for (const term of aggregated) {
-      if (isRetiredGlossaryId(term.id)) {
+      if (
+        isRetiredGlossaryTerm(term.id) ||
+        isRetiredGlossaryTerm(term.name) ||
+        term.aliases.some((alias) => isRetiredGlossaryTerm(alias))
+      ) {
         yield* Effect.logDebug(`[glossary-refiner] Skipping retired term: ${term.id}`);
         continue;
       }
 
-      const existingDoc = existingMap.get(term.id);
+      const existingDoc = existingMap.get(resolveExistingId(term, curatedLookup));
 
       if (existingDoc && (existingDoc.confidence === "curated" || existingDoc.confidence === "verified")) {
         // Protected: only update pipeline-writable fields
@@ -148,4 +145,36 @@ export function publishGlossaryTerms(
     yield* Effect.logInfo(`[glossary-refiner] Published ${count} terms to Firestore`);
     return count;
   });
+}
+
+// ---------------------------------------------------------------------------
+// Publish
+// ---------------------------------------------------------------------------
+
+function buildCuratedLookup(terms: readonly GlossaryDoc[]): Map<string, string> {
+  const lookup = new Map<string, string>();
+  for (const term of terms) {
+    if (term.confidence !== "curated" && term.confidence !== "verified") continue;
+    lookup.set(normalizeGlossaryKey(term.name), term.id);
+    for (const alias of term.aliases) {
+      const key = normalizeGlossaryKey(alias);
+      if (!lookup.has(key)) lookup.set(key, term.id);
+    }
+  }
+  return lookup;
+}
+
+// ---------------------------------------------------------------------------
+// Publish Definitions (Pass 2)
+// ---------------------------------------------------------------------------
+
+function resolveExistingId(
+  term: AggregatedTerm,
+  curatedLookup: ReadonlyMap<string, string>,
+): string {
+  for (const candidate of [term.name, ...term.aliases]) {
+    const curatedId = curatedLookup.get(normalizeGlossaryKey(candidate));
+    if (curatedId) return curatedId;
+  }
+  return term.id;
 }

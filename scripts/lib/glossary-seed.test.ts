@@ -47,6 +47,7 @@ describe("buildSeedDocs", () => {
 
     const aliasOwners = new Map<string, string>();
     for (const doc of docs) {
+      expect(Object.values(doc)).not.toContain(undefined);
       for (const related of doc.related) {
         expect(idSet.has(related), `${doc.id} related ${related}`).toBe(true);
       }
@@ -128,8 +129,36 @@ A generated extracted term.
     expect(docs.find((doc) => doc.id === "gusting")?.confidence).toBe("curated");
     expect(docs.find((doc) => doc.id === "fresh-term")).toMatchObject({
       confidence: "extracted",
+      discipline: "Strategy",
       name: "Fresh Term",
     });
+  });
+
+  it("does not overwrite an existing refined draft with a generated MDX stub", () => {
+    const generatedDir = fs.mkdtempSync(path.join(os.tmpdir(), "glossary-generated-"));
+    tempDirs.push(generatedDir);
+    fs.writeFileSync(path.join(generatedDir, "fresh-term.mdx"), `---
+id: fresh-term
+name: "Fresh Term"
+category: "Strategy"
+---
+# Fresh Term
+
+Generated stub.
+`);
+
+    const seedDocs = buildSeedDocs({ generatedDir, now: "2026-12-25T00:00:00.000Z" });
+    const existingDraft = makeDoc({
+      confidence: "draft",
+      definition: "Refined LLM definition",
+      id: "fresh-term",
+      name: "Fresh Term",
+    });
+
+    const plan = planGlossarySync([existingDraft], seedDocs);
+
+    expect(plan.upserts.some((doc) => doc.id === "fresh-term")).toBe(false);
+    expect(plan.deletes).not.toContain("fresh-term");
   });
 });
 
@@ -174,5 +203,18 @@ describe("planGlossarySync", () => {
       weight: 0.9,
     });
     expect(checkStep?.aliases).toEqual(expect.arrayContaining(["check step", "Inter-turn KO"]));
+  });
+
+  it("deletes stale docs discovered from raw summaries even when they fail schema decode", () => {
+    const seedDocs = buildSeedDocs({ now: "2026-12-25T00:00:00.000Z" });
+    const summaries = [
+      { confidence: "curated" as const, id: "legacy-malformed" },
+      { confidence: "extracted" as const, id: "preserved-malformed" },
+    ];
+
+    const plan = planGlossarySync([], seedDocs, summaries);
+
+    expect(plan.deletes).toContain("legacy-malformed");
+    expect(plan.deletes).not.toContain("preserved-malformed");
   });
 });
