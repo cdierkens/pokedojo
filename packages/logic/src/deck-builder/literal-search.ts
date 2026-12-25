@@ -31,6 +31,25 @@ export interface BuilderCardInput {
   readonly weaknesses: null | readonly { readonly type?: string }[];
 }
 
+export interface NormalizedBuilderCardFields {
+  readonly canonical: null | string;
+  readonly liveCode: null | string;
+  readonly name: string;
+  readonly nameTokens: readonly string[];
+  readonly rawLocal: null | string;
+  readonly searchTokens: ReadonlySet<string>;
+  readonly setName: string;
+}
+
+export interface PreparedBuilderCard extends NormalizedBuilderCardFields {
+  readonly card: BuilderCardInput;
+}
+
+export interface PreparedLiteralQuery {
+  readonly normalizedText: string;
+  readonly tokens: readonly string[];
+}
+
 export interface PrintingComparatorInput {
   readonly docId: string;
   readonly liveCode: null | string;
@@ -39,15 +58,6 @@ export interface PrintingComparatorInput {
   readonly regulationMark: null | string;
   readonly setName: string;
   readonly setReleaseDate: null | string;
-}
-
-interface NormalizedCardFields {
-  readonly canonical: null | string;
-  readonly liveCode: null | string;
-  readonly name: string;
-  readonly rawLocal: null | string;
-  readonly searchTokens: ReadonlySet<string>;
-  readonly setName: string;
 }
 
 /** Deterministic printing order: exact first, newest set first, then stable fallbacks. */
@@ -86,38 +96,48 @@ export function didYouMeanNames(
 
 /** True when the query exactly names this card or its `${liveCode} ${number}` printing. */
 export function isExactLiteralMatch(card: BuilderCardInput, text: string): boolean {
-  if (text.trim() === "") return false;
-  const query = normalizeCardSearchText(text);
-  if (query === "") return false;
-  if (query === normalizeCardSearchText(card.name)) return true;
-  if (card.liveCode === null || card.localId === null) return false;
-  const live = normalizeCardSearchText(card.liveCode);
-  const canonical = normalizeCardSearchText(canonicalCollectorNumber(card.localId));
-  const raw = normalizeCardSearchText(card.localId);
-  return query === `${live} ${canonical}` || query === `${live} ${raw}` || query === canonical || query === raw;
+  return isPreparedExactLiteralMatch(prepareBuilderCard(card), prepareLiteralQuery(text));
+}
+
+/** Prepared exact-match check; empty normalized text never matches. */
+export function isPreparedExactLiteralMatch(card: PreparedBuilderCard, query: PreparedLiteralQuery): boolean {
+  if (query.normalizedText === "") return false;
+  if (query.normalizedText === card.name) return true;
+  if (card.liveCode === null || card.canonical === null || card.rawLocal === null) return false;
+  return (
+    query.normalizedText === `${card.liveCode} ${card.canonical}` ||
+    query.normalizedText === `${card.liveCode} ${card.rawLocal}` ||
+    query.normalizedText === card.canonical ||
+    query.normalizedText === card.rawLocal
+  );
 }
 
 /** Literal AND-token match across normalized name, set code/name, collector number, and search tokens. */
 export function matchesLiteralCardQuery(card: BuilderCardInput, text: string): boolean {
-  const tokens = normalizeCardQueryTokens(text);
-  if (tokens.length === 0) return true;
-  const fields = normalizedFields(card);
-  return tokens.every((token) => strictTokenMatches(fields, token));
+  return matchesPreparedLiteralCardQuery(prepareBuilderCard(card), prepareLiteralQuery(text));
+}
+
+/** Prepared strict literal match; no tokens matches all cards. */
+export function matchesPreparedLiteralCardQuery(card: PreparedBuilderCard, query: PreparedLiteralQuery): boolean {
+  if (query.tokens.length === 0) return true;
+  return query.tokens.every((token) => strictTokenMatches(card, token));
 }
 
 /** Bounded typo distance over card names; strict token matches cost zero. */
 export function nearLiteralMatchDistance(card: BuilderCardInput, text: string): null | number {
-  const tokens = normalizeCardQueryTokens(text);
-  if (tokens.length === 0) return null;
-  const fields = normalizedFields(card);
-  const nameTokens = fields.name.split(" ").filter((token) => token !== "");
+  return nearPreparedLiteralMatchDistance(prepareBuilderCard(card), prepareLiteralQuery(text));
+}
+
+/** Prepared near-match distance; reuses normalized card fields and query tokens. */
+export function nearPreparedLiteralMatchDistance(card: PreparedBuilderCard, query: PreparedLiteralQuery): null | number {
+  if (query.tokens.length === 0) return null;
   let total = 0;
-  for (const token of tokens) {
-    if (strictTokenMatches(fields, token)) continue;
+  for (const token of query.tokens) {
+    if (strictTokenMatches(card, token)) continue;
     if (token.length < 4) return null;
     const threshold = token.length <= 5 ? 1 : 2;
     let best: null | number = null;
-    for (const nameToken of nameTokens) {
+    for (const nameToken of card.nameTokens) {
       const distance = boundedLevenshteinDistance(token, nameToken, threshold);
       if (distance !== null && (best === null || distance < best)) best = distance;
     }
@@ -125,6 +145,29 @@ export function nearLiteralMatchDistance(card: BuilderCardInput, text: string): 
     total += best;
   }
   return total;
+}
+
+/** Prepare a card's normalized fields once for strict, near, and exact matching. */
+export function prepareBuilderCard(card: BuilderCardInput): PreparedBuilderCard {
+  const name = normalizeCardSearchText(card.name);
+  return {
+    canonical: card.localId === null ? null : normalizeCardSearchText(canonicalCollectorNumber(card.localId)),
+    card,
+    liveCode: card.liveCode === null ? null : normalizeCardSearchText(card.liveCode),
+    name,
+    nameTokens: name.split(" ").filter((token) => token !== ""),
+    rawLocal: card.localId === null ? null : normalizeCardSearchText(card.localId),
+    searchTokens: new Set(card.searchTokens.map(normalizeCardSearchText)),
+    setName: normalizeCardSearchText(card.setName),
+  };
+}
+
+/** Prepare query text/tokens once for repeated candidate matching. */
+export function prepareLiteralQuery(text: string): PreparedLiteralQuery {
+  return {
+    normalizedText: normalizeCardSearchText(text),
+    tokens: normalizeCardQueryTokens(text),
+  };
 }
 
 /** Release date for a TCGdex set id from the committed set catalog. */
@@ -176,24 +219,13 @@ function compareReleaseDates(a: null | string, b: null | string): number {
   return b.localeCompare(a);
 }
 
-function normalizedFields(card: BuilderCardInput): NormalizedCardFields {
-  return {
-    canonical: card.localId === null ? null : normalizeCardSearchText(canonicalCollectorNumber(card.localId)),
-    liveCode: card.liveCode === null ? null : normalizeCardSearchText(card.liveCode),
-    name: normalizeCardSearchText(card.name),
-    rawLocal: card.localId === null ? null : normalizeCardSearchText(card.localId),
-    searchTokens: new Set(card.searchTokens.map(normalizeCardSearchText)),
-    setName: normalizeCardSearchText(card.setName),
-  };
-}
-
-function strictTokenMatches(fields: NormalizedCardFields, token: string): boolean {
+function strictTokenMatches(card: NormalizedBuilderCardFields, token: string): boolean {
   return (
-    fields.name.includes(token) ||
-    fields.setName.includes(token) ||
-    token === fields.liveCode ||
-    token === fields.canonical ||
-    token === fields.rawLocal ||
-    fields.searchTokens.has(token)
+    card.name.includes(token) ||
+    card.setName.includes(token) ||
+    token === card.liveCode ||
+    token === card.canonical ||
+    token === card.rawLocal ||
+    card.searchTokens.has(token)
   );
 }

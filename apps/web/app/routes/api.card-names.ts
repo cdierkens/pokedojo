@@ -7,15 +7,19 @@ import { data } from "react-router";
 
 import { isEnabled } from "~/lib/feature-flags.server";
 
+import type { CardNamesApiResponse } from "../features/workshop/builder/search-api";
+
+import {
+  SEARCH_RESPONSE_HEADERS,
+  searchDisabledEnvelope,
+} from "../features/workshop/builder/search-api";
+
 /** Loader-only compact deduped Standard card-name list for builder suggestions. */
 export async function loader({ request }: LoaderFunctionArgs) {
-  const headers = { "Cache-Control": "no-store" };
+  const headers = SEARCH_RESPONSE_HEADERS;
   const enabled = await isEnabled("card-search", request);
   if (!enabled) {
-    return data(
-      { error: { code: "disabled", message: "Card search is unavailable." }, ok: false },
-      { headers },
-    );
+    return data(searchDisabledEnvelope(), { headers });
   }
 
   const attempt = await Effect.runPromise(
@@ -28,17 +32,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
     ),
   );
   if (attempt._tag === "Left") {
-    return data(
-      {
-        error: {
-          code: "unavailable",
-          message: "Card names are unavailable right now. Try again.",
-        },
-        ok: false,
+    const payload: CardNamesApiResponse = {
+      error: {
+        code: "unavailable",
+        message: "Card names are unavailable right now. Try again.",
       },
-      { headers },
-    );
+      ok: false,
+    };
+    return data(payload, { headers });
   }
 
-  return data({ names: attempt.right, ok: true }, { headers });
+  const payload: CardNamesApiResponse = { names: attempt.right, ok: true };
+  return data(payload, { headers });
 }

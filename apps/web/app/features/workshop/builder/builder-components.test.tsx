@@ -447,8 +447,7 @@ describe("BuilderSearchPanel", () => {
     const input = searchInput();
     await user.type(input, "Ultra Ball");
     expect(fetchMock).not.toHaveBeenCalled();
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await user.keyboard("{Enter}");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const params = searchParamsOf(String(fetchMock.mock.calls[0]?.[0]));
     expect(params.get("mode")).toBe("cards");
@@ -461,6 +460,21 @@ describe("BuilderSearchPanel", () => {
     await waitFor(() => expect(screen.getByText(/No matches for “Ultra Ball”/)).toBeInTheDocument());
   });
 
+  it("submits a typed query with one Enter while suggestions are open and no option is highlighted", async () => {
+    const fetchMock = vi.fn().mockReturnValue(okResponse(responseBody({ results: [makeResult()], totalMatching: 1 })));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.type(searchInput(), "ultra");
+    expect(await screen.findByRole("option", { name: "Ultra Ball" })).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const params = searchParamsOf(String(fetchMock.mock.calls[0]?.[0]));
+    expect(params.get("q")).toBe("ultra");
+    expect(params.get("limit")).toBe("10");
+    expect(params.get("offset")).toBe("0");
+  });
+
   it("renders an unavailable Callout for malformed responses and maps Retry disabled to onDisabled", async () => {
     const fetchMock = vi.fn()
       .mockReturnValueOnce(okResponse({ ok: true, results: [] }))
@@ -469,7 +483,6 @@ describe("BuilderSearchPanel", () => {
     const onDisabled = vi.fn();
     const user = userEvent.setup();
     renderPanel({ onDisabled });
-    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     await waitFor(() => expect(screen.getByText("Search unavailable")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Retry" }));
@@ -485,7 +498,6 @@ describe("BuilderSearchPanel", () => {
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderPanel();
-    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     expect(screen.getByRole("button", { name: "Search cards" })).toBeDisabled();
     expect(searchInput()).toBeDisabled();
@@ -504,7 +516,8 @@ describe("BuilderSearchPanel", () => {
     expect(screen.queryByText("ASC 264")).not.toBeInTheDocument();
   });
 
-  it("aborts an in-flight request on unmount", async () => {
+  it("aborts an in-flight request on unmount and emits no analytics after settling", async () => {
+    window.umami = { track: trackMock };
     const gate = Effect.runSync(Deferred.make<{ json: () => Promise<unknown>; ok: boolean }>());
     let signal: AbortSignal | undefined;
     const fetchMock = vi.fn().mockImplementation((_url: string, init: { signal?: AbortSignal }) => {
@@ -517,11 +530,18 @@ describe("BuilderSearchPanel", () => {
       { element: <BuilderSearchPanel draftDecklist={emptyDecklist} onAdd={vi.fn()} />, path: "/" },
     ]);
     const { unmount } = render(<RouterProvider router={router} />);
-    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     unmount();
     expect(signal?.aborted).toBe(true);
+    await act(async () => {
+      await Effect.runPromise(Deferred.succeed(gate, {
+        json: () => Promise.resolve(responseBody({ results: [makeResult()], totalMatching: 1 })),
+        ok: true,
+      }));
+      await Promise.resolve();
+    });
+    expect(trackMock).not.toHaveBeenCalled();
   });
 
   it("shows near-match hint and did-you-mean name buttons that rerun an exact search", async () => {
@@ -542,8 +562,7 @@ describe("BuilderSearchPanel", () => {
     const user = userEvent.setup();
     renderPanel();
     await user.type(searchInput(), "ultrra ball");
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByText("No exact matches for “ultrra ball”")).toBeInTheDocument());
     expect(screen.getByText(/Showing close matches for “ultrra ball”/)).toBeInTheDocument();
     expect(screen.getByText("Did you mean:")).toBeInTheDocument();
@@ -572,8 +591,7 @@ describe("BuilderSearchPanel", () => {
     const user = userEvent.setup();
     renderPanel();
     await user.type(searchInput(), "ultra");
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByText("Top 10 of 12 cards")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Show more" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
@@ -586,8 +604,8 @@ describe("BuilderSearchPanel", () => {
 
     await user.clear(searchInput());
     await user.type(searchInput(), "ball");
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await user.click(searchInput());
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     const resetParams = searchParamsOf(String(fetchMock.mock.calls[2]?.[0]));
     expect(resetParams.get("q")).toBe("ball");
@@ -609,8 +627,7 @@ describe("BuilderSearchPanel", () => {
     const user = userEvent.setup();
     renderPanel();
     await user.type(searchInput(), "ultra");
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByText("Top 10 of 12 cards")).toBeInTheDocument());
     await user.type(searchInput(), " ball");
     await user.keyboard("{Escape}");
@@ -625,6 +642,34 @@ describe("BuilderSearchPanel", () => {
     expect(pageParams.get("offset")).toBe("10");
   });
 
+  it("preserves submitted facets on Show more", async () => {
+    const firstPage = Array.from({ length: 10 }, (_, index) => makePrinting(index + 1));
+    const secondPage = [makePrinting(11), makePrinting(12)];
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      const params = searchParamsOf(url);
+      return okResponse(responseBody({
+        results: params.get("offset") === "10" ? secondPage : firstPage,
+        totalMatching: 12,
+      }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    await user.click(screen.getByRole("button", { name: "Trainer" }));
+    await user.click(screen.getByRole("button", { name: /Apply filters/ }));
+    await user.type(searchInput(), "ultra");
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByText("Top 10 of 12 cards")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const params = searchParamsOf(String(fetchMock.mock.calls[1]?.[0]));
+    expect(params.get("cat")).toBe("trainer");
+    expect(params.get("q")).toBe("ultra");
+    expect(params.get("limit")).toBe("10");
+    expect(params.get("offset")).toBe("10");
+  });
+
   it("keeps rows and the Retry callout during page retry, showing pending state and clearing on success", async () => {
     const firstPage = Array.from({ length: 10 }, (_, index) => makePrinting(index + 1));
     const retryGate = Effect.runSync(Deferred.make<{ json: () => Promise<unknown>; ok: boolean }>());
@@ -636,7 +681,6 @@ describe("BuilderSearchPanel", () => {
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderPanel();
-    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     await waitFor(() => expect(screen.getByText("Top 10 of 12 cards")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Show more" }));
@@ -659,28 +703,38 @@ describe("BuilderSearchPanel", () => {
     await waitFor(() => expect(screen.getByText("12 cards")).toBeInTheDocument());
     expect(screen.queryByText("Could not load more cards")).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(4);
+    for (const index of [1, 2, 3]) {
+      const params = searchParamsOf(String(fetchMock.mock.calls[index]?.[0]));
+      expect(params.get("offset")).toBe("10");
+      expect(params.get("limit")).toBe("10");
+    }
   });
 
-  it("ignores a Show more response superseded by a new search", async () => {
+  it("aborts a pending Show more on a new search, resets page state, and ignores the late response", async () => {
     const firstPage = Array.from({ length: 10 }, (_, index) => makePrinting(index + 1));
     const pageGate = Effect.runSync(Deferred.make<{ json: () => Promise<unknown>; ok: boolean }>());
+    let pageSignal: AbortSignal | undefined;
     const fetchMock = vi.fn()
       .mockReturnValueOnce(okResponse(responseBody({ results: firstPage, totalMatching: 12 })))
-      .mockReturnValueOnce(Effect.runPromise(Deferred.await(pageGate)))
-      .mockReturnValueOnce(okResponse(responseBody({ results: [makePrinting(99)], totalMatching: 1 })));
+      .mockImplementationOnce((_url: string, init?: { signal?: AbortSignal }) => {
+        pageSignal = init?.signal;
+        return Effect.runPromise(Deferred.await(pageGate));
+      })
+      .mockReturnValueOnce(okResponse(responseBody({ results: [makePrinting(99)], totalMatching: 12 })));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderPanel();
-    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     await waitFor(() => expect(screen.getByText("Top 10 of 12 cards")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Show more" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     await user.type(searchInput(), "new");
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
-    await waitFor(() => expect(screen.getByText("1 card")).toBeInTheDocument());
+    expect(pageSignal?.aborted).toBe(true);
+    await waitFor(() => expect(screen.getByText("Top 1 of 12 cards")).toBeInTheDocument());
+    expect(screen.queryByText("Could not load more cards")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show more" })).toBeEnabled();
     await act(async () => {
       await Effect.runPromise(Deferred.succeed(pageGate, {
         json: () => Promise.resolve(responseBody({ results: [makePrinting(11), makePrinting(12)], totalMatching: 12 })),
@@ -688,7 +742,7 @@ describe("BuilderSearchPanel", () => {
       }));
     });
     expect(screen.queryByText("ASC 11")).not.toBeInTheDocument();
-    expect(screen.getByText("1 card")).toBeInTheDocument();
+    expect(screen.getByText("Top 1 of 12 cards")).toBeInTheDocument();
   });
 
   it("maps a disabled Show more envelope to onDisabled", async () => {
@@ -700,7 +754,6 @@ describe("BuilderSearchPanel", () => {
     const onDisabled = vi.fn();
     const user = userEvent.setup();
     renderPanel({ onDisabled });
-    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     await waitFor(() => expect(screen.getByText("Top 10 of 12 cards")).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Show more" }));
@@ -755,8 +808,7 @@ describe("BuilderSearchPanel", () => {
     const user = userEvent.setup();
     renderPanel();
     await user.type(searchInput(), "Ultra Ball");
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(screen.getByText("ASC 264")).toBeInTheDocument();
     expect(screen.queryByRole("option")).not.toBeInTheDocument();
@@ -777,8 +829,7 @@ describe("BuilderSearchPanel", () => {
     const user = userEvent.setup();
     renderPanel();
     await user.type(searchInput(), "Secret Query");
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(trackMock).toHaveBeenCalledTimes(1));
     expect(trackMock).toHaveBeenLastCalledWith("builder-search", {
       durationBucket: expect.stringMatching(/^(lt100|100-500|500-1500|gt1500)$/),
@@ -786,16 +837,16 @@ describe("BuilderSearchPanel", () => {
       outcome: "success",
       resultBucket: "1-10",
     });
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await user.click(searchInput());
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(trackMock).toHaveBeenCalledTimes(2));
     expect(trackMock).toHaveBeenLastCalledWith("builder-search", expect.objectContaining({
       match: "literal",
       outcome: "empty",
       resultBucket: "0",
     }));
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await user.click(searchInput());
+    await user.keyboard("{Enter}");
     await waitFor(() => expect(trackMock).toHaveBeenCalledTimes(3));
     expect(trackMock).toHaveBeenLastCalledWith("builder-search", expect.objectContaining({
       match: "near",
@@ -819,7 +870,6 @@ describe("BuilderSearchPanel", () => {
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderPanel();
-    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     await waitFor(() => expect(trackMock).toHaveBeenCalledTimes(1));
     expect(trackMock).toHaveBeenLastCalledWith("builder-search", expect.objectContaining({
@@ -831,7 +881,6 @@ describe("BuilderSearchPanel", () => {
     await waitFor(() => expect(trackMock).toHaveBeenCalledTimes(2));
     expect(trackMock).toHaveBeenLastCalledWith("builder-search", expect.objectContaining({ outcome: "success" }));
 
-    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     const form = screen.getByRole("button", { name: "Search cards" }).closest("form");
@@ -847,6 +896,30 @@ describe("BuilderSearchPanel", () => {
     });
     expect(trackMock).toHaveBeenCalledTimes(3);
     expect(trackMock).toHaveBeenLastCalledWith("builder-search", expect.objectContaining({ outcome: "success" }));
+  });
+
+  it("emits error events for malformed responses and rejected fetches", async () => {
+    window.umami = { track: trackMock };
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(okResponse({ ok: true, results: [] }))
+      .mockRejectedValueOnce(new Error("network"));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    await waitFor(() => expect(trackMock).toHaveBeenCalledTimes(1));
+    expect(trackMock).toHaveBeenLastCalledWith("builder-search", expect.objectContaining({
+      match: "none",
+      outcome: "error",
+      resultBucket: "0",
+    }));
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(trackMock).toHaveBeenCalledTimes(2));
+    expect(trackMock).toHaveBeenLastCalledWith("builder-search", expect.objectContaining({
+      match: "none",
+      outcome: "error",
+      resultBucket: "0",
+    }));
   });
 
   it("emits disabled outcome and emits once for a suggestion selection search", async () => {
@@ -866,7 +939,6 @@ describe("BuilderSearchPanel", () => {
       match: "literal",
       outcome: "success",
     }));
-    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     await waitFor(() => expect(trackMock).toHaveBeenCalledTimes(2));
     expect(trackMock).toHaveBeenLastCalledWith("builder-search", expect.objectContaining({
@@ -890,7 +962,6 @@ describe("BuilderSearchPanel", () => {
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderPanel();
-    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Search cards" }));
     await waitFor(() => expect(screen.getByText("Top 10 of 12 cards")).toBeInTheDocument());
     await waitFor(() => expect(trackMock).toHaveBeenCalledTimes(1));

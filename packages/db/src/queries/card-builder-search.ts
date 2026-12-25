@@ -3,6 +3,7 @@ import type {
   CardBuilderQuery,
   CardBuilderSearchResponse,
   CardFunctionResult,
+  PreparedBuilderCard,
   RulesetNotPopulatedError,
 } from "@pokedojo/logic";
 import type { CardFunctionEntry } from "@pokedojo/types";
@@ -11,11 +12,13 @@ import {
   comparePrintingResults,
   didYouMeanNames,
   entryMatchesSelector,
-  isExactLiteralMatch,
+  isPreparedExactLiteralMatch,
   matchesFacets,
-  matchesLiteralCardQuery,
-  nearLiteralMatchDistance,
+  matchesPreparedLiteralCardQuery,
+  nearPreparedLiteralMatchDistance,
   POPULATED_RULESETS,
+  prepareBuilderCard,
+  prepareLiteralQuery,
   RulesetNotPopulatedError as RulesetNotPopulatedErrorClass,
   setReleaseDateForSetId,
 } from "@pokedojo/logic";
@@ -25,7 +28,7 @@ import type { CardFunctionQueries } from "./card-functions.js";
 import type { CardSearchResult } from "./card-search.js";
 import type { StandardCardPoolService } from "./standard-card-pool.js";
 
-import { toCardFace } from "./card-function-search-live.js";
+import { toCardFace } from "./card-face.js";
 import { CardFunctionQueriesLayer } from "./card-functions-firestore.js";
 import { CardFunctionQueries as CardFunctionQueriesTag } from "./card-functions.js";
 import { toPrintingInfo } from "./printing-info.js";
@@ -53,10 +56,15 @@ export interface CardBuilderSearchDeps {
 interface BuilderCandidate {
   readonly card: CardSearchResult;
   readonly input: BuilderCardInput;
+  readonly prepared: PreparedBuilderCard;
 }
 
 interface NearCandidate extends BuilderCandidate {
   readonly distance: number;
+}
+
+interface StrictCandidate extends BuilderCandidate {
+  readonly exact: boolean;
 }
 
 interface TimedEntries {
@@ -102,12 +110,22 @@ export function makeCardBuilderSearch(deps: CardBuilderSearchDeps): CardBuilderS
         const effective = query.facets ?? {};
         const limit = query.limit ?? 10;
         const offset = query.offset ?? 0;
+        const preparedQuery = prepareLiteralQuery(text);
 
-        const candidates = poolData.cards
-          .map((card) => ({ card, input: toBuilderInput(card, entriesByCard.get(card.docId) ?? []) }))
-          .filter(({ input }) => matchesFacets(input, effective));
+        const candidates: BuilderCandidate[] = [];
+        for (const card of poolData.cards) {
+          const input = toBuilderInput(card, entriesByCard.get(card.docId) ?? []);
+          if (!matchesFacets(input, effective)) continue;
+          candidates.push({ card, input, prepared: prepareBuilderCard(input) });
+        }
 
-        const strict = candidates.filter(({ input }) => matchesLiteralCardQuery(input, text));
+        const strict: StrictCandidate[] = candidates
+          .filter(({ prepared }) => matchesPreparedLiteralCardQuery(prepared, preparedQuery))
+          .map((candidate) => ({
+            ...candidate,
+            exact: isPreparedExactLiteralMatch(candidate.prepared, preparedQuery),
+          }));
+
         let ranked: readonly BuilderCandidate[];
         let matchKind: "literal" | "near";
         let didYouMean: readonly string[];
@@ -115,8 +133,8 @@ export function makeCardBuilderSearch(deps: CardBuilderSearchDeps): CardBuilderS
         if (strict.length > 0) {
           ranked = [...strict].sort((left, right) =>
             comparePrintingResults(left.input, right.input, {
-              exactA: isExactLiteralMatch(left.input, text),
-              exactB: isExactLiteralMatch(right.input, text),
+              exactA: left.exact,
+              exactB: right.exact,
             }),
           );
           matchKind = "literal";
@@ -124,7 +142,7 @@ export function makeCardBuilderSearch(deps: CardBuilderSearchDeps): CardBuilderS
         } else {
           const near: NearCandidate[] = [];
           for (const candidate of candidates) {
-            const distance = nearLiteralMatchDistance(candidate.input, text);
+            const distance = nearPreparedLiteralMatchDistance(candidate.prepared, preparedQuery);
             if (distance !== null) near.push({ ...candidate, distance });
           }
           near.sort(

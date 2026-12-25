@@ -3,38 +3,23 @@ import type { Decklist } from "@pokedojo/types";
 
 import { CARD_NAME_SUGGESTION_MIN_CHARS, normalizeCardSearchText, suggestCardNames } from "@pokedojo/logic";
 import { Button, Callout, Combobox, EmptyState, ResultCount, Skeleton } from "@pokedojo/ui";
+import { Effect } from "effect";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Form, Link } from "react-router";
 
-import { facetsToParams } from "~/features/card-search/facet-params";
+import type { BuilderSearchSnapshot } from "./search-api";
 
 import { BuilderFilterDialog } from "./BuilderFilterDialog";
 import { BuilderResultList } from "./BuilderResultList";
 import { loadBuilderCardNames } from "./card-names";
 import { trackBuilderSearch } from "./search-analytics";
+import { BUILDER_SEARCH_ERROR_MESSAGE, requestBuilderSearch } from "./search-api";
 
 export interface BuilderSearchPanelProps {
   readonly draftDecklist: Decklist;
   readonly onAdd: (result: CardFunctionResult) => void;
   readonly onDisabled?: () => void;
-}
-
-interface CardSearchApiError {
-  readonly error: { readonly code: "disabled" | "invalid" | "unavailable"; readonly message: string };
-  readonly ok: false;
-}
-
-type CardSearchApiResponse = CardSearchApiError | CardSearchApiSuccess;
-
-interface CardSearchApiSuccess {
-  readonly didYouMean: readonly string[];
-  readonly matchKind: "literal" | "near";
-  readonly mode: "cards";
-  readonly ok: true;
-  readonly results: readonly CardFunctionResult[];
-  readonly textFacetsParams: string;
-  readonly totalMatching: number;
 }
 
 type NamesState = "error" | "loading" | "ready";
@@ -47,20 +32,13 @@ interface SearchResultsState {
   readonly results: readonly CardFunctionResult[];
   readonly totalMatching: number;
 }
-interface SubmittedSearch {
-  readonly facets: FacetSpec;
-  readonly q: string;
-}
-
-const UNAVAILABLE_MESSAGE = "Card search is unavailable right now. Try again.";
-const LOAD_MORE_ERROR = "Could not load more cards. Try again.";
 
 export function BuilderSearchPanel({ draftDecklist, onAdd, onDisabled }: BuilderSearchPanelProps) {
   const [q, setQ] = useState("");
   const [clickedFacets, setClickedFacets] = useState<FacetSpec>({});
   const [filterOpen, setFilterOpen] = useState(false);
-  const [submitted, setSubmitted] = useState<null | SubmittedSearch>(null);
-  const submittedRef = useRef<null | SubmittedSearch>(null);
+  const [submitted, setSubmitted] = useState<BuilderSearchSnapshot | null>(null);
+  const submittedRef = useRef<BuilderSearchSnapshot | null>(null);
   const [resultsState, setResultsState] = useState<null | SearchResultsState>(null);
   const [phase, setPhase] = useState<SearchPhase>("idle");
   const [loadMoreError, setLoadMoreError] = useState<null | string>(null);
@@ -109,7 +87,7 @@ export function BuilderSearchPanel({ draftDecklist, onAdd, onDisabled }: Builder
         ? "Loading card names…"
         : undefined;
 
-  const runSearch = (snapshot: SubmittedSearch) => {
+  const runSearch = (snapshot: BuilderSearchSnapshot) => {
     const thisRequestId = ++requestIdRef.current;
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -121,62 +99,36 @@ export function BuilderSearchPanel({ draftDecklist, onAdd, onDisabled }: Builder
     setLoadMoreError(null);
     setIsLoadingMore(false);
     const startedAt = Date.now();
-    const params = facetsToParams(snapshot.facets);
-    params.set("mode", "cards");
-    params.set("limit", "10");
-    params.set("offset", "0");
-    if (snapshot.q !== "") params.set("q", snapshot.q);
-    params.sort();
-    const path = `/api/card-search?${params.toString()}`;
 
-    void fetch(path, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) return null;
-        const body: unknown = await response.json();
-        return body;
-      })
-      .then((body: unknown) => {
-        if (requestIdRef.current !== thisRequestId) return;
-        const durationMs = Date.now() - startedAt;
-        if (!isCardSearchApiResponse(body)) {
-          setPhase("error");
-          trackBuilderSearch({ durationMs, match: "none", outcome: "error" });
-          return;
-        }
-        if (body.ok === false) {
-          if (body.error.code === "disabled") {
-            setPhase("disabled");
-            trackBuilderSearch({ durationMs, match: "none", outcome: "disabled" });
-            onDisabled?.();
-            return;
-          }
-          setPhase("error");
-          trackBuilderSearch({ durationMs, match: "none", outcome: "error" });
-          return;
-        }
-        setResultsState({
-          didYouMean: body.didYouMean,
-          matchKind: body.matchKind,
-          results: body.results,
-          totalMatching: body.totalMatching,
-        });
-        setPhase("idle");
-        trackBuilderSearch({
-          durationMs,
-          match: body.matchKind,
-          outcome: body.results.length === 0 ? "empty" : "success",
-          totalMatching: body.totalMatching,
-        });
-      })
-      .catch(() => {
-        if (requestIdRef.current !== thisRequestId) return;
+    void Effect.runPromise(requestBuilderSearch(snapshot, 0, controller.signal)).then((outcome) => {
+      if (requestIdRef.current !== thisRequestId) return;
+      const durationMs = Date.now() - startedAt;
+      if (outcome._tag === "disabled") {
+        setPhase("disabled");
+        trackBuilderSearch({ durationMs, match: "none", outcome: "disabled" });
+        onDisabled?.();
+        return;
+      }
+      if (outcome._tag === "error") {
         setPhase("error");
-        trackBuilderSearch({
-          durationMs: Date.now() - startedAt,
-          match: "none",
-          outcome: "error",
-        });
+        trackBuilderSearch({ durationMs, match: "none", outcome: "error" });
+        return;
+      }
+      const body = outcome.response;
+      setResultsState({
+        didYouMean: body.didYouMean,
+        matchKind: body.matchKind,
+        results: body.results,
+        totalMatching: body.totalMatching,
       });
+      setPhase("idle");
+      trackBuilderSearch({
+        durationMs,
+        match: body.matchKind,
+        outcome: body.results.length === 0 ? "empty" : "success",
+        totalMatching: body.totalMatching,
+      });
+    });
   };
 
   const loadMore = () => {
@@ -188,56 +140,36 @@ export function BuilderSearchPanel({ draftDecklist, onAdd, onDisabled }: Builder
     const controller = new AbortController();
     abortRef.current = controller;
     setIsLoadingMore(true);
-    const params = facetsToParams(snapshot.facets);
-    params.set("mode", "cards");
-    params.set("limit", "10");
-    params.set("offset", String(current.results.length));
-    if (snapshot.q !== "") params.set("q", snapshot.q);
-    params.sort();
-    const path = `/api/card-search?${params.toString()}`;
 
-    void fetch(path, { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) return null;
-        const body: unknown = await response.json();
-        return body;
-      })
-      .then((body: unknown) => {
-        if (requestIdRef.current !== thisRequestId) return;
-        if (!isCardSearchApiResponse(body)) {
-          setIsLoadingMore(false);
-          setLoadMoreError(LOAD_MORE_ERROR);
-          return;
-        }
-        if (body.ok === false) {
-          if (body.error.code === "disabled") {
-            setIsLoadingMore(false);
-            setPhase("disabled");
-            onDisabled?.();
-            return;
-          }
-          setIsLoadingMore(false);
-          setLoadMoreError(body.error.message);
-          return;
-        }
-        setResultsState((previous) =>
-          previous === null
-            ? null
-            : {
-                didYouMean: body.didYouMean,
-                matchKind: body.matchKind,
-                results: [...previous.results, ...body.results],
-                totalMatching: body.totalMatching,
-              },
-        );
-        setLoadMoreError(null);
+    void Effect.runPromise(
+      requestBuilderSearch(snapshot, current.results.length, controller.signal),
+    ).then((outcome) => {
+      if (requestIdRef.current !== thisRequestId) return;
+      if (outcome._tag === "disabled") {
         setIsLoadingMore(false);
-      })
-      .catch(() => {
-        if (requestIdRef.current !== thisRequestId) return;
+        setPhase("disabled");
+        onDisabled?.();
+        return;
+      }
+      if (outcome._tag === "error") {
         setIsLoadingMore(false);
-        setLoadMoreError(LOAD_MORE_ERROR);
-      });
+        setLoadMoreError(BUILDER_SEARCH_ERROR_MESSAGE);
+        return;
+      }
+      const body = outcome.response;
+      setResultsState((previous) =>
+        previous === null
+          ? null
+          : {
+              didYouMean: body.didYouMean,
+              matchKind: body.matchKind,
+              results: [...previous.results, ...body.results],
+              totalMatching: body.totalMatching,
+            },
+      );
+      setLoadMoreError(null);
+      setIsLoadingMore(false);
+    });
   };
 
   const onSubmit = () => {
@@ -275,6 +207,7 @@ export function BuilderSearchPanel({ draftDecklist, onAdd, onDisabled }: Builder
           isLoading={suggestionsActive && namesState === "loading"}
           onInputChange={setQ}
           onSelect={(option) => selectName(option.label)}
+          onSubmit={onSubmit}
           options={suggestionOptions}
           placeholder={'e.g. "Ultra Ball", "SSP 76", "76"'}
           value={q}
@@ -332,7 +265,7 @@ export function BuilderSearchPanel({ draftDecklist, onAdd, onDisabled }: Builder
           title="Search unavailable"
           variant="critical"
         >
-          {UNAVAILABLE_MESSAGE}
+          {BUILDER_SEARCH_ERROR_MESSAGE}
         </Callout>
       ) : resultsState !== null ? (
         resultsState.results.length === 0 ? (
@@ -412,37 +345,5 @@ export function BuilderSearchPanel({ draftDecklist, onAdd, onDisabled }: Builder
         )
       ) : null}
     </div>
-  );
-}
-
-function isCardSearchApiResponse(value: unknown): value is CardSearchApiResponse {
-  if (typeof value !== "object" || value === null || !("ok" in value) || typeof value.ok !== "boolean") {
-    return false;
-  }
-  if (value.ok === false) {
-    if (!("error" in value) || typeof value.error !== "object" || value.error === null) return false;
-    const error = value.error;
-    return (
-      "code" in error &&
-      typeof error.code === "string" &&
-      (error.code === "disabled" || error.code === "invalid" || error.code === "unavailable") &&
-      "message" in error &&
-      typeof error.message === "string"
-    );
-  }
-  return (
-    "mode" in value &&
-    value.mode === "cards" &&
-    "results" in value &&
-    Array.isArray(value.results) &&
-    "totalMatching" in value &&
-    typeof value.totalMatching === "number" &&
-    "matchKind" in value &&
-    (value.matchKind === "literal" || value.matchKind === "near") &&
-    "didYouMean" in value &&
-    Array.isArray(value.didYouMean) &&
-    value.didYouMean.every((name) => typeof name === "string") &&
-    "textFacetsParams" in value &&
-    typeof value.textFacetsParams === "string"
   );
 }

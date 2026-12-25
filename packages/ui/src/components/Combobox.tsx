@@ -1,6 +1,8 @@
 import { Loader2 } from "lucide-react";
+import { useContext, useState } from "react";
 import {
   ComboBox,
+  ComboBoxStateContext,
   Group,
   ListBox,
   ListBoxItem,
@@ -25,9 +27,17 @@ export interface ComboboxProps {
   readonly name?: string;
   readonly onInputChange: (value: string) => void;
   readonly onSelect: (option: ComboboxOption) => void;
+  readonly onSubmit?: () => void;
   readonly options: readonly ComboboxOption[];
   readonly placeholder?: string;
   readonly value: string;
+}
+
+interface ComboboxInputProps {
+  readonly isLoading: boolean;
+  readonly name?: string;
+  readonly onSubmit?: () => void;
+  readonly placeholder?: string;
 }
 
 /**
@@ -44,11 +54,13 @@ export function Combobox({
   name,
   onInputChange,
   onSelect,
+  onSubmit,
   options,
   placeholder,
   value,
 }: ComboboxProps) {
   const showEmptyState = isLoading || emptyMessage !== undefined;
+  const [selectedKey, setSelectedKey] = useState<null | string>(null);
   return (
     <ComboBox
       allowsCustomValue
@@ -59,24 +71,22 @@ export function Combobox({
       id={id}
       inputValue={value}
       isDisabled={isDisabled}
-      onInputChange={onInputChange}
+      onInputChange={(nextValue) => {
+        if (selectedKey !== null) {
+          const selectedLabel = options.find((option) => option.id === selectedKey)?.label;
+          if (nextValue !== selectedLabel) setSelectedKey(null);
+        }
+        onInputChange(nextValue);
+      }}
       onSelectionChange={(key) => {
         const selected = options.find((option) => option.id === key);
+        setSelectedKey(selected === undefined ? null : selected.id);
         if (selected !== undefined) onSelect(selected);
       }}
-      selectedKey={null}
+      selectedKey={selectedKey}
     >
       <Group className="relative flex w-full items-center">
-        <RACInput
-          className={cn(
-            "h-10 w-full rounded-md border border-input bg-surface-raised px-3 py-2 text-sm text-content-primary placeholder:text-content-subtle",
-            "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            "disabled:pointer-events-none disabled:opacity-50",
-            isLoading ? "pr-9" : undefined,
-          )}
-          name={name}
-          placeholder={placeholder}
-        />
+        <ComboboxInput isLoading={isLoading} name={name} onSubmit={onSubmit} placeholder={placeholder} />
         {isLoading ? (
           <Loader2
             aria-hidden="true"
@@ -114,5 +124,29 @@ export function Combobox({
         </ListBox>
       </Popover>
     </ComboBox>
+  );
+}
+
+function ComboboxInput({ isLoading, name, onSubmit, placeholder }: ComboboxInputProps) {
+  const state = useContext(ComboBoxStateContext);
+  return (
+    <RACInput
+      className={cn(
+        "h-10 w-full rounded-md border border-input bg-surface-raised px-3 py-2 text-sm text-content-primary placeholder:text-content-subtle",
+        "focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "disabled:pointer-events-none disabled:opacity-50",
+        isLoading ? "pr-9" : undefined,
+      )}
+      name={name}
+      onKeyDownCapture={(event) => {
+        if (event.key !== "Enter" || onSubmit === undefined) return;
+        const hasActiveOption = state?.isOpen === true && state.selectionManager.focusedKey !== null;
+        if (hasActiveOption) return;
+        event.preventDefault();
+        state?.close();
+        onSubmit();
+      }}
+      placeholder={placeholder}
+    />
   );
 }

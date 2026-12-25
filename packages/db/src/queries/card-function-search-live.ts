@@ -4,7 +4,6 @@
  * Effect services together.
  */
 import type {
-  CardFace,
   CardFunctionResult,
   CardFunctionSearchResponse,
   FacetSpec,
@@ -45,6 +44,7 @@ import { FirestoreClientLive } from "../firestore-client.js";
 import { VertexAiLive, VertexAiService as VertexAiTag } from "../llm/vertex.js";
 import { ArchetypeProfileQueriesLayer } from "./archetype-profiles-firestore.js";
 import { ArchetypeProfileQueries as ArchetypeProfilesTag } from "./archetype-profiles.js";
+import { toCardFace } from "./card-face.js";
 import { CardFunctionQueryParserLive } from "./card-function-parser-live.js";
 import { CardFunctionQueryParser as ParserTag } from "./card-function-parser.js";
 import { CardFunctionSearchError, CardFunctionSearch as CardFunctionSearchTag } from "./card-function-search.js";
@@ -380,32 +380,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
   };
 }
 
-/** Project a search result into its physical card face. */
-export function toCardFace(card: CardSearchResult): CardFace {
-  return {
-    abilities: card.abilities,
-    attacks: card.attacks,
-    effect: card.effect,
-    energyType: card.energyType,
-    evolveFrom: card.evolveFrom,
-    hp: card.hp,
-    image: card.image,
-    localId: card.localId,
-    name: card.name,
-    rarity: card.rarity,
-    regulationMark: card.regulationMark,
-    resistances: card.resistances,
-    retreat: card.retreat,
-    setId: card.setId,
-    setName: card.setName,
-    stage: card.stage,
-    subtypes: card.subtypes,
-    suffix: card.suffix,
-    trainerType: card.trainerType,
-    types: card.types,
-    weaknesses: card.weaknesses,
-  };
-}
+export { toCardFace } from "./card-face.js";
 
 function compareRegMark(a: null | string, b: null | string): number {
   const x = a ?? "";

@@ -18,10 +18,11 @@ interface HarnessProps {
   readonly isDisabled?: boolean;
   readonly isLoading?: boolean;
   readonly onSelect?: (option: ComboboxOption) => void;
+  readonly onSubmit?: () => void;
   readonly options?: readonly ComboboxOption[];
 }
 
-function Harness({ emptyMessage, initial = "", isDisabled, isLoading, onSelect = vi.fn(), options = OPTIONS }: HarnessProps) {
+function Harness({ emptyMessage, initial = "", isDisabled, isLoading, onSelect = vi.fn(), onSubmit, options = OPTIONS }: HarnessProps) {
   const [value, setValue] = useState(initial);
   return (
     <Combobox
@@ -34,6 +35,7 @@ function Harness({ emptyMessage, initial = "", isDisabled, isLoading, onSelect =
         onSelect(option);
         setValue(option.label);
       }}
+      onSubmit={onSubmit}
       options={options}
       placeholder="Type a card name"
       value={value}
@@ -62,7 +64,38 @@ describe("Combobox", () => {
     await waitFor(() => expect(input).toHaveValue("Ultra Ball"));
   });
 
-  it("passes through normalized punctuation-folded options", async () => {
+  it("calls onSubmit on Enter with suggestions open and no active option", async () => {
+    const onSelect = vi.fn();
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSelect={onSelect} onSubmit={onSubmit} />);
+    const input = screen.getByRole("combobox", { name: "Card name" });
+    await user.type(input, "ultra");
+    expect(await screen.findByRole("option", { name: "Ultra Ball" })).toBeInTheDocument();
+    await user.keyboard("{Enter}");
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("moves highlight with ArrowDown/ArrowUp and selects the highlighted option without submitting", async () => {
+    const onSelect = vi.fn();
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSelect={onSelect} onSubmit={onSubmit} />);
+    const input = screen.getByRole("combobox", { name: "Card name" });
+    await user.type(input, "ultra");
+    const first = await screen.findByRole("option", { name: "Ultra Ball" });
+    const second = await screen.findByRole("option", { name: "Ultra Ball ex" });
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(second).toHaveAttribute("data-focused", "true");
+    await user.keyboard("{ArrowUp}");
+    expect(first).toHaveAttribute("data-focused", "true");
+    await user.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenCalledWith(OPTIONS[0]);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("passes through normalized punctuation-folded options and selects all three", async () => {
     const onSelect = vi.fn();
     const user = userEvent.setup();
     render(
@@ -79,14 +112,19 @@ describe("Combobox", () => {
     await user.type(input, "professors research");
     expect(await screen.findByRole("option", { name: "Professor's Research" })).toBeInTheDocument();
     await user.keyboard("{ArrowDown}{Enter}");
-    expect(onSelect).toHaveBeenCalledWith({ id: "prof", label: "Professor's Research" });
+    expect(onSelect).toHaveBeenLastCalledWith({ id: "prof", label: "Professor's Research" });
 
     await user.clear(input);
     await user.type(input, "farfetchd");
-    expect(await screen.findByRole("option", { name: "Farfetch'd" })).toBeInTheDocument();
+    const farfetchd = await screen.findByRole("option", { name: "Farfetch'd" });
+    await user.click(farfetchd);
+    expect(onSelect).toHaveBeenLastCalledWith({ id: "far", label: "Farfetch'd" });
+
     await user.clear(input);
     await user.type(input, "ultra-ball");
-    expect(await screen.findByRole("option", { name: "Ultra Ball" })).toBeInTheDocument();
+    const ultraBall = await screen.findByRole("option", { name: "Ultra Ball" });
+    await user.click(ultraBall);
+    expect(onSelect).toHaveBeenLastCalledWith({ id: "ultra", label: "Ultra Ball" });
   });
 
   it("closes on Escape without selecting", async () => {
@@ -121,6 +159,7 @@ describe("Combobox", () => {
     const input = screen.getByRole("combobox", { name: "Card name" });
     await user.type(input, "u");
     expect(await screen.findByText("Loading suggestions…")).toBeInTheDocument();
+    expect(document.querySelector("svg.animate-spin")).not.toBeNull();
 
     rerender(<Harness emptyMessage="No matching card names" options={[]} />);
     expect(await screen.findByText("No matching card names")).toBeInTheDocument();

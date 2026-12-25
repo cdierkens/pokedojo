@@ -2,6 +2,7 @@ import type { CardFunctionEntry } from "@pokedojo/types";
 import type { Layer } from "effect";
 
 import { Effect } from "effect";
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import type { CardFunctionQueries } from "./card-functions.js";
@@ -231,22 +232,66 @@ describe("CardBuilderSearch near matches", () => {
     expect(energy.didYouMean).toEqual([]);
   });
 
-  it("orders near results by distance ascending then printing tie-breakers", async () => {
-    const nearOneLater = card({
-      docId: "near-mark-h",
-      liveCode: "T1",
+  it("orders near results by distance then full printing tie-breakers and pages near results", async () => {
+    const nearNewest = card({
+      docId: "near-newest",
+      liveCode: "DRI",
       localId: "001",
       name: "Aaaaab Ball",
       regulationMark: "H",
       searchTokens: [],
+      setId: "sv10",
+      setName: "Destined Rivals",
     });
-    const nearOneNewer = card({
-      docId: "near-mark-i",
-      liveCode: "T1",
-      localId: "002",
+    const nearDocZ = card({
+      docId: "near-doc-z",
+      liveCode: "SSP",
+      localId: "001",
       name: "Aaaaac Ball",
       regulationMark: "I",
       searchTokens: [],
+      setId: "sv08",
+      setName: "Alpha Set",
+    });
+    const nearDocA = card({
+      docId: "near-doc-a",
+      liveCode: "SSP",
+      localId: "001",
+      name: "Aaaaad Ball",
+      regulationMark: "I",
+      searchTokens: [],
+      setId: "sv08",
+      setName: "Alpha Set",
+    });
+    const nearNameBeta = card({
+      docId: "near-beta",
+      liveCode: "SSP",
+      localId: "001",
+      name: "Aaaaae Ball",
+      regulationMark: "I",
+      searchTokens: [],
+      setId: "sv08",
+      setName: "Beta Set",
+    });
+    const nearMarkH = card({
+      docId: "near-mark-h",
+      liveCode: "SSP",
+      localId: "001",
+      name: "Aaaaaf Ball",
+      regulationMark: "H",
+      searchTokens: [],
+      setId: "sv08",
+      setName: "Alpha Set",
+    });
+    const nearCollector2 = card({
+      docId: "near-collector-2",
+      liveCode: "SSP",
+      localId: "002",
+      name: "Aaaaag Ball",
+      regulationMark: "H",
+      searchTokens: [],
+      setId: "sv08",
+      setName: "Alpha Set",
     });
     const nearTwo = card({
       docId: "near-two",
@@ -255,12 +300,35 @@ describe("CardBuilderSearch near matches", () => {
       name: "Aaaabb Ball",
       regulationMark: "J",
       searchTokens: [],
+      setId: "sv08",
+      setName: "Surging Sparks",
     });
-    const { search } = fixture([nearTwo, nearOneLater, nearOneNewer]);
+    const { search } = fixture([nearTwo, nearCollector2, nearMarkH, nearNameBeta, nearDocZ, nearDocA, nearNewest]);
     const result = await Effect.runPromise(search.search({ ruleset: "standard", text: "aaaaaa ball" }));
     expect(result.matchKind).toBe("near");
-    expect(result.results.map((r) => r.cardId)).toEqual(["near-mark-i", "near-mark-h", "near-two"]);
-    expect(result.totalMatching).toBe(3);
+    expect(result.results.map((r) => r.cardId)).toEqual([
+      "near-newest",
+      "near-doc-a",
+      "near-doc-z",
+      "near-beta",
+      "near-mark-h",
+      "near-collector-2",
+      "near-two",
+    ]);
+    expect(result.totalMatching).toBe(7);
+    expect(result.didYouMean).toEqual(["Aaaaab Ball", "Aaaaad Ball", "Aaaaac Ball"]);
+
+    const firstPage = await Effect.runPromise(
+      search.search({ limit: 1, offset: 0, ruleset: "standard", text: "aaaaaa ball" }),
+    );
+    expect(firstPage.matchKind).toBe("near");
+    expect(firstPage.totalMatching).toBe(7);
+    expect(firstPage.results.map((r) => r.cardId)).toEqual(["near-newest"]);
+    const middlePage = await Effect.runPromise(
+      search.search({ limit: 2, offset: 1, ruleset: "standard", text: "aaaaaa ball" }),
+    );
+    expect(middlePage.totalMatching).toBe(7);
+    expect(middlePage.results.map((r) => r.cardId)).toEqual(["near-doc-a", "near-doc-z"]);
   });
 });
 
@@ -313,5 +381,11 @@ describe("CardBuilderSearch cards mode paging and cache", () => {
   it("provides a builder-only layer with no CardFunctionSearch dependency", () => {
     const live: Layer.Layer<CardBuilderSearch, unknown, never> = CardBuilderSearchLive;
     expect(live).toBeDefined();
+  });
+
+  it("does not statically import the function search or LLM module graph", () => {
+    const source = readFileSync(new URL("./card-builder-search.ts", import.meta.url), "utf8");
+    expect(source).not.toContain("card-function-search-live");
+    expect(source).not.toContain("CardFunctionSearch");
   });
 });

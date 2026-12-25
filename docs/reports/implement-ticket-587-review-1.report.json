@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "da7d35e5bbcb056bcfe033a1fe981f2b2e9843bc7f2c3f07f7f81294cb6a91f6",
+  "subject": "cdierkens/pokedojo#587 feat(web): streamline deck builder search (review fix round 1)",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Review-fix spec docs/specs/2026-12-25-deck-builder-search-review-1.md is active and supersedes prior spec; plan active; review-change round 1 report revise/90; worktree feat/587-deck-builder-search matches ticket record."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Revision spec challenge report docs/reports/challenge-artifact-spec-2026-12-25-deck-builder-search-review-1-round-2.report.json: pass/proceed confidence 92, no findings, audits_missing 0; original spec status superseded; plan check round 3 pass 90."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Revision tests written before implementation and failed: logic literal-search 1 failed on missing prepared helpers; db card-builder-search 1 failed on static card-function-search-live import; ui combobox 2 failed (Enter submit/ArrowUp/folded selection); web builder/search-api suites failed 9 tests plus missing search-api module."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "Final: logic 92 files/686 tests, db 38/336, ui 27/91, web 90 files/773 tests; root pnpm test 11 tasks green. Workshop Playwright 16/16 passed; Storybook build passed."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint, pnpm typecheck, pnpm test, pnpm --filter @pokedojo/ui build-storybook, and emulator Workshop Playwright all passed after fixes. Reconfirmed payload fixture: card-search limit 10 = 9,553 bytes vs limit 25 = 23,758 bytes (baseline 10,480/27,552; default smaller); /api/card-names 3-name fixture 72 bytes, synthetic 3,546 names 73,380 bytes raw."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Applied accepted findings B1, B2, A1, A2, A3, T1-T8 within review-fix spec: Combobox onSubmit/Enter handling and selectedKey/closure fix; neutral card-face module; shared Effect Schema search-api and request program used by panel/card-names/routes; prepared literal matching reused in db; tests updated for Enter, cache, retry facets/offsets, abort/analytics, threshold, near ordering/paging, Combobox navigation. A5 advisory kept without code change; rejected A4 not implemented. No unrelated tracker state or storage changes."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "A5 (client re-normalizes names per keystroke) is accepted as advisory without code change per review-fix spec; revisit only if profiling shows lag.",
+      "impact": "low",
+      "validation": "Monitor input responsiveness after release if desired."
+    },
+    {
+      "text": "Payload measurement fixture was adjusted to schema-valid function entry target/value; still confirms default 10-row payload is smaller than 25-row baseline.",
+      "impact": "low",
+      "validation": "Re-measure live data during manual QA/release follow-up if desired."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All revision tests pass, lint/typecheck/full unit tests/Storybook/Workshop Playwright pass, and review-fix spec check round 2 passed at 92. Remaining risk is live-data latency and manual browser QA; fresh review round 2 remains.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 13,
+    "implement.tests_passed": 1886,
+    "implement.files_changed": 18,
+    "implement.fix_round": 1,
+    "implement.confidence": 93,
+    "implement.audits_missing": 0
+  }
+}

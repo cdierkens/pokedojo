@@ -350,8 +350,7 @@ test.describe("Deck Workshop", () => {
     await searchInput.fill("ultra");
     // Explicit submit only: typing must not search.
     expect(searched).toBe(false);
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Search cards" }).click();
+    await searchInput.press("Enter");
     await expect(page.getByText("ASC 264").first()).toBeVisible();
     expect(new URL(searchUrl).searchParams.get("limit")).toBe("10");
     expect(new URL(searchUrl).searchParams.get("offset")).toBe("0");
@@ -453,8 +452,7 @@ test.describe("Deck Workshop", () => {
     await page.waitForLoadState("networkidle");
 
     await page.getByLabel("Search cards by name, set, or number").fill("ultra");
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Search cards" }).click();
+    await page.getByLabel("Search cards by name, set, or number").press("Enter");
     await expect(page.getByText("Top 10 of 11 cards")).toBeVisible();
     await page.getByRole("button", { name: "Show more" }).click();
     await expect(page.getByText("11 cards")).toBeVisible();
@@ -563,8 +561,7 @@ test.describe("Deck Workshop", () => {
     await page.waitForLoadState("networkidle");
 
     await page.getByLabel("Search cards by name, set, or number").fill("zzzz");
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Search cards" }).click();
+    await page.getByLabel("Search cards by name, set, or number").press("Enter");
     await expect(page.getByText(/No matches for|Search unavailable/)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/Back to workshop/)).toBeVisible();
   });
@@ -609,8 +606,7 @@ test.describe("Deck Workshop", () => {
     await page.waitForLoadState("networkidle");
 
     await page.getByLabel("Search cards by name, set, or number").fill("ultra");
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Search cards" }).click();
+    await page.getByLabel("Search cards by name, set, or number").press("Enter");
     await page.getByRole("button", { name: /add ultra ball asc 264/i }).click();
     await expect(page.getByRole("button", { name: "View deck" })).toBeVisible();
     await page.getByRole("button", { name: "View deck" }).click();

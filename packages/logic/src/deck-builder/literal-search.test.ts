@@ -6,8 +6,13 @@ import {
   comparePrintingResults,
   didYouMeanNames,
   isExactLiteralMatch,
+  isPreparedExactLiteralMatch,
   matchesLiteralCardQuery,
+  matchesPreparedLiteralCardQuery,
   nearLiteralMatchDistance,
+  nearPreparedLiteralMatchDistance,
+  prepareBuilderCard,
+  prepareLiteralQuery,
   setReleaseDateForSetId,
 } from "./literal-search.js";
 import { normalizeCardQueryTokens, normalizeCardSearchText } from "./normalize.js";
@@ -120,9 +125,27 @@ describe("nearLiteralMatchDistance", () => {
     const four = card({ name: "Aura" });
     expect(nearLiteralMatchDistance(four, "aurx")).toBe(1);
     expect(nearLiteralMatchDistance(four, "aurxy")).toBeNull();
+    const five = card({ name: "Auras" });
+    expect(nearLiteralMatchDistance(five, "aurxs")).toBe(1);
+    expect(nearLiteralMatchDistance(five, "aurzz")).toBeNull();
     const six = card({ name: "Abcdef" });
     expect(nearLiteralMatchDistance(six, "abcdxx")).toBe(2);
     expect(nearLiteralMatchDistance(six, "abcxxx")).toBeNull();
+  });
+
+  it("reuses prepared query and card fields with identical strict, near, and exact results", () => {
+    const query = prepareLiteralQuery("ultrra ball");
+    const prepared = prepareBuilderCard(card());
+    expect(matchesPreparedLiteralCardQuery(prepared, query)).toBe(false);
+    expect(nearPreparedLiteralMatchDistance(prepared, query)).toBe(1);
+    expect(isPreparedExactLiteralMatch(prepared, query)).toBe(false);
+    const folded = prepareLiteralQuery("professors research");
+    const professor = prepareBuilderCard(card({ name: "Professor's Research" }));
+    expect(matchesPreparedLiteralCardQuery(professor, folded)).toBe(true);
+    expect(isPreparedExactLiteralMatch(professor, folded)).toBe(true);
+    expect(nearPreparedLiteralMatchDistance(professor, folded)).toBe(0);
+    const exactCode = prepareLiteralQuery("SSP 76");
+    expect(isPreparedExactLiteralMatch(prepared, exactCode)).toBe(true);
   });
 
   it("counts tokens that match strict fields as zero cost", () => {

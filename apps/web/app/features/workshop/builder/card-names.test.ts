@@ -23,11 +23,13 @@ describe("loadBuilderCardNames", () => {
     const first = await firstPromise;
     const second = await secondPromise;
     const third = await thirdPromise;
+    const afterResolution = await loadBuilderCardNames();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith("/api/card-names");
     expect(first).toEqual(["Ultra Ball", "Grass Energy"]);
     expect(second).toEqual(first);
     expect(third).toEqual(first);
+    expect(afterResolution).toEqual(first);
   });
 
   it("clears the cache on rejection so a later mount can retry", async () => {
