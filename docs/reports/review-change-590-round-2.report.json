@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "642d490ca30fb6a0630a09414efee41c7e6582fd47eae1198621616bdf419767",
+  "subject": "cdierkens/pokedojo#590 fix/youtube-vods round-2 @ 8b525a673c3b21eca33a03df2beeebbfaabf573c",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 8b525a673c3b21eca33a03df2beeebbfaabf573c matches PR #590 headRefOid and ticket #588 Reviewed head. Diff origin/main...HEAD reviewed; round-1 fix commit 8b525a67 includes source, main.ts, e2e harness, tests, and plan/spec docs. Working tree clean before writing this report; prior reviewed commit 38c6962f remains in lineage."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh general subagents ran independently on the round-2 diff with ticket #588, active amendment plan, active spec, round-1 review report, and challenge reports: behavior and plan conformance (0 findings), architecture and maintainability (1 finding, confidence 68), tests and edge cases (0 findings), security and data safety (0 findings)."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate fresh judge verified lens claims against source, BigQuery reader/raw-items, main.ts layer wiring, work row identity, and tests. It accepted F1 as low/advisory (confidence 68, low impact) and rejected no findings; returned pass/proceed at confidence 86. Judge reran targeted suites: youtube-vod-source 14/14, ingest-health 8/8, watermarked-source 13/13."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected findings: none. The single architecture finding was retained but judged low-impact advisory, non-blocking."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "pass",
+      "evidence": "Behavior lens found no missing acceptance criteria or scope drift. Round-1 F1-F4 resolved: existing identities skipped via loadExistingYouTubeVodIds before playlist loop and before unit emission; lookup failure fails closed before getPlaylistItems; YOUTUBE_VOD_PLAYLIST_IDS used by main; DAILY_WEEKLY_OUTPUT unchanged; work() and legacy multi-video compatibility unchanged."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture lens found no boundary, layering, or contract violations. BigQueryStack exposes both BigQueryClient and BigQueryIngest reusing BigQueryClientLive; source dependency injectable. F1 advisory records that existing-identity literals ('youtube','vod_transcript') are repeated between loadExistingYouTubeVodIds and work() row fields; judge verified low impact and optional follow-up."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "Tests lens found no defects. Cross-playlist test uses distinct mockReturnValueOnce responses and asserts calls for pl-a then pl-b plus vid-shared collapse and vid-only-b discovery; playlist constant test guards both season ids; existing-identity skip under legacy chunk watermark and fail-closed lookup are covered; helper query slice/limit/mapping and read/decode errors are asserted; health 13/14 boundary remains green."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security/data-safety lens found no findings. Existing identities are skipped before work, matching raw identity source_item_id/source/content_type; lookup slice filters identity columns pre-dedupe with parameterized bounds and limit 100000; read/decode failures map to DiscoverError and fail closed; old videos cannot append null transcripts or fresh ingested_at for decision-trainer replay; residual accepted risks are manual e2e empty-set harness and pre-deploy legacy queued chunk units."
+    },
+    {
+      "id": "concern-round-1-findings",
+      "status": "pass",
+      "evidence": "Round-1 F1 high/block and F2 medium/fix resolved by existing-identity discovery skip with fail-closed lookup; F3 low/fix resolved by distinct per-playlist mocks and call assertions; F4 low/fix resolved by exported YOUTUBE_VOD_PLAYLIST_IDS and config test. Evidence at apps/ingest/src/sources/youtube-vod-source.ts, main.ts, youtube-vod-source.test.ts; judge verified and reran tests."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audits missing. Amendment plan challenge round 2 passed at confidence 86; revision spec challenge round 2 passed at confidence 88. Post-deploy manual QA remains a release-stage step, not a missing review audit."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Disposition: advisory (non-blocking, optional follow-up). Discovery's existing-identity filter repeats the raw_items identity literals ('youtube', 'vod_transcript') that work() writes on its row instead of sharing one module-level definition. A future identity change could drift the skip filter and re-open F1/F2, though both literals are in the same module and tests pin each side.",
+      "evidence": "apps/ingest/src/sources/youtube-vod-source.ts:64-70 hardcodes slice { contentTypes: ['vod_transcript'], sources: ['youtube'] }; lines 281-295 hardcode source 'youtube' and content_type 'vod_transcript' plus row_id/source_item_id. Helper test asserts query literals; work tests assert row literals; discovery tests inject a stubbed Set. Judge confidence 68, impact low, disposition advisory.",
+      "location": "apps/ingest/src/sources/youtube-vod-source.ts:64-70 and 281-295"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Round-1 F1/F2 are resolved for newly discovered work; an in-flight legacy multi-video chunk unit queued before deploy could still run unchanged work() and append a null-transcript row for an existing video.",
+      "impact": "medium",
+      "validation": "Judge open question: confirm youtube-vods Cloud Tasks queue and active runs are empty before deploy, or add a defense-in-depth existing-identity guard in work() if needed."
+    },
+    {
+      "text": "Manual test-youtube-e2e.ts intentionally supplies an empty existingVideoIds set per approved spec and should not be run against production BigQuery without awareness.",
+      "impact": "low",
+      "validation": "Recorded in plan/spec; production path uses loadExistingYouTubeVodIds."
+    },
+    {
+      "text": "Post-deploy manual QA remains pending: first youtube-vods run writes only new 2027 matches, second run zero rows, ops status healthy, existing transcripts/scenarios untouched.",
+      "impact": "medium",
+      "validation": "Run after merge/deploy per ticket #588."
+    }
+  ],
+  "openQuestions": [
+    "Post-deploy manual QA for ticket #588 is still pending: confirm the first youtube-vods run writes only new 2027 matching videos, a second run writes zero rows, and pnpm ops status reports healthy output.",
+    "Are any legacy multi-video chunk units still queued for youtube-vods at deploy time? work() is intentionally unchanged, so an in-flight legacy unit could append a null-transcript row for an existing video."
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses and a separate judge verified round-2 diff at 8b525a67, including BigQuery read/cache semantics, fail-closed errors, query slice/bounds, round-1 fixes, and tests. Judge reran targeted tests 14/14, 8/8, 13/13. Full workspace lint/typecheck/test passed locally before review. Residual risks are pending post-deploy QA and possible pre-deploy queued legacy units. What would raise confidence: CI green on PR merge commit, queue/active-run confirmation, and post-deploy QA.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No block, escalate, critical, missing audits, low confidence, or reopen findings; confidence 86 is above threshold."
+    ]
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.confidence": 86,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
