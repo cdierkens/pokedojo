@@ -90,6 +90,11 @@ const SINGLE_FEED_CONFIG = {
   ],
 };
 
+/** A work unit is now a chunk of feed items, written in one batched append. */
+function chunkUnit(...items: readonly Record<string, unknown>[]) {
+  return { id: "chunk-1", metadata: { items } };
+}
+
 function feedXml(guids: readonly string[]): string {
   const items = guids
     .map(
@@ -109,11 +114,6 @@ function feedXml(guids: readonly string[]): string {
     ${items}
   </channel>
 </rss>`;
-}
-
-/** A work unit is now a chunk of feed items, written in one batched append. */
-function chunkUnit(...items: readonly Record<string, unknown>[]) {
-  return { id: "chunk-1", metadata: { items } };
 }
 
 describe("rss-feeds-source", () => {

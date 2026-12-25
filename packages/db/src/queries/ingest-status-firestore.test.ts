@@ -149,12 +149,12 @@ describe("IngestStatusQueries (Firestore)", () => {
         completedAt: at,
         id: `r-${daysAgo}`,
         itemsProcessed: 0,
-        source: "twitter",
+        source: "pokebeach-articles",
         startedAt: new Date(at.getTime() - 60_000),
         status: "completed",
       };
     });
-    const status = await statusOf(zeroRuns, "twitter")();
+    const status = await statusOf(zeroRuns, "pokebeach-articles")();
     expect(status?.health).toBe("healthy");
     expect(status?.output.state).toBe("zero-output");
     expect(status?.output.consecutiveZeroRuns).toBe(3);
@@ -179,8 +179,9 @@ describe("IngestStatusQueries (Firestore)", () => {
 
   it("returns a status row for every tracked source", async () => {
     const statuses = await Effect.runPromise(makeIngestStatusQueries(buildMockDb([])).listSourceStatus());
-    expect(statuses).toHaveLength(17);
+    expect(statuses).toHaveLength(16);
     const ids = statuses.map((s) => s.source);
+    expect(ids).not.toContain("twitter");
     expect(ids).toEqual(
       expect.arrayContaining([
         "limitless-play-decklists",
@@ -201,12 +202,12 @@ describe("IngestStatusQueries (Firestore)", () => {
         id: `r-${daysAgo}`,
         itemsProcessed: 5,
         rowsWritten: 0,
-        source: "pokegym-articles",
+        source: "tcgplayer-articles",
         startedAt: new Date(at.getTime() - 60_000),
         status: "completed",
       };
     });
-    const status = await statusOf(zeroRuns, "pokegym-articles")();
+    const status = await statusOf(zeroRuns, "tcgplayer-articles")();
     expect(status?.output.state).toBe("zero-output");
   });
 });

@@ -41,7 +41,7 @@ describe("/showcase render", () => {
               ...base,
               health: "healthy",
               output: { consecutiveZeroRuns: 3, lastOutputAt: null, state: "zero-output" },
-              source: "twitter",
+              source: "reddit-posts",
             },
             {
               ...base,

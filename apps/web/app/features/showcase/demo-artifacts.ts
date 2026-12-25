@@ -113,7 +113,7 @@ export const SOURCE_CATALOG: readonly SourceCatalogEntry[] = [
     description: "X.com home-feed tweets from a saved browser context.",
     id: "twitter",
     name: "Twitter/X",
-    tracked: true,
+    tracked: false,
   },
   {
     contentType: "community_video",
@@ -194,7 +194,7 @@ export const CLI_COMMANDS: readonly CliCommand[] = [
   },
   {
     command: "pnpm ops trigger all --dry-run",
-    note: "Dry-run dispatch of the 17 health-tracked sources (the full registry also includes 1 untracked one) through the Cloud Run /dispatch endpoint.",
+    note: "Dry-run dispatch of the 16 health-tracked sources (the full registry also includes 2 untracked ones) through the Cloud Run /dispatch endpoint.",
     title: "Trigger all sources (dry run)",
   },
 ];

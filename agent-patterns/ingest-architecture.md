@@ -78,7 +78,7 @@ Partitioned by `ingested_at` (DAY), clustered on `source, category`.
 | `youtube-vods` | pokedojo-youtube-vods-daily | `youtube` | ENABLED | Tournament VOD videos from tracked channels |
 | `youtube-community` | pokedojo-youtube-community-daily | `youtube` | ENABLED | Community posts from tracked YouTube channels |
 | `decision-trainer` | pokedojo-decision-trainer-daily | N/A | ENABLED | Transform pipeline (BQ → Firestore scenarios) |
-| `twitter` | pokedojo-twitter-daily | `twitter` | ENABLED | Pokémon TCG Twitter/X posts |
+| `twitter` | pokedojo-twitter-daily | `twitter` | PAUSED | Pokémon TCG Twitter/X posts |
 | `pokemon-news` | pokedojo-pokemon-news-daily | `pokemon-com` | ENABLED | pokemon.com news articles |
 | `reddit-posts` | pokedojo-reddit-posts-daily | `reddit` | r/PTCG subreddit posts |
 | `pokebeach-articles` | pokedojo-pokebeach-articles-daily | `pokebeach` | ENABLED | PokeBeach.com articles |

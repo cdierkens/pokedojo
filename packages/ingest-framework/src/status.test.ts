@@ -139,7 +139,7 @@ describe("getStatusSummary", () => {
       makeRun({
         completedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000),
         itemsProcessed: 0,
-        source: "twitter",
+        source: "pokebeach-articles",
         startedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000 - 60_000),
       }),
     );
@@ -149,17 +149,17 @@ describe("getStatusSummary", () => {
           makeLayers({
             activeRun: null,
             lastRun: zeroRuns[0] ?? null,
-            recentRunsBySource: { twitter: zeroRuns },
+            recentRunsBySource: { "pokebeach-articles": zeroRuns },
           }),
         ),
       ),
     );
 
-    const twitter = summary.sources.find((s) => s.source === "twitter");
-    expect(twitter?.health).toBe("healthy");
-    expect(twitter?.output.state).toBe("zero-output");
-    expect(twitter?.output.consecutiveZeroRuns).toBe(3);
-    expect(twitter?.output.lastOutputAt).toBeNull();
+    const pokebeach = summary.sources.find((s) => s.source === "pokebeach-articles");
+    expect(pokebeach?.health).toBe("healthy");
+    expect(pokebeach?.output.state).toBe("zero-output");
+    expect(pokebeach?.output.consecutiveZeroRuns).toBe(3);
+    expect(pokebeach?.output.lastOutputAt).toBeNull();
     expect(summary.summary.zeroOutput).toBe(1);
   });
 
@@ -225,7 +225,7 @@ describe("getStatusSummary", () => {
     const lastOutput = makeRun({
       completedAt: new Date(now - 71 * 60 * 60 * 1000),
       itemsProcessed: 5,
-      source: "twitter",
+      source: "reddit-posts",
       startedAt: new Date(now - 71 * 60 * 60 * 1000 - 60_000),
       status: "completed",
     });
@@ -233,7 +233,7 @@ describe("getStatusSummary", () => {
       makeRun({
         completedAt: new Date(now - hoursAgo * 60 * 60 * 1000),
         itemsProcessed: 0,
-        source: "twitter",
+        source: "reddit-posts",
         startedAt: new Date(now - hoursAgo * 60 * 60 * 1000 - 60_000),
         status: "completed",
       }),
@@ -247,10 +247,10 @@ describe("getStatusSummary", () => {
       ),
     );
 
-    const twitter = summary.sources.find((s) => s.source === "twitter");
-    expect(twitter?.output.lastOutputAt).toBe(lastOutput.completedAt?.toISOString());
-    expect(twitter?.output.consecutiveZeroRuns).toBe(3);
-    expect(twitter?.output.state).toBe("zero-output");
+    const reddit = summary.sources.find((s) => s.source === "reddit-posts");
+    expect(reddit?.output.lastOutputAt).toBe(lastOutput.completedAt?.toISOString());
+    expect(reddit?.output.consecutiveZeroRuns).toBe(3);
+    expect(reddit?.output.state).toBe("zero-output");
   });
 
   it("reports zero-output when units succeeded but wrote zero rows", async () => {
@@ -260,7 +260,7 @@ describe("getStatusSummary", () => {
         completedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000),
         itemsProcessed: 5,
         rowsWritten: 0,
-        source: "pokegym-articles",
+        source: "tcgplayer-articles",
         startedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000 - 60_000),
       }),
     );
@@ -276,8 +276,80 @@ describe("getStatusSummary", () => {
       ),
     );
 
+    const tcgplayer = summary.sources.find((s) => s.source === "tcgplayer-articles");
+    expect(tcgplayer?.output.state).toBe("zero-output");
+  });
+
+  it("reports pokegym-articles as quiet when stale", async () => {
+    const now = Date.now();
+    const zeroRuns = [1, 2, 3].map((daysAgo) =>
+      makeRun({
+        completedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000),
+        itemsProcessed: 0,
+        source: "pokegym-articles",
+        startedAt: new Date(now - daysAgo * 24 * 60 * 60 * 1000 - 60_000),
+      }),
+    );
+    const summary = await Effect.runPromise(
+      getStatusSummary.pipe(
+        Effect.provide(
+          makeLayers({
+            activeRun: null,
+            lastRun: zeroRuns[0] ?? null,
+            recentRunsBySource: { "pokegym-articles": zeroRuns },
+          }),
+        ),
+      ),
+    );
+
     const pokegym = summary.sources.find((s) => s.source === "pokegym-articles");
-    expect(pokegym?.output.state).toBe("zero-output");
+    expect(pokegym?.output.state).toBe("quiet");
+    expect(pokegym?.output.consecutiveZeroRuns).toBe(3);
+  });
+
+  it("gives limitless-tournaments a weekly output window", async () => {
+    const now = Date.now();
+    const makeZeroRuns = (count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        makeRun({
+          completedAt: new Date(now - (i + 1) * 24 * 60 * 60 * 1000),
+          itemsProcessed: 0,
+          source: "limitless-tournaments",
+          startedAt: new Date(now - (i + 1) * 24 * 60 * 60 * 1000 - 60_000),
+        }),
+      );
+
+    const threeRuns = makeZeroRuns(3);
+    const summaryThree = await Effect.runPromise(
+      getStatusSummary.pipe(
+        Effect.provide(
+          makeLayers({
+            activeRun: null,
+            lastRun: threeRuns[0] ?? null,
+            recentRunsBySource: { "limitless-tournaments": threeRuns },
+          }),
+        ),
+      ),
+    );
+    const tournamentsThree = summaryThree.sources.find((s) => s.source === "limitless-tournaments");
+    expect(tournamentsThree?.output.state).toBe("healthy");
+    expect(tournamentsThree?.output.consecutiveZeroRuns).toBe(3);
+
+    const fourteenRuns = makeZeroRuns(14);
+    const summaryFourteen = await Effect.runPromise(
+      getStatusSummary.pipe(
+        Effect.provide(
+          makeLayers({
+            activeRun: null,
+            lastRun: fourteenRuns[0] ?? null,
+            recentRunsBySource: { "limitless-tournaments": fourteenRuns },
+          }),
+        ),
+      ),
+    );
+    const tournamentsFourteen = summaryFourteen.sources.find((s) => s.source === "limitless-tournaments");
+    expect(tournamentsFourteen?.output.state).toBe("zero-output");
+    expect(tournamentsFourteen?.output.consecutiveZeroRuns).toBe(14);
   });
 
   it("tracks every scheduled source, including the four previously missing ids", async () => {
@@ -286,7 +358,8 @@ describe("getStatusSummary", () => {
     );
 
     const ids = summary.sources.map((s) => s.source);
-    expect(ids).toHaveLength(17);
+    expect(ids).toHaveLength(16);
+    expect(ids).not.toContain("twitter");
     expect(ids).toEqual(
       expect.arrayContaining([
         "limitless-play-decklists",

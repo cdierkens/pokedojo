@@ -179,7 +179,7 @@ describe("classifySourceHealth", () => {
       lastRun: run({ status: "failed" }),
       now: NOW,
       recentRuns: [],
-      source: "twitter",
+      source: "pokebeach-articles",
     });
     expect(failing.health).toBe("failing");
   });

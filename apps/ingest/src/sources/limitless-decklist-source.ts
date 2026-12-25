@@ -330,6 +330,14 @@ export const makeLimitlessDecklistSource = (deps: {
   });
 // --- Helpers ---
 
+function deckBatchUnitId(tournamentId: string, deckIds: readonly string[]): string {
+  const digest = createHash("sha256")
+    .update([...deckIds].sort().join("|"))
+    .digest("hex")
+    .slice(0, 16);
+  return `${tournamentId}:${digest}`;
+}
+
 function fetchDecklist(deckId: string): Effect.Effect<string, Error> {
   const url = `${OFFICIAL_BASE}/decks/list/${deckId}`;
   return Effect.gen(function* () {
@@ -387,14 +395,6 @@ function parseDecklistCards(html: string): ParsedCard[] {
   });
 
   return cards;
-}
-
-function deckBatchUnitId(tournamentId: string, deckIds: readonly string[]): string {
-  const digest = createHash("sha256")
-    .update([...deckIds].sort().join("|"))
-    .digest("hex")
-    .slice(0, 16);
-  return `${tournamentId}:${digest}`;
 }
 
 function readTournamentMetadata(unit: WorkUnit): TournamentMetadata & { readonly id: string } {

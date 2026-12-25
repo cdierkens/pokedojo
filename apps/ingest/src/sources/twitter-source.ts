@@ -2,7 +2,7 @@
  * Twitter source — discovers tweets from the X.com home feed using BrowserScraper.
  *
  * Destination: BQ (source='twitter', category='community', content_type='tweet')
- * Scheduler:   pokedojo-twitter-daily (PAUSED — requires local Chrome)
+ * Scheduler:   pokedojo-twitter-daily (PAUSED — requires a valid X account/browser context)
  * Discovery:   BrowserScraper loads x.com/home with saved context → cheerio parse tweets
  * Work:        Write discovered tweet metadata to BigQuery as content_type "tweet"
  */

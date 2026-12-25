@@ -91,7 +91,7 @@ The web app reads from Firestore collections (`cards`, `sets`, `scenarios`, `glo
 | `youtube-vods` | `youtube` | Tournament VOD videos | ENABLED |
 | `youtube-community` | `youtube` | Community posts from channels | ENABLED |
 | `decision-trainer` | N/A | Transform pipeline (BQ→Firestore) | ENABLED |
-| `twitter` | `twitter` | Pokémon TCG Twitter/X posts | ENABLED |
+| `twitter` | `twitter` | Pokémon TCG Twitter/X posts | PAUSED |
 | `pokemon-news` | `pokemon-com` | pokemon.com news/strategy articles | ENABLED |
 | `reddit-posts` | `reddit` | r/pkmntcg subreddit posts | ENABLED |
 | `pokebeach-articles` | `pokebeach` | PokeBeach.com articles | ENABLED |
