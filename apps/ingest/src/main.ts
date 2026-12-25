@@ -10,7 +10,7 @@ import { StaleUnitSweeperLive } from "@pokedojo/ingest-framework/src/stale-unit-
 import { UnitTrackerLive } from "@pokedojo/ingest-framework/src/unit-tracker.js";
 import { Effect, Layer, Logger, LogLevel } from "effect";
 
-import { BigQueryClientLive } from "./bigquery/client.js";
+import { BigQueryClient, BigQueryClientLive } from "./bigquery/client.js";
 import { BigQueryIngest, BigQueryIngestLive, withDisplayName } from "./bigquery/ingest.js";
 import { BrowserScraper, BrowserScraperLive } from "./browser-scrape.js";
 import { BatchLoaderDryRun } from "./layers/batch-loader-dry-run.js";
@@ -38,7 +38,11 @@ import { makeTcgplayerArticleSource } from "./sources/tcgplayer-article-source.j
 import { makeTwitterSource } from "./sources/twitter-source.js";
 import { makeYouTubeCommunitySource } from "./sources/youtube-community-source.js";
 import { makeYouTubeCreatorsSource } from "./sources/youtube-creators-source.js";
-import { makeYouTubeVodSource } from "./sources/youtube-vod-source.js";
+import {
+  loadExistingYouTubeVodIds,
+  makeYouTubeVodSource,
+  YOUTUBE_VOD_PLAYLIST_IDS,
+} from "./sources/youtube-vod-source.js";
 import { makeTracingLayer } from "./tracing.js";
 import { makeTranscriptService, makeYouTubeApiClient } from "./youtube/index.js";
 
@@ -78,10 +82,14 @@ const SweeperLayer = StaleUnitSweeperLive(firestoreClient).pipe(
 
 const RunServiceLayer = Layer.mergeAll(BaseRunServices, SweeperLayer);
 
-const BigQueryStack = BigQueryIngestLive.pipe(Layer.provide(BigQueryClientLive));
+const BigQueryStack = Layer.mergeAll(
+  BigQueryClientLive,
+  BigQueryIngestLive.pipe(Layer.provide(BigQueryClientLive)),
+);
 
 const SourceRegistryLayer = Layer.unwrapEffect(
   Effect.gen(function* () {
+    const bqClient = yield* BigQueryClient;
     const bqIngest = yield* BigQueryIngest;
     const browserScraper = yield* BrowserScraper;
 
@@ -169,12 +177,10 @@ const SourceRegistryLayer = Layer.unwrapEffect(
       "youtube-vods": makeYouTubeVodSource({
         bqIngest: withDisplayName(bqIngest, "YouTube"),
         config: {
-          playlistIds: [
-            "PL1ZXmduPrAdk4aMFw0JTOtry_ahbq8ZUR", // 2026 Season
-            "PLKlaP0LE8p6Q", // 2027 Season
-          ],
+          playlistIds: YOUTUBE_VOD_PLAYLIST_IDS,
           tournaments: [],
         },
+        existingVideoIds: () => loadExistingYouTubeVodIds(bqClient),
         transcript,
         youtube,
       }),

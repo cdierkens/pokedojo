@@ -1,6 +1,6 @@
 ---
 title: Restore youtube-vods discovery across season playlists (code-change spec)
-status: active
+status: superseded
 date: 2026-12-25
 ---
 

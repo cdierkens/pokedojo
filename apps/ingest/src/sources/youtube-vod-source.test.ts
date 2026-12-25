@@ -1,11 +1,19 @@
+import type { BigQuery } from "@google-cloud/bigquery";
+
+import { DiscoverError } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { BigQueryClient } from "../bigquery/client.js";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { YouTubeApiClient } from "../youtube/index.js";
 import type { TranscriptService } from "../youtube/index.js";
 
-import { makeYouTubeVodSource } from "./youtube-vod-source.js";
+import {
+  loadExistingYouTubeVodIds,
+  makeYouTubeVodSource,
+  YOUTUBE_VOD_PLAYLIST_IDS,
+} from "./youtube-vod-source.js";
 
 const mockYouTube: YouTubeApiClient = {
   getChannelUploadsPlaylistByHandle: vi.fn(),
@@ -21,6 +29,8 @@ const mockTranscript: TranscriptService = {
 const mockBq: BigQueryIngest = {
   appendItems: vi.fn(),
 };
+
+const emptyExistingVideoIds = () => Effect.succeed(new Set<string>());
 
 const config = {
   playlistIds: ["UUFctpiB_Ber2lkTDOWCgMjg"],
@@ -90,6 +100,7 @@ describe("youtube-vod-source", () => {
       const source = makeYouTubeVodSource({
         bqIngest: mockBq,
         config,
+        existingVideoIds: emptyExistingVideoIds,
         transcript: mockTranscript,
         youtube: mockYouTube,
       });
@@ -146,6 +157,7 @@ describe("youtube-vod-source", () => {
       const source = makeYouTubeVodSource({
         bqIngest: mockBq,
         config,
+        existingVideoIds: emptyExistingVideoIds,
         transcript: mockTranscript,
         youtube: mockYouTube,
       });
@@ -169,6 +181,7 @@ describe("youtube-vod-source", () => {
       const source = makeYouTubeVodSource({
         bqIngest: mockBq,
         config,
+        existingVideoIds: emptyExistingVideoIds,
         transcript: mockTranscript,
         youtube: mockYouTube,
       });
@@ -195,6 +208,7 @@ describe("youtube-vod-source", () => {
       const source = makeYouTubeVodSource({
         bqIngest: mockBq,
         config: { ...config, playlistIds: ["pl1"] },
+        existingVideoIds: emptyExistingVideoIds,
         transcript: mockTranscript,
         youtube: mockYouTube,
       });
@@ -211,7 +225,72 @@ describe("youtube-vod-source", () => {
       }
     });
 
-    it("collapses duplicate video ids across playlists to one unit", async () => {
+    it("discovers videos from every configured playlist and collapses duplicate ids", async () => {
+      const getPlaylistItems = vi.mocked(mockYouTube.getPlaylistItems);
+      getPlaylistItems
+        .mockReturnValueOnce(
+          Effect.succeed({
+            items: [videoItem("vid-shared")],
+            nextPageToken: null,
+            totalResults: 1,
+          }),
+        )
+        .mockReturnValueOnce(
+          Effect.succeed({
+            items: [
+              videoItem("vid-shared"),
+              videoItem("vid-only-b", "Someone vs Other - Pokémon TCG Top 4"),
+            ],
+            nextPageToken: null,
+            totalResults: 2,
+          }),
+        );
+
+      const source = makeYouTubeVodSource({
+        bqIngest: mockBq,
+        config: { ...config, playlistIds: ["pl-a", "pl-b"] },
+        existingVideoIds: emptyExistingVideoIds,
+        transcript: mockTranscript,
+        youtube: mockYouTube,
+      });
+
+      const units = await Effect.runPromise(
+        source.discover({ lastRun: null, params: {} }),
+      );
+
+      expect(units.map((unit) => unit.id)).toEqual(["vid-shared", "vid-only-b"]);
+      expect(getPlaylistItems).toHaveBeenNthCalledWith(1, "pl-a", undefined);
+      expect(getPlaylistItems).toHaveBeenNthCalledWith(2, "pl-b", undefined);
+    });
+
+    it("skips already-ingested videos even when the watermark has only legacy chunk ids", async () => {
+      vi.mocked(mockYouTube.getPlaylistItems).mockReturnValue(
+        Effect.succeed({
+          items: [videoItem("vid-old"), videoItem("vid-new")],
+          nextPageToken: null,
+          totalResults: 2,
+        }),
+      );
+
+      const source = makeYouTubeVodSource({
+        bqIngest: mockBq,
+        config: { ...config, playlistIds: ["pl1"] },
+        existingVideoIds: () => Effect.succeed(new Set(["vid-old"])),
+        transcript: mockTranscript,
+        youtube: mockYouTube,
+      });
+
+      const units = await Effect.runPromise(
+        source.discover({ lastRun: completedRunWith(["pl1:0", "pl1:25"]), params: {} }),
+      );
+
+      expect(units.map((unit) => unit.id)).toEqual(["vid-new"]);
+      expect(units[0].metadata).toMatchObject({
+        videos: [expect.objectContaining({ videoId: "vid-new" })],
+      });
+    });
+
+    it("fails closed when existing video ids cannot be loaded", async () => {
       vi.mocked(mockYouTube.getPlaylistItems).mockReturnValue(
         Effect.succeed({
           items: [videoItem("vid1")],
@@ -222,16 +301,30 @@ describe("youtube-vod-source", () => {
 
       const source = makeYouTubeVodSource({
         bqIngest: mockBq,
-        config: { ...config, playlistIds: ["pl-a", "pl-b"] },
+        config,
+        existingVideoIds: () =>
+          Effect.fail(
+            new DiscoverError({
+              cause: new Error("read failed"),
+              message: "lookup failed",
+              source: "youtube-vods",
+            }),
+          ),
         transcript: mockTranscript,
         youtube: mockYouTube,
       });
 
-      const units = await Effect.runPromise(
-        source.discover({ lastRun: null, params: {} }),
+      const result = await Effect.runPromise(
+        Effect.either(source.discover({ lastRun: null, params: {} })),
       );
 
-      expect(units.map((unit) => unit.id)).toEqual(["vid1"]);
+      expect(result._tag).toBe("Left");
+      if (result._tag === "Left") {
+        expect(result.left).toBeInstanceOf(DiscoverError);
+        expect(result.left.message).toBe("lookup failed");
+        expect(result.left.source).toBe("youtube-vods");
+      }
+      expect(mockYouTube.getPlaylistItems).not.toHaveBeenCalled();
     });
   });
 
@@ -270,6 +363,7 @@ describe("youtube-vod-source", () => {
       const source = makeYouTubeVodSource({
         bqIngest: mockBq,
         config,
+        existingVideoIds: emptyExistingVideoIds,
         transcript: mockTranscript,
         youtube: mockYouTube,
       });
@@ -335,6 +429,7 @@ describe("youtube-vod-source", () => {
       const source = makeYouTubeVodSource({
         bqIngest: mockBq,
         config,
+        existingVideoIds: emptyExistingVideoIds,
         transcript: mockTranscript,
         youtube: mockYouTube,
       });
@@ -390,6 +485,7 @@ describe("youtube-vod-source", () => {
       const source = makeYouTubeVodSource({
         bqIngest: mockBq,
         config,
+        existingVideoIds: emptyExistingVideoIds,
         transcript: mockTranscript,
         youtube: mockYouTube,
       });
@@ -440,6 +536,7 @@ describe("youtube-vod-source", () => {
       const source = makeYouTubeVodSource({
         bqIngest: mockBq,
         config,
+        existingVideoIds: emptyExistingVideoIds,
         transcript: mockTranscript,
         youtube: mockYouTube,
       });
@@ -452,6 +549,84 @@ describe("youtube-vod-source", () => {
       const row = vi.mocked(mockBq.appendItems).mock.calls[0][0][0];
       const meta = row.metadata as Record<string, unknown>; // eslint-disable-line @typescript-eslint/consistent-type-assertions -- test access
       expect(meta.transcript_text).toBeNull();
+    });
+  });
+
+  describe("loadExistingYouTubeVodIds", () => {
+    const row = {
+      category: "video",
+      content_hash: "h1",
+      content_type: "vod_transcript",
+      ingested_at: { value: "2026-10-02T00:00:00.000Z" },
+      metadata: {},
+      published_at: null,
+      row_id: "youtube:vod:vid-existing",
+      run_id: "run-1",
+      source: "youtube",
+      source_item_id: "vid-existing",
+      tags: [],
+      title: "Player vs Player - Pokémon TCG",
+    };
+
+    interface Captured {
+      params?: Record<string, unknown>;
+      query?: string;
+    }
+
+    function clientQuerying(result: Promise<unknown[]>, captured: Captured = {}): BigQueryClient {
+      const instance = {
+        query: (opts: { params: Record<string, unknown>; query: string }) => {
+          captured.params = opts.params;
+          captured.query = opts.query;
+          return result.then((rows) => [rows]);
+        },
+      };
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- test mock: only query() is used
+      return { dataset: "ds", instance: instance as unknown as BigQuery, table: "tbl" };
+    }
+
+    it("loads existing vod video ids from latest raw items", async () => {
+      const captured: Captured = {};
+      const ids = await Effect.runPromise(
+        loadExistingYouTubeVodIds(clientQuerying(Promise.resolve([row]), captured)),
+      );
+
+      expect(ids).toEqual(new Set(["vid-existing"]));
+      expect(captured.params?.ri_sources).toEqual(["youtube"]);
+      expect(captured.params?.ri_contentTypes).toEqual(["vod_transcript"]);
+      expect(captured.params?.limit).toBe(100000);
+      const sql = (captured.query ?? "").replace(/\s+/g, " ");
+      expect(sql).toContain("source IN UNNEST(@ri_sources)");
+      expect(sql).toContain("content_type IN UNNEST(@ri_contentTypes)");
+    });
+
+    it("maps read and decode failures to DiscoverError", async () => {
+      const readError = await Effect.runPromise(
+        Effect.flip(loadExistingYouTubeVodIds(clientQuerying(Promise.reject(new Error("bq down"))))),
+      );
+      expect(readError).toBeInstanceOf(DiscoverError);
+      expect(readError.message).toContain("bq down");
+      expect(readError.source).toBe("youtube-vods");
+
+      const decodeError = await Effect.runPromise(
+        Effect.flip(
+          loadExistingYouTubeVodIds(
+            clientQuerying(Promise.resolve([{ ...row, source: "not-a-source" }])),
+          ),
+        ),
+      );
+      expect(decodeError).toBeInstanceOf(DiscoverError);
+      expect(decodeError.message).toContain("Failed to decode rows");
+      expect(decodeError.source).toBe("youtube-vods");
+    });
+  });
+
+  describe("YOUTUBE_VOD_PLAYLIST_IDS", () => {
+    it("includes both season playlists", () => {
+      expect(YOUTUBE_VOD_PLAYLIST_IDS).toEqual([
+        "PL1ZXmduPrAdk4aMFw0JTOtry_ahbq8ZUR",
+        "PLKlaP0LE8p6Q",
+      ]);
     });
   });
 });

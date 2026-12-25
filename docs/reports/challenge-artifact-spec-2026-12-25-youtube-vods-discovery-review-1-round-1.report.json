@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "9faebc9bc566fc8ea04b29aafce61781eaf9d7d3",
+  "subject": "docs/specs/2026-12-25-youtube-vods-discovery-review-1.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec traces the active approved plan docs/plans/2026-12-25-youtube-vods-discovery-review-1.md and ticket #588. Plan Slice 1 is covered by the injected existingVideoIds dependency, exported loadExistingYouTubeVodIds(client) helper using readLatestRawItems with sources=['youtube'] and contentTypes=['vod_transcript'], fail-closed DiscoverError handling, main.ts BigQueryClient wiring via BigQueryStack, manual e2e dependency update, helper and source tests, and the partial-rollback warning matching plan lines 133 and 153. Plan Slice 2 is covered by exported YOUTUBE_VOD_PLAYLIST_IDS used by main.ts, the import-safe config test, and the rewritten cross-playlist test with mockReturnValueOnce and call assertions. Retained DAILY_WEEKLY_OUTPUT health config/test scope is marked unchanged (spec lines 93 and 125). Done criteria for lint, typecheck, test, and ticket #588 manual QA appear in Verification (lines 127-136). The plan acceptance detail for read/decode error test coverage is the F1 finding under spec-tests; spec-level scope is present at line 102."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No product, scope, or behavior decision is invented or reversed. Spec applies plan Decisions lines 76-88: discovery-time latest-raw-items identity check instead of a Firestore watermark seed, fail closed with DiscoverError, reuse readLatestRawItems and raw identity columns, extract loadExistingYouTubeVodIds(client) in the import-safe source module, export YOUTUBE_VOD_PLAYLIST_IDS from that module, and keep work(), legacy units, and DAILY_WEEKLY_OUTPUT unchanged (spec lines 20, 34-59, 91-105). Concrete values such as EXISTING_VOD_LOOKUP_LIMIT = 100_000 and the helper error message fill the plan's bounded high-limit tradeoff (plan lines 69 and 149) without new scope. Manual e2e stub at spec line 82 is a test-harness dependency choice within plan line 108 and is recorded transparently."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited paths, exports, and interfaces resolve at HEAD 38c6962f7bad0afe8aa15876e1e03070a9359350, which matches PR #590 headRefOid: readLatestRawItems(client, query) with limit/slice support at apps/ingest/src/bigquery/reader.ts:30-53; RawItemsSlice contentTypes/sources and ri_sources/ri_contentTypes bindings at raw-items.ts:94-140; BigQueryClient and BigQueryClientLive at client.ts:9-25; BigQueryIngestLive scoped layer at ingest.ts:323-333; main.ts BigQueryStack line 81, SourceRegistryLayer lines 83-91, youtube-vods config lines 169-180; youtube-vod-source.ts deps lines 126-131 and discoverItems lines 133-182; test-youtube-e2e.ts construction lines 34-43; reader.test.ts fake client pattern lines 30-40; youtube-vod-source.test.ts has 9 tests matching cases 1-9. grep confirms main.ts, test-youtube-e2e.ts, the source test, and sources/index.ts are the only makeYouTubeVodSource references. Helper and constant test imports are import-safe because reader.ts already loads in reader.test.ts and main.ts is not imported by the test."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes are concrete and match code. makeYouTubeVodSource deps gains required existingVideoIds: () => Effect.Effect<ReadonlySet<string>, DiscoverError> (spec lines 58 and 101); helper returns Effect.Effect<ReadonlySet<string>, DiscoverError> mapping source_item_id into a ReadonlySet of video ids and wrapping BigQueryReadError | BigQueryDecodeError into DiscoverError with cause, message, and source 'youtube-vods' (errors.ts:5-9 matches DiscoverError fields). readLatestRawItems query slice matches RawItemsSlice (raw-items.ts:25-37) and limit 100000 resolves to params.limit 100000 (reader.ts:38). YOUTUBE_VOD_PLAYLIST_IDS is a readonly tuple assignable to YouTubeVodConfig.playlistIds (source lines 37-42). Existing behavior is unchanged except skipping candidates whose videoId is in the existing set before watermark dedupe and unit emission (spec lines 59 and 104). No BigQuery/Firestore schema, row shape, row_id, watermark, API, UI, or infra changes."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Most test mechanics resolve. Cases 1-4 and 6-9 match existing youtube-vod-source.test.ts tests; case 5's mockReturnValueOnce call assertions match getPlaylistItems(playlistId, undefined) calls and dedupeUnits collapse (youtube-vod-source.ts:137-178; watermarked-source.ts:83-92,156); case 10 would fail before implementation because HEAD 38c6962f ignores the extra existingVideoIds property and emits vid-old and vid-new; case 11 fails before implementation because lookup is not called and playlist would be queried; case 12 params assertions ri_sources, ri_contentTypes, limit 100000 and SQL filters/dedupe match raw-items.ts:119-137 and reader.ts:37-38; case 13's rejected query maps BigQueryReadError message including 'bq down' (reader.ts:40-45) through the helper wrapper; case 14 fails before because the constant does not exist. Baseline reruns this round: source test 9/9 pass, reader test 6/6 pass, ingest-health 8/8 pass, watermarked-source 13/13 pass. Fail on F1: plan acceptance line 127 explicitly requires the loadExistingYouTubeVodIds test to assert read/decode failures map to DiscoverError, and spec line 102 states read/decode failures become DiscoverError, but case 13 line 123 only rejects the query and never feeds a row that fails RawItemRowSchema (reader.ts:47-51 BigQueryDecodeError path). No decode-failure assertion exists."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All verification commands use existing root or package scripts and paths: pnpm --filter @pokedojo/ingest exec vitest run src/sources/youtube-vod-source.test.ts (baseline 9/9, expected 14 after the 5 new cases), pnpm --filter @pokedojo/logic exec vitest run src/ingest-health.test.ts (baseline 8/8, unchanged expected 8), pnpm --filter @pokedojo/ingest-framework exec vitest run src/watermarked-source.test.ts (rerun 13/13 pass), pnpm --filter @pokedojo/ingest typecheck, pnpm lint, pnpm typecheck, and pnpm test. Expected 14 source tests follow from 9 existing plus new cases 10-14; 8 health tests follow from the current file. Post-deploy manual QA at spec line 136 matches ticket #588 Manual QA and the no-reprocess/no-overwrite goal. No invented command. If F1 is fixed as a separate test case, the expected source test count in line 129 needs updating."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs section lines 138-142 names the source module header Discovery comment update (current header lines 8-9), adding this dated spec revision, setting prior spec docs/specs/2026-12-25-youtube-vods-discovery.md frontmatter status superseded after this revision passes, and updating ticket #588 records. No generated files, glossary terms, ADRs, docs/INDEX.md entries, or infrastructure docs are required; prior plan and spec challenges confirmed docs/INDEX.md indexes features, not specs, and ADR 0011 already governs raw_items reads. Rollback and stop points lines 144-147 match plan lines 133 and 146-154: partial revert of only identity filter reopens F1/F2, so rollback must pause youtube-vods or revert the whole PR to 29947c49, and full rollback has no data migration because new 2027 rows keep stable identities."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Mechanical scope stays inside plan Slices 1 and 2: source helper, dependency, discovery filter, header comment, main.ts layer and config wiring, manual e2e stub dependency, source/helper/config tests, and spec/ticket records. Unchanged files list lines 91-97 preserves work() body, row schema, watermark framework, raw_items/reader implementation, transforms, health config/tests, and infra. No unauthorized refactor, schema change, backfill, Firestore seed, decision-trainer change, or other source behavior is added. Rollback and stop points are explicit and reversible with the documented partial rollback constraint."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None (line 151). No hidden product or scope decision remains: fail-closed lookup outage, frozen old video metadata, existing null-transcript identities skipped, query limit reassessment, and partial rollback hazard are recorded in plan Risks/Follow-up candidates and reflected in spec behavior, verification, and rollback sections. The manual e2e bypass at line 82 is stated openly rather than hidden. The missing decode-failure test is a mechanical test coverage defect counted under spec-tests, not an unresolved planning gap."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "docs/specs/2026-12-25-youtube-vods-discovery-review-1.md is a new untracked dated spec with frontmatter title, status: draft, date: 2026-12-25, and Supersedes pointing to docs/specs/2026-12-25-youtube-vods-discovery.md. The prior spec remains unmodified with status active, and the new review-1 plan is status active as cited at line 13. The prior plan worktree diff only changes frontmatter status active to superseded from the earlier planning stage, not by this spec. No earlier challenge-artifact-spec report exists for the review-1 key (highest existing round for 2026-12-25-youtube-vods-discovery is prior artifact key round 2), so this is round 1. Worktree branch fix/youtube-vods at HEAD 38c6962f matches ticket #588 reviewed head and PR #590 headRefOid."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Location: docs/specs/2026-12-25-youtube-vods-discovery-review-1.md Data and interface shapes line 102 and Test cases case 13 line 123. Trigger: the approved plan acceptance criterion at docs/plans/2026-12-25-youtube-vods-discovery-review-1.md line 127 requires the loadExistingYouTubeVodIds test to assert that read and decode failures map to DiscoverError, and the spec line 102 repeats that read/decode failures become DiscoverError, but case 13 only rejects client.instance.query with Error('bq down'). That exercises the BigQueryReadError catch at apps/ingest/src/bigquery/reader.ts:40-45, not the BigQueryDecodeError path at reader.ts:47-51 when rows fail RawItemRowSchema. Missing evidence: no helper test returns a malformed row or otherwise triggers a decode failure and asserts DiscoverError with source youtube-vods. Consequence: an implementation can pass every named test and still leave plan acceptance line 127 unmet, and a future edit that converts only read errors would not be caught; this causes rework at verification or review. Fix direction: add a decode-failure assertion in the helper describe block, for example mock client.instance.query to resolve a row whose source or content_type is outside the RawItemRowSchema literals so readLatestRawItems fails with BigQueryDecodeError and assert Effect.flip(loadExistingYouTubeVodIds(client)) yields DiscoverError with source 'youtube-vods' and message containing the decode failure. Either fold that assertion into case 13 or add a case 14 and update the expected source test count at spec line 129 from 14 to the new total."
+      ,
+      "evidence": "docs/specs/2026-12-25-youtube-vods-discovery-review-1.md:102,123,129; docs/plans/2026-12-25-youtube-vods-discovery-review-1.md:127; apps/ingest/src/bigquery/reader.ts:27-52; apps/ingest/src/bigquery/reader.test.ts:79-84 (existing BigQueryDecodeError assertion); apps/ingest/src/bigquery/schema.ts:71-84 (RawItemRowSchema source/content_type literals); apps/ingest/src/bigquery/errors.ts:17-26.",
+      "location": "docs/specs/2026-12-25-youtube-vods-discovery-review-1.md: Data and interface shapes line 102; Test cases case 13 line 123"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Live production evidence in ticket #588 and the plan (58 raw_items rows, watermark processedIds with legacy chunk ids, 21 matching 2027 videos, and human approvals) was not independently re-queried this round; the PR head and worktree code were verified locally.",
+      "impact": "low",
+      "validation": "Run read-only ops status and BigQuery checks before release if current production counts matter."
+    },
+    {
+      "text": "Expected post-implementation test counts (14 source tests, 8 health tests) are derived from verified baselines of 9 source tests, 9 tests plus 6 reader tests in the source command run, and 8 health tests; the new tests were not executed because implementation is not written.",
+      "impact": "low",
+      "validation": "Run the named vitest commands after implementation and confirm counts and passes; update the source count if F1 adds a separate test."
+    },
+    {
+      "text": "The manual e2e harness intentionally bypasses the live identity lookup with an empty set (spec line 82); the plan only required updating its dependency. Running that script against production BigQuery after deploy could still reprocess existing identities under per-video discovery.",
+      "impact": "medium",
+      "validation": "Either accept the manual harness limitation and avoid production runs, or wire a live BigQueryClient lookup into live-bq-ingest/test-youtube-e2e in a follow-up."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round-1 check read the review-1 spec, active review-1 plan, prior plan and spec, ticket #588 via gh, review-change-590-round-1 report, plan challenge rounds 1-2, prior spec challenge round 2, PR #590 metadata, and repo sources at HEAD 38c6962f: youtube-vod-source.ts and tests, main.ts, bigquery/reader.ts and reader.test.ts, raw-items.ts, client.ts, ingest.ts, errors.ts, schema.ts, test-youtube-e2e.ts, live-bq-ingest.ts, watermarked-source.ts, ingest-status.ts, ingest-health.test.ts, and raw-items-access lint rule. Reran targeted vitest: source 9/9, reader 6/6, ingest-health 8/8, watermarked-source 13/13 pass. Verified plan, helper, main wiring, helper signature, slice params ri_sources/ri_contentTypes/limit 100000, DiscoverError mapping, fail-closed ordering, playlist constant and cross-playlist assertions against code. Supported finding is F1 missing decode-failure test coverage against plan acceptance line 127. Risks open: unqueried production counts, predicted post-implementation test counts, and manual e2e identity-skip bypass. Missing audits: none required for spec challenge; implementation TDD and post-deploy manual QA remain downstream. What would raise confidence: add the decode-failure assertion and updated test count, then run a fresh spec challenge round."
+    ,
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Verdict is revise (partial/revise) at confidence 78, below the default 80 threshold, with one medium finding (F1 decode-failure test coverage missing against plan acceptance line 127).",
+      "The producer needs to revise the spec and run a fresh challenge round before human spec approval."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 78,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

@@ -6,7 +6,8 @@
  *              + Firestore `videos` collection (tournament linkage)
  * Scheduler:   pokedojo-youtube-vods-daily (ENABLED)
  * Discovery:   Scans configured season upload playlists, filters for TCG content,
- *              emits one work unit per matching video.
+ *              skips already-ingested video ids, and emits one work unit per
+ *              matching video.
  * Work:        Fetches transcript + video details, links to tournament, writes to BQ.
  */
 import type {
@@ -23,11 +24,13 @@ import {
 } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
 
+import type { BigQueryClient } from "../bigquery/client.js";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 import type { TournamentRef, YouTubeApiClient } from "../youtube/index.js";
 import type { TranscriptService } from "../youtube/index.js";
 
+import { readLatestRawItems } from "../bigquery/reader.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { flattenTranscript, matchVideoToTournament } from "../youtube/index.js";
@@ -43,10 +46,38 @@ export interface YouTubeVodConfig {
 
 // --- Constants ---
 
+export const YOUTUBE_VOD_PLAYLIST_IDS = [
+  "PL1ZXmduPrAdk4aMFw0JTOtry_ahbq8ZUR", // 2026 Season
+  "PLKlaP0LE8p6Q", // 2027 Season
+] as const;
+
 const TCG_TITLE_FILTER = /pok[eé]mon\s+tcg/i;
 const VS_FILTER = /\bvs\.?\b/i;
 /** Concurrent transcript fetches within one work unit. */
 const TRANSCRIPT_FETCH_CONCURRENCY = 5;
+/** Upper bound for existing VOD identities loaded from BigQuery latest rows. */
+const EXISTING_VOD_LOOKUP_LIMIT = 100_000;
+
+export const loadExistingYouTubeVodIds = (
+  client: BigQueryClient,
+): Effect.Effect<ReadonlySet<string>, DiscoverError> =>
+  readLatestRawItems(client, {
+    limit: EXISTING_VOD_LOOKUP_LIMIT,
+    slice: {
+      contentTypes: ["vod_transcript"],
+      sources: ["youtube"],
+    },
+  }).pipe(
+    Effect.map((rows) => new Set(rows.map((row) => row.source_item_id))),
+    Effect.mapError(
+      (cause) =>
+        new DiscoverError({
+          cause,
+          message: `Failed to load existing YouTube VOD identities: ${cause.message}`,
+          source: "youtube-vods",
+        }),
+    ),
+  );
 
 // --- Title parsing ---
 
@@ -126,6 +157,7 @@ function slugify(s: string): string {
 export const makeYouTubeVodSource = (deps: {
   bqIngest: BigQueryIngest;
   config: YouTubeVodConfig;
+  existingVideoIds: () => Effect.Effect<ReadonlySet<string>, DiscoverError>;
   transcript: TranscriptService;
   youtube: YouTubeApiClient;
 }) =>
@@ -133,6 +165,7 @@ export const makeYouTubeVodSource = (deps: {
     discoverItems: (_ctx: WatermarkedDiscoverContext<unknown>) =>
       Effect.gen(function* () {
         const allUnits: WorkUnit[] = [];
+        const existingVideoIds = yield* deps.existingVideoIds();
 
         for (const playlistId of deps.config.playlistIds) {
           let pageToken: string | undefined;
@@ -155,6 +188,7 @@ export const makeYouTubeVodSource = (deps: {
               if (!TCG_TITLE_FILTER.test(item.title)) continue;
               if (!VS_FILTER.test(item.title)) continue;
               if (!isOnTopic(item.title).pass) continue;
+              if (existingVideoIds.has(item.videoId)) continue;
 
               allUnits.push({
                 id: item.videoId,
