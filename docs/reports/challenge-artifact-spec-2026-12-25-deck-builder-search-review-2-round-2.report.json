@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "9faebc9bc566fc8ea04b29aafce61781eaf9d7d3",
+  "subject": "docs/specs/2026-12-25-deck-builder-search-review-2.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "The spec supersedes docs/specs/2026-12-25-deck-builder-search-review-1.md (active; round-2 challenge pass/proceed confidence 92 verified in its report) and traces to the active plan docs/plans/2026-12-25-deck-builder-search.md (round-3 pass confidence 90 verified). It maps every accepted finding in docs/reports/review-change-587-deck-builder-search-round-2.report.json (revise, confidence 88): T2r Show-more/Retry URL assertions (spec lines 22, 39, 50), T2b initial-error Retry snapshot test (23, 40, 51), T3r page analytics zero-event assertions (22, 39, 50), T6r superseded page after visible error (24, 41, 52), and A-R2-1 IME guard plus unit test (16, 25, 29-35, 49). Rejected A4 is carried forward at line 16. Prior review-1 14 test cases remain in force at line 53. No approved plan scope or accepted finding is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "All deltas stay inside approved scope and accepted review dispositions: test-only additions/replacements for T2r, T2b, T3r, T6r and the small A-R2-1 IME composition guard matching installed react-aria useComboBox.js:110 (e.nativeEvent.isComposing early return). No product, scope, interface, or behavior decision is made for the user; rejected A4 (Combobox label/hint/error contract expansion) is not reopened and no open gap routes back to planning."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified at worktree HEAD f8f21b262188f0f6a3fb9aa9eb6bcc8f7b5ee823 on feat/587-deck-builder-search. packages/ui/src/components/Combobox.tsx:141-148 holds ComboboxInput's onKeyDownCapture checking key Enter/onSubmit; adding if (event.nativeEvent.isComposing) return at the top is exact. packages/ui/src/__tests__/combobox.test.tsx exists and currently imports render/screen/waitFor plus userEvent, so fireEvent needs adding. apps/web/app/features/workshop/builder/builder-components.test.tsx exists and already imports fireEvent (line 4). Current builder behavior matches the proposed tests without code change: BuilderSearchPanel.tsx runSearch lines 90-100 increments requestId, aborts abortRef (the pending page controller), clears loadMoreError and isLoadingMore; loadMore lines 134-173 uses submittedRef snapshot with offset current.results.length and calls no analytics; retryInitial lines 184-186 reruns submittedRef. BuilderFilterDialog lines 51-56 seeds draft from facets on open, so reopening Filters after a Trainer submit shows Trainer selected and clicking it toggles it off. All touchpoints are accurate."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "No wire, storage, schema, or prop shape changes (spec lines 43-45). ComboboxProps is unchanged; the delta is a runtime guard using KeyboardEvent.nativeEvent.isComposing, a standard property on React's native KeyboardEvent. jsdom 29.1.1 installed in packages/ui constructs KeyboardEvent with isComposing: true and exposes it (verified in round 1 via node). The builder test additions reuse the existing makeResult/makePrinting/responseBody/okResponse helpers and existing query params cat, q, limit, offset, so no new shapes are needed."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "R2-1 is fixed: the T2r/T3r bullet at line 39 now opens with 'Set window.umami = { track: trackMock } before rendering/submitting (so the initial settled search is tracked)', before the before-first-search filter/type/Enter step, and test case 2 at line 50 now says 'with umami stub installed before initial submit'. This places the stub before render/SearchPanel submit and BuilderSearchPanel.tsx:125-130's post-resolution trackBuilderSearch, so trackMock can record the required builder-search success once and zero page events. T2r/T3r lines 39,50 specify q=ultra, cat=trainer, limit=10, offset=10 on failed Show more and both Retry calls plus zero page analytics; current loadMore/retry behavior matches. T2b lines 40,51 use fireEvent.change on the RAC ComboBox input, toggle Trainer off through BuilderFilterDialog, and retry with original snapshot. T6r lines 41,52 match runSearch clearing loadMoreError, aborting the page controller, and requestId suppression of late rows; mock index 3 is the new search after mocks 0-2. IME test lines 35,49 is feasible in jsdom 29.1.1 and fails on current Combobox.tsx before the guard."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All listed commands and targets exist in the repo: packages/ui/package.json has test (vitest run) and build-storybook (storybook build); apps/web/package.json name is web with test (vitest run) and test:e2e (playwright test); all six targeted web files exist (builder-components.test.tsx, search-api.test.ts, card-names.test.ts, api-card-search-route.test.ts, api-card-names-route.test.ts, workshop-deck-route-component.test.tsx); @pokedojo/logic and @pokedojo/db test scripts exist; scripts/with-firebase-emulators.sh exists and apps/web/playwright.config has project workshop matching tests/e2e/workshop.spec.ts; root package.json has lint/typecheck/test. Payload evidence statement matches prior reports and this revision changes no wire/code payload path. No verification commands were run at spec stage."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs handling matches repo practice: on pass, set prior review-1 spec status to superseded without rewriting its body, activate this review-2 spec, update docs/INDEX.md links (currently lines 62 and 154 point to specs/2026-12-25-deck-builder-search-review-1.md), and record on ticket #587. No migration, glossary, ADR, or generated update is needed. Rollback (revert review-2 fix commits, no data changes) and stop points (IME test cannot simulate native isComposing, new tests reveal a real behavior defect, or any gate fails) cover the change."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope is mechanical and narrow: one guard line in Combobox.tsx plus tests in combobox.test.tsx and builder-components.test.tsx, with docs/status updates at handoff. No new package API, dependency, route, schema, storage migration, LLM path, or autocomplete contract change. Advisory A-R2-1 is taken as the small guard explicitly recommended by review round 2; rejected A4 stays out."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps states None (line 76) and every accepted review finding has a concrete touchpoint/test mapping. The rejected A4 advisory is explicitly carried forward as rejected, not hidden. No remaining routing gap."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter is title Streamline deck builder search (review fix round 2), status: draft, date: 2026-12-25, Supersedes: docs/specs/2026-12-25-deck-builder-search-review-1.md (lines 1-6). Prior review-1 spec remains tracked and active pending the documented supersede step; docs/INDEX.md unchanged. Worktree HEAD f8f21b262188f0f6a3fb9aa9eb6bcc8f7b5ee823 on feat/587-deck-builder-search; only the review-2 spec and challenge/review reports are untracked. docs/reports/challenge-artifact-spec-2026-12-25-deck-builder-search-review-2-round-2.report.json was verified absent before writing, so this is round 2 and the round-1 report was not overwritten."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "No repository test, lint, typecheck, Storybook, or Playwright command was run at this spec-check stage; feasibility was verified by reading current worktree code, tests, installed react-aria source, and prior-round jsdom 29.1.1 KeyboardEvent capability evidence.",
+      "impact": "low",
+      "validation": "Implementation runs the mandated verification commands; the new Combobox composition test should fail before the guard and pass after it, and the builder tests should pass current behavior."
+    },
+    {
+      "text": "T2r/T2b/T3r/T6r tests lock already-correct builder behavior per the review round-2 assumption; only the Combobox IME guard test is expected to fail before implementation.",
+      "impact": "low",
+      "validation": "Red/green check during implement-ticket: composition test fails on current Combobox.tsx, passes with the guard; builder assertions pass current BuilderSearchPanel."
+    },
+    {
+      "text": "The prior review-1 spec remains active until this revision passes its challenge round and human approval; no artifacts, code, docs, or tracker state were edited by this check except writing this report.",
+      "impact": "low",
+      "validation": "Apply supersede and docs/INDEX.md updates during handoff as specified, then proceed to human spec approval."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-2 check re-read the full review-2 spec, prior review-1 spec, active plan metadata, review-change round-2 report, round-1 challenge report, and current worktree code/tests. Verified the R2-1 fix in both the code touchpoint bullet (line 39) and test case 2 (line 50): window.umami stub is set before render/initial submit, so post-resolution builder-search tracking is captured. Re-verified all prior passing checks against unchanged spec sections and worktree HEAD f8f21b262188f0f6a3fb9aa9eb6bcc8f7b5ee823: Combobox onKeyDownCapture location, builder-components fireEvent import, BuilderSearchPanel runSearch/loadMore/retry/abort behavior, BuilderFilterDialog draft seeding, verification commands and paths, supersede/docs handling, rollback/stop/open gaps, and report-path absence. Risks: no commands executed at spec stage; IME composition event path reasoned from library source, jsdom capability, and unit-test feasibility rather than a built test run. Missing audits: none material for a spec gate. What would raise confidence: implementation run of the mandated verification commands and the red/green composition test."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "All 10 spec checklist checks were evaluated against evidence; no findings remain, confidence 92 is above the default 80 threshold, no check is not_run, no audit is missing, and this is round 2 of the artifact key.",
+      "Per the skill, after pass the human approves the spec before implement-ticket proceeds with the documented handoff (supersede review-1, activate review-2, update docs/INDEX.md, record on ticket #587)."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 92,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}

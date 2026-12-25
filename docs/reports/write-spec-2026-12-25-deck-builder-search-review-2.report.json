@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "1aa6fc774718d5ac0b8d2e3845184be3aceecf7f34f82df346d0f14bdc6a7c77",
+  "subject": "docs/specs/2026-12-25-deck-builder-search-review-2.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {"id":"plan-prerequisites","status":"pass","evidence":"Review-fix round 2 for ticket #587 under active plan and active review-1 spec; review round 2 findings T2r/T2b/T3r/T6r plus advisory A-R2-1; A4 rejected carried forward."},
+    {"id":"plan-checker","status":"pass","evidence":"Plan check round 3 pass 90; review-1 spec check round 2 pass 92."},
+    {"id":"repo-grounding","status":"pass","evidence":"Spec cites current Combobox.tsx, builder-components tests, review-2 report, and installed react-aria/jsdom IME behavior."},
+    {"id":"code-touchpoints","status":"pass","evidence":"Spec names exact IME guard line and exact test updates for T2r/T3r/T2b/T6r."},
+    {"id":"test-cases","status":"pass","evidence":"5 test cases map findings; spec check round 2 pass at confidence 92 after fixing umami stub ordering."},
+    {"id":"verification-commands","status":"pass","evidence":"Commands match repo scripts covering ui/web/logic/db tests, Storybook build, Workshop Playwright, root lint/typecheck/test."},
+    {"id":"no-design-decisions","status":"pass","evidence":"All changes are test coverage gaps plus small advisory IME guard; no behavior/scope expansion."}
+  ],
+  "findings": [{"id":"R2-1","severity":"medium","summary":"Umami stub assigned too late; fixed by installing before render/submit in spec bullet and test case 2.","evidence":"challenge-artifact-spec review-2 round-1 report; spec lines 39,50."}],
+  "assumptions": [{"text":"Review-fix round 2 stays within approved behavior/scope.","impact":"low","validation":"Fresh review round 3 after implementation."}],
+  "openQuestions": [],
+  "uncertainty": {"level":"low","basis":"Spec check round 2 pass 92 with no findings and no missing audits. Implementation gates remain.","calibration":"uncalibrated"},
+  "humanReview": {"required":false,"reasons":[]},
+  "metrics": {"spec.test_cases":5,"spec.touchpoints":3,"spec.confidence":92,"spec.audits_missing":0,"spec.gaps":0}
+}

@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#587 feat/587-deck-builder-search @ f8f21b262188f0f6a3fb9aa9eb6bcc8f7b5ee823",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD f8f21b262188f0f6a3fb9aa9eb6bcc8f7b5ee823 on feat/587-deck-builder-search, base origin/main 29947c49, clean tree before review. Active plan and active review-1 spec with passing checks (plan 90, review-1 spec 92)."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "git status --porcelain --untracked-files=all empty before creating this report."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context lenses at HEAD f8f21b26: behavior and plan conformance (0 findings; verified B1/B2 fixed and full behavior), architecture (1 advisory A-R2-1 IME composition guard; verified A1/A2/A3 resolved, A5 advisory documented), tests and edge cases (4 findings T2r/T2b/T3r/T6r), security and data safety (0 findings). Raw new findings: 5. Targeted tests pass across logic/db/ui/web."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge merged/adjudicated: accepted T2r medium/fix, T2b low/fix, T3r low/fix, T6r low/fix, A-R2-1 low/advisory; rejected A4 carried forward; returned revise at confidence 88 with missing audits 0 and round-1 findings verified fixed."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected A4 again: approved spec defines ComboboxProps without label/hint/error props; expanding contract is not a defect. No other rejections/duplicates."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "pass",
+      "evidence": "Behavior lens verified B1 Enter submit once/no double submit and ArrowDown selection behavior; B2 card-face boundary and tests; strict/near matching, API validation, paging snapshot/retry/abort, names cache, autocomplete, analytics, and docs. No behavior defects."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "A1/A2/A3 resolved; A5 accepted advisory. New advisory A-R2-1 (confidence 70, low): Combobox capture Enter handler lacks React Aria's nativeEvent.isComposing guard; IME composition Enter could submit partial query. Advisory does not block but is included in next fix spec for completeness."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted T2r (Show-more Retry test lacks q/facet assertions), T2b (initial error Retry submitted snapshot untested), T3r (no analytics zero-emission assertion for failed/retried Show more), T6r (superseded page test never has visible error before new search)."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens re-audited schemas/request decode, routes flag/validation/headers, card-names cache clearing, BuilderSearchPanel abort/request-id and analytics privacy, Combobox Enter capture behavior, neutral card-face module, and grep for secrets/mutations. No findings."
+    },
+    {
+      "id": "concern-conformance",
+      "status": "pass",
+      "evidence": "Round-1 findings B1, B2, A1, A2, A3, T1-T8 verified fixed; A5 accepted advisory documented. Remaining findings are test-only gaps plus one advisory IME guard."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "Missing audits: 0. Residual risks: lenses did not rerun full gates/Playwright; implementation report records lint/typecheck/test/Storybook/Playwright pass. IME composition not browser-tested; payload measurements fixture-based."
+    }
+  ],
+  "findings": [
+    {
+      "id": "T2r",
+      "severity": "medium",
+      "summary": "Disposition: fix. Show-more Retry test uses empty query/no facets and checks only offset/limit on failed page and both Retry calls, so dropping q/facets from retry requests passes.",
+      "evidence": "builder-components.test.tsx:673-711 submits empty query; lines 706-710 assert only offset/limit; spec test case 6 requires same q and facets on failed page and both retry calls.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:706"
+    },
+    {
+      "id": "T2b",
+      "severity": "low",
+      "summary": "Disposition: fix. Initial error Retry snapshot behavior untested; all initial Retry tests use empty query/no facets and never inspect retry URL.",
+      "evidence": "builder-components.test.tsx:478-491,862-899,901-923; no test changes input/facets before clicking Retry or asserts original q/facets/offset=0 on retry.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:478"
+    },
+    {
+      "id": "T3r",
+      "severity": "low",
+      "summary": "Disposition: fix. No analytics assertion that failed Show more or Show-more Retry emit zero builder-search events.",
+      "evidence": "builder-components.test.tsx:952-971 only covers successful Show more; page error/retry test 673-711 does not stub umami; spec test case 17 requires no parser/analytics event for page requests.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:673"
+    },
+    {
+      "id": "T6r",
+      "severity": "low",
+      "summary": "Disposition: fix. Superseded Show-more test never enters visible page-error state before new search, so no-Callout assertion cannot detect missing loadMoreError reset.",
+      "evidence": "builder-components.test.tsx:713-746 uses pending page request with loadMoreError null; no test submits a new search after visible page error.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:713"
+    },
+    {
+      "id": "A-R2-1",
+      "severity": "low",
+      "summary": "Disposition: advisory. Combobox capture Enter handler lacks IME composition guard; composing Enter could preventDefault and submit partial query.",
+      "evidence": "Combobox.tsx:141-147 checks key Enter/onSubmit without nativeEvent.isComposing; react-aria useComboBox.mjs:110 returns early on isComposing. No composition test.",
+      "location": "packages/ui/src/components/Combobox.tsx:141"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Remaining fix-disposition findings are test coverage gaps; implementation behavior already matches spec, so fixes add regression tests plus the low-risk IME advisory guard.",
+      "impact": "low",
+      "validation": "New tests fail against current code for IME guard? Test gaps pass current implementation but will fail on regressions; IME guard test fails before guard."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Round-2 lenses verified all round-1 findings fixed and found four test assertion gaps plus an advisory IME guard; no behavior/security defects, missing audits 0. Full repository gates and Playwright passed in implementation report; lenses ran targeted tests only.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 5,
+    "review.lens_findings_raw": 5,
+    "review.duplicates_merged": 0,
+    "review.findings_accepted": 5,
+    "review.findings_rejected": 1,
+    "review.confidence": 88,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

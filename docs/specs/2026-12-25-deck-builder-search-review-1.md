@@ -1,6 +1,6 @@
 ---
 title: Streamline deck builder search (review fix round 1)
-status: active
+status: superseded
 date: 2026-12-25
 Supersedes: docs/specs/2026-12-25-deck-builder-search.md
 ---
