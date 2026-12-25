@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-25-glossary-cleanup.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec sections trace to plan slices 1-2, done criteria, decisions, acceptance criteria, and non-goals. The plan now contains the round-2 fixes: shared frontmatter extension in Slice 1, apply/restore commands in Slice 1 Verification, target guard wording, and restore-before-revert rollback. No required scope is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Spec mirrors approved plan decisions: keep Lethal and retire Checkmate, remove card verbs and bare N, resolve curated targets before retired checks, dry-run default with --apply, live target guard with explicit override, metadata restore from committed manifest, drop generated-MDX path, and shared frontmatter parser. F1 is a verification/migration wording defect, not a new product decision."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited files exist at HEAD 2a63c0da and match the described state. Verified canonical MDX renames and deletions, legacy file removals (concepts.json, seed-glossary.js, packages/types/src/glossary.ts and test, packages/logic/src/terms/*, ingest extract/generate), packages/logic and packages/types export changes, .gitignore removal, glossary-hygiene, seed/verify scripts, DB queries, frontmatter parser, docs/INDEX, CONTEXT.md, and core-concepts.md."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "GlossaryCategoryLiteral, GlossaryDoc, GlossaryDocumentSummary, GlossaryQueries deleteMany/listSummaries signatures, GlossarySyncPlan, GlossaryFrontmatterSchema, GlossarySyncManifestSchema, and retired-key normalization all match current code. Manifest has 66/47/19/0 expected counts, 25 retiredIds, and 42 unique sharedCuratedMetadata entries."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Ran targeted suites: scripts 12 passed, logic 8, db 15, ingest 34, web 11. Round-2 F3 fixed: seed tests assert exact delete arrays and clean plan 47 upserts/0 deletes. Round-2 F4 fixed: publish tests assert existing longer definition retention and sourceRefs/usageContexts accumulation for curated and draft/extracted updates. Round-2 F5 fixed: verify CLI catchAll formats every error; mismatch probe printed both target mismatches."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Round-2 F1 resolved: validateManifestTarget runs before restore/verify; live mismatch probe printed project and database errors and exited nonzero. Live read-only verify passed with total=66 curated=47 extracted=19 drafts=0 sharedMetadataChecked=42; live seed dry-run reported 47 upserts, 0 deletes, 66 decoded/66 raw; CI checks for HEAD 2a63c0da all pass. Round-2 F2 ordering fixed for shared/stale runs, but F1 below: fresh-environment sequence still cannot pass verification. Round-1 F1-F8 are resolved or superseded."
+    },
+    {
+      "id": "spec-docs",
+      "status": "fail",
+      "evidence": "Current-state docs and rollback ordering are corrected, but the migration section overstates fresh-environment verification completion (F1), and the fresh final review report listed in Docs and migration is not present at current HEAD (F2)."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope matches non-goals: no new UI, route, auth, collection, external dependency, BigQuery/raw_items change, or product taxonomy. Changes stay within glossary curation, read/filter/sort, seed/refiner reconciliation, types/DB, tests, docs, and verification tooling."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "No hidden product or design gap requiring planning. The residual duplicated discipline vocabulary is recorded as a low-severity follow-up. F1 and F2 are verification/documentation evidence defects rather than unstated design decisions."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter has title, status active, date 2026-12-25. docs/INDEX adds the Active Glossary Cleanup row and updates Glossary/Refiner rows and Last updated date. No completed historical dated record was rewritten; the active spec was amended during the branch."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Fresh-environment migration sequence cannot pass verification as documented. Location: docs/specs/2026-12-25-glossary-cleanup.md:98-100,109. Trigger: run the documented steps on an empty glossary collection: dry-run (47 upserts, 0 deletes), --apply (creates 47 curated docs, zero extracted docs), then verify --restore-metadata or verify. Consequence: restore fills 42 shared metadata entries, then verification exits nonzero with 'Extracted count 0 != expected 19' and 'Total count 47 != expected 66', so the step-4 expected outcome and the claim that rerunning from apply resolves the fresh path are false. The manifest expectedCounts encode the production shared collection, not a fresh environment. Fix: scope manifest verification to the shared collection that already has the 19 extracted docs, and state explicitly that a fresh environment ends at apply/restore or will fail count invariants until extraction runs or a new manifest is captured; align plan and spec wording.",
+      "evidence": "Simulation using buildSeedDocs + planGlossarySync([], seed, []) + metadataRestorePayload + verifyGlossaryState produced upserts=47, deletes=0, metrics total=47 curated=47 extracted=0 drafts=0 sharedMetadataChecked=42, errors=['Extracted count 0 != expected 19','Total count 47 != expected 66']. Code: scripts/lib/glossary-firestore-verify.ts:121-135; scripts/verify-glossary-firestore.mts:67-100; docs/reports/glossary-cleanup-firestore-sync.json:7-12.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:98-100,109"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Fresh final review report listed in Docs and migration is missing for current HEAD, while Open gaps says the SDLC pass supplies the residual governance gap. Location: docs/specs/2026-12-25-glossary-cleanup.md:107,117. Trigger: accept the spec and merge PR #589 at HEAD 2a63c0da. Consequence: the latest review-change evidence is round 3 at older HEAD 153e0100 with outcome fail/escalate, and the fixes in daf0343f through 2a63c0da have no fresh review report, so the spec's docs list is incomplete and the governance-gap claim overstates completion. Fix: run and commit a fresh review-change report on HEAD 2a63c0da, or explicitly record it as an open follow-up before merge and adjust the Open gaps claim.",
+      "evidence": "docs/reports contains review-change-589-round-1/2/3 only; round-3 subject is @153e0100 with outcome fail/escalate; current HEAD is 2a63c0da; no review-change-589-round-4 report exists; spec line 107 says 'add plan/spec challenge reports and a fresh final review report'; line 117 says the residual governance gap is supplied by this SDLC pass.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:107,117"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Fresh environment means an empty glossary collection with none of the 47 curated docs and none of the 19 extracted docs.",
+      "impact": "Drives F1 because manifest verification expects 66 total and 19 extracted docs.",
+      "validation": "Simulated with actual seed, restore payload, and verifyGlossaryState helpers; produced 47 total/0 extracted count errors."
+    },
+    {
+      "text": "The live Firestore collection matches /tmp/glossary-firestore-final.json and is the production shared collection described by the manifest.",
+      "impact": "Production verification can pass because 19 extracted docs already exist there.",
+      "validation": "Read-only live run of scripts/verify-glossary-firestore.mts passed total=66 curated=47 extracted=19 drafts=0 sharedMetadataChecked=42; live seed dry-run reported 47 upserts/0 deletes with 66 decoded and 66 raw docs."
+    },
+    {
+      "text": "The spec is retrospective governance for PR #589 at HEAD 2a63c0da, and review rounds 1-3 at older heads are historical records.",
+      "impact": "F2 treats the absence of a fresh review at current HEAD as an incomplete deliverable rather than a history rewrite.",
+      "validation": "git log and report subjects: review rounds at fafbf30, 47710b7, 153e0100; PR headRefOid 2a63c0da."
+    },
+    {
+      "text": "Full local pnpm lint && pnpm typecheck && pnpm test was not rerun by this checker.",
+      "impact": "Verification confidence relies on CI at the same HEAD plus targeted suites rerun locally.",
+      "validation": "gh pr checks 589 at 2a63c0da: Lint, Type Check, Unit Tests, E2E Tests, Set Catalog Drift, Success all pass; targeted vitest suites rerun and passed."
+    }
+  ],
+  "openQuestions": [
+    "Should manifest verification be defined only for the existing shared production collection, or should a fresh environment have its own expected counts or verification fixture?",
+    "Should the fresh review-change report run after this spec gate on HEAD 2a63c0da and be committed as round 4, or is the line 107 mention superseded by the spec approval flow?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified the spec against the plan, PR #589 metadata, review rounds 1-3, manifest, current source and tests, live read-only verify, live seed dry-run, target mismatch probe, targeted vitest suites, and CI checks at HEAD 2a63c0da. All round-2 findings F1-F5 are resolved except that the fresh-environment path in the F2 ordering fix still cannot pass expected-count verification (F1). Risks left open: fresh-environment migration wording, missing fresh review report at current HEAD, and no independent rerun of the full local lint/typecheck/test suite. What would raise confidence: scope the fresh-environment verification expectation or add a fresh fixture, add a fresh review-change report on HEAD, and rerun full local checks.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: third consecutive revise round (rounds 1 and 2 were partial), mapped to fail/escalate.",
+      "Medium finding F1: fresh-environment migration sequence documented in the spec fails verify with extracted-count and total-count mismatches after apply and restore.",
+      "Low finding F2: fresh final review report at current HEAD is missing while the spec says it will be added and that the governance gap is supplied.",
+      "Missing audit: no review-change report at HEAD 2a63c0da."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 78,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 1
+  }
+}
