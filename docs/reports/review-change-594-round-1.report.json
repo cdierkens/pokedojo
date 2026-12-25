@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "46765fe3ea95f5c157d6395ca11adf0493f1a2b76b82350c5919749c251e3431",
+  "subject": "cdierkens/pokedojo#594 fix/zero-output-sources round-1 @ d285ca4814a017a513bdec2008ebf239089ff745",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD d285ca4814a017a513bdec2008ebf239089ff745 on branch fix/zero-output-sources matches the supplied head and ticket #594 Worktree branch/path (.worktrees/fix-zero-output-sources). Working tree clean before this report; diff base fd231270 is an ancestor and equals origin/main; lineage is a4c51367 docs, 889b3cec Limitless, 6137b775 RSS, cee020e2 health/Twitter, d285ca48 report. Ticket Reviewed head is still none, as expected before round 1."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four required fresh-context lenses ran: behavior and plan conformance (0 findings), architecture and maintainability (3 findings: F1 identity duplication, F2 tournament_id contract gap, F3 Twitter trigger validation), tests and edge cases (0 findings), security and data safety (0 findings)."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge verified findings against limitless-decklist-source.ts, rss-feeds-source.ts, youtube-vod-source.ts at base fd231270, packages/types/src/ingest-status.ts, packages/ingest-framework/src/status.ts, scripts/commands/trigger.ts, apps/ingest/src/main.ts, infra/ingest.ts, plan, spec, and tests. Accepted F1 and F2 as low/fix; rejected F3 as not a defect. Reran targeted suites: ingest sources 31/31, ingest-framework status/zero-output 17/17."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected F3 (location scripts/commands/trigger.ts:8,59-68; packages/ingest-framework/src/status.ts:53): KNOWN_SOURCES was already TRACKED_INGEST_SOURCES before this change, so untracked registered sources (for example pokemon-rules in apps/ingest/src/main.ts) were already excluded from the trigger CLI; /dispatch still accepts twitter, the scheduler is intentionally paused, and no plan/spec criterion promises CLI triggering for paused Twitter. Lower-impact design consequence, not a defect."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "pass",
+      "evidence": "Behavior lens found no missing acceptance criteria or scope drift. Verified existing-identity lookups fail closed before fetch (limitless-decklist-source.ts:101-113, rss-feeds-source.ts:118-123), new-deck filtering after dedupe and zero-unit skip (limitless-decklist-source.ts:215-217), hashed unit id and metadata.tournament_id with legacy unit.id fallback (limitless-decklist-source.ts:219-227, 416), RSS filter-before-chunk with 25-item batches (rss-feeds-source.ts:197-212), fail-closed DiscoverError mapping (limitless 91-97, RSS 99-109), health mapping DAILY_WEEKLY_OUTPUT/DAILY_QUIET and twitter removal (ingest-status.ts:42-66), Pulumi paused:true (infra/ingest.ts:874-885), catalog tracked:false and docs PAUSED. Diff contains no out-of-scope changes."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Accepted F1 (low/fix): new lookups repeat raw-item identity literals instead of sharing module-level constants like base commit fd231270's YOUTUBE_VOD_IDENTITY in youtube-vod-source.ts:66, and RSS lookup hardcodes article/podcast while RssFeedConfig accepts any RawItemRow content_type. Accepted F2 (low/fix): TournamentMetadata interface omits tournament_id even though discovery emits it and readTournamentMetadata reads it."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "Tests lens found no defects. Judge reran ingest source tests 31/31 and ingest-framework status/zero-output tests 17/17. Assertions cover hashed unit ids, legacy tournament-id watermark inertness, legacy fallback, new-deck filtering, 25/26 item chunking with old item present, fail-closed lookup without fetch, helper slice/where/limit and decode errors, health thresholds, tracked count 16 without twitter, and catalog tracked flag."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security and data safety lens found no findings. Judge confirmed lookup slice filters identity columns pre-dedupe with parameterized bounds and 100000 limit, failures map to DiscoverError before fetch, filtering happens before chunking/batching, row_id/source_item_id/row shape and one-append batching are unchanged, and no secrets, IAM, or schema changes are introduced."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits. Plan challenge round 3 passed at confidence 88 with 0 findings; spec challenge round 2 passed at confidence 88 with 0 findings; implementation report records lint 9/9, typecheck 11/11, test 11/11. Post-deploy QA (paused scheduler, zero RSS re-ingest, Limitless backfill) remains a release-stage step."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Disposition: fix. Raw-item identity literals are duplicated between the new existing-identity lookups and the row writers. Limitless repeats source 'limitless' and content_type 'deck_list' (plus the official platform where clause); RSS lookup hardcodes contentTypes ['article','podcast'] while RssFeedConfig accepts any RawItemRow content_type and work() writes feed.contentType. A future literal or feed config change would make the skip filter miss written identities and could recreate the #594 re-ingest defect. Fix direction: module-level identity constants shared by lookup and work like YOUTUBE_VOD_IDENTITY added in fd231270, and derive or constrain RSS content types; add a test tying the query slice to written row identity.",
+      "evidence": "apps/ingest/src/sources/limitless-decklist-source.ts:83-84 hardcodes contentTypes ['deck_list'] and sources ['limitless'] while lines 272,292,300 write platform 'official', content_type 'deck_list', source 'limitless'. apps/ingest/src/sources/rss-feeds-source.ts:85-86 hardcodes ['article','podcast'] and ['rss'] while lines 43,227,233 write contentType from feed config and source 'rss'. Base commit fd231270 extracted YOUTUBE_VOD_IDENTITY at youtube-vod-source.ts:66 precisely to prevent this drift. Existing tests pin lookup literals and row literals separately rather than tying them together. Judge confidence 88, impact low, disposition fix.",
+      "location": "apps/ingest/src/sources/limitless-decklist-source.ts:83-84,272,292,300; apps/ingest/src/sources/rss-feeds-source.ts:40-50,85-86,227,233"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Disposition: fix. The declared TournamentMetadata contract omits tournament_id even though discovery now emits it and readTournamentMetadata consumes it. Emitted units are typed as Record<string, unknown> and readTournamentMetadata returns TournamentMetadata & { id }, so TypeScript cannot catch a future producer dropping or renaming tournament_id; the work path would silently fall back to hashed unit.id and write that value into row metadata.tournament_id. Fix direction: add readonly tournament_id: string to TournamentMetadata and type emitted unit metadata against it (or a producer type with satisfies).",
+      "evidence": "apps/ingest/src/sources/limitless-decklist-source.ts:54-61 defines TournamentMetadata without tournament_id; line 157 types units metadata as Record<string, unknown>; line 221 emits tournament_id; lines 416 reads record.tournament_id with unit.id fallback. Tests pin current behavior (line 452-477) but the type contract remains open to silent regression. Judge confidence 78, impact low, disposition fix.",
+      "location": "apps/ingest/src/sources/limitless-decklist-source.ts:54-61,157,213-227,412-424"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Post-deploy production QA for ticket #594 (paused pokedojo-twitter-daily, 16 tracked sources, rss-feeds zero re-ingest, Limitless official decklist backfill and second-dispatch zero) was not run in this review and remains a release-stage step.",
+      "impact": "medium",
+      "validation": "Run the spec's post-deploy QA commands after merge/deploy; confirm PAUSED scheduler state and live-vs-stored deck counts for tournaments 578 to 587."
+    },
+    {
+      "text": "RSS feeds currently configured in main.ts use only article and podcast content types, so the hardcoded lookup slice maps to current data; the finding is a future-drift risk rather than an active data loss.",
+      "impact": "low",
+      "validation": "Constraint or derivation in the F1 fix would make this automatic; no production action needed now."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses and a separate judge verified the full diff fd231270..d285ca48, plan, spec, ticket, health config, trigger path, source lookups/writers, and tests. Judge reran targeted suites 31/31 and 17/17. No missing audits; residual risk is post-deploy production QA and the intentional 14-day weekly-output alert behavior accepted by the human. What would raise confidence: addressing F1/F2, CI green on the PR merge commit, and post-deploy QA.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No block, escalate, critical, missing audits, low confidence, or reopen findings; accepted findings are low severity with disposition fix, routing to write-spec and implement-ticket before a fresh review."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 3,
+    "review.findings_accepted": 2,
+    "review.findings_rejected": 1,
+    "review.confidence": 85,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

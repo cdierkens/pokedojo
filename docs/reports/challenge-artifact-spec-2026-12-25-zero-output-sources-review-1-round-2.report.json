@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "2a26cc55eb2306170e64a2cd5aaaa6a301360c859617f775e59026af49aea052",
+  "subject": "docs/specs/2026-12-25-zero-output-sources-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "The review-1 spec traces both accepted low/fix findings in docs/reports/review-change-594-round-1.report.json (F1 shared raw-item identity constants and constrained RSS content types; F2 TournamentMetadata.tournament_id contract) to the active plan docs/plans/2026-12-25-zero-output-sources.md Slices 1-2 and ticket #594. Rejected F3 is recorded with the judge's reason (spec line 16). The original spec's behavior, verification, and post-deploy production QA remain in force (spec lines 21, 80), and no required plan scope is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision is taken. The two identity constants follow the F1 fix direction and mirror YOUTUBE_VOD_IDENTITY at apps/ingest/src/sources/youtube-vod-source.ts:66-69. Constraining RssFeedConfig contentType to article|podcast is the accepted F1 constraining fix and matches every current caller (apps/ingest/src/main.ts:123,130,137 and rss-feeds-source.test.ts:47,54,85). Adding TournamentMetadata.tournament_id and typing discovery metadata against it is the accepted F2 fix; readTournamentMetadata preserves the existing metadata-first, unit.id fallback behavior (limitless-decklist-source.ts:416). Stop point line 91 covers an unlisted RSS config caller."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified every cited file and behavior at HEAD d285ca48. limitless-decklist-source.ts: constants at 22-29; loadExistingLimitlessDeckIds at 77-97 with slice contentTypes/sources at 82-85 and official where at 86; TournamentMetadata at 54-61; discovery players array at 165, deck id match at 170-171 and push at 193-201, units at 157, metadata tournament_id at 221; work deckData platform at 272, row content_type at 292 and source at 300; readTournamentMetadata at 400-422 with record.tournament_id at 416. limitless-decklist-source.test.ts: work assertions at 431-450 (no platform assertion yet), hashed/legacy tournament_id test at 452-478, discovery tournament_id assertion at 185, helper assertions at 664-698. rss-feeds-source.ts: RssFeedConfig contentType at 43, constants at 50-54, loadExistingRssItemIds at 79-98 with slice at 84-87, work content_type at 227 and source at 233. rss-feeds-source.test.ts: config at 43-60, SINGLE_FEED_CONFIG at 81-91, discover/work tests at 128-440, helper assertions at 287-320. Only callers of makeRssFeedsSource/RssFeedConfig are main.ts and the source test; only callers of makeLimitlessDecklistSource are main.ts, the backfill script, and the source test."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes match code and readers: LIMITLESS_DECKLIST_IDENTITY's deck_list/limitless literals are members of ContentTypeLiteral and SourceLiteral (apps/ingest/src/bigquery/schema.ts:26-69); RawItemsSlice accepts readonly string[] for contentTypes/sources (raw-items.ts:25-37); the template where clause reproduces the current SQL literal; RSS_ITEM_IDENTITY's article|podcast tuple is a subset of ContentTypeLiteral and spread into the slice is valid; TournamentMetadata already declares players: readonly TournamentDeck[] (limitless-decklist-source.ts:54-61); TournamentDeck requires the guarded deck_id string; the units metadata type is assignable to WorkUnit.metadata Record<string, unknown> (packages/ingest-framework/src/types.ts:133-137); readTournamentMetadata returning both id and required tournament_id satisfies TournamentMetadata & { id: string }. Row shapes, row_id, chunking, health config, and docs from the original spec are unchanged (spec line 65)."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Round-1 finding F2 is resolved: the spec no longer claims these runtime tests fail before implementation. It explicitly labels the runtime assertions as regression guards that pass before the refactor unless a literal drifts, and names pnpm --filter @pokedojo/ingest typecheck as the contract guard for required TournamentMetadata.tournament_id and RssFeedContentType (spec lines 69, 71-73). Test cases 1-3 are exact: case 1 adds row.metadata.platform === \"official\" alongside existing content_type/source assertions in the work test and keeps helper slice/where assertions; case 2 verifies discovery tournament_id \"550\", hashed-unit row tournament_id \"550\", and legacy unit.id fallback; case 3 adds a tie test asserting written row source and configured feed content types are contained in loadExistingRssItemIds query params ri_sources/ri_contentTypes. Existing baseline tests (31/31 targeted) and ingest typecheck pass at HEAD, matching the stated guard model; no missing failure-path assertions."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands use existing repo scripts: pnpm --filter @pokedojo/ingest exec vitest run for both source test files, pnpm --filter @pokedojo/ingest typecheck (package script tsc --noEmit), and root pnpm lint && pnpm typecheck && pnpm test. Reran targeted tests (31/31 pass) and ingest typecheck (exit 0) at HEAD d285ca48. Expected lint 9/9, typecheck 11/11, test 11/11 matches ticket #594 implementation gate. Spec line 80 retains the original spec post-deploy production QA (paused pokedojo-twitter-daily, 16 tracked sources without twitter, pokegym quiet, RSS zero re-ingest, Limitless official decklist backfill and second dispatch zero)."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Round-1 finding F1 is resolved: spec line 86 now requires updating the superseded spec docs/specs/2026-12-25-zero-output-sources.md frontmatter from status: active to status: superseded after this revision passes, without rewriting its body, and linking this revision from ticket #594. The original spec is currently status: active (line 3), matching the stated transition; no other docs or generated updates are required by the review-fix scope."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays inside the accepted review findings and approved plan Slices 1-2: two module-level identity constants used by lookup and work, RSS config content-type narrowing, TournamentMetadata.tournament_id and typed discovery players/units, readTournamentMetadata returning tournament_id, plus test updates. No behavior, row shape, schema, health, infra, or source scope changes; no work beyond plan or review fixes."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None (spec line 95). Both accepted review findings are routed mechanically; rejected F3 is recorded with its judgment reason (spec line 16); stop points cover any unlisted RSS config caller or unexpected contract change. No hidden design decision requiring return to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "The review-1 spec is a new untracked dated file at HEAD d285ca48 with frontmatter title, status: draft (appropriate before human approval), date: 2026-12-25, and Supersedes docs/specs/2026-12-25-zero-output-sources.md. The plan remains status: active and unedited. The original spec body was not rewritten and remains active until the spec's documented post-pass transition. Prior report for this artifact key is round 1 (partial/revise), so this round-2 report follows the round contract and overwrites nothing."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Post-deploy production QA for ticket #594 (paused pokedojo-twitter-daily, 16 tracked sources, zero RSS re-ingest, Limitless official decklist backfill and second-dispatch zero) remains a release-stage step and was not re-run this round.",
+      "impact": "medium",
+      "validation": "Execute the retained original spec post-deploy QA commands after merge/deploy."
+    },
+    {
+      "text": "Only the targeted ingest source tests (31/31) and ingest typecheck were rerun at HEAD d285ca48 this round; root pnpm lint, pnpm typecheck, and pnpm test were not rerun and rest on ticket #594 implementation gate and implementation report.",
+      "impact": "low",
+      "validation": "Run pnpm lint && pnpm typecheck && pnpm test after applying the review fixes."
+    },
+    {
+      "text": "The proposed type changes (RssFeedContentType, typed TournamentDeck[]/TournamentMetadata discovery units, required TournamentMetadata.tournament_id) were verified statically against current code and tsconfig, not compiled as edits, because this check must not modify code.",
+      "impact": "low",
+      "validation": "Implementation should run pnpm --filter @pokedojo/ingest typecheck after applying the changes."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-2 challenge re-read the review-fix spec, original spec, active plan, review finding report, prior challenge report, ticket #594, and verified every cited file/line and caller at HEAD d285ca48; reran targeted ingest source tests (31/31) and ingest typecheck (exit 0). Round-1 findings F1 (docs step setting prior spec to superseded and ticket link) and F2 (tests labeled regression/typecheck guards instead of unsupported fail-before claims) are addressed in the revision. Residual risk is post-deploy production QA and full-suite verification after implementation. What would raise confidence: fix implementation passing targeted tests, root lint/typecheck/test, and post-deploy QA.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "All checklist checks pass with tested evidence, no findings remain, no missing audits, and confidence meets the repo threshold; the spec is clear for its human approval gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}
