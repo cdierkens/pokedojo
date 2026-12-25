@@ -17,9 +17,8 @@ export function searchGlossary(
   const normalizedQuery = query.toLowerCase().trim();
   if (!normalizedQuery) {
     return [...concepts].sort((a, b) => {
-      const aWeight = a.weight ?? 0;
-      const bWeight = b.weight ?? 0;
-      return bWeight - aWeight;
+      const byName = a.name.localeCompare(b.name, "en", { sensitivity: "base" });
+      return byName !== 0 ? byName : a.id.localeCompare(b.id);
     });
   }
 

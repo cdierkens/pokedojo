@@ -40,7 +40,7 @@
     "category": "Advanced Logic"
   },
   {
-    "id": "check_step_ko",
+    "id": "check-step-ko",
     "name": "Check-Step KO",
     "slang": ["Inter-turn KO", "Double KO Turn"],
     "definition": "Taking a knockout during the transition between turns (via Poison, Burn, or Adrenabrain).",
@@ -66,7 +66,7 @@
   {
     "id": "liability",
     "name": "Liability",
-    "slang": ["Two-Prizer", "Bench Fodder"],
+    "slang": ["Bench Fodder", "ex Liability"],
     "definition": "A Pokémon on the bench that is easy for the opponent to knock out for multiple prizes (usually ex or Rule Box).",
     "developer_rule": "If your prize map allows the opponent to win by only KOing Rule Box Pokémon, those are high-priority liabilities.",
     "category": "Resource Management"
@@ -80,11 +80,11 @@
     "category": "Game State"
   },
   {
-    "id": "checkmate",
-    "name": "Checkmate",
-    "slang": ["Game on Board", "Game Over"],
-    "definition": "A board state where the opponent has zero legal cards remaining in their deck/hand that can change the outcome.",
-    "developer_rule": "Count the opponent's remaining 'Outs' (Gusts, Disruption). If Outs == 0, execute the win condition.",
+    "id": "lethal",
+    "name": "Lethal",
+    "slang": ["checkmate", "game"],
+    "definition": "A board state where the player can take their final prize cards this turn to win the game.",
+    "developer_rule": "Count the opponent's remaining 'Outs' (Gusts, Disruption). If Outs == 0 and you have a path to take your remaining prizes, you have lethal.",
     "category": "Strategy"
   }
 ]

@@ -89,12 +89,10 @@ describe("searchGlossary", () => {
     expect(results[0].id).toBe("sequencing");
   });
 
-  it("should sort by weight when query is empty", () => {
+  it("should sort alphabetically by name when query is empty", () => {
     const results = searchGlossary(mockConceptsWithFrequency, "");
     expect(results).toHaveLength(3);
-    expect(results[0].id).toBe("sequencing");
-    expect(results[1].id).toBe("thinning");
-    expect(results[2].id).toBe("prize_mapping");
+    expect(results.map((r) => r.id)).toEqual(["prize_mapping", "sequencing", "thinning"]);
   });
 
   it("should rank exact match highest", () => {

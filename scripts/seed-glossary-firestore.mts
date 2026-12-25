@@ -58,7 +58,7 @@ function tcgEntryToDoc(entry: (typeof TCG_GLOSSARY)[number]): GlossaryDoc {
     id: entry.id,
     lastRefinedAt: new Date().toISOString(),
     name: entry.term,
-    related: entry.relatedCards ? [...entry.relatedCards] : [],
+    related: [],
     sourceRefs: [],
     usageContexts: [],
     weight: 0.9,
@@ -145,9 +145,14 @@ function buildSeedDocs(): GlossaryDoc[] {
       const existing = docs.get(doc.id)!;
       docs.set(doc.id, {
         ...existing,
+        aliases: doc.aliases.length > 0 ? doc.aliases : existing.aliases,
         contentMode: "mdxOverlay",
         definition: doc.definition || existing.definition,
-        discipline: doc.discipline,
+        discipline: doc.discipline ?? existing.discipline,
+        frequency: doc.frequency,
+        name: doc.name || existing.name,
+        related: doc.related,
+        weight: doc.weight,
       });
     } else {
       docs.set(doc.id, doc);

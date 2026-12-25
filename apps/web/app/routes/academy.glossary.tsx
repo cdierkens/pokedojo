@@ -63,7 +63,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const program = Effect.gen(function* () {
     const glossary = yield* GlossaryQueries;
-    return yield* glossary.list({ minConfidence: "draft" });
+    return yield* glossary.list({ minConfidence: "verified" });
   });
 
   const allDocs = await runLoader(

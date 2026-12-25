@@ -1,14 +1,14 @@
 ---
-id: checkmate
-name: "Checkmate"
+id: lethal
+name: "Lethal"
 category: "Strategy"
-aliases: ["Game on Board", "Game Over"]
+aliases: ["checkmate", "game"]
 related: ["prize_mapping", "uptrade"]
 ---
 
-# Checkmate
+# Lethal
 
-A board state where the opponent has zero legal cards remaining in their deck/hand that can change the outcome of the game.
+A board state where the player can take their final prize cards this turn to win the game.
 
 <LogicNode 
   variant="positive"
@@ -28,4 +28,4 @@ A board state where the opponent has zero legal cards remaining in their deck/ha
 />
 
 ## Dojo Discipline
-> Count the opponent's remaining 'Outs' (Gusts, Disruption). If Outs == 0 and you have a path to take your remaining prizes, you have Checkmate. Execute the win condition immediately.
+> Count the opponent's remaining 'Outs' (Gusts, Disruption). If Outs == 0 and you have a path to take your remaining prizes, you have lethal. Execute the win condition immediately.
