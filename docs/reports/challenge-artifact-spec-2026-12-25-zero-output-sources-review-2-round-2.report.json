@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "2a26cc55eb2306170e64a2cd5aaaa6a301360c859617f775e59026af49aea052",
+  "subject": "docs/specs/2026-12-25-zero-output-sources-review-2.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "The spec traces accepted review round-2 finding F1 (docs/reports/review-change-594-round-2.report.json: RSS lookup/filter keyed by source_item_id only, fix direction to key by full RSS identity including content_type and add a regression test) to active plan docs/plans/2026-12-25-zero-output-sources.md Slice 2 (lines 152-161), RSS behavior (lines 60-66), and ticket #594 done criteria. It supersedes docs/specs/2026-12-25-zero-output-sources-review-1.md and retains original/review-1 behavior, verification, and post-deploy QA (spec lines 20, 71, 79-80). No required plan scope is dropped. Plan remains active and unedited; plan challenge round 3 passed at confidence 88."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision is made. The content-type keyed map follows the accepted F1 fix direction (full RSS identity keyed lookup/filter, for example one set per configured content type) and ADR 0011 identity (source_item_id, source, content_type), also declared at apps/ingest/src/bigquery/raw-items.ts:11. Filtering before existing chunking preserves plan batching and the existing unit hash formula. Stop point at spec line 92 routes any need to change row identity, row_id, feed config content types, or other sources back to planning."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified cited files, symbols, and current behavior at HEAD a55588585ca7871dea57e73b7d8a5c4e9efbed90. apps/ingest/src/sources/rss-feeds-source.ts: limit/query and flat Set mapping at 89-108 (slice contentTypes/sources at 94-97, limit 100_000 at 54/93, DiscoverError map at 100-107); RSS_ITEM_IDENTITY at 60-64; makeRssFeedsSource deps at 110-114; candidate push at 151-164; flat filter at 169-172; chunk metadata { items } at 174-179; work writes content_type at 237, row_id at 241, source at 243; work already uses feed.contentType and RSS_ITEM_IDENTITY.source. Sole other caller is apps/ingest/src/main.ts:144 (() => loadExistingRssItemIds(bqClient)), which needs no edit; grep found no other callers of the helper, makeRssFeedsSource, or RSS_ITEM_IDENTITY. apps/ingest/src/sources/rss-feeds-source.test.ts: default helper at 66, config at 43-60, SINGLE_FEED_CONFIG at 81-91, item-filter/chunk tests at 153-211, loadExistingRssItemIds describe at 254-361 with local clientQuerying at 275-285, helper test at 287-300, tie test at 322-360, hashUnitId at 78-79, feedXml at 98-117. Placement at spec line 56 keeps clientQuerying in scope. Candidate metadata shape is explicitly unchanged (spec lines 41, 63)."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "ExistingRssItemIds = ReadonlyMap<string, ReadonlySet<string>> is sound. A temporary strict tsc check outside the repo (no repo edits) exited 0 for: the Map<string, Set<string>> builder returned through Effect.map into Effect.Effect<ExistingRssItemIds, DiscoverError>; the unchanged DiscoverError mapError; new Map<string, ReadonlySet<string>>() default helper; new Map([[\"article\", new Set([\"item-old\"])]]) override literals; and the feed-lookup filter snippet. Read slice types remain RawItemsSlice (raw-items.ts:25-37); work row shapes and row_id are unchanged (rss-feeds-source.ts:234-247); WorkUnit.metadata.items stays the unchanged candidate records; candidates with non-string itemId or unknown feed remain kept as before (spec lines 44-49). No storage or schema change."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Test cases are exact and fail before implementation while passing after: (1) helper shared-id article+podcast rows assert a map with both namespace sets containing shared-item; pre-fix returns flat Set<string> (rss-feeds-source.ts:99), so map assertions fail. (2) Cross-content test placed inside the existing describe after the tie test where clientQuerying is local and in scope (test lines 254-361): article lookup row for shared-item plus podcast feed XML containing shared-item, expecting one unit id hashUnitId(\"shared-item\") (test helper lines 78-79); pre-fix filter skips it via existingItemIds.has(itemId) (source 169-172), yielding zero units. (3) Existing test migrations are exact: default helper line 66 becomes empty map; item-filter/chunk overrides at lines 161, 180, 197 use new Map([[article, Set([item-old])]]); lookup failure test lines 213-238, helper query assertions lines 294-299, and work tests lines 363-481 stay valid; metadata items gain no fields. (4) Tie test at spec line 58 is now exact: lookup rows per default feed built from row fixture (lines 255-268) with content_type feed.contentType and source_item_id item-${feed.feedKey}; loaded map asserted with existing.get(row.content_type)?.has(row.source_item_id) === true for each written row (work writes content_type feed.contentType and source_item_id at 237, 243-244), ri_sources equals [row.source], and ri_contentTypes contains each feed.contentType. This resolves round-1 F2 ambiguity and replaces the vacuous empty-row lookup at test line 324."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands use existing repo scripts: apps/ingest/package.json defines typecheck as tsc --noEmit and includes vitest. Reran pnpm --filter @pokedojo/ingest exec vitest run src/sources/rss-feeds-source.test.ts src/sources/limitless-decklist-source.test.ts at HEAD a5558858: 2 files / 32 tests passed. Reran pnpm --filter @pokedojo/ingest typecheck: exit 0. Root expected lint 9/9, typecheck 11/11, test 11/11 matches docs/reports/implement-ticket-594-review-1.report.json at ea84d1c1 (3334 tests); git diff ea84d1c1..HEAD shows only that report JSON was added. Spec line 80 retains original and review-1 post-deploy production QA."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec line 86 requires changing only the frontmatter status of docs/specs/2026-12-25-zero-output-sources-review-1.md from active to superseded after this revision passes, without rewriting its body, plus linking this revision from ticket #594. Review-1 is currently status: active (line 3); original spec docs/specs/2026-12-25-zero-output-sources.md is already status: superseded (line 3). No other docs or generated updates are needed for an RSS identity-filter correction."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope is confined to the RSS lookup map and feed-lookup filter, the existingItemIds dependency type, RSS source test updates, the review-1 status transition, and the ticket link. No changes to Limitless, health, Twitter, row identity, row_id, chunking, schema, other sources, or metadata payloads. Stop point at spec line 92 matches the accepted F1 boundary."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None (spec line 96). The accepted round-2 F1 is routed mechanically into touchpoints, shapes, and tests; no hidden product or planning decision remains. Stop points cover row identity, row_id, feed config content types, and other sources."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Review-2 spec is a new untracked dated file at HEAD a5558858 with valid frontmatter title, status: draft (pre-approval), date: 2026-12-25, and Supersedes docs/specs/2026-12-25-zero-output-sources-review-1.md. Plan remains active and unedited; review-1 body is unchanged. Highest existing report for key 2026-12-25-zero-output-sources-review-2 is round 1 (partial/revise), so this round-2 report is a new file and overwrites nothing."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Post-deploy production QA for ticket #594 (paused pokedojo-twitter-daily, 16 tracked sources without twitter, pokegym quiet, rss-feeds zero re-ingest, Limitless official decklist backfill and second trigger zero) remains a release-stage step and was not rerun this round.",
+      "impact": "medium",
+      "validation": "Execute the retained original and review-1 spec post-deploy QA after merge and deploy."
+    },
+    {
+      "text": "Only the targeted ingest source tests (32/32 pass) and ingest typecheck (exit 0) were rerun at HEAD a5558858 this round; root pnpm lint, pnpm typecheck, and pnpm test were not rerun and rest on docs/reports/implement-ticket-594-review-1.report.json at ea84d1c1, whose only later change is that report JSON.",
+      "impact": "low",
+      "validation": "Run pnpm lint && pnpm typecheck && pnpm test after applying this spec's code and test changes."
+    },
+    {
+      "text": "The proposed ExistingRssItemIds type, helper map builder, test Map literals, dependency callback types, and filter snippet were checked with a temporary strict tsc file outside the repo, not by editing code, because this check must not modify code, spec, or tests.",
+      "impact": "low",
+      "validation": "Run pnpm --filter @pokedojo/ingest typecheck after implementation."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-2 challenge re-read the revised review-2 spec, active plan, round-2 review report, round-1 challenge report, review-1 and original specs, ticket #594, ADR 0011, and all cited source and test files at HEAD a5558858, and confirmed the worktree is clean except untracked spec/report files. Both round-1 findings are resolved: metadata candidate shape is unchanged with a feed-key lookup filter, and the tie/cross-content test instructions are exact with clientQuerying in scope. Reran targeted RSS and Limitless source tests (32/32) and ingest typecheck (exit 0), and verified proposed types with a temporary strict tsc check outside the repo. Residual risks: implementation and full root checks after this spec revision are still pending; post-deploy production QA remains pending at release. What would raise confidence: apply the spec, run root pnpm lint/typecheck/test and targeted tests green, then complete post-deploy QA."
+  ,
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No block, missing audits, not_run checks, round cap, high or critical findings, or unresolved questions; both round-1 findings are resolved mechanically and confidence is above the repo threshold, so the revised spec is clear for human spec approval."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "46765fe3ea95f5c157d6395ca11adf0493f1a2b76b82350c5919749c251e3431",
+  "subject": "cdierkens/pokedojo#594 fix/zero-output-sources round-2 @ a55588585ca7871dea57e73b7d8a5c4e9efbed90",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD a55588585ca7871dea57e73b7d8a5c4e9efbed90 on branch fix/zero-output-sources matches the supplied head and ticket #594 Worktree branch/path (.worktrees/fix-zero-output-sources). Working tree clean before writing this report. Diff base fd231270 is an ancestor and equals origin/main (merge-base fd23127033d9466faef40f7e5a38c0b8dc75b528). Lineage after round 1: 727ac9ed review-1 spec docs, ea84d1c1 identity constants and typed tournament metadata, a5558858 review-1 implementation report (docs only; code identical to ea84d1c1)."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "git status --porcelain --untracked-files=all returned empty output before writing this report; only this report file was created by the review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four required fresh-context lenses ran against fd231270..a5558858 with ticket #594, active plan, active review-1 spec, round-1 review report, and checker reports: behavior and plan conformance (0 findings), architecture and maintainability (0 findings), tests and edge cases (0 findings), security and data safety (1 finding: RSS existing-identity filter collapses different allowed content_types)."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge independently verified round-1 F1/F2 fixes against limitless-decklist-source.ts, rss-feeds-source.ts, raw-items.ts, ADR 0011, main.ts feed config, and tests; checked HEAD/branch/clean tree. Judge reran targeted ingest source suites at HEAD: 2 files / 32 tests passed; pnpm --filter @pokedojo/ingest typecheck passed. Accepted the single security/data-safety finding as low/fix (judge confidence 82, impact low)."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected findings: none. Round-1 F3 remains rejected with its round-1 reason (untracked registered sources were already excluded from trigger CLI; /dispatch still accepts twitter). Round-1 F1 and F2 are confirmed resolved and are not reopened."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "pass",
+      "evidence": "Behavior lens found no missing acceptance criteria or scope drift. Round-1 F1/F2 fixes verified at HEAD: LIMITLESS_DECKLIST_IDENTITY and RSS_ITEM_IDENTITY are shared between lookup and work writers, RssFeedConfig.contentType is constrained to article|podcast, TournamentMetadata declares required tournament_id, discovery players/units are typed, and readTournamentMetadata prefers metadata.tournament_id with legacy unit.id fallback. Existing behavior (fail-closed lookups, hashed Limitless unit ids, RSS filter-before-chunk, health mappings, Twitter pause/untrack) unchanged. Targeted tests 32/32 and ingest typecheck pass. Post-deploy production QA remains release-stage."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture lens found no remaining defects. Round-1 F1 is resolved via shared module-level identity constants in limitless-decklist-source.ts and rss-feeds-source.ts plus a tie test; round-1 F2 is resolved via TournamentMetadata.tournament_id and typed discovery players/units. No new coupling, boundary, or duplication defect supported by evidence. The accepted F1 cross-content-type lookup/filter gap is recorded under concern-security-data-safety."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "Tests lens found no defects. Existing and added tests cover late Limitless decks with old watermark, hashed unit ids, legacy tournament_id fallback, work identity assertions, RSS old+new filtering, 25/26 chunking, legacy chunk work, fail-closed lookup, health thresholds, and tracked 16 sources without twitter. Judge reran targeted ingest source tests 32/32. The identity tie test checks containment of written source/content_type in lookup params but does not distinguish content types; the missing cross-content-type regression test is part of accepted F1's fix direction."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Accepted F1 (low/fix): loadExistingRssItemIds collapses latest rows for contentTypes ['article','podcast'] and source 'rss' into Set<source_item_id>, and discovery filters candidates by itemId only, while work writes content_type feed.contentType. Under ADR 0011 identity (source_item_id, source, content_type), a discovered item whose itemId exists under a different allowed content_type (for example an article row appearing in a feed configured as podcast, or a feed reclassified from article to podcast) is skipped even though its target identity does not exist. Current main.ts feeds show no known cross-type collision, so impact is low and latent. Judge confidence 82, impact low, disposition fix."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits. Plan challenge round 3 passed at confidence 88 with 0 findings; review-1 spec challenge round 2 passed at confidence 90 with 0 findings; original spec challenge round 2 passed at confidence 88; implementation review-1 report records lint 9/9, typecheck 11/11, test 11/11 (3334 tests). Post-deploy production QA (paused pokedojo-twitter-daily, 16 tracked sources, rss-feeds zero re-ingest, Limitless backfill and second dispatch zero) remains a release-stage step."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Disposition: fix. RSS discovery's existing-identity skip filter is keyed by source_item_id only, while the written raw-item identity includes content_type. loadExistingRssItemIds loads latest rows for both article and podcast content types and maps them to Set<source_item_id>; discovery filters candidates by itemId only; work writes content_type feed.contentType. If a discovered itemId already exists under a different allowed content_type (an article row appearing in a podcast feed, or a feed reclassified from article to podcast), discovery skips the candidate even though ADR 0011 identity (source_item_id, 'rss', feed.contentType) does not exist, so the item is never written under the new content type and the skip filter diverges from the written identity. Fix direction: key lookup/filter by full RSS identity including content_type (for example a set of (content_type, source_item_id) keys compared with feed.contentType, or one set per configured content type) and add a regression test where the same item ID exists as both article and podcast. Impact is low and latent because current main.ts feeds show no known cross-type ID collision.",
+      "evidence": "apps/ingest/src/sources/rss-feeds-source.ts:89-108 loads slice contentTypes [...RSS_ITEM_IDENTITY.contentTypes] (article, podcast) and sources ['rss'] then maps rows.map(row => row.source_item_id) to a Set; lines 169-172 filter candidates only by existingItemIds.has(itemId); lines 234-247 write source_item_id, source RSS_ITEM_IDENTITY.source, and content_type feed.contentType. ADR 0011 and apps/ingest/src/bigquery/raw-items.ts:11 define identity as (source_item_id, source, content_type). apps/ingest/src/sources/rss-feeds-source.test.ts:322-360 tie test checks containment of written source/content_type in lookup params but does not distinguish content types or test a cross-type collision. Current feeds in apps/ingest/src/main.ts:120-142 are distinct article/podcast feeds with no known shared item IDs. Found by security/data-safety lens (confidence 78); judge confidence 82, impact low, disposition fix.",
+      "location": "apps/ingest/src/sources/rss-feeds-source.ts:89-108,169-172,234-247; apps/ingest/src/bigquery/raw-items.ts:11; apps/ingest/src/sources/rss-feeds-source.test.ts:322-360; docs/adr/0011-append-only-raw-items-write-path.md"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Post-deploy production QA for ticket #594 (paused pokedojo-twitter-daily, pnpm ops status showing 16 sources without twitter and pokegym quiet, rss-feeds zero re-ingest, Limitless official decklist backfill and second trigger zero) was not run in this review and remains a release-stage step.",
+      "impact": "medium",
+      "validation": "Run the original spec post-deploy QA commands after merge/deploy and confirm live-vs-stored deck counts for tournaments 578 to 587."
+    },
+    {
+      "text": "Current main.ts RSS feeds use three distinct feed URLs and item id namespaces with no known source_item_id collision across article and podcast content types in production, so F1 is a latent config/identity gap rather than active data loss.",
+      "impact": "low",
+      "validation": "Fixing lookup/filter to key by content_type and source_item_id closes the gap; no production data repair is known to be needed."
+    },
+    {
+      "text": "The judge did not rerun root pnpm lint, pnpm typecheck, or pnpm test; those rest on the review-1 implementation report at ea84d1c1 (lint 9/9, typecheck 11/11, test 11/11, 3334 tests), and HEAD a5558858 only adds docs/reports/implement-ticket-594-review-1.report.json after that commit. Judge reran targeted ingest source tests 32/32 and ingest typecheck at HEAD.",
+      "impact": "low",
+      "validation": "Run pnpm lint && pnpm typecheck && pnpm test after applying the F1 fix and before release."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses and a separate judge verified the full diff fd231270..a5558858, plan, active review-1 spec, round-1 review report, ADR 0011, source lookups/writers, feed config, and tests. Judge reran targeted ingest source tests 32/32 and ingest typecheck at HEAD. Residual risks: accepted F1 low/fix latency under cross-content-type ID reuse or feed reclassification; root suite not rerun by judge at HEAD; post-deploy production QA pending; intentional 14-day weekly-output alert behavior accepted by the human. What would raise confidence: apply F1 identity-key fix with cross-content-type regression test, CI green on the PR merge commit, and post-deploy QA.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No block, escalate, critical, missing audits, low confidence, or reopen findings; the single accepted finding is low severity with disposition fix, routing to write-spec and implement-ticket before a fresh review round."
+    ]
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.confidence": 85,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
