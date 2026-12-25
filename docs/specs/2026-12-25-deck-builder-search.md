@@ -1,6 +1,6 @@
 ---
 title: Streamline deck builder search (code-change spec)
-status: active
+status: superseded
 date: 2026-12-25
 ---
 

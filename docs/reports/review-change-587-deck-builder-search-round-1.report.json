@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#587 feat/587-deck-builder-search @ b14b12354ed40484dbe83db51965c1f4a2770860",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD is b14b12354ed40484dbe83db51965c1f4a2770860 on feat/587-deck-builder-search, clean tree before review; base origin/main 29947c49; branch contains implementation commit b14b1235 and docs commit 0bb0e0bb. Ticket #587 Worktree record matches current checkout. Plan docs/plans/2026-12-25-deck-builder-search.md active, spec docs/specs/2026-12-25-deck-builder-search.md active; plan check round 3 pass/proceed 90 and spec check round 3 pass/proceed 90 with no findings or missing audits."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "git status --porcelain --untracked-files=all was empty before writing this report; only this report file was created by the review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context general subagents ran independently with repo access against HEAD b14b1235: behavior and plan conformance (2 findings B1-B2), architecture and maintainability (5 findings A1-A5), tests and edge cases (8 findings T1-T8), security and data safety (0 findings). Raw lens findings: 15. Targeted test evidence from lenses: logic literal/names 18 passed, db card-builder-search 12 passed, ui combobox 5 passed, web targeted 6 files/65 tests passed."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "A separate fresh judge received the diff, ticket, plan, spec, checker reports, and all four lens reports; it merged duplicates, rejected A4 as a contract expansion beyond the approved ComboboxProps, accepted 14 findings (5 medium/fix, 8 low/fix, 1 low/advisory), and returned revise at confidence 90 with no missing audits."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected A4 (Combobox required aria-label and no hint/error props): approved spec explicitly defines ComboboxProps with required aria-label and no label/description/error, matching Input/Select plus Field composition; expanding the contract is not a defect in this change. No other findings rejected or merged as duplicates."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "fail",
+      "evidence": "Accepted B1 (medium/fix): Enter with suggestions open and no option highlighted does not submit the search; RAC prevents default and closes popover only, so first Enter silently does nothing. Accepted B2 (low/fix): card-builder-search imports toCardFace from card-function-search-live, preserving static coupling to LLM/parser/embedding module graph. Core single-mode Cards search, near fallback, paging snapshot, names route, and analytics otherwise conform."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Accepted A1 (low/fix): runSearch and loadMore duplicate request pipeline and have diverged error messages/cleanup. A2 (medium/fix): response envelopes validated with hand-written guards rather than Effect Schema; routes return untyped literals and duplicate disabled envelope/header handling. A3 (low/fix): normalization repeated per candidate and near fallback repeats normalization; comparator re-evaluates exact matches. A5 (low/advisory): suggestCardNames re-normalizes full ~3,546-name list per keystroke; advisory only. A4 rejected."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted T1 (medium/fix): card-names test does not call loader after resolution so cache regression passes. T2 (medium/fix): Show-more Retry test never checks offset/URL on retry. T3 (low/fix): no analytics assertions for malformed/network errors or aborted attempt suppression. T4 (low/fix): no 5-char threshold fixture. T5 (medium/fix): no Show-more test with active submitted facets. T6 (low/fix): superseded page test does not check AbortSignal or visible loading/error reset. T7 (low/fix): near order test lacks release date/set/collector/docId ties and near paging. T8 (low/fix): Combobox tests omit ArrowUp, loading spinner, and folded option selections beyond the first."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens found no supported defects: /api/card-search validates mode/limit/offset/ruleset, no-store headers, generic envelopes, no LLM/parser deps in builder layers; /api/card-names flag-gated names-only cache; analytics payloads contain only buckets/outcome/match/outcome tags; query text/card names never sent; cache clears on failure; abort/request-id guards cover stale responses. Rate limiting /toolbelt/card-search remains explicitly out of scope and unchanged."
+    },
+    {
+      "id": "concern-conformance",
+      "status": "fail",
+      "evidence": "Plan and spec active with passing checkers covering the change scope. B1 contradicts approved explicit-submit behavior; fixes remain within approved plan/spec behavior and scope, so this routes to a mechanical review-fix spec revision rather than write-plan/human behavior change."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "Missing audits: 0 for the review gate. Residual risks named by lenses: no live/concurrency latency measurement; Workshop Playwright not rerun by lenses; no manual browser/ARIA audit; db barrel still exports CardFunctionSearchLive; payload measurements come from implement report fixtures."
+    }
+  ],
+  "findings": [
+    {
+      "id": "B1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Pressing Enter in the builder search with suggestions open and no option highlighted is swallowed by React Aria and does not submit the form; first Enter closes the popover, requiring a second Enter or Search click, contradicting plan/spec explicit-submit behavior.",
+      "evidence": "BuilderSearchPanel.tsx:262-281 wraps Combobox in a Form with onSubmit; Combobox.tsx:53-68 sets allowsCustomValue without Enter submit handling. react-aria useComboBox.mjs:110-130 preventDefaults Enter when open and commit with no focused key only closes. Existing tests press Escape before clicking Search, masking it.",
+      "location": "apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:262"
+    },
+    {
+      "id": "B2",
+      "severity": "low",
+      "summary": "Disposition: fix. card-builder-search statically imports toCardFace from card-function-search-live, retaining coupling to the LLM/parser/embedding module graph even though the layer dependency was removed.",
+      "evidence": "packages/db/src/queries/card-builder-search.ts:28 imports toCardFace from ./card-function-search-live.js, which statically imports VertexAiLive/VertexAiService, EmbeddingIndexLive, CardFunctionQueryParserLive, ArchetypeProfileQueriesLayer, FirestoreClientLive.",
+      "location": "packages/db/src/queries/card-builder-search.ts:28"
+    },
+    {
+      "id": "A1",
+      "severity": "low",
+      "summary": "Disposition: fix. runSearch and loadMore duplicate URL construction, abort/request-id handling, fetch/JSON decoding, response guard, disabled handling, and error mapping; copies already diverged in error messaging and cleanup.",
+      "evidence": "BuilderSearchPanel.tsx:112-180 and 182-241 repeat the pipeline; runSearch hardcodes UNAVAILABLE_MESSAGE while loadMore uses body.error.message or LOAD_MORE_ERROR and manually resets isLoadingMore in every branch.",
+      "location": "apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:112"
+    },
+    {
+      "id": "A2",
+      "severity": "medium",
+      "summary": "Disposition: fix. Builder API response shapes are duplicated between server routes and client modules and validated with hand-written structural guards rather than Effect Schema, contrary to repo validation rules; disabled envelopes and no-store headers are also duplicated.",
+      "evidence": "BuilderSearchPanel.tsx:418-448 isCardSearchApiResponse and card-names.ts:39-57 isCardNamesResponse are hand-written unknown guards; api.card-search.ts:98-108 and api.card-names.ts:30-43 return untyped literals duplicating disabled envelope and Cache-Control.",
+      "location": "apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:418"
+    },
+    {
+      "id": "A3",
+      "severity": "low",
+      "summary": "Disposition: fix. Builder search recomputes normalization over the full Standard pool per request, repeats normalization on near fallback, and calls isExactLiteralMatch for both sort operands on every comparison.",
+      "evidence": "card-builder-search.ts:106-141 calls matchesLiteralCardQuery per candidate, nearLiteralMatchDistance over the same candidates when strict empty, and isExactLiteralMatch inside sort comparator. literal-search.ts helpers normalize fields independently and exact per call.",
+      "location": "packages/db/src/queries/card-builder-search.ts:106"
+    },
+    {
+      "id": "A5",
+      "severity": "low",
+      "summary": "Disposition: advisory. buildCardNameIndex returns display strings only, so suggestCardNames re-normalizes the full ~3,546-name index on each keystroke.",
+      "evidence": "names.ts:25-50 normalizes every name inside suggestCardNames; BuilderSearchPanel.tsx:101-104 calls it inside useMemo on each q change; spec fixes string[] response contract.",
+      "location": "packages/logic/src/deck-builder/names.ts:25"
+    },
+    {
+      "id": "T1",
+      "severity": "medium",
+      "summary": "Disposition: fix. The card-names cache test only issues concurrent calls before resolution and never calls the loader after resolution, so clearing the cache on resolve or not retaining a resolved promise still passes.",
+      "evidence": "card-names.test.ts:17-31 creates three promises, awaits them, and never calls after await; spec test case 10 requires once across concurrent and sequential calls.",
+      "location": "apps/web/app/features/workshop/builder/card-names.test.ts:17"
+    },
+    {
+      "id": "T2",
+      "severity": "medium",
+      "summary": "Disposition: fix. Show-more Retry test uses sequential mock responses and never inspects retry URL, so a Retry at offset 0 duplicating first-page rows would still pass.",
+      "evidence": "builder-components.test.tsx:628-662 stubs four sequential responses and asserts only fetch count 4; spec test case 15 requires retry request at same offset.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:628"
+    },
+    {
+      "id": "T3",
+      "severity": "low",
+      "summary": "Disposition: fix. Analytics tests omit malformed-response and network-rejection error branches, and abort/superseded tests do not assert zero emitted events for aborted attempts.",
+      "evidence": "builder-components.test.tsx:811-850 covers only unavailable envelope error; malformed-response test at :464 and unmount abort test at :507 have no umami assertion. Spec test case 17 requires unavailable/malformed/network error events and no event for aborted attempts.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:811"
+    },
+    {
+      "id": "T4",
+      "severity": "low",
+      "summary": "Disposition: fix. Near-match threshold tests cover 4-character and 6-character tokens but no 5-character token, so a <=4 rule regression still passes.",
+      "evidence": "literal-search.test.ts:119-126 has Aura (4) and Abcdef (6) only; spec test case 3 requires 4-5 characters allow distance 1 only.",
+      "location": "packages/logic/src/deck-builder/literal-search.test.ts:119"
+    },
+    {
+      "id": "T5",
+      "severity": "medium",
+      "summary": "Disposition: fix. No Show-more test runs with active submitted facets, so dropping facets from page requests passes and would page unfiltered rows.",
+      "evidence": "builder-components.test.tsx:558-626 uses empty clicked facets for Show more and asserts a staged facet is absent; spec test case 15 requires same facets on Show more.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:558"
+    },
+    {
+      "id": "T6",
+      "severity": "low",
+      "summary": "Disposition: fix. Superseded Show-more test does not assert page request AbortSignal abort or observable loading/error state reset because the new response has totalMatching 1.",
+      "evidence": "builder-components.test.tsx:664-692 ignores init.signal and resolves new search with totalMatching 1, hiding Show more/callout; spec test case 15 requires aborting, clearing state, and ignoring late response.",
+      "location": "apps/web/app/features/workshop/builder/builder-components.test.tsx:664"
+    },
+    {
+      "id": "T7",
+      "severity": "low",
+      "summary": "Disposition: fix. Near ordering test exercises only regulation-mark tie-break at default paging and never tests near-tier limit/offset pagination or release date, set name, collector, and docId tie-breakers.",
+      "evidence": "card-builder-search.test.ts:234-264 shares release date/set/liveCode/docId across candidates and calls without limit/offset; spec test case 5 requires full tie-breaker chain and totalMatching before paging.",
+      "location": "packages/db/src/queries/card-builder-search.test.ts:234"
+    },
+    {
+      "id": "T8",
+      "severity": "low",
+      "summary": "Disposition: fix. Combobox tests never press ArrowUp, assert only loading text not spinner, and only select Professor's Research among folded pass-through options.",
+      "evidence": "combobox.test.tsx:45-127 sends only ArrowDown/Enter, loading test checks text only, folded test selects only first option; spec test case 11 requires ArrowDown/ArrowUp, spinner plus text, and folded option selection.",
+      "location": "packages/ui/src/__tests__/combobox.test.tsx:45"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "All accepted findings stay within the approved plan and spec behavior/scope, so this review loops through write-spec review-fix revision and implement-ticket without a human behavior/scope decision.",
+      "impact": "low",
+      "validation": "Review-fix spec revision documents each fix and reruns spec challenge before implementation."
+    },
+    {
+      "text": "Lenses did not rerun full lint/typecheck/test/Playwright/Storybook; targeted tests and implement report evidence were used.",
+      "impact": "low",
+      "validation": "Implementation reruns all repository gates after fixes, and review round 2 re-runs fresh lenses."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses and a separate judge reviewed HEAD b14b1235 with code, tests, RAC source, ticket, plan, spec, and checker reports. Accepted 14 findings with concrete reproductions/evidence; targeted tests passed; security lens clean. Residual risks: no live-data latency/concurrency measurement, db barrel still statically exports CardFunctionSearchLive, no manual browser/ARIA audit, payload sizes from fixtures; full repository gates and Playwright were validated by implementation report, not lenses.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 14,
+    "review.lens_findings_raw": 15,
+    "review.duplicates_merged": 0,
+    "review.findings_accepted": 14,
+    "review.findings_rejected": 1,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

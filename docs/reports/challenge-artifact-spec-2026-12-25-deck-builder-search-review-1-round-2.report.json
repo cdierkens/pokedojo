@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "9faebc9bc566fc8ea04b29aafce61781eaf9d7d3",
+  "subject": "docs/specs/2026-12-25-deck-builder-search-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "The revision supersedes docs/specs/2026-12-25-deck-builder-search.md (active; prior spec check round 3 pass 90) and the plan docs/plans/2026-12-25-deck-builder-search.md remains active and approved 2026-12-25. It maps every accepted review finding in docs/reports/review-change-587-deck-builder-search-round-1.report.json: B1 Enter submit contract (lines 23, 32-39, 80, 114, 176-177, 189); B2 card-face move (24, 106-110, 115, 179); A1+A2 shared search-api schemas/request path and typed routes (25, 41-87, 116, 180); A3 prepared literal helpers and db reuse (26, 89-104, 117, 178); A5 accepted advisory preserved (28, 126, 209, 215, 219); T1-T8 test additions (118-125, 181-189). Rejected A4 is recorded at line 16. Ticket #587 is OPEN with title feat(web): streamline deck builder search. No approved plan scope, behavior, or verification outcome is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "All fixes stay inside approved plan behavior and the accepted review findings. Optional Combobox onSubmit implements plan explicit-submit/Enter behavior (plan lines 55, 83, 250); card-face extraction and shared search-api helpers are internal refactors; prepared matching preserves wrapper semantics; T1-T8 strengthen tests without changing product behavior; A5 is documented as an accepted advisory. The load-more Callout body using BUILDER_SEARCH_ERROR_MESSAGE (line 79) follows accepted A1's divergence-in-error-messaging finding while keeping the Callout titles Search unavailable and Could not load more cards; no new product or scope decision such as A4's rejected contract expansion is introduced."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified against worktree HEAD b14b12354ed4 on feat/587-deck-builder-search. packages/ui/src/components/Combobox.tsx has the current props, allowsCustomValue, defaultFilter={() => true}, controlled inputValue/selectedKey null, Loader2 animate-spin, and no onSubmit; react-aria-components 1.17.0 exports ComboBoxStateContext, RAC Input merges InputContext props then local props via mergeProps, and useComboBox chains collectionProps.onKeyDown, its Enter handler, then props.onKeyDown, so the specified inner input handler runs after React Aria's and the open/active-option vs closed/no-active-option branches are implementable; selectionManager.focusedKey is a live ref and state.close closes the listbox. BuilderSearchPanel.tsx currently duplicates runSearch/loadMore URL/fetch/guard code (lines 112-241) and has local CardSearchApi types and isCardSearchApiResponse (23-38, 418-448); api.card-search.ts and api.card-names.ts duplicate headers/disabled envelope and return untyped literals; card-names.ts has local guards (39-57); literal-search.ts has the exact wrappers normalizedFields (179-188) and helper semantics (88-128); card-builder-search.ts line 28 imports toCardFace from card-function-search-live.js and repeats normalization/exact checks (106-141); card-function-search-live.ts exports toCardFace (384) and its test imports it (line 17). All cited test files and E2E Escape/click sites (workshop.spec.ts 353, 456, 566, 612) exist, and literal-search callers outside tests are only card-builder-search.ts."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec fields resolve to real types and wire envelopes. CardFunctionResult in packages/logic/src/card-function/types.ts:79-94 has card, cardId, category, matchedArchetypes, matchedEntries, name, playRate, printing, regulationMark, score, setName, stage, types; CardPrintingInfo is lines 114-121; CardFaceSchema is packages/types/src/card-face.ts:26-48; CardFunctionEntrySchema is packages/types/src/card-function.ts:58-66; CardReferenceSchema is packages/types/src/decklist.ts:4-7; unaddableReason literals match packages/logic/src/decklist/printing.ts:14-17. Current route envelopes match api.card-search.ts:98-107 and api.card-names.ts:43 and their error codes; both routes already return the same disabled message asserted by route tests. Effect Schema Array and optional produce readonly arrays and optional keys, and derived CardSearchApiSuccess/CardNamesApiResponse types are structurally assignable to current route/logic payloads; client normalization to logic CardFunctionResult is structurally compatible. BuilderSearchSnapshot, BuilderSearchRequestOutcome, buildBuilderSearchPath, and requestBuilderSearch signatures are concrete; PreparedLiteralQuery/PreparedBuilderCard preserve normalizedFields/nameTokens semantics; no wire, storage, or compatibility change is introduced."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "CH1 is fixed: T3 (line 120) and test case 9 (line 184) now require stubbing umami, unmounting, settling the pending fetch after unmount (resolve or reject with an abort error), flushing microtasks, asserting signal.aborted, and asserting zero events, so the unmount request-id suppression is actually exercised rather than vacuous. CH2 is fixed: T8 (line 125) and test case 13 (line 188) both specify ArrowDown twice to the second option, ArrowUp once to the first, asserting the first option is highlighted/active, then Enter selects the first option without calling onSubmit; both also include the svg.animate-spin loading spinner assertion and selecting Professor's Research, Farfetch'd, and Ultra Ball in the folded pass-through test. Installed react-aria 3.48.0 / react-stately 3.46.0 source confirms ArrowDown from null focuses the first option, second ArrowDown advances, ArrowUp from second returns to first and open('last','manual') does not reset focusedKey, and Enter commits the focused option. B1 tests cover Enter onSubmit with no active option, ArrowDown+Enter selecting without onSubmit, and Enter with no options; panel tests press Enter once and keep empty-query Search clicks; E2E updates name the four existing Escape/click sites (353, 456, 566, 612) and keep the autocomplete selection test unchanged. B2 static source assertion, A1-A3 search-api and prepared-helper tests, T1 post-resolution cache call, T2 offsets/limit/q on Show-more and both Retry calls, T4 Auras/aurxs/aurzz 5-character fixture, T5 Trainer cat=trainer Show-more test, T6 signal abort/no Callout/Show more enabled/late rows absent, and T7 sv10 vs sv08 release dates (2025-05-30 vs 2024-11-08 in set catalog) plus full tie-breakers and limit/offset totalMatching checks all map to real files and exact assertions. T1/T2/T4-T8 are coverage locks for already-correct behavior by design of the accepted test-gap findings; B1/A1/A2/A3 tests exercise changed code paths."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All named commands and paths exist or are planned additions matching package scripts: @pokedojo/logic test, @pokedojo/db test, @pokedojo/ui test, @pokedojo/ui build-storybook (storybook build), web test, targeted web test paths including existing files plus new app/features/workshop/builder/search-api.test.ts, web test:e2e with project workshop matching tests/e2e/workshop.spec.ts, scripts/with-firebase-emulators.sh, and root pnpm lint/typecheck/test. Recorded payload evidence (10 rows 9,433 bytes / 25 rows 23,458 bytes vs baseline 10,480/27,552; /api/card-names fixture 72 bytes / synthetic 3,546-name list 73,380 bytes raw) matches docs/reports/implement-ticket-587.report.json and is explicitly required to be reconfirmed unchanged (line 203). No verification commands were re-run at this spec stage."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs updates are concrete: line 207 supersedes docs/specs/2026-12-25-deck-builder-search.md after passing its spec check by setting the prior spec frontmatter status to superseded without editing its body; docs/INDEX.md currently links the prior spec at lines 62 and 154 and line 208 requires updating links to the active review-1 spec; docs/agents/ui-guidelines.md already lists Combobox at line 44 and needs no contract rewrite for optional onSubmit; no new glossary, ADR, migration, or generated data files are added; A5 is recorded in the implementation handoff/report (line 209). Rollback and stop points (lines 213-215) cover reverting review-fix commits, schema rejection of live payloads, Enter double-submit or selection bugs, prepared matching changes, Show-more/abort/error divergence, required gate failure, and the A5 profiling trigger."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays mechanical: optional Combobox onSubmit and Enter handling, shared search-api schemas/headers/disabled envelope/path/request helper, typed route payload reuse, card-names schema decode, prepared literal helpers and db reuse, toCardFace move with re-export, test updates T1-T8/B1/B2/A1-A3, and docs/status updates. No new package API beyond optional onSubmit, no route wire/status/header change, no storage/schema migration, no new dependency, no LLM/CardFunctionSearch change, no rate limiting, and no autocomplete contract change. A5 remains an accepted advisory with no code change."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps says None (line 219); A5 is explicitly accepted as advisory with no code/test change and a documented profiling revisit trigger (lines 28, 215, 219). All remaining items are mechanical code/test touchpoints traced to accepted review findings and the approved plan, not hidden product decisions. Prior findings CH1 and CH2 are fixed, and no gap requires routing back to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter is title Streamline deck builder search (review fix round 1), status: draft, date: 2026-12-25, Supersedes: docs/specs/2026-12-25-deck-builder-search.md (lines 1-6). Worktree branch feat/587-deck-builder-search at HEAD b14b12354ed40484dbe83db51965c1f4a2770860; prior spec remains tracked, unchanged, and active pending the documented supersede step; this revision, the round-1 challenge report, and the review report are the only untracked files. Existing reports for this artifact and key: round 1 outcome partial/revise; the round-2 report path docs/reports/challenge-artifact-spec-2026-12-25-deck-builder-search-review-1-round-2.report.json was confirmed absent before writing, so this is round 2 below the 3-round cap and no earlier dated record was rewritten."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "No repository test, lint, typecheck, Storybook, or Playwright command was run at this spec-check stage; behavior was verified by reading current worktree code, tests, scripts, types, and installed react-aria-components 1.17.0 / react-aria 3.48.0 / react-stately 3.46.0 source.",
+      "impact": "low",
+      "validation": "Implementation runs all listed verification commands; any mismatch in the planned Combobox keydown, schema decoding, or prepared matching behavior should be caught by the new B1/search-api/literal tests."
+    },
+    {
+      "text": "Accepted A1's shared BUILDER_SEARCH_ERROR_MESSAGE for the load-more Callout body is within the accepted review fix even though it changes visible body copy from the prior load-more-specific text; Callout titles stay unchanged.",
+      "impact": "low",
+      "validation": "Review round 2 should confirm the unified body copy or explicitly ask to retain the prior load-more body text."
+    },
+    {
+      "text": "The prior spec remains active until this revision passes its spec check and human approval, then its frontmatter is set to superseded and docs/INDEX.md links are updated per lines 207-208; no prior docs or code were edited by this check.",
+      "impact": "low",
+      "validation": "Apply the status and INDEX updates in the docs commit after spec approval, then rerun a fresh challenge round."
+    },
+    {
+      "text": "Tests T1/T2/T4-T8 are regression coverage locks for existing correct implementation behavior and may pass before the review-fix code changes; the accepted review findings were test-gap findings, while B1/A1/A2/A3 tests exercise changed behavior.",
+      "impact": "low",
+      "validation": "Implementation should still add all named coverage tests and run the full verification commands."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-2 check read the full revised spec, prior spec, approved plan, review report, prior round report, ticket metadata, and current worktree code/tests/types/docs/scripts, and inspected installed react-aria-components 1.17.0 / react-aria 3.48.0 / react-stately 3.46.0 source. Verified CH1 is fixed (T3/test 9 settle the pending fetch after unmount, flush microtasks, assert signal aborted and zero events) and CH2 is fixed (T8/test 13 both specify ArrowDown twice, ArrowUp once to first, first highlighted assertion, Enter selects first without onSubmit). Re-verified handler ordering, Enter commit/close behavior, ArrowUp focusedKey behavior, schema field/types compatibility with actual payloads, prepared-helper semantics, card-face re-export callers, verification commands/paths, payload numbers, E2E Escape sites, docs/status, scope, rollback, and open gaps. No supported finding remains across the 10 spec checks. Remaining risk is that no commands were executed at spec stage and the Combobox keydown behavior was reasoned from installed library source rather than a built implementation. Missing audits: none material for a spec gate. What would raise confidence: implement and run the mandated test/lint/typecheck/Storybook/Playwright commands and a fresh post-implementation review."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "All 10 spec checklist checks pass with no findings, confidence 92 is above the default 80 threshold, no check is not_run, no audit is missing, and this is round 2 of the artifact key (below the 3-round cap).",
+      "The spec is clear for the human spec-approval gate; implementation must still complete the mandated verification commands and payload reconfirmation."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 92,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}
