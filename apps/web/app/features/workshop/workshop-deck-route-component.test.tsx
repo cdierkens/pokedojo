@@ -6,6 +6,10 @@ import { Deferred, Effect } from "effect";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("./builder/card-names", () => ({
+  loadBuilderCardNames: vi.fn().mockResolvedValue(["Ultra Ball"]),
+}));
+
 vi.mock("~/features/workshop/useWorkspaceSession", () => ({
   useWorkspaceSession: () => "ready",
 }));
@@ -77,6 +81,82 @@ function renderRoute(action: () => Promise<{ ok: true; value: Deck }> = async ()
 describe("deck route component harness", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    delete window.umami;
+  });
+
+  it("tracks builder-card-add outcomes without card names", async () => {
+    const track = vi.fn();
+    window.umami = { track };
+    const result = {
+      card: {
+        abilities: null,
+        attacks: null,
+        effect: "Search your deck for a card.",
+        energyType: null,
+        evolveFrom: null,
+        hp: null,
+        image: null,
+        localId: "264",
+        name: "Ultra Ball",
+        rarity: "Uncommon",
+        regulationMark: "I",
+        resistances: null,
+        retreat: null,
+        setId: "asc",
+        setName: "Ascended Heroes",
+        stage: null,
+        subtypes: null,
+        suffix: null,
+        trainerType: "Item",
+        types: null,
+        weaknesses: null,
+      },
+      cardId: "asc-264",
+      category: "Trainer",
+      matchedArchetypes: [],
+      matchedEntries: [],
+      name: "Ultra Ball",
+      playRate: 0,
+      printing: {
+        addable: true,
+        collectorNumber: "264",
+        liveCode: "ASC",
+        ref: { collectorNumber: "264", setCode: "ASC" },
+        setReleaseDate: "2026-01-30",
+      },
+      regulationMark: "I",
+      score: 0,
+      setName: "Ascended Heroes",
+      stage: null,
+      types: null,
+    };
+    const fetchMock = vi.fn().mockResolvedValue({
+      json: () => Promise.resolve({
+        didYouMean: [],
+        matchKind: "literal",
+        mode: "cards",
+        ok: true,
+        results: [result],
+        textFacetsParams: "",
+        totalMatching: 1,
+      }),
+      ok: true,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderRoute();
+    expect(await screen.findByLabelText("Deck name")).toHaveValue("Route Harness");
+    await user.click(screen.getByRole("button", { name: "Search cards" }));
+    const add = await screen.findByRole("button", { name: /add ultra ball asc 264/i });
+    await user.click(add);
+    await waitFor(() => expect(track).toHaveBeenCalledWith("builder-card-add", { outcome: "added" }));
+    await user.click(add);
+    await waitFor(() => expect(track).toHaveBeenCalledWith("builder-card-add", { outcome: "incremented" }));
+    const payloads = track.mock.calls
+      .filter(([event]) => event === "builder-card-add")
+      .map(([, data]) => data);
+    expect(payloads).toEqual([{ outcome: "added" }, { outcome: "incremented" }]);
+    expect(JSON.stringify(payloads)).not.toContain("Ultra Ball");
   });
 
   it("renders the saved deck builder and preserves edits when search is disabled", async () => {

@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import type { BuilderCardInput } from "./literal-search.js";
 
-import { comparePrintingResults, isExactLiteralMatch, matchesLiteralCardQuery, setReleaseDateForSetId } from "./literal-search.js";
+import {
+  comparePrintingResults,
+  didYouMeanNames,
+  isExactLiteralMatch,
+  matchesLiteralCardQuery,
+  nearLiteralMatchDistance,
+  setReleaseDateForSetId,
+} from "./literal-search.js";
+import { normalizeCardQueryTokens, normalizeCardSearchText } from "./normalize.js";
 
 const base = {
   abilities: null,
@@ -32,6 +40,26 @@ const base = {
 
 const card = (overrides: Partial<BuilderCardInput> = {}): BuilderCardInput => ({ ...base, ...overrides });
 
+describe("normalization", () => {
+  it("folds diacritics, apostrophes, punctuation, and whitespace", () => {
+    expect(normalizeCardSearchText("Pokémon")).toBe("pokemon");
+    expect(normalizeCardSearchText("Professor's Research")).toBe("professors research");
+    expect(normalizeCardSearchText("Professors Research")).toBe("professors research");
+    expect(normalizeCardSearchText("Farfetch'd")).toBe("farfetchd");
+    expect(normalizeCardSearchText("Farfetchd")).toBe("farfetchd");
+    expect(normalizeCardSearchText("PR-SW")).toBe("pr sw");
+    expect(normalizeCardSearchText("Basic {G} Energy")).toBe("basic g energy");
+    expect(normalizeCardSearchText("  ultra---ball  ")).toBe("ultra ball");
+  });
+
+  it("splits raw whitespace tokens before normalizing each token", () => {
+    expect(normalizeCardQueryTokens("Professor's Research")).toEqual(["professors", "research"]);
+    expect(normalizeCardQueryTokens("PR-SW")).toEqual(["pr sw"]);
+    expect(normalizeCardQueryTokens("!!!")).toEqual([]);
+    expect(normalizeCardQueryTokens("   ")).toEqual([]);
+  });
+});
+
 describe("matchesLiteralCardQuery", () => {
   it("matches name tokens, set code/name, collector number, and search tokens with AND semantics", () => {
     expect(matchesLiteralCardQuery(card(), "")).toBe(true);
@@ -44,6 +72,22 @@ describe("matchesLiteralCardQuery", () => {
     expect(matchesLiteralCardQuery(card(), "SSP 58")).toBe(false);
   });
 
+  it("matches folded accents, apostrophes, and punctuation", () => {
+    const professor = card({ docId: "sv08-122", name: "Professor's Research" });
+    const pokemon = card({ docId: "sv08-123", name: "Pokémon Catcher" });
+    const farfetchd = card({ docId: "sv08-124", name: "Farfetch'd" });
+    expect(matchesLiteralCardQuery(professor, "professors research")).toBe(true);
+    expect(matchesLiteralCardQuery(professor, "professor's research")).toBe(true);
+    expect(matchesLiteralCardQuery(pokemon, "pokemon catcher")).toBe(true);
+    expect(matchesLiteralCardQuery(pokemon, "pokémon catcher")).toBe(true);
+    expect(matchesLiteralCardQuery(farfetchd, "farfetchd")).toBe(true);
+    expect(matchesLiteralCardQuery(card({ name: "Ultra Ball" }), "ultra-ball")).toBe(true);
+  });
+
+  it("matches searchTokens-only queries", () => {
+    expect(matchesLiteralCardQuery(card({ name: "Potion", searchTokens: ["heal"], setName: "Base" }), "heal")).toBe(true);
+  });
+
   it("detects exact matches and rejects exact match for empty text", () => {
     expect(isExactLiteralMatch(card(), "Ultra Ball")).toBe(true);
     expect(isExactLiteralMatch(card(), "SSP 76")).toBe(true);
@@ -51,6 +95,55 @@ describe("matchesLiteralCardQuery", () => {
     expect(isExactLiteralMatch(card(), "76")).toBe(true);
     expect(isExactLiteralMatch(card(), "ultra")).toBe(false);
     expect(isExactLiteralMatch(card(), "   ")).toBe(false);
+    expect(isExactLiteralMatch(card({ name: "Professor's Research" }), "professors research")).toBe(true);
+    expect(isExactLiteralMatch(card({ name: "Farfetch'd" }), "farfetchd")).toBe(true);
+  });
+
+  it("resolves release dates from the set catalog by TCGdex set id", () => {
+    expect(setReleaseDateForSetId("sv08")).toBe("2024-11-08");
+    expect(setReleaseDateForSetId("not-a-set")).toBeNull();
+    expect(setReleaseDateForSetId(null)).toBeNull();
+  });
+});
+
+describe("nearLiteralMatchDistance", () => {
+  it("scores small misspellings within per-token thresholds", () => {
+    expect(nearLiteralMatchDistance(card(), "ultrra ball")).toBe(1);
+    expect(nearLiteralMatchDistance(card({ name: "Professor's Research" }), "profesor research")).toBe(2);
+    expect(nearLiteralMatchDistance(card(), "Ultra Ball")).toBe(0);
+    expect(nearLiteralMatchDistance(card(), "zzzzz ball")).toBeNull();
+    expect(nearLiteralMatchDistance(card(), "xyz ball")).toBeNull();
+    expect(nearLiteralMatchDistance(card(), "")).toBeNull();
+  });
+
+  it("allows distance 1 for 4-5 character tokens and distance 2 for 6+ tokens only", () => {
+    const four = card({ name: "Aura" });
+    expect(nearLiteralMatchDistance(four, "aurx")).toBe(1);
+    expect(nearLiteralMatchDistance(four, "aurxy")).toBeNull();
+    const six = card({ name: "Abcdef" });
+    expect(nearLiteralMatchDistance(six, "abcdxx")).toBe(2);
+    expect(nearLiteralMatchDistance(six, "abcxxx")).toBeNull();
+  });
+
+  it("counts tokens that match strict fields as zero cost", () => {
+    expect(nearLiteralMatchDistance(card(), "ultrra SSP 76")).toBe(1);
+  });
+});
+
+describe("didYouMeanNames", () => {
+  it("returns unique names in input order capped at three", () => {
+    expect(
+      didYouMeanNames(
+        [
+          { name: "Ultra Ball" },
+          { name: "Ultra Ball" },
+          { name: "Nest Ball" },
+          { name: "Ultra Ball ex" },
+          { name: "Dusk Ball" },
+        ],
+      ),
+    ).toEqual(["Ultra Ball", "Nest Ball", "Ultra Ball ex"]);
+    expect(didYouMeanNames([{ name: "A" }, { name: "B" }, { name: "C" }, { name: "D" }], 2)).toEqual(["A", "B"]);
   });
 });
 
@@ -96,15 +189,5 @@ describe("comparePrintingResults", () => {
         baseCompare,
       ),
     ).toBeLessThan(0);
-  });
-
-  it("matches searchTokens-only queries", () => {
-    expect(matchesLiteralCardQuery(card({ name: "Potion", searchTokens: ["heal"], setName: "Base" }), "heal")).toBe(true);
-  });
-
-  it("resolves release dates from the set catalog by TCGdex set id", () => {
-    expect(setReleaseDateForSetId("sv08")).toBe("2024-11-08");
-    expect(setReleaseDateForSetId("not-a-set")).toBeNull();
-    expect(setReleaseDateForSetId(null)).toBeNull();
   });
 });

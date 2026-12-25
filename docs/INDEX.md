@@ -59,7 +59,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | Scenario Player (interactive, XState) | 🟢 Built | [Play Like a Pro v2](specs/play-like-a-pro-v2.md) |
 | Gyms Index (listing/progression) | 🟡 Partial | Hardcoded mock data — needs real Firestore query |
 | Card Search (Toolbelt) | 🟢 Built | [Card Function Search](specs/2026-08-18-card-function-search.md) + [repair](specs/2026-08-22-card-function-search-repair.md) |
-| Deck Workshop (local-first decks, printing-aware Standard builder, game logs, matchup dossier) | 🟢 Built | [Deck Workshop](specs/2026-07-06-deck-workshop.md) + [Deck Builder](specs/2026-12-23-deck-builder.md) |
+| Deck Workshop (local-first decks, printing-aware Standard builder, game logs, matchup dossier) | 🟢 Built | [Deck Workshop](specs/2026-07-06-deck-workshop.md) + [Deck Builder](specs/2026-12-23-deck-builder.md) + [Deck Builder Search](specs/2026-12-25-deck-builder-search.md) |
 | Deck Identity Radar (Deck Audit) | 🟡 Built, flag off in production | [Deck Identity Radar](specs/deck-identity-radar.md) |
 | Auth (anonymous-first, account page) | 🟢 Built | [ADR 0007](adr/0007-firebase-client-writes-for-workspaces.md) |
 | Subscription / Paywall | ⭕ Planned | — |
@@ -151,6 +151,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | [Deck Workshop Tracker Article Visuals](specs/2026-12-23-workshop-tracker-article-visuals.md) | 2026-12-23 | Implemented | Lab |
 | [Deck Workshop Tracker Article Mobile Screenshots](specs/2026-12-23-workshop-article-mobile-shots.md) | 2026-12-23 | Implemented | Lab |
 | [Printing-aware Deck Builder](specs/2026-12-23-deck-builder.md) | 2026-12-23 | Implemented | Lab |
+| [Streamline Deck Builder Search](specs/2026-12-25-deck-builder-search.md) | 2026-12-25 | Implemented | Lab |
 
 ### Design Documents (Superpowers)
 

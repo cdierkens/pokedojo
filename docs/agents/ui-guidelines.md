@@ -41,6 +41,7 @@ A control is not done unless, in one place, it sets **all** of:
 | `Input` | ✅ exists | text input, all tokens + focus ring + disabled |
 | `Textarea` | ✅ exists | same contract as Input |
 | `Select` | ✅ exists | native select + chevron, same contract |
+| `Combobox` | ✅ exists | controlled input + caller-filtered name suggestions, react-aria listbox/keyboard/ARIA, loading/empty/disabled states |
 | `Label` / `Field` | ✅ exists | label + control + description + error wiring |
 | `Checkbox` / `Switch` | ✅ exists | use `react-aria-components` |
 | `Badge` | ✅ exists | semantic variants (mirror `Button` variants) — used for tags |

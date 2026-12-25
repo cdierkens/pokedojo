@@ -1,32 +1,31 @@
 import type {
   BuilderCardInput,
   CardBuilderQuery,
+  CardBuilderSearchResponse,
   CardFunctionResult,
-  CardFunctionSearchResponse,
   RulesetNotPopulatedError,
 } from "@pokedojo/logic";
 import type { CardFunctionEntry } from "@pokedojo/types";
 
 import {
   comparePrintingResults,
+  didYouMeanNames,
   entryMatchesSelector,
   isExactLiteralMatch,
   matchesFacets,
   matchesLiteralCardQuery,
+  nearLiteralMatchDistance,
   POPULATED_RULESETS,
   RulesetNotPopulatedError as RulesetNotPopulatedErrorClass,
   setReleaseDateForSetId,
 } from "@pokedojo/logic";
 import { Context, Data, Effect, Layer } from "effect";
 
-import type { CardFunctionSearch } from "./card-function-search.js";
 import type { CardFunctionQueries } from "./card-functions.js";
 import type { CardSearchResult } from "./card-search.js";
 import type { StandardCardPoolService } from "./standard-card-pool.js";
 
-import { CardFunctionSearchLive } from "./card-function-search-live.js";
 import { toCardFace } from "./card-function-search-live.js";
-import { CardFunctionSearch as CardFunctionSearchTag } from "./card-function-search.js";
 import { CardFunctionQueriesLayer } from "./card-functions-firestore.js";
 import { CardFunctionQueries as CardFunctionQueriesTag } from "./card-functions.js";
 import { toPrintingInfo } from "./printing-info.js";
@@ -35,7 +34,7 @@ import { STANDARD_POOL_TTL_MS, StandardCardPool, StandardCardPoolLive } from "./
 export interface CardBuilderSearch {
   readonly search: (
     query: CardBuilderQuery,
-  ) => Effect.Effect<CardFunctionSearchResponse, CardBuilderSearchError | RulesetNotPopulatedError>;
+  ) => Effect.Effect<CardBuilderSearchResponse, CardBuilderSearchError | RulesetNotPopulatedError>;
 }
 
 export class CardBuilderSearchError extends Data.TaggedError("CardBuilderSearchError")<{
@@ -47,9 +46,17 @@ export const CardBuilderSearch = Context.GenericTag<CardBuilderSearch>("@pokedoj
 
 export interface CardBuilderSearchDeps {
   readonly functions: CardFunctionQueries;
-  readonly functionSearch: CardFunctionSearch;
   readonly now?: () => number;
   readonly pool: StandardCardPoolService;
+}
+
+interface BuilderCandidate {
+  readonly card: CardSearchResult;
+  readonly input: BuilderCardInput;
+}
+
+interface NearCandidate extends BuilderCandidate {
+  readonly distance: number;
 }
 
 interface TimedEntries {
@@ -58,8 +65,8 @@ interface TimedEntries {
 }
 
 /**
- * Builder search: literal Cards mode over the shared Standard pool (no LLM),
- * or Function mode delegating to CardFunctionSearch in prints mode.
+ * Builder search: Cards-only literal matching over the shared Standard pool,
+ * with a bounded near-match fallback and no LLM dependency.
  */
 export function makeCardBuilderSearch(deps: CardBuilderSearchDeps): CardBuilderSearch {
   const now = deps.now ?? (() => Date.now());
@@ -89,61 +96,84 @@ export function makeCardBuilderSearch(deps: CardBuilderSearchDeps): CardBuilderS
           return yield* Effect.fail(new RulesetNotPopulatedErrorClass({ ruleset: query.ruleset }));
         }
 
-        if (query.mode === "function") {
-          return yield* deps.functionSearch.search({
-            ...query,
-            includeBasicEnergy: true,
-            ruleset: "standard",
-            unique: "prints",
-          });
-        }
-
         const poolData = yield* deps.pool.get({ includeBasicEnergy: true, ruleset: "standard" });
         const entriesByCard = yield* getEntries();
         const text = query.text?.trim() ?? "";
         const effective = query.facets ?? {};
-        const limit = query.limit ?? 50;
+        const limit = query.limit ?? 10;
+        const offset = query.offset ?? 0;
 
-        const pairs = poolData.cards
+        const candidates = poolData.cards
           .map((card) => ({ card, input: toBuilderInput(card, entriesByCard.get(card.docId) ?? []) }))
-          .filter(({ input }) => matchesLiteralCardQuery(input, text) && matchesFacets(input, effective));
+          .filter(({ input }) => matchesFacets(input, effective));
 
-        const sorted = [...pairs].sort((a, b) =>
-          comparePrintingResults(a.input, b.input, {
-            exactA: isExactLiteralMatch(a.input, text),
-            exactB: isExactLiteralMatch(b.input, text),
-          }),
-        );
+        const strict = candidates.filter(({ input }) => matchesLiteralCardQuery(input, text));
+        let ranked: readonly BuilderCandidate[];
+        let matchKind: "literal" | "near";
+        let didYouMean: readonly string[];
 
-        const results: CardFunctionResult[] = sorted.slice(0, limit).map(({ card, input }) => {
-          const matchedEntries =
-            effective.functions !== undefined && effective.functions.size > 0
-              ? input.entries.filter((entry) =>
-                  [...(effective.functions ?? [])].some((selector) => entryMatchesSelector(entry, selector)),
-                )
-              : input.entries;
-          return {
-            card: toCardFace(card),
-            cardId: card.docId,
-            category: card.category,
-            matchedArchetypes: [],
-            matchedEntries,
-            name: card.name,
-            playRate: 0,
-            printing: toPrintingInfo(card),
-            regulationMark: card.regulationMark,
-            score: 0,
-            setName: card.setName,
-            stage: card.stage,
-            types: card.types,
-          };
-        });
+        if (strict.length > 0) {
+          ranked = [...strict].sort((left, right) =>
+            comparePrintingResults(left.input, right.input, {
+              exactA: isExactLiteralMatch(left.input, text),
+              exactB: isExactLiteralMatch(right.input, text),
+            }),
+          );
+          matchKind = "literal";
+          didYouMean = [];
+        } else {
+          const near: NearCandidate[] = [];
+          for (const candidate of candidates) {
+            const distance = nearLiteralMatchDistance(candidate.input, text);
+            if (distance !== null) near.push({ ...candidate, distance });
+          }
+          near.sort(
+            (left, right) =>
+              left.distance - right.distance ||
+              comparePrintingResults(left.input, right.input, { exactA: false, exactB: false }),
+          );
+          ranked = near;
+          matchKind = near.length > 0 ? "near" : "literal";
+          didYouMean =
+            matchKind === "near"
+              ? didYouMeanNames(ranked.map(({ card }) => ({ name: card.name })), 3)
+              : [];
+        }
+
+        const totalMatching = ranked.length;
+        const results: CardFunctionResult[] = ranked
+          .slice(offset, offset + limit)
+          .map(({ card, input }) => {
+            const matchedEntries =
+              effective.functions !== undefined && effective.functions.size > 0
+                ? input.entries.filter((entry) =>
+                    [...(effective.functions ?? [])].some((selector) => entryMatchesSelector(entry, selector)),
+                  )
+                : input.entries;
+            return {
+              card: toCardFace(card),
+              cardId: card.docId,
+              category: card.category,
+              matchedArchetypes: [],
+              matchedEntries,
+              name: card.name,
+              playRate: 0,
+              printing: toPrintingInfo(card),
+              regulationMark: card.regulationMark,
+              score: 0,
+              setName: card.setName,
+              stage: card.stage,
+              types: card.types,
+            };
+          });
 
         return {
+          didYouMean,
+          matchKind,
           results,
           textFacets: {},
-          totalMatching: sorted.length,
-        } satisfies CardFunctionSearchResponse;
+          totalMatching,
+        } satisfies CardBuilderSearchResponse;
       }).pipe(
         Effect.catchIf(
           (e): e is Exclude<typeof e, RulesetNotPopulatedError> => e._tag !== "RulesetNotPopulatedError",
@@ -196,12 +226,8 @@ let cachedBuilderSearch: CardBuilderSearch | null = null;
 
 const makeCachedBuilderSearch = Effect.gen(function* () {
   if (cachedBuilderSearch !== null) return cachedBuilderSearch;
-  const [pool, functions, functionSearch] = yield* Effect.all([
-    StandardCardPool,
-    CardFunctionQueriesTag,
-    CardFunctionSearchTag,
-  ]);
-  cachedBuilderSearch = makeCardBuilderSearch({ functions, functionSearch, pool });
+  const [pool, functions] = yield* Effect.all([StandardCardPool, CardFunctionQueriesTag]);
+  cachedBuilderSearch = makeCardBuilderSearch({ functions, pool });
   return cachedBuilderSearch;
 });
 
@@ -215,6 +241,5 @@ export const CardBuilderSearchLayer = Layer.effect(CardBuilderSearch, makeCached
 
 export const CardBuilderSearchLive = CardBuilderSearchLayer.pipe(
   Layer.provide(StandardCardPoolLive),
-  Layer.provide(CardFunctionSearchLive),
   Layer.provide(CardFunctionQueriesLayer),
 );

@@ -34,11 +34,64 @@ A card was added to me's hand.
 All Prize cards taken. me wins.
 `;
 
+const makePrintingResult = (collectorNumber: string) => ({
+  card: {
+    abilities: null,
+    attacks: null,
+    effect: "Search your deck for a card.",
+    energyType: null,
+    evolveFrom: null,
+    hp: null,
+    image: null,
+    localId: collectorNumber,
+    name: "Ultra Ball",
+    rarity: "Uncommon",
+    regulationMark: "I",
+    resistances: null,
+    retreat: null,
+    setId: "asc",
+    setName: "Ascended Heroes",
+    stage: null,
+    subtypes: null,
+    suffix: null,
+    trainerType: "Item",
+    types: null,
+    weaknesses: null,
+  },
+  cardId: `asc-${collectorNumber}`,
+  category: "Trainer",
+  matchedArchetypes: [],
+  matchedEntries: [],
+  name: "Ultra Ball",
+  playRate: 0,
+  printing: {
+    addable: true,
+    collectorNumber,
+    liveCode: "ASC",
+    ref: { collectorNumber, setCode: "ASC" },
+    setReleaseDate: "2026-01-30",
+  },
+  regulationMark: "I",
+  score: 0,
+  setName: "Ascended Heroes",
+  stage: null,
+  types: null,
+});
+
 test.describe("Deck Workshop", () => {
-  test.beforeEach(async ({ context }) => {
+  test.beforeEach(async ({ context, page }) => {
     // Each Playwright context is a fresh browser profile, so the Firebase
     // auth emulator mints a new anonymous user (empty workspace) per test.
     await context.clearCookies();
+    await page.route("**/api/card-names**", async (route) => {
+      await route.fulfill({
+        body: JSON.stringify({
+          names: ["Grass Energy", "Nest Ball", "Professor's Research", "Ultra Ball", "Ultra Ball ex"],
+          ok: true,
+        }),
+        contentType: "application/json",
+      });
+    });
   });
 
   test("create deck, paste game log, review game", async ({ page }) => {
@@ -224,10 +277,14 @@ test.describe("Deck Workshop", () => {
 
   test("builder search adds exact printings, guards unsaved changes, and saves one version", async ({ page }) => {
     let searched = false;
+    let searchUrl = "";
     await page.route("**/api/card-search**", async (route) => {
       searched = true;
+      searchUrl = route.request().url();
       await route.fulfill({
         body: JSON.stringify({
+          didYouMean: [],
+          matchKind: "literal",
           mode: "cards",
           ok: true,
           results: [
@@ -293,8 +350,11 @@ test.describe("Deck Workshop", () => {
     await searchInput.fill("ultra");
     // Explicit submit only: typing must not search.
     expect(searched).toBe(false);
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Search cards" }).click();
     await expect(page.getByText("ASC 264").first()).toBeVisible();
+    expect(new URL(searchUrl).searchParams.get("limit")).toBe("10");
+    expect(new URL(searchUrl).searchParams.get("offset")).toBe("0");
 
     const addButton = page.getByRole("button", { name: /add ultra ball asc 264/i });
     for (let i = 0; i < 4; i += 1) {
@@ -328,6 +388,80 @@ test.describe("Deck Workshop", () => {
     expect(
       versions.filter((version) => isRecord(version) && version.deckId === deckId),
     ).toHaveLength(2);
+  });
+
+  test("builder autocomplete selects a name suggestion and runs the search", async ({ page }) => {
+    let searchUrl = "";
+    await page.route("**/api/card-search**", async (route) => {
+      searchUrl = route.request().url();
+      await route.fulfill({
+        body: JSON.stringify({
+          didYouMean: [],
+          matchKind: "literal",
+          mode: "cards",
+          ok: true,
+          results: [makePrintingResult("264")],
+          textFacetsParams: "",
+          totalMatching: 1,
+        }),
+        contentType: "application/json",
+      });
+    });
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Autocomplete Test");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Autocomplete Test");
+    await page.waitForLoadState("networkidle");
+
+    const searchInput = page.getByLabel("Search cards by name, set, or number");
+    await searchInput.fill("ultra");
+    await page.getByRole("option", { exact: true, name: "Ultra Ball" }).click();
+    await expect(searchInput).toHaveValue("Ultra Ball");
+    await expect(page.getByText("ASC 264").first()).toBeVisible();
+    expect(new URL(searchUrl).searchParams.get("q")).toBe("Ultra Ball");
+    expect(new URL(searchUrl).searchParams.get("limit")).toBe("10");
+  });
+
+  test("builder Show more requests the next offset and appends printing rows", async ({ page }) => {
+    const searchUrls: string[] = [];
+    await page.route("**/api/card-search**", async (route) => {
+      const url = route.request().url();
+      searchUrls.push(url);
+      const offset = new URL(url).searchParams.get("offset") ?? "0";
+      const results = offset === "10"
+        ? [makePrintingResult("274")]
+        : ["264", "265", "266", "267", "268", "269", "270", "271", "272", "273"].map(makePrintingResult);
+      await route.fulfill({
+        body: JSON.stringify({
+          didYouMean: [],
+          matchKind: "literal",
+          mode: "cards",
+          ok: true,
+          results,
+          textFacetsParams: "",
+          totalMatching: 11,
+        }),
+        contentType: "application/json",
+      });
+    });
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Show More Test");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Show More Test");
+    await page.waitForLoadState("networkidle");
+
+    await page.getByLabel("Search cards by name, set, or number").fill("ultra");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Search cards" }).click();
+    await expect(page.getByText("Top 10 of 11 cards")).toBeVisible();
+    await page.getByRole("button", { name: "Show more" }).click();
+    await expect(page.getByText("11 cards")).toBeVisible();
+    await expect(page.getByText("ASC 274")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Show more" })).toHaveCount(0);
+    expect(searchUrls.map((url) => new URL(url).searchParams.get("offset"))).toEqual(["0", "10"]);
+    expect(searchUrls.every((url) => new URL(url).searchParams.get("limit") === "10")).toBe(true);
   });
 
   test("non-Standard deck keeps paste editing and surfaces save errors", async ({ page }) => {
@@ -429,6 +563,7 @@ test.describe("Deck Workshop", () => {
     await page.waitForLoadState("networkidle");
 
     await page.getByLabel("Search cards by name, set, or number").fill("zzzz");
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Search cards" }).click();
     await expect(page.getByText(/No matches for|Search unavailable/)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/Back to workshop/)).toBeVisible();
@@ -439,6 +574,8 @@ test.describe("Deck Workshop", () => {
     await page.route("**/api/card-search**", async (route) => {
       await route.fulfill({
         body: JSON.stringify({
+          didYouMean: [],
+          matchKind: "literal",
           mode: "cards",
           ok: true,
           results: [
@@ -472,6 +609,7 @@ test.describe("Deck Workshop", () => {
     await page.waitForLoadState("networkidle");
 
     await page.getByLabel("Search cards by name, set, or number").fill("ultra");
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Search cards" }).click();
     await page.getByRole("button", { name: /add ultra ball asc 264/i }).click();
     await expect(page.getByRole("button", { name: "View deck" })).toBeVisible();

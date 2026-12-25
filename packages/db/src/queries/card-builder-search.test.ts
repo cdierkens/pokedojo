@@ -1,5 +1,5 @@
-import type { CardFunctionQuery, CardFunctionSearchResponse } from "@pokedojo/logic";
 import type { CardFunctionEntry } from "@pokedojo/types";
+import type { Layer } from "effect";
 
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
@@ -8,8 +8,7 @@ import type { CardFunctionQueries } from "./card-functions.js";
 import type { CardSearchResult } from "./card-search.js";
 import type { StandardCardPoolService } from "./standard-card-pool.js";
 
-import { CardBuilderSearchError, makeCardBuilderSearch } from "./card-builder-search.js";
-import { CardFunctionSearch } from "./card-function-search.js";
+import { CardBuilderSearch, CardBuilderSearchError, CardBuilderSearchLive, makeCardBuilderSearch } from "./card-builder-search.js";
 import { FirestoreConnectionError } from "./errors.js";
 import { STANDARD_POOL_TTL_MS } from "./standard-card-pool.js";
 
@@ -82,14 +81,38 @@ const GRASS = card({
 
 const PROMO = card({ docId: "swshp-PR-SW", liveCode: "SWSHP", localId: "PR-SW", name: "Promo Card" });
 
+const ULTRA_BALL = card({
+  docId: "asc-264",
+  liveCode: "ASC",
+  localId: "264",
+  name: "Ultra Ball",
+  regulationMark: "I",
+  searchTokens: ["ultra", "ball"],
+  setId: "asc",
+  setName: "Ascended Heroes",
+  trainerType: "Item",
+});
+
+const PROFESSORS_RESEARCH = card({
+  docId: "sv08-122",
+  liveCode: "SVI",
+  localId: "122",
+  name: "Professor's Research",
+  regulationMark: "I",
+  searchTokens: ["professor", "research"],
+  setId: "sv08",
+  setName: "Scarlet & Violet",
+  trainerType: "Supporter",
+});
+
 function fixture(poolCards: readonly CardSearchResult[] = [card(), GRASS, PROMO], failListAll = false) {
-  const calls = { functionSearch: 0, listAll: 0, pool: 0 };
+  const calls = { listAll: 0, pool: 0 };
   const nowRef = { value: 1_000_000 };
   const pool: StandardCardPoolService = {
     get: (options) =>
       Effect.sync(() => {
         calls.pool++;
-        expect(options.includeBasicEnergy).toBe(true);
+        expect(options).toEqual({ includeBasicEnergy: true, ruleset: "standard" });
         return {
           byId: new Map(poolCards.map((c) => [c.docId, c])),
           cards: poolCards,
@@ -110,30 +133,15 @@ function fixture(poolCards: readonly CardSearchResult[] = [card(), GRASS, PROMO]
     listClassifiedIds: () => Effect.succeed(new Set()),
     listLowConfidence: () => Effect.succeed([]),
   };
-  const seen: CardFunctionQuery[] = [];
-  const functionSearch: CardFunctionSearch = {
-    search: (query) =>
-      Effect.sync(() => {
-        calls.functionSearch++;
-        seen.push(query);
-        return {
-          results: [],
-          textFacets: query.textFacets ?? {},
-          totalMatching: 0,
-        } satisfies CardFunctionSearchResponse;
-      }),
-  };
-  const search = makeCardBuilderSearch({ functions, functionSearch, now: () => nowRef.value, pool });
-  return { calls, nowRef, search, seen };
+  const search = makeCardBuilderSearch({ functions, now: () => nowRef.value, pool });
+  return { calls, nowRef, search };
 }
 
 describe("CardBuilderSearch cards mode", () => {
-  it("matches literal printing queries without calling function search (zero LLM path)", async () => {
+  it("matches literal printing queries and returns printing info, entries, and literal match shape", async () => {
     const { calls, search } = fixture();
-    const result = await Effect.runPromise(
-      search.search({ mode: "cards", ruleset: "standard", text: "SSP 76" }),
-    );
-    expect(calls.functionSearch).toBe(0);
+    const result = await Effect.runPromise(search.search({ ruleset: "standard", text: "SSP 76" }));
+    expect(calls.listAll).toBe(1);
     expect(result.results.map((r) => r.cardId)).toEqual(["sv08-076"]);
     expect(result.results[0]?.printing).toEqual({
       addable: true,
@@ -145,31 +153,25 @@ describe("CardBuilderSearch cards mode", () => {
     });
     expect(result.results[0]?.matchedEntries).toEqual([HEAL]);
     expect(result.totalMatching).toBe(1);
+    expect(result.matchKind).toBe("literal");
+    expect(result.didYouMean).toEqual([]);
   });
 
   it("includes null-mark basic Energy, disables no-digit printings with reason, and applies clicked facets only", async () => {
     const { calls, search } = fixture();
     const energy = await Effect.runPromise(
-      search.search({
-        facets: { regulationMark: new Set(["h"]) },
-        mode: "cards",
-        ruleset: "standard",
-        text: "grass",
-        // textFacets must be ignored in cards mode
-        textFacets: { type: new Set(["fire"]) },
-      }),
+      search.search({ facets: { regulationMark: new Set(["h"]) }, ruleset: "standard", text: "grass" }),
     );
     expect(energy.results.map((r) => r.cardId)).toEqual(["mee-001"]);
     expect(energy.results[0]?.printing.addable).toBe(true);
 
-    const promo = await Effect.runPromise(search.search({ mode: "cards", ruleset: "standard", text: "promo" }));
+    const promo = await Effect.runPromise(search.search({ ruleset: "standard", text: "promo" }));
     expect(promo.results[0]?.printing).toMatchObject({
       addable: false,
       collectorNumber: "PR-SW",
       liveCode: "SWSHP",
       unaddableReason: "unsupported-collector-number",
     });
-    expect(calls.functionSearch).toBe(0);
     expect(calls.listAll).toBe(1);
   });
 
@@ -178,56 +180,138 @@ describe("CardBuilderSearch cards mode", () => {
     const heal = await Effect.runPromise(
       search.search({
         facets: { functions: new Set([{ function: "heal" }]) },
-        mode: "cards",
         ruleset: "standard",
         text: "",
       }),
     );
     expect(heal.results.map((r) => r.cardId)).toEqual(["sv08-076"]);
   });
-});
-
-describe("CardBuilderSearch function mode", () => {
-  it("delegates with prints mode and includes basic Energy", async () => {
-    const { calls, search, seen } = fixture();
-    await Effect.runPromise(search.search({ mode: "function", ruleset: "standard", text: "heal a big ex" }));
-    expect(calls.functionSearch).toBe(1);
-    expect(seen[0]).toMatchObject({ includeBasicEnergy: true, ruleset: "standard", unique: "prints" });
-  });
 
   it("rejects non-standard rulesets with RulesetNotPopulatedError", async () => {
     const { search } = fixture();
-    const result = await Effect.runPromise(Effect.either(search.search({ mode: "cards", ruleset: "expanded", text: "x" })));
+    const result = await Effect.runPromise(Effect.either(search.search({ ruleset: "expanded", text: "x" })));
     expect(result._tag).toBe("Left");
     if (result._tag === "Left") expect(result.left._tag).toBe("RulesetNotPopulatedError");
   });
 });
 
+describe("CardBuilderSearch near matches", () => {
+  it("falls back to near matches with did-you-mean names only when strict matches are zero", async () => {
+    const { search } = fixture([ULTRA_BALL, PROFESSORS_RESEARCH, card({ name: "Jumbo Ice Cream" })]);
+    const ultra = await Effect.runPromise(search.search({ ruleset: "standard", text: "ultrra ball" }));
+    expect(ultra.results.map((r) => r.cardId)).toEqual(["asc-264"]);
+    expect(ultra.matchKind).toBe("near");
+    expect(ultra.didYouMean).toEqual(["Ultra Ball"]);
+
+    const professor = await Effect.runPromise(search.search({ ruleset: "standard", text: "profesor research" }));
+    expect(professor.results.map((r) => r.cardId)).toEqual(["sv08-122"]);
+    expect(professor.matchKind).toBe("near");
+    expect(professor.didYouMean).toEqual(["Professor's Research"]);
+  });
+
+  it("never mixes near matches into a strict result set", async () => {
+    const { search } = fixture([
+      ULTRA_BALL,
+      card({ docId: "near-only", name: "Ultrra Ball", searchTokens: ["ultrra", "ball"] }),
+    ]);
+    const strict = await Effect.runPromise(search.search({ ruleset: "standard", text: "ultra" }));
+    expect(strict.results.map((r) => r.cardId)).toEqual(["asc-264"]);
+    expect(strict.matchKind).toBe("literal");
+    expect(strict.didYouMean).toEqual([]);
+  });
+
+  it("applies facets before near matching and returns empty literal results when none qualify", async () => {
+    const { search } = fixture([ULTRA_BALL, PROFESSORS_RESEARCH]);
+    const energy = await Effect.runPromise(
+      search.search({ facets: { category: new Set(["energy"]) }, ruleset: "standard", text: "ultrra ball" }),
+    );
+    expect(energy.results).toEqual([]);
+    expect(energy.totalMatching).toBe(0);
+    expect(energy.matchKind).toBe("literal");
+    expect(energy.didYouMean).toEqual([]);
+  });
+
+  it("orders near results by distance ascending then printing tie-breakers", async () => {
+    const nearOneLater = card({
+      docId: "near-mark-h",
+      liveCode: "T1",
+      localId: "001",
+      name: "Aaaaab Ball",
+      regulationMark: "H",
+      searchTokens: [],
+    });
+    const nearOneNewer = card({
+      docId: "near-mark-i",
+      liveCode: "T1",
+      localId: "002",
+      name: "Aaaaac Ball",
+      regulationMark: "I",
+      searchTokens: [],
+    });
+    const nearTwo = card({
+      docId: "near-two",
+      liveCode: "T1",
+      localId: "003",
+      name: "Aaaabb Ball",
+      regulationMark: "J",
+      searchTokens: [],
+    });
+    const { search } = fixture([nearTwo, nearOneLater, nearOneNewer]);
+    const result = await Effect.runPromise(search.search({ ruleset: "standard", text: "aaaaaa ball" }));
+    expect(result.matchKind).toBe("near");
+    expect(result.results.map((r) => r.cardId)).toEqual(["near-mark-i", "near-mark-h", "near-two"]);
+    expect(result.totalMatching).toBe(3);
+  });
+});
+
 describe("CardBuilderSearch cards mode paging and cache", () => {
-  it("slices to limit before deriving printing info and counts total matching", async () => {
+  it("defaults to 10 rows and slices offset/limit while counting all matches", async () => {
     const cards = [1, 2, 3].map((i) => card({ docId: `sv08-00${i}`, localId: `00${i}`, name: `Card ${i}` }));
     const { search } = fixture(cards);
     deriveCalls.count = 0;
-    const result = await Effect.runPromise(search.search({ limit: 1, mode: "cards", ruleset: "standard", text: "" }));
-    expect(result.results).toHaveLength(1);
-    expect(result.totalMatching).toBe(3);
+    const limited = await Effect.runPromise(search.search({ limit: 1, ruleset: "standard", text: "" }));
+    expect(limited.results).toHaveLength(1);
+    expect(limited.totalMatching).toBe(3);
     expect(deriveCalls.count).toBe(1);
+
+    const twelve = Array.from({ length: 12 }, (_, index) =>
+      card({ docId: `page-${String(index).padStart(2, "0")}`, localId: String(index + 1), name: `Page ${index}` }),
+    );
+    const pagedFixture = fixture(twelve);
+    const first = await Effect.runPromise(pagedFixture.search.search({ ruleset: "standard", text: "" }));
+    expect(first.results).toHaveLength(10);
+    expect(first.totalMatching).toBe(12);
+    const second = await Effect.runPromise(
+      pagedFixture.search.search({ limit: 10, offset: 10, ruleset: "standard", text: "" }),
+    );
+    expect(second.results).toHaveLength(2);
+    expect(second.totalMatching).toBe(12);
+    const beyond = await Effect.runPromise(
+      pagedFixture.search.search({ limit: 10, offset: 12, ruleset: "standard", text: "" }),
+    );
+    expect(beyond.results).toEqual([]);
+    expect(beyond.totalMatching).toBe(12);
   });
 
   it("caches function entries for the TTL then refreshes", async () => {
-    const { calls, nowRef, search } = fixture();
-    await Effect.runPromise(search.search({ mode: "cards", ruleset: "standard", text: "ice" }));
-    await Effect.runPromise(search.search({ mode: "cards", ruleset: "standard", text: "ice" }));
+    const { calls, nowRef, search } = fixture([ULTRA_BALL]);
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "ultra" }));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "ultra" }));
     expect(calls.listAll).toBe(1);
     nowRef.value += STANDARD_POOL_TTL_MS + 1;
-    await Effect.runPromise(search.search({ mode: "cards", ruleset: "standard", text: "ice" }));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "ultra" }));
     expect(calls.listAll).toBe(2);
   });
 
   it("maps function-entry failures to CardBuilderSearchError", async () => {
     const { search } = fixture([card()], true);
-    const result = await Effect.runPromise(Effect.either(search.search({ mode: "cards", ruleset: "standard", text: "ice" })));
+    const result = await Effect.runPromise(Effect.either(search.search({ ruleset: "standard", text: "ice" })));
     expect(result._tag).toBe("Left");
     if (result._tag === "Left") expect(result.left).toBeInstanceOf(CardBuilderSearchError);
+  });
+
+  it("provides a builder-only layer with no CardFunctionSearch dependency", () => {
+    const live: Layer.Layer<CardBuilderSearch, unknown, never> = CardBuilderSearchLive;
+    expect(live).toBeDefined();
   });
 });

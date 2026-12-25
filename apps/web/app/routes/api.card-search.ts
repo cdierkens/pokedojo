@@ -11,9 +11,13 @@ import { isEnabled } from "~/lib/feature-flags.server";
 const SearchQuerySchema = Schema.Struct({
   limit: Schema.optionalWith(
     Schema.NumberFromString.pipe(Schema.int(), Schema.between(1, 100)),
-    { default: () => 50 },
+    { default: () => 10 },
   ),
-  mode: Schema.optionalWith(Schema.Literal("cards", "function"), { default: () => "cards" }),
+  mode: Schema.optionalWith(Schema.Literal("cards"), { default: () => "cards" }),
+  offset: Schema.optionalWith(
+    Schema.NumberFromString.pipe(Schema.int(), Schema.nonNegative()),
+    { default: () => 0 },
+  ),
   q: Schema.optionalWith(Schema.String, { default: () => "" }),
 });
 
@@ -35,12 +39,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const params = new URL(request.url).searchParams;
   const modeRaw = params.get("mode");
   const limitRaw = params.get("limit");
+  const offsetRaw = params.get("offset");
   const qRaw = params.get("q");
   const decoded = await Effect.runPromise(
     Effect.either(
       Schema.decodeUnknown(SearchQuerySchema)({
         ...(limitRaw === null ? {} : { limit: limitRaw }),
         ...(modeRaw === null ? {} : { mode: modeRaw }),
+        ...(offsetRaw === null ? {} : { offset: offsetRaw }),
         ...(qRaw === null ? {} : { q: qRaw }),
       }),
     ),
@@ -52,29 +58,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
       { headers },
     );
   }
-  const { limit, mode: modeParam, q } = decoded.right;
+  const { limit, offset, q } = decoded.right;
 
   const state = parseSearchParams(params);
-  const query: CardBuilderQuery =
-    modeParam === "cards"
-      ? {
-          facets: state.facets,
-          limit,
-          mode: "cards",
-          ruleset: "standard",
-          text: q.trim(),
-        }
-      : {
-          facets: state.facets,
-          facetsMaterialized: state.materialized,
-          freeTextForVector: state.freeTextForVector,
-          limit,
-          mode: "function",
-          ruleset: "standard",
-          text: q.trim(),
-          textFacets: state.textFacets,
-          tilt: state.tilt,
-        };
+  const query: CardBuilderQuery = {
+    facets: state.facets,
+    limit,
+    offset,
+    ruleset: "standard",
+    text: q.trim(),
+  };
 
   const attempt = await Effect.runPromise(
     Effect.either(
@@ -104,12 +97,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const response = attempt.right;
   return data(
     {
-      mode: modeParam,
+      didYouMean: response.didYouMean,
+      matchKind: response.matchKind,
+      mode: "cards",
       ok: true,
-      ...(response.parsedFreeTextForVector === undefined
-        ? {}
-        : { parsedFreeTextForVector: response.parsedFreeTextForVector }),
-      ...(response.parsedTilt === undefined ? {} : { parsedTilt: response.parsedTilt }),
       results: response.results,
       textFacetsParams: facetsToParams(response.textFacets, TEXT_PREFIX).toString(),
       totalMatching: response.totalMatching,
