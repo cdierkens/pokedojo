@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "da7d35e5bbcb056bcfe033a1fe981f2b2e9843bc7f2c3f07f7f81294cb6a91f6",
+  "subject": "cdierkens/pokedojo#587 feat(web): streamline deck builder search",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #587 read through gh; Worktree record branch feat/587-deck-builder-search path .worktrees/feat-587-deck-builder-search matches current checkout. Plan docs/plans/2026-12-25-deck-builder-search.md active (approved 2026-12-25); spec docs/specs/2026-12-25-deck-builder-search.md active (approved 2026-12-25); no blocking open questions."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge round 3 pass/proceed confidence 90, no findings, audits_missing 0 (docs/reports/challenge-artifact-plan-2026-12-25-deck-builder-search-round-3.report.json). Spec challenge round 3 pass/proceed confidence 90, no findings, audits_missing 0 (docs/reports/challenge-artifact-spec-2026-12-25-deck-builder-search-round-3.report.json)."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Spec tests written before implementation and run failing: logic 2 suites failed on missing normalize/names modules; db card-builder-search 6 failed / 6 passed; ui combobox suite failed on missing Combobox; web 6 suites failed with 4 failed / 8 passed (missing api-card-names route, card-names, search-analytics, Combobox, new builder behavior)."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "Final: logic 92 files / 685 tests, db 38 / 335, ui 27 / 89, web 89 / 767, full pnpm test 11 tasks green. Storybook build passed (Combobox story built). Workshop Playwright: 16/16 passed under emulators."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint 9 tasks passed; pnpm typecheck 11 tasks passed; pnpm test 11 tasks passed; pnpm --filter @pokedojo/ui build-storybook passed after required postcss config rename; Workshop Playwright command passed. Mandatory payload comparison measured from matching result fixture: limit 10 = 9,433 bytes, limit 25 = 23,458 bytes, limit 100 = 93,587 bytes (baseline 10,480 / 27,552 / 106,104; 10-row default is smaller). /api/card-names route fixture = 72 bytes for 3 names; synthetic 3,546-name list = 73,380 bytes raw, names-only keys."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Changes stay within spec touchpoints: logic normalize/literal/names/types exports, db CardBuilderSearch cards-only pagination/near fallback, web routes api.card-search/api.card-names and builder panel/filter/analytics/card-names modules, deck route builder-card-add, ui Combobox primitive/story/index, tests and E2E mocks, and required docs updates (INDEX, ui-guidelines). One required config fix: renamed packages/ui/postcss.config.js to postcss.config.cjs so the spec-mandated build-storybook command loads PostCSS in the ESM package. No storage migrations, unrelated refactors, pushes, PRs, or unrelated tracker state."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Payload sizes were measured from deterministic fixtures matching the route response shapes because live dev Firestore data was not used in implementation verification.",
+      "impact": "low",
+      "validation": "Re-measure against live data during manual QA or post-deploy follow-up if desired; both ordering and size improvement are material."
+    },
+    {
+      "text": "Manual browser QA was covered by component tests and Workshop Playwright interactions rather than a human browser session.",
+      "impact": "low",
+      "validation": "Human manual QA can follow the ticket checklist during release validation."
+    },
+    {
+      "text": "Storybook could not build before the PostCSS config rename due a pre-existing CJS/ESM package mismatch; the .cjs rename is required for the spec's build-storybook verification gate.",
+      "impact": "low",
+      "validation": "Storybook build passed after the rename and is covered in verification evidence."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All 19 spec test cases implemented and covered; lint, typecheck, full unit tests, Storybook build, and Workshop Playwright passed; payload measurements recorded. Remaining risk is only manual browser QA and live-data measurement drift.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 10,
+    "implement.tests_passed": 1876,
+    "implement.files_changed": 31,
+    "implement.fix_round": 0,
+    "implement.confidence": 92,
+    "implement.audits_missing": 0
+  }
+}

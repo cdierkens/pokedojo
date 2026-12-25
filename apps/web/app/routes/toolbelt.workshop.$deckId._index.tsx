@@ -48,6 +48,7 @@ import {
   visibleEditorMode,
 } from "~/features/workshop/builder/draft";
 import { PasteDecklistDialog } from "~/features/workshop/builder/PasteDecklistDialog";
+import { trackBuilderCardAdd } from "~/features/workshop/builder/search-analytics";
 import { DeckMetadataFields } from "~/features/workshop/DeckMetadataFields";
 import { loadCurrentFormatWindow, loadDeckDetail } from "~/features/workshop/loaders";
 import { MatchupTable } from "~/features/workshop/MatchupTable";
@@ -603,6 +604,7 @@ function DeckEditor({
       ref: result.printing.ref,
       sectionType,
     });
+    trackBuilderCardAdd(outcome.outcome);
     if (outcome.outcome === "added" || outcome.outcome === "incremented") {
       setBuilderNotice(null);
       setDraft({ ...draft, decklist: outcome.decklist });

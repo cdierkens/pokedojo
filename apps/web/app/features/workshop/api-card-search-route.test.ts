@@ -3,8 +3,6 @@ import { Layer } from "effect";
 import { RouterContextProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import { parseFacetParams, TEXT_PREFIX } from "~/features/card-search/facet-params";
-
 const searchMock = vi.hoisted(() => vi.fn());
 const flags = vi.hoisted(() => ({ enabled: true, unavailable: false }));
 
@@ -67,24 +65,70 @@ describe("/api/card-search loader", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 
-  it("rejects a non-standard ruleset with an invalid envelope", async () => {
+  it("rejects non-standard rulesets and invalid mode, limit, and offset values with invalid envelopes", async () => {
     flags.enabled = true;
-    expect(await bodyOf(call("/api/card-search?q=heal&ruleset=expanded"))).toMatchObject({
-      error: { code: "invalid" },
-      ok: false,
-    });
-  });
-
-  it("rejects invalid mode and limit values", async () => {
-    flags.enabled = true;
+    searchMock.mockClear();
     for (const url of [
+      "/api/card-search?q=heal&ruleset=expanded",
+      "/api/card-search?mode=function",
       "/api/card-search?mode=nope",
       "/api/card-search?limit=25abc",
       "/api/card-search?limit=0",
       "/api/card-search?limit=101",
+      "/api/card-search?offset=-1",
+      "/api/card-search?offset=abc",
     ]) {
       expect(await bodyOf(call(url)), url).toMatchObject({ error: { code: "invalid" }, ok: false });
     }
+    expect(searchMock).not.toHaveBeenCalled();
+  });
+
+  it("defaults limit to 10, offset to 0, and calls the Cards-only query shape", async () => {
+    flags.enabled = true;
+    searchMock.mockClear();
+    searchMock.mockReturnValue({ didYouMean: [], matchKind: "literal", results: [], textFacets: {}, totalMatching: 0 });
+    await bodyOf(call("/api/card-search?q=ultra"));
+    expect(searchMock).toHaveBeenCalledWith({
+      facets: {},
+      limit: 10,
+      offset: 0,
+      ruleset: "standard",
+      text: "ultra",
+    });
+    await bodyOf(call("/api/card-search?mode=cards&q=ultra&limit=25&offset=20&type=fire"));
+    expect(searchMock).toHaveBeenLastCalledWith({
+      facets: { type: new Set(["fire"]) },
+      limit: 25,
+      offset: 20,
+      ruleset: "standard",
+      text: "ultra",
+    });
+  });
+
+  it("returns the Cards success envelope with match fields and no parser fields", async () => {
+    flags.enabled = true;
+    searchMock.mockReturnValue({
+      didYouMean: ["Ultra Ball"],
+      matchKind: "near",
+      results: [],
+      textFacets: {},
+      totalMatching: 12,
+    });
+    const body = await bodyOf(call("/api/card-search?mode=cards&q=ultrra"));
+    expect(body).toEqual({
+      didYouMean: ["Ultra Ball"],
+      matchKind: "near",
+      mode: "cards",
+      ok: true,
+      results: [],
+      textFacetsParams: "",
+      totalMatching: 12,
+    });
+    expect("parsedTilt" in body).toBe(false);
+    expect("parsedFreeTextForVector" in body).toBe(false);
+    const response = await responseOf(call("/api/card-search?mode=cards&q=ultrra"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 
   it("maps a service failure to an unavailable envelope", async () => {
@@ -93,41 +137,5 @@ describe("/api/card-search loader", () => {
     const body = await bodyOf(call("/api/card-search?q=heal"));
     flags.unavailable = false;
     expect(body).toMatchObject({ error: { code: "unavailable" }, ok: false });
-  });
-
-  it("returns cards results with textFacetsParams encoding", async () => {
-    flags.enabled = true;
-    searchMock.mockClear();
-    searchMock.mockReturnValue({
-      results: [],
-      textFacets: {},
-      totalMatching: 0,
-    });
-    const body = await bodyOf(call("/api/card-search?mode=cards&q=ultra&type=fire"));
-    expect(body).toMatchObject({ mode: "cards", ok: true, totalMatching: 0 });
-    expect(searchMock).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: "cards", ruleset: "standard", text: "ultra" }),
-    );
-    const response = await responseOf(call("/api/card-search?mode=cards&q=ultra"));
-    expect(response.status).toBe(200);
-    expect(response.headers.get("Cache-Control")).toBe("no-store");
-  });
-
-  it("round-trips function textFacetsParams", async () => {
-    flags.enabled = true;
-    searchMock.mockReturnValue({
-      results: [],
-      textFacets: { type: new Set(["fire"]) },
-      totalMatching: 0,
-    });
-    const body = await bodyOf(call("/api/card-search?mode=function&q=heal"));
-    expect(body).toMatchObject({ mode: "function", ok: true });
-    if (typeof body === "object" && body !== null && "textFacetsParams" in body && typeof body.textFacetsParams === "string") {
-      expect(parseFacetParams(new URLSearchParams(body.textFacetsParams), TEXT_PREFIX)).toEqual({
-        type: new Set(["fire"]),
-      });
-    } else {
-      expect.unreachable("expected textFacetsParams");
-    }
   });
 });

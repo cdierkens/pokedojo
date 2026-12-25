@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "1aa6fc774718d5ac0b8d2e3845184be3aceecf7f34f82df346d0f14bdc6a7c77",
+  "subject": "docs/specs/2026-12-25-deck-builder-search.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #587 read through gh with problem, updated intended outcome, evidence, constraints, done criteria, manual QA, and follow-up. Worktree record parsed (branch feat/587-deck-builder-search, path .worktrees/feat-587-deck-builder-search) and current checkout matches. Plan docs/plans/2026-12-25-deck-builder-search.md is status active, approved by Chris 2026-12-25, no blocking open questions."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Latest plan challenge report docs/reports/challenge-artifact-plan-2026-12-25-deck-builder-search-round-3.report.json: outcome pass, recommendation proceed, confidence 90, findings none, audits_missing 0. Plan report docs/reports/write-plan-2026-12-25-deck-builder-search.report.json exists."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Spec grounded against the worktree at origin/main 29947c49: current deck-builder types/literal-search, CardBuilderSearch deps/live layer, api.card-search schema/envelope/tests, BuilderSearchPanel/BuilderFilterDialog/BuilderResultList, deck route handleAdd, packages/ui index/package dependency react-aria-components 1.17.0 and component/story/test patterns, analytics.ts track, privacy page, feature-flags.server, StandardCardPool exports, package scripts, Workshop Playwright config/commands, docs/INDEX.md, ui-guidelines.md. Baseline on worktree 2026-12-25: typecheck 11/11, tests web 86 files/748, logic 91/673, db 38/331, types 15/121."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec names concrete new and modified files across packages/logic (normalize.ts, literal-search.ts, names.ts, types.ts, index.ts), packages/db (card-builder-search.ts), apps/web (api.card-search.ts, api.card-names.ts, BuilderSearchPanel, BuilderFilterDialog, card-names.ts, search-analytics.ts, deck route handleAdd), packages/ui (Combobox.tsx, stories, index), tests and E2E mocks, with citations to current behavior and exact behavior deltas."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "19 numbered test cases with exact assertions cover normalization, strict matching, fuzzy thresholds, near-result ordering by distance then printing tie-breakers, did-you-mean names, name index/suggestions, db Cards paging/default 10/no Function dependency, API validation/envelopes/payload byte measurement, name route cache/failure, Combobox keyboard/loading/empty/pass-through filtering, builder single mode/link, preserved Function filter, near UI, Show more snapshot/retry races/loading, autocomplete folded query/selection/no per-keystroke fetch, analytics payloads/attempts/privacy/buckets, add events, and E2E mocks including Show more/autocomplete."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Exact commands match repo scripts: pnpm --filter @pokedojo/{logic,db,ui} test; pnpm --filter @pokedojo/ui build-storybook; pnpm --filter web test with targeted test paths; emulator-hosted Workshop Playwright command with --project=workshop and --workers=1; root pnpm lint, pnpm typecheck, pnpm test; mandatory card-search 10-vs-25 byte comparison and /api/card-names byte measurement recorded in evidence."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Every behavior and scope choice traces to the approved plan, ticket #587, or the 2026-12-25 human decisions (name-only suggestions filling and searching, strict-first normalized matching with fallback, cached-pool loader route, new-tab link, bucketed no-text analytics). Spec challenge rounds 1 and 2 findings S1-F1..S1-F4 and S2-F1 were corrected; round 3 passed all 10 spec checklist checks at confidence 90 with no findings and no missing audits."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S1-F1",
+      "severity": "medium",
+      "summary": "Combobox needed explicit pass-through filtering to bypass react-aria's default contains filter for normalized punctuation-folded options. Added defaultFilter={() => true} requirement and folded-query tests in Combobox and panel.",
+      "evidence": "docs/reports/challenge-artifact-spec-2026-12-25-deck-builder-search-round-1.report.json; spec Combobox touchpoint and tests 11, 16."
+    },
+    {
+      "id": "S1-F2 and S2-F1",
+      "severity": "medium",
+      "summary": "Show more needed complete error/race/loading semantics and a consistent retry contract. Spec now keeps the inline Callout and Retry mounted while pending, shows isLoading/disabled on Retry and top Show more, clears error only on success, and covers malformed/disabled/stale/new-submit cases in test 15.",
+      "evidence": "round-1 and round-2 spec challenge reports; spec BuilderSearchPanel Show more bullet and test 15."
+    },
+    {
+      "id": "S1-F3",
+      "severity": "low",
+      "summary": "Added near-result ordering assertions for distance ascending then comparePrintingResults tie-breakers.",
+      "evidence": "round-1 spec challenge report; spec test 5."
+    },
+    {
+      "id": "S1-F4",
+      "severity": "low",
+      "summary": "Added mandatory /api/card-names byte measurement and names-only assertion in test 9 and Verification commands.",
+      "evidence": "round-1 spec challenge report; spec test 9 and verification payload bullet."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Ticket #587 was updated after plan approval to the name-only autocomplete criteria and manual QA and no-mode analytics; the approved plan and spec use that scope.",
+      "impact": "low",
+      "validation": "Verify issue #587 still matches before implementation handoff."
+    },
+    {
+      "text": "Implementation-time verification gates (lint, typecheck, full tests, Storybook build, Workshop Playwright) and payload/name-index byte measurements remain to be run on the final code state.",
+      "impact": "medium",
+      "validation": "Run all verification commands and record payload sizes during implementation."
+    },
+    {
+      "text": "Full baseline passed on this worktree before changes; targeted measurements and Playwright were not run during spec authoring.",
+      "impact": "low",
+      "validation": "Run the spec verification commands after each slice and on the final state."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Spec challenge rounds 1 and 2 were revised for S1-F1..S1-F4 and S2-F1; round 3 passed all 10 spec checklist checks at confidence 90 with no findings and no missing audits. Plan is active and approved; ticket/worktree state matches. Implementation-time gates and byte measurements remain.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Spec approval is pending before implementation."
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 19,
+    "spec.touchpoints": 30,
+    "spec.confidence": 90,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

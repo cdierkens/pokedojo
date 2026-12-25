@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "940c128cd3158f0dc692289a056ba2c19ad6f0b9",
+  "subject": "docs/discoveries/2026-12-24-deck-builder-search.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "discovery-goal-fit",
+      "status": "pass",
+      "evidence": "Prompt asks for deck builder discovery on autocomplete, limiting searches, fuzzy matches, and more; Chris's follow-up asks for about 10 results. All five candidates map to the goal: typo-tolerant Cards matching (1), compact-index autocomplete (2), request limit and cost guard for the public LLM-capable route (3), trimming/paging results to about 10 (4), and builder search instrumentation (5). Constraints verified on origin/main at 29947c49: Standard-only with paste fallback (plan lines 23-28), literal zero-LLM Cards mode vs explicit-submit Function mode (plan lines 61-66, 97-101), printing-level result rows (plan line 144), rejected name-level rollup with printing chooser (plan line 168), card-search flag default on (feature-flags.server.ts:5-11), route gated at api.card-search.ts:26-33, no combobox/autocomplete primitive in packages/ui/src/index.ts, anonymous-first session (useAuth.ts:59-108, auth.session.ts:8-16) and WorkspaceGate at toolbelt.workshop.$deckId._index.tsx:220. No unrelated cleanup is ranked."
+    },
+    {
+      "id": "discovery-evidence",
+      "status": "pass",
+      "evidence": "Round-1 findings F1-F4 are fixed and re-verified. F1 fixed: Signals, candidate 2 evidence, duplicates, and alternatives now say the 2026-12-23 plan revisited and deliberately kept server search to preserve one search logic owner (plan:128), quote the updated 2026-09-18 card-search-v2 spec lines 27-31, and frame candidate 2 as a deliberate reversal needing approval. F2 fixed: the bad docs/INDEX.md:36 citation is gone; anonymous-first now cites useAuth.ts:59-108 and auth.session.ts:8-16, session-uid quota is presented as viable for guests, and pre-cookie first load (workshop.server.ts:51-76) plus session-exchange failures such as #496 are recorded; #496 body confirms the 401 session-exchange issue. F3 fixed: candidate 4 now states the plan mandates printing-level rows (plan:144) and rejected name-level results with a printing chooser (plan:168), so rollup is a separate reversal needing approval. F4 fixed: builder-components.test.tsx is cited at 388-400 with abort/supersede tests at 418, 500, 525; the unsupported Limitless 'press Search' usage note is removed. All other material claims verified on origin/main at 29947c49 and local bc081347: origin/main is 29947c49, local main bc081347; #125 CLOSED at 2026-12-24T18:31:49Z and #582-#586 MERGED; live Cards GETs on 2026-12-24 reproduced q=ultra 200 4,123 bytes 4 matches (warm 0.231s), empty query 200 27,552 bytes 25 rows totalMatching 3546 (0.155s), limit=10 10,480 bytes 10 rows (0.140s), limit=100 106,104 bytes 100 rows (0.185s), and ultrra ball / profesor research totalMatching 0; literal-search.ts:62-72 and 74-90 match; api.card-search.ts:11-18 limit 1..100 default 50, only the card-search flag guard, no auth/rate limit, Cache-Control no-store; card-builder-search.ts:92-98, 105-145 match; card-function-search-live.ts:152-183 per-process 1,000-entry parse/embed caches and 186-233 parser/embed calls match; StandardCardPool TTL 60m at standard-card-pool.ts:14; tracker consumeRate 120/hour at tracker-token-store.ts:13 and firestore transaction at tracker-token-store-firestore.ts:68-91, 429 Retry-After at receive-response.ts:11-21; infra/web.ts has no edge throttle, maxScale, or Cloud Armor and grants allUsers run.invoker; analytics.ts:11-16 and zero track() in builder; Umami script at root.tsx:101-108; no Combobox/CommandPalette/Autocomplete/datalist component; BuilderSearchPanel.tsx:56-92, 131-155, 140 limit=25, 209-236, 301-315 and BuilderResultList one-copy Add button match; ResultCount renders Top shown of total; literal-search.test.ts has no typo cases; prior discovery line 28 records 3,244 legal cards; gh issue/PR searches find no open builder search work."
+    },
+    {
+      "id": "discovery-duplicates",
+      "status": "pass",
+      "evidence": "#125 is CLOSED and PRs #582-#586 are MERGED; gh issue and PR searches for autocomplete, fuzzy, rate limit, card-search, deck builder, and search limit found no open issue or PR covering builder search improvements (open PRs are #564, #563, #561, #560, #552, #520 draft; open issues found are #190, #114, #113, #12, #205, #496, #231, none builder search). Prior discoveries 2026-12-21-next-quality-pass.md and 2026-12-23-next-product-and-reliability.md did not select builder search work (selections verified). card-search-v2 spec lines 27-31 records the deferred client index; the plan revisited and declined it at line 128; CardFunctionSearch already has per-instance parser/embed caches and StandardCardPool is TTL cached; analytics plumbing exists; /toolbelt/card-search uses limit 25 and explicit submit (toolbelt.card-search.tsx:56, 218); no combobox primitive exists. These are correctly recorded as existing pieces, not duplicates."
+    },
+    {
+      "id": "discovery-patterns",
+      "status": "pass",
+      "evidence": "Four comparables are named with URLs and 2026-12-24 access dates, each with observed facts, what works, gaps here, do-not-copy, and differentiation; synthesis records table stakes and gaps. Re-fetched 2026-12-24: Limitless builder (200) shows Card Search/Favorites/Notes, Search Filter, Advanced Search, no active filters, 0 cards found, Deck Search; syntax page (200) documents type:, text:, set:, number:, regulation:, unique:cards, price/sort, and the / shortcut. PokemonCard.io deckbuilder/help/card-database/forum loaded via webfetch (curl returns 403): Search Pokemon Card Database..., Filters, field:value syntax with ? Search Syntax Guide, Previous/Next pagination, format/sort controls, overlay text No results found / Searching / navigate-enter-esc, @ mention autocomplete from 2 characters, - and + card tooltip autocompleters, and forum thread showing search-scope confusion between name and text. RK9 player (200) and help/naic (200) show Start by typing a card name..., Tap a card image..., 4-copies resets to 1, language dropdown, PTCGO import, live totals, and exact set/number warning. Scryfall autocomplete/named/search docs (200) confirm up to 20 names, under-2-characters returns 0, nearest match first, spaces/punctuation/capitalization ignored, fuzzy named allows misspellings and partial words (jac bele matches Jace Beleren), 2/second (500ms) rate limit, max 1000 characters, and 175-card pagination. The prior unsupported Limitless usage-note detail is removed."
+    },
+    {
+      "id": "discovery-ranking",
+      "status": "pass",
+      "evidence": "All five candidates state outcome, evidence, impact, confidence (marked uncalibrated), effort, risk, reversibility, unknowns, and what would change the ranking; explicit order at the Ranking section cites impact, effort, reversibility, and confidence and lists evidence that would reorder (analytics, abuse or Vertex cost spike, maintainable index and bundle budget, required Show more paging, exact-printing query mix). Candidate 2 and candidate 4 now accurately reflect the plan's recorded decisions, so their effort and risk framing is not misleading. No criterion is omitted."
+    },
+    {
+      "id": "discovery-hidden-cost",
+      "status": "pass",
+      "evidence": "Material hidden costs are surfaced: candidate 2 covers index build/publish/freshness after set releases and basic Energy, cache/invalidation, bundle or payload budget (59 KB gzipped Standard, 410 KB all), mobile layout, accessibility surface, and Playwright mocks at workshop.spec.ts:227,350,439; candidate 3 covers pre-cookie first-load requests (workshop.server.ts:51-76), session-exchange failures such as #496, multi-instance consistency, shared IP/NAT false positives, privacy/cookie implications, and Pulumi/edge throttling via infrastructure-changes rather than gcloud; candidate 4 covers paging state reset on query/mode/filter changes, larger on-demand payloads (106 KB at limit 100), and mobile list rendering; candidate 5 covers query-text privacy and Umami consent/availability. The round-1 overstatement about anonymous-first and the missing plan rejection for rollup are both corrected."
+    },
+    {
+      "id": "discovery-alternatives",
+      "status": "pass",
+      "evidence": "The Alternatives section covers the Limitless-style syntax parser (plan non-goal), LLM autocomplete or typo correction (conflicts with zero-LLM Cards mode and cost concern), search-on-every-keystroke (rejected on 130-190ms warm and 5.27s cold evidence), auth-gating behind Google/email sign-in (now correctly rejected because anonymous sessions already exist, with session-uid quota evaluated in candidate 3), name-level rollup with printing chooser (marked as rejected in the plan and a separate reversal needing explicit approval), default-to-card-text search, and separate product work. Candidate 2 is explicitly framed as a deliberate reversal of the plan's server-search decision rather than an unexamined alternative. No candidate bundles unrelated outcomes."
+    },
+    {
+      "id": "discovery-unknowns",
+      "status": "pass",
+      "evidence": "Assumptions and open questions record the assumed focus, baseline drift (origin/main 29947c49 vs local bc081347), point-in-time live latency and payload measurements with cold-start variance, public-page-only comparable scope where dynamic widgets were not operated, gh-authenticated issue scan, and stale 59 KB index size with a validation step. Candidate unknowns cover fuzzy return shape and threshold, index source and freshness, rate-limit identity/window/store, paging shape and server default, and analytics privacy. Unverified items are stated as unknown or inferred rather than settled facts; confidence labels are marked uncalibrated."
+    },
+    {
+      "id": "discovery-status",
+      "status": "pass",
+      "evidence": "docs/discoveries/2026-12-24-deck-builder-search.md is a new untracked dated record with valid frontmatter (title, status: draft, date: 2026-12-24), Selection says Pending human selection, older dated discovery files remain untouched, no existing 2026-12-24 discovery was duplicated, and round 1 report docs/reports/challenge-artifact-discovery-2026-12-24-deck-builder-search-round-1.report.json was preserved. This is round 2 at the round-specific path, which did not exist before writing."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Live pokedojo.pro Cards-mode GETs and comparable public pages fetched on 2026-12-24 reflect the deployment and public pages at audit time; warm latencies measured now were 0.140-0.231s, consistent with the artifact's warm range, and the cold 5.27s figure was not re-measured.",
+      "impact": "low",
+      "validation": "Re-run payload, count, and timing checks if production changes before selection."
+    },
+    {
+      "text": "Comparable pages were checked from public HTML/docs only; dynamic widgets were not operated, and PokemonCard.io returned 403 to curl but loaded via webfetch.",
+      "impact": "low",
+      "validation": "Hands-on browser checks if a candidate needs parity detail beyond public page text."
+    },
+    {
+      "text": "No production traffic, analytics, or abuse telemetry exists for /api/card-search, so actual exposure is inferred from route code and infra/web.ts (no edge throttle, allUsers invoker, no maxScale).",
+      "impact": "medium",
+      "validation": "Traffic metrics or monitoring data if candidate 3 proceeds."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All nine discovery checklist ids were evaluated against the artifact, origin/main at 29947c49, local checkout bc081347, plan and spec files, code and tests, gh issue and PR state, live pokedojo.pro Cards GETs, infra/web.ts, and comparable pages fetched 2026-12-24. Round-1 findings F1-F4 are fixed and re-verified; no supported findings remain. Risks left open: live latency and payload figures are point-in-time; comparable dynamic widgets were not operated and PokemonCard.io returned 403 to curl; no production traffic or abuse telemetry exists; the 59 KB index measurement is from 2026-09-18 and may be stale. No required audits are missing. Traffic or telemetry data, a current Standard index measurement, and hands-on comparable checks would raise confidence further.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

@@ -1,7 +1,8 @@
 import type { CardReference, Decklist, DecklistSection } from "@pokedojo/types";
 
-import type { CardFunctionQuery } from "../card-function/types.js";
+import type { CardFunctionSearchResponse, FacetSpec } from "../card-function/types.js";
 import type { PrintingUnaddableReason } from "../decklist/printing.js";
+import type { Ruleset } from "../ruleset/ruleset.js";
 
 export type AddPrintingOutcome = "added" | "copy-limit" | "incremented" | "unaddable";
 
@@ -13,10 +14,17 @@ export interface BuilderEntryInput {
   readonly sectionType: DecklistSection["type"] | null;
 }
 
-export type CardBuilderMode = "cards" | "function";
+export interface CardBuilderQuery {
+  readonly facets?: FacetSpec;
+  readonly limit?: number;
+  readonly offset?: number;
+  readonly ruleset: Ruleset;
+  readonly text?: string;
+}
 
-export interface CardBuilderQuery extends CardFunctionQuery {
-  readonly mode: CardBuilderMode;
+export interface CardBuilderSearchResponse extends CardFunctionSearchResponse {
+  readonly didYouMean: readonly string[];
+  readonly matchKind: "literal" | "near";
 }
 
 export interface CopyViolation {

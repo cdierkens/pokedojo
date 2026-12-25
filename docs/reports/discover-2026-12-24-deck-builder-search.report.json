@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "skill": "discover",
+  "skillVersion": "940c128cd3158f0dc692289a056ba2c19ad6f0b9",
+  "subject": "docs/discoveries/2026-12-24-deck-builder-search.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "repo-context",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, docs/INDEX.md, docs/agents/README.md, docs/agents/issue-tracker.md, the deck builder plan and spec, card search v2 spec, prior discoveries, writer/implement/review reports, feature flags, search panel, builder components/tests, Playwright workshop mocks, BuilderFilterDialog, CardBuilderSearch, CardFunctionSearch, literal matcher, shared Standard pool, API route, Card Search page, UI primitives, analytics, auth/session flow, workspace session handling, and tracker rate-limit precedent. Baseline origin/main 29947c49 includes PRs #582-#586; local main bc081347 is behind; reads used origin/main and the matching worktree."
+    },
+    {
+      "id": "issue-scan",
+      "status": "pass",
+      "evidence": "gh authenticated as cdierkens on 2026-12-24. gh issue list --state open --limit 100 returned 29 open issues and all were reviewed; gh pr list --state open returned 6 open PRs (#564, #563, #561, #560, #552, #520 draft). Issue #125 is CLOSED and PRs #582-#586 are MERGED. Searches for deck builder, autocomplete, fuzzy, rate limit, and card search found no open issue or PR covering builder search improvements."
+    },
+    {
+      "id": "pattern-matching",
+      "status": "pass",
+      "evidence": "Audited 4 public comparables on 2026-12-24: Limitless TCG Deck Builder and Card Search Syntax, PokemonCard.io Deck Builder/Help/Card Database plus forum thread, RK9 Labs Deck List Creator and NAIC help, and Scryfall autocomplete/named/search API docs as an adjacent best-in-class reference. Recorded URLs, access dates, observed features, strengths, gaps here, do-not-copy, and differentiation. None of the audited deck builders offers natural-language LLM search inside the editor; dynamic widgets were not operated and behavior claims come from public page text and help copy."
+    },
+    {
+      "id": "evidence",
+      "status": "pass",
+      "evidence": "Verified origin/main 29947c49 vs local bc081347; plan lines 23-28, 61-66, 97-101, 128, 144-145, 149, 168; spec lines 27-31; BuilderSearchPanel.tsx lines 33-50, 56-92, 104-129, 131-155, 140, 170-186, 190-217, 209-236, 248-280, 303-315; BuilderFilterDialog.tsx lines 64-66, 163-168, 326-333; builder tests lines 388-400, 418, 500, 525; literal-search.ts lines 62-90; CardBuilderSearch lines 48-53, 92-98, 105-145; CardFunctionSearchLive lines 152-183, 186-233; API route lines 11-20, 25-86; toolbelt.card-search.tsx lines 55-90; feature flags lines 5-11; auth/session lines; analytics lines 11-16 and zero builder callers; tracker consumeRate and 429 precedent; UI primitive inventory; 24-verb function list. Live Cards-mode GETs on 2026-12-24: q=ultra 200 4,123 bytes 4 matches (cold 5.27s, warm 0.13-0.19s), empty query 27,552 bytes 25 rows totalMatching 3546, limit=10 10,480 bytes, limit=100 106,104 bytes, ultrra ball and profesor research totalMatching 0. Challenge round 5 passed all 9 checklist checks at confidence 91 with no findings."
+    },
+    {
+      "id": "ranking",
+      "status": "pass",
+      "evidence": "Ranked 5 evidence-backed candidates: remove natural-language Function mode from the builder while keeping the deterministic Function filter and Card Search; typo-tolerant matching and did-you-mean fallback; trim the default result list to about 10 printings with optional Show more paging; instant autocomplete from a compact Standard index as a deliberate reversal of plan line 128; and builder search analytics. Each has outcome, evidence, confidence marked uncalibrated, effort, risk, reversibility, hidden cost, unknowns, and what would change the ranking. Chris's one-ticket preference is recorded as a preference, not a selection."
+    },
+    {
+      "id": "artifact",
+      "status": "pass",
+      "evidence": "Wrote docs/discoveries/2026-12-24-deck-builder-search.md with frontmatter title, status: active after selection, date: 2026-12-24 and template sections. Challenge history: round 1 partial/revise confidence 83 (F1-F4); round 2 pass/proceed confidence 90; round 3 partial/revise confidence 85 (onboarding trigger inversion); round 4 partial/revise confidence 87 (bundle-budget trigger inversion); round 5 pass/proceed confidence 91 with no findings and no missing audits. Human selected all five candidates as one ticket on 2026-12-25; created issue #587 (feat(web): streamline deck builder search) on the Main board as Ready, P1, L. No planning started."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Builder Function mode is a large LLM-backed surface that duplicates the dedicated Card Search tool; removing it simplifies the builder and removes the only Gemini/Vertex path from the builder.",
+      "evidence": "Plan line 149 includes Cards and Function modes; BuilderSearchPanel.tsx:33-50,104-129,170-186,190-217,248-280; BuilderFilterDialog.tsx:64-66,163-168,326-333; separate mode=function branch at api.card-search.ts:58-77; CardBuilderSearch function dependency and delegation at card-builder-search.ts:48-53,92-98; Gemini/Vertex path at card-function-search-live.ts:186-233; deterministic 24-verb Function filter at packages/types/src/card-function.ts:15-40 and BuilderFilterDialog.tsx:326-333; /toolbelt/card-search still uses CardFunctionSearch at toolbelt.card-search.tsx:55-90; no audited deck builder has LLM search inside the editor.",
+      "location": "apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Literal Cards mode has no typo tolerance or did-you-mean fallback; live misspelled name queries return zero results.",
+      "evidence": "literal-search.ts:62-90 uses lowercase substring/exact tokens only; live GETs on 2026-12-24 for ultrra ball and profesor research returned totalMatching 0; literal-search.test.ts has no typo cases; Scryfall separates fuzzy named lookup from full search.",
+      "location": "packages/logic/src/deck-builder/literal-search.ts"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "The builder sends a fixed limit of 25 result rows with no paging or Show more path, while empty queries can match 3,546 printings; Chris said about 10 results is likely right.",
+      "evidence": "BuilderSearchPanel.tsx:140,303-315; BuilderResultList renders one row per printing; live GETs: limit=10 10,480 bytes, limit=25 27,552 bytes, limit=100 106,104 bytes, empty query totalMatching 3546. Plan:144 mandates printing-level rows and plan:168 rejected name-level rollup with a printing chooser.",
+      "location": "apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Builder card search has no autocomplete, type-ahead suggestion list, or keyboard navigation, and packages/ui has no combobox/autocomplete primitive.",
+      "evidence": "BuilderSearchPanel.tsx:131-155,209-236 submits only on explicit submit; builder-components.test.tsx:388-400; packages/ui/src/index.ts has no combobox/autocomplete primitive; docs/specs/2026-09-18-card-search-v2.md:27-31 measured a 59 KB gzipped Standard index but the 2026-12-23 plan:128 chose server reuse for one search logic owner.",
+      "location": "apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "No builder search analytics exist to measure search volume, zero-result rate, mode use, latency, or add conversion.",
+      "evidence": "apps/web/app/lib/analytics.ts:11-16 exposes track; existing events cover auth, battle-log upload, deck create/export, and share; git grep track over apps/web/app/features/workshop/builder returns 0.",
+      "location": "apps/web/app/lib/analytics.ts"
+    },
+    {
+      "id": "F6",
+      "severity": "medium",
+      "summary": "The remaining public semantic search page (/toolbelt/card-search) calls the Gemini/Vertex path on its loader with no rate limit; this is a separate surface after removing Function mode from the builder.",
+      "evidence": "apps/web/app/routes/toolbelt.card-search.tsx:55-90 uses CardFunctionSearch on the loader; no consumeRate or rate limit in that route or api.card-search.ts; card-function-search-live.ts:152-183,186-233 has only per-process caches; tracker sync has consumeRate and 429 Retry-After precedent.",
+      "location": "apps/web/app/routes/toolbelt.card-search.tsx"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Focus is the Workshop deck builder search experience, based on Chris's prompt on 2026-12-24 and his follow-up that about 10 results feels right; confirm at selection.",
+      "impact": "medium",
+      "validation": "Confirm the focus and 10-result direction when selecting candidates."
+    },
+    {
+      "text": "Chris proposed removing natural-language semantic search from the builder and asked to fold it in; interpreted as removing the builder's Function mode while keeping the deterministic Function filter and /toolbelt/card-search. Confirm scope at selection.",
+      "impact": "medium",
+      "validation": "Confirm removal scope, Card Search link behavior, and what /api/card-search does with mode=function."
+    },
+    {
+      "text": "Chris said he is likely to want most findings handled as one ticket; recorded as a preference, not a selection.",
+      "impact": "low",
+      "validation": "Confirm the ticket split at selection."
+    },
+    {
+      "text": "origin/main at 29947c49 includes the current builder; local main at bc081347 is behind, so implementation should start from a fresh worktree on origin/main.",
+      "impact": "low",
+      "validation": "Fetch and branch from latest origin/main before coding."
+    },
+    {
+      "text": "Live timings and payload sizes reflect the deployment on 2026-12-24 and include cold-start variance; warm numbers are more representative of interactive use.",
+      "impact": "low",
+      "validation": "Re-run timings after deploy if latency work proceeds."
+    },
+    {
+      "text": "Pattern matching used public pages, help copy, and API docs only; dynamic search widgets were not operated and no login-gated views were audited.",
+      "impact": "medium",
+      "validation": "Hands-on browser checks if a candidate needs parity detail."
+    },
+    {
+      "text": "Issue scan ran with authenticated gh on 2026-12-24 and found no open builder search issues or PRs.",
+      "impact": "low",
+      "validation": "Re-check tracker state before creating tickets."
+    },
+    {
+      "text": "The 59 KB Standard index size comes from the 2026-09-18 spec measurement and may differ after later data changes.",
+      "impact": "medium",
+      "validation": "Measure the current Standard pool if candidate 4 is selected."
+    }
+  ],
+  "openQuestions": [
+    "What did 'limit the number of searches' mean: a server-side cap to control cost/abuse (now mainly relevant to /toolbelt/card-search), fewer search requests by using autocomplete/local matching (candidate 4), or fewer result rows/paging (candidate 3)?",
+    "Confirm removal scope: builder Function mode only, keep the deterministic Function filter and a Card Search link? Should the link open in a new tab? What should /api/card-search do with the mode=function parameter?",
+    "Should the builder return 10 results total, or 10 with Show more paging over printing rows? Should the server default also drop from 50 to 10? Name-level rollup was rejected in the plan and needs explicit approval if revisited.",
+    "Should candidates 1 through 4, or all five, become one backlog ticket as Chris indicated he is likely to want? Or should any split out?",
+    "For autocomplete, should the index be a local preloaded artifact or a lightweight suggestion endpoint? Should suggestions fill the query (name-level) or add a printing directly? Should it cover set codes/names and basic Energy?",
+    "For fuzzy matching, should near matches appear as results, as 'Did you mean' chips, or only in the empty state? Which ranking/score threshold?",
+    "Should rate limiting /toolbelt/card-search be a separate ticket, and if so what limit/window is tolerable for shared IPs and guest players? Should it key on the anonymous session uid, IP, or both, and how should requests before the session cookie lands be handled? Is a Firestore-backed limiter, in-memory per-instance limiter, or edge/Cloud Armor acceptable? Does it need a Pulumi change?",
+    "For analytics, is bucketed search metadata acceptable under the privacy notice, and should raw query text ever be collected?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Verified against origin/main 29947c49, plan/spec files, builder code/tests, builder filter dialog, API route, search services, Card Search route, gh issue/PR state, live pokedojo.pro Cards-mode GETs on 2026-12-24, and 4 public comparables. Independent challenge round 5 passed all 9 checklist checks at confidence 91 with no findings and no missing audits. Risks left open: live latency and payload snapshots are point-in-time; comparable dynamic widgets were not operated; no production traffic or abuse telemetry exists; the 59 KB index measurement predates the deck builder. Production telemetry and a current index-size re-measurement would raise confidence further.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "discovery.candidates": 5,
+    "discovery.comparables": 4,
+    "discovery.tickets_created": 1,
+    "discovery.confidence": 91,
+    "discovery.audits_missing": 0
+  }
+}

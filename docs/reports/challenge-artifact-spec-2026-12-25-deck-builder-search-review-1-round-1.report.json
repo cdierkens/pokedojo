@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "9faebc9bc566fc8ea04b29aafce61781eaf9d7d3",
+  "subject": "docs/specs/2026-12-25-deck-builder-search-review-1.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "The revision supersedes docs/specs/2026-12-25-deck-builder-search.md (active, spec round 3 pass 90) and maps every accepted review finding: B1 Enter submit contract (lines 23, 32-39, 80, 114, 176-177); B2 card-face move (lines 24, 106-110, 115, 179); A1+A2 shared search-api schemas/request path and typed routes (lines 25, 41-87, 116, 180); A3 prepared literal helpers and db reuse (lines 26, 89-104, 117, 178); A5 advisory preserved names-only contract (lines 28, 126, 209); T1-T8 test additions (lines 118-125, 181-189). Plan docs/plans/2026-12-25-deck-builder-search.md remains active, ticket #587 is OPEN, and the prior spec remains active pending the documented supersede step (line 207). No approved plan scope or behavior is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "All fixes stay inside approved plan behavior and accepted review findings. Optional Combobox onSubmit implements plan explicit-submit/Enter behavior (plan lines 55, 83, 250); card-face extraction and shared search-api helpers are internal refactors; prepared matching preserves wrapper equivalence; T1-T8 strengthen tests without changing product behavior; A5 is documented as accepted advisory. The load-more Callout body using BUILDER_SEARCH_ERROR_MESSAGE (line 79) matches accepted A1's divergence-in-error-messaging finding and keeps Callout titles unchanged; no new product decision or scope expansion such as A4's rejected contract change is introduced."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified against worktree HEAD b14b1235: packages/ui/src/components/Combobox.tsx has allowsCustomValue, defaultFilter={() => true}, controlled inputValue/selectedKey null, Loader2 animate-spin, and no onSubmit; react-aria-components 1.17.0 exports ComboBoxStateContext, Input merges contextProps then local props via mergeProps, useComboBox chains collectionProps.onKeyDown, its Enter handler, then props.onKeyDown, and state.close exists, so the described inner input handler and onClick ordering match installed source. BuilderSearchPanel.tsx currently has duplicate runSearch/loadMore URL/fetch/guard code (lines 112-241), local CardSearchApi types and isCardSearchApiResponse (23-38, 418-448); api.card-search.ts and api.card-names.ts duplicate headers/disabled envelope and return untyped literals; card-names.ts has local guards; literal-search.ts has the exact wrappers named; card-builder-search.ts line 28 imports toCardFace from card-function-search-live.ts and repeats normalization/exact checks at 106-141; card-function-search-live.ts exports toCardFace (line 384) and its test imports it at line 17; db barrel exports live separately. All cited test files, E2E Escape/click sites (workshop.spec.ts 353, 456, 566, 612), and scripts exist."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Schema fields resolve to real types: CardFunctionResult fields in packages/logic/src/card-function/types.ts:79-94 (card, cardId, category, matchedArchetypes, matchedEntries, name, playRate, printing, regulationMark, score, setName, stage, types); CardFaceSchema fields in packages/types/src/card-face.ts:26-48; CardFunctionEntrySchema in packages/types/src/card-function.ts:58-66; CardReferenceSchema in packages/types/src/decklist.ts:4-7; CardPrintingInfo in card-function/types.ts:114-121 and printing-info.ts:15-22 with unaddableReason values matching decklist/printing.ts:14-17. Route wire shapes match api.card-search.ts:98-107 and api.card-names.ts:43. BuilderSearchSnapshot/outcome/buildBuilderSearchPath/requestBuilderSearch shapes and prepared literal interfaces are concrete; PreparedBuilderCard.name is clarified as normalized in line 93; buildBuilderSearchPath matches current facetsToParams/mode/limit/offset/q sorting. No compatibility change to stored data or wire envelopes."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "T1 (card-names.test.ts:17 sequential call missing), T2 (builder-components.test.tsx:628 retry URLs unchecked), T4 (literal-search.test.ts:119 lacks 5-char), T5 (no submitted-facet Show more test), T6 (builder-components.test.tsx:664 lacks signal capture and uses totalMatching 1), T7 (card-builder-search.test.ts:234 lacks full tie-breaker/paging), B1/B2/A1-A3 tests all map to real files and assertions, and E2E updates name the four real Escape/click sites while keeping empty-query Search clicks and autocomplete unchanged. Fail on CH1: T3's unmount-abort analytics assertion is vacuous unless the pending fetch is settled after unmount. Fail on CH2: T8's summary says single ArrowDown then ArrowUp, which does not move focus off the first option in this Combobox and would not catch a broken ArrowUp; test case 13's second-option-first sequence is the only exact version."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All named commands and paths exist or are the named new test: package scripts @pokedojo/logic test, @pokedojo/db test, @pokedojo/ui test, @pokedojo/ui build-storybook (storybook build), web test, web test:e2e (playwright test), scripts/with-firebase-emulators.sh, root pnpm lint/typecheck/test; the targeted web test command includes existing paths plus new app/features/workshop/builder/search-api.test.ts. Recorded payload numbers (9,433/23,458 fixture vs 10,480/27,552 baseline; card-names 72 bytes and 73,380 bytes raw for 3,546 names) match docs/reports/implement-ticket-587.report.json and the current implementation. No verification commands were re-run at this spec stage."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs updates are concrete and consistent with repo conventions: new review-1 spec supersedes prior spec; prior spec frontmatter set to superseded only after this spec passes without editing its body (line 207), matching prior review-spec practice; docs/INDEX.md links at lines 62 and 154 currently point to the prior spec and are called out for update to the active review-1 spec (line 208); docs/agents/ui-guidelines.md already lists Combobox at line 44 and needs no contract rewrite for optional onSubmit; no new glossary, ADR, migration, or generated data; A5 advisory recorded in implementation handoff (line 209). Rollback and stop points (lines 211-215) cover revert, schema rejection, double submit/selection, matching equivalence, paging/error divergence, gate failure, and A5 profiling trigger."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays mechanical: Combobox optional onSubmit and Enter handling, shared search-api schemas/helpers, route type/header/disabled-envelope reuse, card-names schema decode, prepared literal matching and db reuse, toCardFace module move with re-export, test updates T1-T8/B1/B2/A1-A3, docs/status updates. No new package API beyond optional onSubmit, no route wire change, no storage/schema migration, no LLM or CardFunctionSearch change, no rate limiting or autocomplete contract change. A5 remains an accepted advisory with no code change."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps says None (line 219); A5 is explicitly accepted as advisory with no code/test change and a documented revisit trigger. All remaining gaps from the accepted review are represented as mechanical touchpoints/tests, not hidden product decisions; the two test-testing defects below (CH1, CH2) are mechanical spec-test corrections, not planning gaps."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter title Streamline deck builder search (review fix round 1), status: draft, date 2026-12-25, Supersedes docs/specs/2026-12-25-deck-builder-search.md (lines 1-6). Worktree branch feat/587-deck-builder-search at b14b1235 with base origin/main 29947c49; prior spec unchanged; this revision and review report are untracked; docs/reports/challenge-artifact-spec-2026-12-25-deck-builder-search-review-1-round-1.report.json was absent before writing, so this is round 1 for this key and no earlier dated record was rewritten."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CH1",
+      "severity": "medium",
+      "summary": "T3's unmount-abort analytics check is vacuous as specified: the test only adds a umami stub and asserts zero events while the mocked fetch promise never settles after unmount. Location: docs/specs/2026-12-25-deck-builder-search-review-1.md lines 120 and 184 (existing test apps/web/app/features/workshop/builder/builder-components.test.tsx:507-525). Trigger: implement T3 literally by stubbing window.umami and asserting trackMock is not called after unmount; the mock fetch returns a Deferred promise that is never resolved or rejected, so the runSearch promise chain never executes after unmount and zero events passes even if the unmount/superseded request-id guard is removed or broken. Consequence: the accepted finding T3's aborted-attempt suppression remains untested, and the spec's claim that T3 locks aborted-attempt suppression (line 27) is unsupported; a regression that emits an analytics event when an aborted request rejects would pass all named tests. Fix direction: specify in T3/test case 9 that the unmount-abort test settles the pending fetch after unmount (resolve the Deferred with a valid response or reject it with AbortError, simulating fetch abort rejection) and flushes microtasks before asserting umami track was never called, plus keeps the existing signal.aborted assertion; update line 120 and test case 9 line 184 accordingly.",
+      "evidence": "Spec lines 120, 184; apps/web/app/features/workshop/builder/builder-components.test.tsx:507-525 creates Deferred gate and fetchMock returns Effect.runPromise(Deferred.await(gate)), unmounts at 523, never succeeds/rejects gate; BuilderSearchPanel.tsx runs analytics only in .then/.catch after response settles (lines 139-179). Existing superseded-attempt test at 811-850 resolves a late gate for a superseded request, but not an aborted/unmounted rejection path.",
+      "location": "docs/specs/2026-12-25-deck-builder-search-review-1.md:120,184"
+    },
+    {
+      "id": "CH2",
+      "severity": "low",
+      "summary": "T8's description conflicts between Change summary and Test case 13, and the summary sequence does not actually test ArrowUp focus movement. Location: docs/specs/2026-12-25-deck-builder-search-review-1.md lines 125 and 188 (existing packages/ui/src/__tests__/combobox.test.tsx:58-61). Trigger: implement line 125 literally as one ArrowDown then ArrowUp before Enter. In the installed react-aria-components 1.17.0 flow, typing opens the listbox with focusedKey reset to null; useSelectableCollection ArrowDown moves focus from null to the first option (Ultra Ball); ArrowUp from the first option finds no key above with shouldFocusWrap false and RAC state.open('last','manual') does not move focus while already open; Enter then selects the first option. Consequence: the test would pass even if ArrowUp handling were broken, leaving accepted finding T8's ArrowUp coverage unmet and creating a contradiction with test case 13's 'ArrowDown to second then ArrowUp' wording. Fix direction: align line 125 with test case 13 by specifying ArrowDown to the second option (two ArrowDown presses) then ArrowUp to the first option, assert the focused/highlighted option moves back to the first before Enter, then assert Enter selects the first option and does not call onSubmit.",
+      "evidence": "Spec lines 125, 188; installed react-aria-components 1.17.0 dist/private/ComboBox.mjs useComboBoxState wiring and react-stately useComboBoxState lines 188-193 clear focusedKey on input change; react-aria useSelectableCollection.mjs:80-96 ArrowDown from null selects getFirstKey while ArrowUp from first returns null without wrap; useComboBox.mjs:110-137 ArrowUp calls state.open('last','manual') when already open without resetting focusedKey; existing combobox.test.tsx:58-61 uses ArrowDown+Enter to select OPTIONS[0].",
+      "location": "docs/specs/2026-12-25-deck-builder-search-review-1.md:125,188"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "No repository test, lint, typecheck, Storybook, or Playwright command was run at this spec-check stage; behavior was verified by reading current worktree code, tests, scripts, types, and installed react-aria-components 1.17.0 / react-aria 3.48.0 / react-stately 3.46.0 source.",
+      "impact": "low",
+      "validation": "Implementation runs all listed verification commands; any mismatch in the planned Combobox keydown or schema behavior should be caught by the B1/search-api tests."
+    },
+    {
+      "text": "The accepted A1 error-message unification (load-more Callout body uses BUILDER_SEARCH_ERROR_MESSAGE instead of the old LOAD_MORE_ERROR or server message) is within the accepted review fix and approved scope even though it changes visible body copy; the Callout title stays Could not load more cards.",
+      "impact": "low",
+      "validation": "Review round 2 should accept the unified body copy or explicitly ask to retain the prior load-more body text."
+    },
+    {
+      "text": "The prior spec remains active until this revision passes its spec check, then its frontmatter is set to superseded and docs/INDEX.md links are updated per lines 207-208; no prior docs or code were edited by this check.",
+      "impact": "low",
+      "validation": "After spec approval, apply the status and INDEX updates in the docs commit/PR and rerun a fresh challenge round."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context check read the full revision, prior spec, approved plan, review report, and ticket metadata, and current code/tests/types/docs/scripts. Verified React Aria ComboBoxStateContext export, handler ordering, Enter/commit behavior, and ArrowUp focus behavior from installed source; verified schema field compatibility with CardFunctionResult/CardFace/CardFunctionEntry/CardPrintingInfo and current route envelopes; verified prepared-helper equivalence, toCardFace test re-export, verification commands, payload numbers, and E2E Escape/click sites. Two test-design defects remain (CH1 medium, CH2 low); remaining uncertainty is that no commands were executed at spec stage and the planned Combobox implementation was reasoned from installed source rather than a built component. Missing audits: none material for a spec gate; implementation should run the mandated test/verification commands. What would raise confidence: update T3 to settle the aborted fetch after unmount and align T8's ArrowUp sequence with test case 13, then a fresh spec challenge round.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "All 10 spec checks were evaluated; CH1 is medium and CH2 is low, confidence is 87, no not_run checks, no missing audits, low uncertainty, and this is round 1 of the artifact key.",
+      "After fixing CH1 and CH2, rerun a fresh challenge round before spec approval and implementation."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 87,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "8509c779e08583aa15b15d64d56e6143f01c42ca",
+  "subject": "docs/plans/2026-12-25-deck-builder-search.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "fail",
+      "evidence": "Ticket #587 bundles all five selected discovery candidates and the plan covers each: remove builder Function mode and materialized state while keeping the deterministic 24-verb Function filter and /toolbelt/card-search, Cards-only /api/card-search rejecting mode=function, typo-tolerant matching with strict-first normalized literal matching and near fallback, 10-row default with Show more paging over printing rows, name-only autocomplete from a compact cached Standard name list via a loader-only route, and bucketed builder-search/builder-card-add analytics without raw query or card names. The 2026-12-25 human answers are recorded in Decisions lines 129-136 and reflected in Behavior, Approach, Rejected alternatives, Planning lenses, and Slices. The ticket override at line 19 is incomplete for traceability (R2-F1): #587's Intended outcome also says suggestions cover 'card names, set codes, collector numbers, and set names' and is not named in the planned ticket update. Slice 3 verification also makes payload confirmation optional and the done-criteria restatement at line 17 omits the ticket's 'payload/scroll improvement confirmed' clause (R2-F2)."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "The approach fits the repo and constraints: search stays server-side except a compact name-only suggestion index; pure normalization, near matching, and suggestion ranking live in @pokedojo/logic; offset paging over sorted printing rows preserves exact printing rows and totalMatching; a reusable Combobox is added to packages/ui on the existing react-aria-components ^1.17.0 dependency before builder wiring; /api/card-names reads the existing TTL-cached StandardCardPool with includeBasicEnergy true through flatRoutes; and analytics uses the existing track helper with buckets only. Tradeoffs are explicit: new-tab Card Search link avoids dirty-draft dialog, cold pool load cost, fuzzy false positives, paging races, primitive maintenance, and lost raw-query insight. Rejected alternatives record name-only vs printing-level autocomplete, loader route vs committed artifact, no per-keystroke endpoint, no mixed fuzzy results, no mode=function compatibility, and separate Card Search rate-limit follow-up."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "All material cited facts resolve on worktree branch feat/587-deck-builder-search at origin/main 29947c49. Verified: BuilderSearchPanel.tsx mode/state, materialized fold, submit/changeQuery, switchMode/retry/chips, mode toggle, fixed limit=25 at :140, explicit submit, ResultCount/list; BuilderFilterDialog props/lock/callout/mergedSet/Function chips/deterministic filters; api.card-search.ts SearchQuerySchema :11-18, flag check :25-33, Cards/Function branches :58-77, success envelope :104-118, route test patterns; card-builder-search.ts deps :48-53, Function delegation :92-99, entries cache :68-83, includeBasicEnergy :101, limit ?? 50 at :105, sort/slice :111-118, CardBuilderSearchLive :216-220; literal-search.ts helper ranges and tests; StandardCardPool TTL and includeBasicEnergy; CardFunctionSearchResponse shared type and callers; active spec docs/specs/2026-12-24-deck-builder-review-3.md; prior plan lines 128, 144, 149, 168; card-search-v2 lines 27-31; UI index inventory and React Aria patterns; ResultCount {shown,total}; ui-guidelines story/test requirement; packages/ui scripts including build-storybook; root scripts lint/typecheck/test; analytics.ts track signature and listed existing callers with zero builder calls; privacy.tsx lines 66-73; E2E mocks at workshop.spec.ts:227,350,439 and no seeded card catalog in packages/db/src/seed; explicit-submit E2E assertion at :293-295; builder tests explicit submit :388-400, Function mode coverage :418-525 (also later Clear test at 544-568), filter lock :599-626; docs/INDEX.md:62; discovery and round-5 pass confidence 91; ticket #587 open, In progress, with stale set-code/number and Enter-adds-printing text. Prior R1 citation errors (limit ?? 50 at line 105; filter lock 599-626) are fixed and the false glob-interception claim is gone."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Human decisions on lines 129-136 match all five 2026-12-25 grilling answers and the ticket selection: name-only suggestions that fill the query and immediately search, strict normalized literal matching first with accent/punctuation folding and near fallback plus did-you-mean only on zero strict with zero LLM, compact deduped names from the cached Standard pool via a loader-only route fetched once per session with no committed artifact and no per-keystroke requests, Card Search link in a new tab, and bucketed builder-search/builder-card-add analytics without raw query text or card names. Agent decisions lines 140-147 cover paging (offset, size 10, snapshot reset), API compatibility (absent/cards accepted, function rejected as invalid), name-index route headers/cache/suggestion rules, Combobox primitive, matching thresholds, analytics buckets, docs reversal recording without rewriting the dated accepted plan, and keeping rate limiting as a separate ticket. Behavior, Approach, Rejected alternatives, Planning lenses, and Slices use the same decisions and thresholds."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "All product, scope, and behavior choices needing the human are recorded as settled with Chris on 2026-12-25 and none are silently assumed: all five candidates in one ticket; Function mode removed with deterministic Function filter and new-tab Card Search link; name-only autocomplete filling and searching without adding a printing; Standard name list via cached-pool loader route with no committed artifact and no per-keystroke server requests; strict-first normalized matching, near results and did-you-mean chips only on zero strict, zero LLM; bucketed analytics with no raw query or card names. The prior plan line 128 server-search decision and line 149 Function mode decision are called out as deliberate reversals in Decisions, Approach, Rejected alternatives, and slice docs updates. The stale #587 ticket text override is explicit at line 19, though it needs the intended-outcome bullet added (R2-F1). No unresolved human branch remains."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "The plan covers idle, name suggestions (loading/failure/disabled/min 2/cap 8/prefix-first), explicit submit, suggestion selection, strict/near/empty/error/disabled states, submitted snapshot paging with Show more append/loading/page-error Retry/reset and ignoring superseded responses, input edits and filter Apply staging the next submit without mutating the snapshot, facet application to both tiers, zero-LLM near matching, index staleness and failure, add flow, and analytics outcomes for search and add. R1-F2 is fixed in Behavior line 62 and Slice 3 lines 232-234 with explicit tests for editing input or applying filters before Show more. One analytics behavior path remains under-specified (R2-F4): line 90 emits builder-search once per 'user-initiated submit' and Slice 5 line 263 records submit start time, but the plan does not say whether selecting a suggestion (line 56 immediately runs the search flow) or clicking Retry after an initial search failure (line 61) emits a new builder-search event, or how duration and match are recorded on Retry; Slice 5 tests at line 265 do not cover those paths."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Five slices each deliver observable vertical value and touch the necessary logic/db/API/UI layers together: Slice 1 single Cards search with Function mode removed and new-tab Card Search link; Slice 2 normalized strict matching with near fallback/did-you-mean; Slice 3 10-row default with offset paging and snapshot-based Show more/Retry; Slice 4 reusable Combobox plus compact name index and name-only autocomplete route; Slice 5 bucketed builder search and add analytics. Each slice has Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback or stop. Dependency order is valid (2 on 1, 3 on 1, 4 on 1/2/3, 5 on 1-4); the Slice 3 parenthetical about Slice 2 response fields is slightly vague but does not block ordering because paging uses totalMatching/limit independent of matchKind/didYouMean."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Every slice names targeted logic/db/route/component/Workshop Playwright tests and now includes root pnpm lint, pnpm typecheck, and pnpm test; Slice 4 and Planning lenses name pnpm --filter @pokedojo/ui build-storybook; Slice 2 E2E mock updates are unconditional; edge cases include rejected mode=function, zero functionSearch calls, normalization/thresholds/facets/strict precedence, near UI, offset/limit totals, Show more reset/append/retry/snapshot tests, index route envelopes, Combobox keyboard/disabled/loading/empty, one index fetch with no per-keystroke requests, and analytics privacy/superseded suppression. Two gaps remain: Slice 3 makes payload confirmation optional ('Optionally confirm local route response size at limit 10 versus 25 if dev data available') and no slice verifies the ticket's payload improvement criterion (R2-F2); Slice 5 verification omits the Workshop Playwright run even though it changes BuilderSearchPanel and the deck route add handler and the ticket requires Workshop Playwright to pass (R2-F3)."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and stop points cover fuzzy false positives and live typo examples, strict normalization regressions on set codes/numbers/search tokens/ordering, paging races/duplicates/stale append/reset/wrong totals, LLM dependency removal and Card Search regression, shared response type leakage, name index non-Standard/duplicates/basic Energy/bloat/per-keystroke/per-remount/failure blocking search, Combobox accessibility/hand-rolled dropdown/missing story/tests, E2E dedicated **/api/card-names** mock and no real name-route hits, analytics privacy and duplicate aborted/superseded events, docs divergence without rewriting the dated accepted plan, and card facts from fixtures or pnpm ops cards. Every slice has rollback or stop and no data migration is needed. The removed glob-interception hazard is gone; E2E mock risk now correctly requires a dedicated **/api/card-names** mock."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Frontmatter has title, status: draft, date: 2026-12-25; the plan is new and untracked, and docs/plans/2026-12-23-deck-builder.md is unmodified. Decisions line 146 and slice docs updates record reversals of prior plan line 128 (server-only search) and line 149 (builder Function mode) in the new plan/spec and docs/INDEX.md, cite the 2026-09-18 card-search-v2 deferral, and keep dated accepted records intact. No GLOSSARY term, ADR, migration, or generated artifact is needed; /api/card-names avoids a committed generated index. Slice docs updates map UI-guidelines primitive inventory, INDEX feature row, matching thresholds/response additions, paging, name-index reversal, and analytics event payloads/privacy note."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Planning lenses section lists UI, API, and data lenses with scopes and concrete trigger paths, plus Reused pieces and Missing shared pieces bullets per lens. Reused citations resolve: BuilderSearchPanel, BuilderFilterDialog, BuilderResultList, ResultCount {shown,total}, Button/Callout/EmptyState/Skeleton/Badge/Field/Input/Dialog, react-aria patterns in ToggleChipGroup/Dialog/Checkbox, react-router Link usage in toolbelt.workshop.$deckId._index.tsx, and loading/empty/error expectations; api.card-search.ts JSON envelope, Effect Schema query decode, isEnabled guard, no-store header, route test pattern, parseSearchParams/facetsToParams (unprefixed clicked facets), CardBuilderSearch and exported StandardCardPool; StandardCardPool TTL cache, CardFunctionQueries.listAll entries cache, derivePrintingIdentity/toPrintingInfo, SET_CATALOG, pure deck-builder helpers, analytics track with compatibility notes. New shared pieces are justified and mapped early: Combobox to Slice 4 first task before builder wiring with story/tests/build-storybook verification and ui-guidelines note; /api/card-names, CardBuilderSearchResponse additive fields, offset query, and Cards-only cleanup to Slices 1-4 with route/db/E2E verification; normalization/fuzzy/name-index helpers to Slices 2 and 4 with unit tests and no schema migration. No uncited reuse or new shared primitive without justification remains."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "docs/plans/2026-12-25-deck-builder-search.md is a new dated plan with status: draft and date 2026-12-25; git status shows it as untracked alongside discovery/report files, and no earlier dated plan or spec was modified. Ticket #587 is open and In progress on the Pokedojo project, matching the plan's active worktree branch feat/587-deck-builder-search at origin/main 29947c49. Existing plan challenge reports for this artifact key are only round 1 (partial/revise); the round-2 report path did not exist before writing."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R2-F1",
+      "severity": "low",
+      "location": "docs/plans/2026-12-25-deck-builder-search.md:19,133",
+      "summary": "Location lines 19 and 133. Trigger: carrying out the planned post-approval update to GitHub issue #587 per line 19 ('update #587's autocomplete done criteria and manual QA steps to match this plan; no other ticket criteria change'). Missing evidence: #587's Intended outcome also says 'Keyboard-navigable suggestions for card names, set codes, collector numbers, and set names,' which conflicts with the settled name-only suggestions, and it is not named in the override or update list. Consequence: if only the done-criteria autocomplete clause and manual QA are updated, the ticket body still carries a contradictory autocomplete requirement at closeout and reviewers see two different contracts. Fix direction: include the Intended outcome autocomplete bullet (and the analytics 'mode while any mode exists' wording if treated as stale) in the ticket override note and post-approval update step, so all stale #587 autocomplete text is updated together.",
+      "evidence": "gh issue view 587 body (Intended outcome: 'Keyboard-navigable suggestions for card names, set codes, collector numbers, and set names'; Done criteria autocomplete includes 'set codes/numbers'; Manual QA says Enter adds or selects the expected printing); plan lines 19 and 133; plan line 31 and line 42 narrowing suggestions to names only and excluding set-code/number/set-name suggestions."
+    },
+    {
+      "id": "R2-F2",
+      "severity": "low",
+      "location": "docs/plans/2026-12-25-deck-builder-search.md:17,235-236",
+      "summary": "Location lines 17, 235, and 236. Trigger: verifying ticket #587's done criterion 'payload/scroll improvement confirmed'. Missing evidence: line 17 restates done criteria but omits the payload improvement confirmation; Slice 3 acceptance says only 'payload for default page is roughly 10 rows' and its verification says 'Optionally confirm local route response size at limit 10 versus 25 if dev data available.' Consequence: the implementation can satisfy every listed test and acceptance line without confirming the payload reduction the ticket asks for, or closeout checks fail on an unverified criterion. Fix direction: make payload verification mandatory in Slice 3 (for example a route/component test asserting the default request uses limit=10 plus a recorded local or fixture response-size comparison against the 25-row baseline) and add the payload confirmation to Slice 3 acceptance criteria; keep the existing ticket manual QA step for the 10-row default and Show more as the scroll confirmation."
+      ,
+      "evidence": "gh issue view 587 body ('payload/scroll improvement confirmed'); plan lines 17, 114, 177, 235-236; discovery live measurements 10,480 / 27,552 / 106,104 bytes at limit 10/25/100 (docs/discoveries/2026-12-24-deck-builder-search.md:28,32)."
+    },
+    {
+      "id": "R2-F3",
+      "severity": "low",
+      "location": "docs/plans/2026-12-25-deck-builder-search.md:17,268",
+      "summary": "Location lines 17 and 268. Trigger: completing Slice 5, the last slice, after implementing builder analytics in BuilderSearchPanel and the deck route add handler. Missing evidence: the ticket done criterion requires Workshop Playwright to pass, and Slices 1-4 each list 'pnpm --filter web test:e2e' for the Workshop project, but Slice 5 Verification lists only 'pnpm --filter web test', 'pnpm lint', 'pnpm typecheck', and 'pnpm test'. Consequence: the final code state can pass all listed Slice 5 checks without re-running the required Workshop Playwright gate on the analytics changes, which touch the same search panel and add handler exercised by workshop.spec.ts. Fix direction: add 'pnpm --filter web test:e2e' Workshop project to Slice 5 verification, or name an explicit final full-gate step after Slice 5 that runs root checks plus Workshop Playwright."
+      ,
+      "evidence": "gh issue view 587 done criteria ('pnpm lint, pnpm typecheck, pnpm test, and Workshop Playwright pass'); plan lines 17, 205, 222, 236, 254, 268; apps/web/package.json script test:e2e; apps/web/tests/e2e/workshop.spec.ts builder search/add tests at :225-331."
+    },
+    {
+      "id": "R2-F4",
+      "severity": "low",
+      "location": "docs/plans/2026-12-25-deck-builder-search.md:56,61,90,263,265",
+      "summary": "Location lines 56, 61, 90, 263, and 265. Trigger: a player selects a name suggestion (line 56 says it immediately runs the same search flow) or clicks Retry after an initial search failure (line 61) / Show more page failure (line 62). Missing evidence: line 90 and Slice 5 line 263 emit builder-search once per 'user-initiated submit' when the latest request settles and skip Show more, but never state whether suggestion selection and initial-search Retry emit builder-search, and Slice 5 tests at line 265 cover only each outcome and superseded suppression, not these paths. Consequence: implementations can omit analytics for suggestion-driven searches or recovery searches, or double-count retried failures, and tests will not lock the behavior. Fix direction: record the rule explicitly (for example suggestion selection counts as a user-initiated search and emits; page-error Retry and Show more never emit; initial-search Retry either reuses the original submit timing or starts a new event, pick one) and add component tests with window.umami.track covering suggestion selection and Retry."
+      ,
+      "evidence": "plan lines 56, 61-62, 90, 263, 265; apps/web/app/features/workshop/builder/BuilderSearchPanel.tsx:131-155,182-184 (submit vs retry paths); apps/web/app/lib/analytics.ts:11-16."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The baseline results stated in the plan (worktree origin/main 29947c49; typecheck 11 tasks; web 86 files/748 tests, logic 91/673, db 38/331, types 15/121) were accepted as reported; this round verified sources with file reads, git status/log, gh issue view, and route/config inspection rather than re-running the full test suites.",
+      "impact": "low",
+      "validation": "Run pnpm lint, pnpm typecheck, and pnpm test on the worktree before implementation and after each slice per the plan gates."
+    },
+    {
+      "text": "The plan's assertion that the privacy notice needs no change is treated as acceptable because privacy.tsx:66-73 lists actions non-exhaustively and the new payloads contain only outcome, result bucket, duration bucket, and match kind with no query text, card names, ids, set codes, or printing refs.",
+      "impact": "low",
+      "validation": "Keep payload keys to the documented buckets; revisit the privacy notice only if a future event adds identifiers or raw text."
+    },
+    {
+      "text": "The untracked discovery, plan, and report files in the worktree are the intended inputs; no artifact, code, docs, tracker, or prior round report was edited during this check.",
+      "impact": "low",
+      "validation": "Commit the discovery/plan/report trail as appropriate after plan approval; never overwrite round 1."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Round-2 fresh-context check read the revised plan in full, round-1 report for context, ticket #587 via gh, the discovery and discovery report and round-5 challenge report, prior builder plan lines 120-175, active spec 2026-12-24-deck-builder-review-3.md, card-search-v2 lines 20-40, and the cited code: BuilderSearchPanel, BuilderFilterDialog, BuilderResultList, builder component tests, workshop deck route and component harness, api.card-search route and tests, card-builder-search service and tests, literal-search and tests, StandardCardPool and db exports, card-function types and callers, feature flags, facet-params, UI exports/ResultCount/react-aria patterns/package scripts/ui guidelines, analytics/privacy, workshop E2E mocks, Playwright config, seed registry, CI workflow, docs/INDEX, and root scripts; confirmed flatRoutes registers new route files and the round-2 report path did not exist. R1-F1 through R1-F5 are fixed correctly: CardBuilderSearchResponse isolated from CardFunctionSearchResponse; submitted snapshot defined for Show more/Retry with tests for edits/filter Apply before Show more; ticket override noted; root lint/typecheck/test gates, named build-storybook command, and unconditional E2E mock updates added; limit ?? 50 line 105 and filter-lock 599-626 citations corrected and false glob risk replaced with a dedicated **/api/card-names** mock. Risks left open are the four low-severity clarity/verification findings: incomplete ticket intended-outcome override (R2-F1), optional payload confirmation (R2-F2), missing Slice 5 Workshop Playwright gate (R2-F3), and undefined analytics emission for suggestion selection/Retry (R2-F4). Missing audits: none material for a plan check; full unit/typecheck/Playwright suites and production Firestore payload measurements were not re-run. What would raise confidence: addressing R2-F1 through R2-F4 and a fresh re-check, plus optional local confirmation of the 10-row payload and name-index size.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No human escalation is required by the report policy: all four findings are low severity, confidence 85 is above the default 80 threshold, no audit is missing, no check is not_run, and this is only the second consecutive revise round.",
+      "The producer should fix R2-F1 through R2-F4 and request a fresh round-3 check before the plan approval gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 85,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

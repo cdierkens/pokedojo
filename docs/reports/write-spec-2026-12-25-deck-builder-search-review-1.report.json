@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "1aa6fc774718d5ac0b8d2e3845184be3aceecf7f34f82df346d0f14bdc6a7c77",
+  "subject": "docs/specs/2026-12-25-deck-builder-search-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Review-fix revision for ticket #587 under active plan docs/plans/2026-12-25-deck-builder-search.md; review-change round 1 accepted findings B1, B2, A1, A2, A3, T1-T8, advisory A5, rejected A4. No new behavior/scope decision; ticket worktree record matches current checkout."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan challenge round 3 pass/proceed confidence 90; prior spec challenge round 3 pass/proceed 90."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Revision cites current Combobox/React Aria context, BuilderSearchPanel, api routes, card-names, literal-search/card-builder-search, package scripts, review report finding ids, and existing test files."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Revision specifies exact changes for B1 Enter submit, B2 card-face module, A1 shared request pipeline, A2 Effect Schema envelopes and decode, A3 prepared matching, T1-T8 tests, A5 advisory, and original spec supersede handling."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "14 review-fix test cases cover every accepted finding and exact assertions including settled unmount abort zero analytics and ArrowDown twice/ArrowUp once; round-2 spec challenge fixed CH1/CH2 and passed at confidence 92."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Commands match repo scripts and add search-api.test.ts; includes logic/db/ui/web tests, Storybook build, emulator Workshop Playwright, root lint/typecheck/test, and payload evidence reconfirmation."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "All changes derive from accepted review findings within approved plan/spec; A5 advisory documented; A4 rejected; no new product behavior or scope."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CH1",
+      "severity": "medium",
+      "summary": "Unmount-abort T3 test needed to settle pending fetch after unmount before asserting zero events; fixed in T3 and test case 9.",
+      "evidence": "docs/reports/challenge-artifact-spec-2026-12-25-deck-builder-search-review-1-round-1.report.json; spec lines 120,179."
+    },
+    {
+      "id": "CH2",
+      "severity": "low",
+      "summary": "ArrowUp test needed ArrowDown twice before ArrowUp to move from second option back to first; fixed in T8 and test case 13.",
+      "evidence": "round-1 report; spec lines 121,183."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review-fix changes stay within approved plan/spec behavior and scope; no new human approval required.",
+      "impact": "low",
+      "validation": "Fresh review round 2 verifies fixes after implementation."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Spec challenge round 2 pass at confidence 92 with no findings and no missing audits. Implementation gates and payload reconfirmation remain for implement-ticket.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "spec.test_cases": 14,
+    "spec.touchpoints": 12,
+    "spec.confidence": 92,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

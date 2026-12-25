@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "940c128cd3158f0dc692289a056ba2c19ad6f0b9",
+  "subject": "docs/discoveries/2026-12-24-deck-builder-search.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "discovery-goal-fit",
+      "status": "pass",
+      "evidence": "The prompt asks for deck-builder discovery on autocomplete, limiting searches, fuzzy matches, and possibly more; Chris's later inputs ask for about 10 results, propose removing natural-language semantic search from the builder, and note a likely one-ticket preference. All five ranked candidates map to that goal: remove builder Function mode (1), typo-tolerant literal matching (2), trim default results to about 10 with paging over printing rows (3), compact-index autocomplete (4), and builder search instrumentation (5). Request rate limiting is covered as a documented alternative and open question for /toolbelt/card-search, which makes sense after candidate 1 removes the builder's only LLM path from /api/card-search. Constraints verified on origin/main at 29947c49: Standard-only builder with paste fallback (plan:23-28), Cards zero-LLM vs explicit-submit Function mode (plan:61-66,97-101,149), printing-level rows (plan:144), rejected name-level rollup with printing chooser (plan:168), and no unrelated cleanup is ranked."
+    },
+    {
+      "id": "discovery-evidence",
+      "status": "pass",
+      "evidence": "New candidate 1 claims verified on origin/main at 29947c49. Plan line 149 records the Cards and Function modes decision. BuilderSearchPanel lines 33-50, 104-129, 131-155, 170-186, 190-217, 209-236, 248-280, and 303-315 match the described Function state, limit=25 at line 140, explicit submit, mode toggle, materialized facets, lock callout, Clear search, and result list. BuilderFilterDialog lines 64-66, 163-168, 326-333 match locked keys, Clear search callout, and Function filter. api.card-search.ts lines 11-18 (limit 1..100, default 50), 26-33 (card-search flag only, no auth or rate limit), and 58-77 (mode=function branch) match. card-builder-search.ts lines 48-53, 92-98, 105-145 match the functionSearch dependency, delegation with unique prints and includeBasicEnergy true, and limit slice plus totalMatching. card-function-search-live.ts lines 152-183 (per-process parser/embed caches, 1,000-entry FIFO) and 186-233 (parser/embed path) match. CardFunctionSearch is still called from toolbelt.card-search.tsx lines 4, 49-60 and the loader (28-108) has no rate limit. 24 verbs at card-function.ts:15-40, facet-chips.ts:65, and facet matches in facets.ts:88-97 confirm the deterministic Function filter stays viable. literal-search.ts:62-90 and test:36-66 match; prior discovery line 28 records 3,244 legal cards and line 101 records no analytics data. Live read-only Cards GETs on 2026-12-24 reproduced empty query limit=10 as 200, 10,480 bytes, 10 results, totalMatching 3546 (0.206s warm) and q=ultrra ball limit=10 as 200, 0 results, totalMatching 0 (0.130s warm). Limitless syntax page and Scryfall autocomplete/named docs re-fetched 200 with the quoted unique:cards, 20-name cap, 2-character minimum, nearest-first, and jac bele fuzzy example. Also verified: origin/main=29947c49 local main=bc081347; #125 CLOSED at 2026-12-24T18:31:49Z; #582-#586 MERGED; tracker consumeRate 120/hour at tracker-token-store.ts:13, receive-battle-log.ts:118, receive-response.ts:13-20; feature-flags.server.ts:7 card-search default on; analytics.ts:11-16 and zero track() calls in the builder; packages/ui/src/index.ts has no combobox/autocomplete primitive; builder tests at 388-400, 418, 500, 525 and E2E mocks at workshop.spec.ts:227,350,439 match; useAuth.ts:59-108, auth.session.ts:8-16, workshop.server.ts:51-76, and WorkspaceGate match; #496 body confirms session-exchange failures. The inverted ranking trigger is recorded as F1 under discovery-ranking."
+    },
+    {
+      "id": "discovery-duplicates",
+      "status": "pass",
+      "evidence": "gh on 2026-12-24: #125 is CLOSED and #582-#586 are MERGED. Open PRs are #564, #563, #561, #560, #552, and draft #520; open issue searches for deck builder search, autocomplete, fuzzy, and rate limit return only unrelated #12, #190, #114, #113, #496, #205, and #231, none covering builder search improvements. Prior discoveries 2026-12-21-next-quality-pass.md (all five selected) and 2026-12-23-next-product-and-reliability.md (candidate 1 Academy/Articles links) did not select builder search work. Removing Function mode is correctly recorded as a deliberate reversal of plan:149 shipped in #582, not a duplicate. The deferred client index in card-search-v2 spec:27-31 and plan:128 is recorded as a reversal for candidate 4. Existing caches (CardFunctionSearch parser/embed FIFO 1,000; StandardCardPool TTL 60m at standard-card-pool.ts:14), analytics plumbing, request abort/supersede handling, and the missing combobox primitive are correctly listed as existing pieces, not duplicates. The artifact's check for other callers of CardFunctionSearch unique/includeBasicEnergy options resolves to none on origin/main: only card-builder-search.ts:95,97 passes them in production."
+    },
+    {
+      "id": "discovery-patterns",
+      "status": "pass",
+      "evidence": "Four comparable products are named with URLs, 2026-12-24 access dates, observations, what works, gaps here, do-not-copy, and differentiation; synthesis records table stakes and the gap list. Spot re-fetch on 2026-12-24 confirmed Limitless syntax (200; unique:cards, type:, regulation:, Advanced Search) and Scryfall autocomplete/named docs (200; up to 20 names, under 2 characters returns 0, nearest first, spaces/punctuation/capitalization ignored, fuzzy named allows misspellings and partial words with jac bele matching Jace Beleren). Other comparable evidence matches the round-2 verification of Limitless builder, PokemonCard.io deckbuilder/help/forum (loaded via webfetch; curl returns 403), RK9 player/help, and Scryfall search docs. Dynamic widgets were not operated and the artifact says so. The synthesis correctly notes none of the audited deck builders exposes LLM semantic search inside the editor, supporting moving semantic search to the dedicated Card Search page."
+    },
+    {
+      "id": "discovery-ranking",
+      "status": "fail",
+      "evidence": "All five candidates state outcome, evidence, impact, confidence (marked uncalibrated), effort, risk, reversibility, unknowns, and what would change the ranking, and the explicit order at lines 148-152 cites impact, effort, reversibility, and risk. However F1: both candidate 1 and the ranking state that an onboarding requirement for in-builder description search raises candidate 1 (remove Function mode), which reverses the correct direction. Such a requirement argues for keeping Function mode and against removal, just like telemetry showing meaningful Function-mode usage, so it must lower/drop candidate 1, not raise it. The inversion affects how H1 would weigh onboarding evidence in the ordering."
+    },
+    {
+      "id": "discovery-hidden-cost",
+      "status": "pass",
+      "evidence": "Candidate 1 surfaces the plan decision reversal, spec cleanup, Function-mode test deletion, whether /api/card-search drops mode or rejects mode=function, whether builder-only CardFunctionSearch options have other callers, and the Card Search link's navigation hop and dirty-draft prompt plus new-tab question. Verified those options have no other production caller, so the cleanup check is real but bounded. Candidate 2 covers index build/publish/freshness, cache/invalidation, bundle or payload budget, mobile, accessibility, and E2E mocks. Candidate 3 covers pre-cookie first load, #496 session-exchange failures, multi-instance consistency, shared IP/NAT, privacy, and Pulumi edge changes in the rate-limit alternative, plus paging state reset and larger payloads. Candidate 4 covers index staleness, 59 KB gzipped budget, combobox accessibility, and mock updates. Candidate 5 covers query-text privacy and Umami consent/availability. Rate-limiting /toolbelt/card-search is kept as a separate-ticket alternative rather than silently bundled."
+    },
+    {
+      "id": "discovery-alternatives",
+      "status": "pass",
+      "evidence": "Alternatives cover the Limitless-style syntax parser (plan non-goal), LLM autocomplete or typo correction, search-on-every-keystroke (rejected on 130-190ms warm and 5.27s cold evidence), rate-limiting or gating /toolbelt/card-search as its own ticket with session-uid identity, pre-cookie and #496 fallback, and Pulumi edge requirement, name-level rollup with printing chooser (plan:168 rejected, needs explicit approval), card-text default search, and separate product work. Candidate 1 is explicitly a reversal of plan:149 and candidate 4 a reversal of plan:128 plus the deferred-index spec, both marked as needing explicit approval. No candidate bundles unrelated outcomes; the rate-limit candidate was moved to alternatives with its rationale and retains open questions."
+    },
+    {
+      "id": "discovery-unknowns",
+      "status": "pass",
+      "evidence": "Assumptions record the assumed focus, the interpretation of removing natural-language search as builder Function mode only while keeping the deterministic Function filter and /toolbelt/card-search, the one-ticket preference as a preference only, baseline drift, point-in-time live timings, public-page-only pattern scope, gh-authenticated issue scan, and stale 59 KB index measurement. Open questions cover the meaning of limiting searches, removal scope and link behavior, result count and paging, ticket split, index source and suggestion behavior, fuzzy shape and threshold, rate-limit identity/store/limits, and analytics privacy. Function-mode removal tradeoffs and missing telemetry are stated as risks and unknowns, not settled facts."
+    },
+    {
+      "id": "discovery-status",
+      "status": "pass",
+      "evidence": "docs/discoveries/2026-12-24-deck-builder-search.md is an untracked dated discovery with valid frontmatter (title, status: draft, date: 2026-12-24). Selection says Pending human selection, records Chris's likely one-ticket preference without claiming a selection, and says no ticket has been created. Older dated discovery files remain untouched, no duplicate 2026-12-24 discovery exists, and round-1 and round-2 reports are preserved. Round 3 path docs/reports/challenge-artifact-discovery-2026-12-24-deck-builder-search-round-3.report.json did not exist before writing."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Location: Candidate 1 'What would change the ranking' (line 96) and Ranking evidence-that-would-reorder sentence (line 154). Trigger: compare the two reorder statements with the candidate's meaning. The artifact says usage telemetry showing Function mode is a meaningful share of builder searches lowers/drops candidate 1 (removing Function mode), but then says a strong onboarding requirement for in-builder description search raises it. An onboarding requirement for in-builder description search is evidence for keeping Function mode and against removing it, so it must lower/drop candidate 1, not raise it. Consequence: the ranking states an inverted evidence-to-order trigger; a human weighing onboarding needs could read it as saying those needs support removing Function mode and misjudge the order. Fix direction: change both places to say a strong onboarding requirement for in-builder description search lowers/drops candidate 1 (or explicitly strengthens the case for keeping Function mode), matching the direction of the telemetry trigger.",
+      "evidence": "Artifact line 96: 'Usage telemetry showing Function mode is a meaningful share of builder searches lowers it; a strong onboarding requirement for in-builder description search raises it.' Artifact line 154: 'usage telemetry showing Function mode is a meaningful share of builder searches drops candidate 1; an onboarding requirement for in-builder description search raises it'. Candidate 1 itself says the change removes in-context description search and that risk is losing that capability (lines 88-96), and the candidate is remove Function mode. Both lines 96 and 154 use 'it' to refer to candidate 1 in the ranking, and candidate 5 line 144 uses 'raise it' the same way for ranking priority, so 'raises it' cannot be read as anything other than promoting removal.",
+      "location": "docs/discoveries/2026-12-24-deck-builder-search.md (Candidate 1 line 96; Ranking line 154)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Live pokedojo.pro Cards-mode GETs on 2026-12-24 reproduced empty query limit=10 (200, 10,480 bytes, 10 rows, totalMatching 3546) and q=ultrra ball limit=10 (200, 79 bytes, 0 rows, totalMatching 0); the cold 5.27s call and 25/100-row byte sizes were not re-measured this round, though round 2 reproduced them.",
+      "impact": "low",
+      "validation": "Re-run payload, count, and timing checks if production changes before selection."
+    },
+    {
+      "text": "Pattern checks re-fetched Limitless syntax and Scryfall autocomplete/named docs directly; the remaining comparable pages (Limitless builder, PokemonCard.io pages, RK9, Scryfall search docs) rely on the 2026-12-24 fetches recorded in round 2, and dynamic widgets were not operated.",
+      "impact": "low",
+      "validation": "Hands-on browser checks if a candidate needs parity detail beyond public page text."
+    },
+    {
+      "text": "No production traffic, analytics, or abuse telemetry exists for /api/card-search or /toolbelt/card-search, so actual exposure is inferred from route code and infra; CardFunctionSearch unique prints and includeBasicEnergy query options have no production caller other than the builder Function branch being removed.",
+      "impact": "medium",
+      "validation": "Traffic metrics or monitoring data if candidate 1 or a rate-limit ticket proceeds."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All nine discovery checklist ids were evaluated against the current artifact, origin/main at 29947c49 (plan, spec, builder, API route, search services, tests, auth, rate-limit precedent, infra), local main bc081347, gh issue/PR state, live Cards-mode GETs on 2026-12-24, and comparable public pages. New candidate 1, rate-limit alternatives placement, candidate renumbering, and the pending-selection one-ticket record were verified; renumbering is consistent. One supported medium finding F1 remains: the onboarding requirement trigger is inverted in both candidate 1 and the Ranking, so discovery-ranking fails. Risks left open: live latency and payload figures are point-in-time; comparable dynamic widgets were not operated; no production traffic or abuse telemetry exists; the 59 KB index measurement is from 2026-09-18; no required audits are missing. Fixing F1 and re-checking in a fresh context would raise confidence; traffic or telemetry data, a current index measurement, and hands-on comparable checks would raise it further.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 85,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

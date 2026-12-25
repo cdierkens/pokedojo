@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "9faebc9bc566fc8ea04b29aafce61781eaf9d7d3",
+  "subject": "docs/specs/2026-12-25-deck-builder-search.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "The spec traces all five approved plan slices and decisions: Cards-only builder search with Function mode removed from builder UI/dialog/API/db while keeping the deterministic Function filter and /toolbelt/card-search (lines 21-24, 29-109); normalized strict matching plus bounded strict-first near fallback with thresholds, ranking, and did-you-mean (lines 31-45, 81-91); 10-row default with offset paging and captured submitted snapshot (lines 84, 89, 126-146); Combobox primitive, name-only index route, client session cache, and normalized suggestions (lines 47-51, 100-104, 111-114, 130-133, 148-176); bucketed privacy-safe builder-search and builder-card-add analytics (lines 116-121, 131-134, 146). Plan and report files exist and the plan is active/approved (docs/plans/2026-12-25-deck-builder-search.md lines 1-5; write-plan report pass; challenge round 3 pass at 90). Ticket #587 is OPEN with title feat(web): streamline deck builder search and its body now matches the name-only autocomplete, no-mode analytics, and payload/scroll criteria. Both mandatory measurements are present: test 9 (line 290) and verification line 316 require recorded card-search limit=10 vs limit=25 byte comparisons and the /api/card-names byte size with names-only confirmation. No required scope or verification outcome is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision is introduced beyond the approved plan. The spec's choices implement plan lines 53-92, 129-147, and 193-271: strict-first zero-fallback near matching with short-exact/4-5 distance 1/6+ distance 2 thresholds and top-3 unique didYouMean; name-only suggestions that fill and immediately search with min 2 chars, cap 8, prefix-first ordering; loader-only /api/card-names from the cached Standard pool with session cache; offset paging size 10 with submitted snapshot; Cards-only /api/card-search mode rejection; bucketed analytics without raw text or card names; Combobox on react-aria-components with Storybook story and tests. Mechanical details (module splits, normalized-then-original sort tie-breakers, exact copy strings from plan wording, shared response guard/request-id handling for paging) are implementation detail, not design decisions. S2-F1 was an internal contract contraction and is fixed without changing product behavior."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Existing paths, exports, and shapes were checked against the worktree at origin/main 29947c49: packages/logic/src/deck-builder/literal-search.ts (matchesLiteralCardQuery, isExactLiteralMatch, comparePrintingResults, setReleaseDateForSetId, BuilderCardInput), types.ts (CardBuilderMode line 16, CardBuilderQuery extends CardFunctionQuery line 18), index.ts exports, card-function/types.ts (CardFunctionQuery, CardFunctionSearchResponse, FacetSpec, CardFunctionResult), packages/db/src/queries/card-builder-search.ts (deps lines 48-53, Function branch 92-99, entries cache 68-83, pool includeBasicEnergy 101, limit fallback 105, CardBuilderSearchLive 216-220), standard-card-pool.ts (TTL 1h, StandardCardPoolService, StandardCardPoolLive), apps/web/app/routes/api.card-search.ts (schema 11-18, flag 25-33, branches 58-77, envelope 104-118), facet-params.ts (facetsToParams bare keys vs TEXT_PREFIX p), facet-chips.ts (FUNCTION_OPTIONS only; the FUNCTIONS naming slip remains non-blocking as in rounds 1-2), BuilderSearchPanel.tsx, BuilderFilterDialog.tsx, BuilderResultList.tsx, deck route handleAdd/addPrinting (outcome union matches AddPrintingOutcome), packages/ui index/package.json/Button/Input/ResultCount/Callout and react-aria-components ^1.17.0, analytics track, feature flag card-search default on, docs/INDEX.md:62 and Technical Specs at :128, docs/agents/ui-guidelines.md primitive table at lines 34-53, test files, and scripts/with-firebase-emulators.sh. Round-1/2 touchpoint gaps stay fixed: line 172 requires defaultFilter={() => true} or equivalent, verified against installed react-aria-components 1.17.0 dist/private/ComboBox.js:107 (defaultFilter: props.defaultFilter || contains) with allowsEmptyCollection present at dist/types/src/ComboBox.d.ts:49; lines 128/131/134 give Show more and Show-more Retry the shared response guard, request-id/abort handling, isLoadingMore reset, stale suppression, and inline Retry pending/error state; S2-F1 is fixed because line 128 keeps loadMoreError retained while a page retry is pending and line 134 says 'Do not clear loadMoreError when a page request starts; keep ... the inline Callout and its Retry button mounted while pending', clearing on success and leaving the Callout mounted with Retry re-enabled on failure."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Data and interface shapes are concrete and resolve against current code: standalone CardBuilderQuery fields (facets?, limit?, offset?, ruleset, text?), CardBuilderSearchResponse extending untouched CardFunctionSearchResponse with required matchKind/didYouMean, CardBuilderSearchDeps without functionSearch, CardSearchApiResponse/CardNamesApiResponse envelopes, builder-search bucket/outcome/match types and track signatures, ComboboxOption/ComboboxProps with controlled value/options/loading/empty API, normalize/token/near/didYouMean/name-index helper signatures, and folder paths for FacetSpec and Ruleset. Existing types (CardFunctionResult, AddPrintingOutcome, CardPrintingInfo, StandardCardPoolService) resolve to current exports, and Button's isLoading disables the control (Button.tsx lines 63-71). Minor non-blocking naming slip remains at line 109 (FUNCTIONS does not exist; only FUNCTION_OPTIONS exists in facet-chips.ts) but the spec also names FUNCTION_OPTIONS and the deterministic Function toggle, so code behavior is unaffected."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Nineteen numbered tests cover every planned path with fail-before framing: normalization parity (1), strict normalized matching and exact boost (2), near thresholds/ranking/didYouMean (3), name index/suggestions (4), db strict-vs-near/facets plus distance-ascending then comparePrintingResults tie-breakers and totalMatching before paging (5, line 286), db default-10/offset/derivePrintingIdentity call count (6), db layer/dependency removal (7), route validation/envelopes/guard/malformed/disabled (8), /api/card-names flag/pool/dedupe plus Buffer.byteLength names-only measurement (9, line 290), client cache/failure (10), Combobox keyboard/loading/empty/tokens plus punctuation-folded option display/selection (11, line 292), panel single-mode/Card Search link (12), filter dialog preserved without locks (13), near-match UI (14), Show more paging/snapshot/retry (15, line 296), autocomplete name flow with folded-query selection (16, line 297), analytics payload and attempts (17), helper buckets and add event (18), and E2E mocks/paging/autocomplete (19). S2-F1 is fixed: test 15 now asserts the Callout stays mounted while pending with Retry isLoading and disabled (and top Show more isLoading/disabled), success clears loadMoreError and appends, and a second failure leaves the Callout mounted with Retry re-enabled, matching lines 128 and 134. Test 15 also covers malformed page body, disabled page envelope, stale page response, and new submit during pending Show more resetting state."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All named commands match actual repo scripts/files: @pokedojo/logic test, @pokedojo/db test, @pokedojo/ui test and build-storybook (packages/ui/package.json 'storybook build'), web test and specific test paths (existing builder/deck-route/workshop route tests are real; new paths are planned additions), web test:e2e with playwright.config.ts project workshop matching workshop.spec.ts, scripts/with-firebase-emulators.sh passing command args through, root pnpm lint/typecheck/test in package.json, and the Storybook/Workshop Playwright gates. Mandatory payload checks cover both the card-search limit=10 vs limit=25 byte comparison against the 10,480/27,552 discovery baseline and the /api/card-names byte size with names-only confirmation (lines 290, 316). Final Playwright and byte measurements remain implementation-time evidence as expected at spec stage."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs updates match plan and repo structure: the new spec records the reversals of plan line 128 (server-only/no-client-index decision) and line 149 (builder Function mode) without editing dated plans/specs, and lists prior dated specs as unedited (lines 15, 322); verified plan lines 128 and 149 in docs/plans/2026-12-23-deck-builder.md contain those decisions. docs/INDEX.md:62 is the Deck Workshop feature row and the Technical Specs table exists at docs/INDEX.md:128 for the new 2026-12-25 Implemented Lab row; docs/agents/ui-guidelines.md primitive inventory table exists at lines 34-53 and is updated for Combobox (line 324); no generated files, Firestore schemas, migrations, seed data, Pulumi, release notes, ADR, or GLOSSARY changes (line 325). Rollback and stop points (lines 327-330) are actionable and include shared CardFunctionSearch isolation, strict/near mixing, snapshot/paging, name-index content, analytics privacy, and missing test/verification/payload stops."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "No smuggled work: the spec stays within the builder search panel, filter dialog, builder logic/db service/type helpers, /api/card-search and new /api/card-names routes, Combobox primitive, analytics helper and deck-route add event, tests/mocks, and docs. /toolbelt/card-search, CardFunctionSearch/CardFunctionQuery/CardFunctionSearchResponse, stored drafts/decks/versions, and addPrinting/save behavior remain untouched (lines 21, 74, 145-146, 278). No rate limiting, name rollup, LLM typo correction, per-keystroke endpoint, set/number suggestions, schema migration, or new package dependency is included."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps says None (lines 332-334), which is correct for product, scope, and behavior choices: the approved plan settles all human decisions and routine choices (paging, mode rejection, thresholds, ranking, name-index route, Combobox, buckets, docs). No remaining mechanical issue requires return to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter is title: Streamline deck builder search (code-change spec), status: draft, date: 2026-12-25 (lines 1-5). Git status on branch feat/587-deck-builder-search at origin/main 29947c49 shows only untracked discovery/plan/spec/report docs with no implementation edits and no prior dated spec/plan modified. Existing challenge reports for this artifact and key are round 1 (partial/revise) and round 2 (partial/revise); the round-3 report path did not exist before writing, so this is round 3 and a pass ends the revise streak rather than hitting the round cap."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The spec baseline (11 package typecheck/test runs; web 86 files/748 tests, logic 91/673, db 38/331, types 15/121) was accepted as recorded rather than re-run during this spec check; repo sources, scripts, git state, ticket metadata, and installed dependency source were verified by reading files.",
+      "impact": "low",
+      "validation": "Run the spec verification commands after implementation on the worktree; rerun baseline only if environment drift is suspected."
+    },
+    {
+      "text": "The react-aria-components ComboBox behavior (defaultFilter fallback line 107 and allowsEmptyCollection type line 49) was verified from installed node_modules 1.17.0 source/typings rather than by building the future Combobox component; no UI or test code exists yet for it.",
+      "impact": "low",
+      "validation": "During implementation, add the punctuation-folded Combobox and panel tests named in lines 292 and 297 and confirm defaultFilter pass-through behavior."
+    },
+    {
+      "text": "The spec and prior plan/discovery/report files are untracked inputs in the worktree; this check edited no spec, plan, code, docs, or tracker state and confirmed the round-3 report path absent before writing.",
+      "impact": "low",
+      "validation": "Commit the discovery, plan, spec, and report trail together per repo workflow after human spec approval."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context Round-3 check read the full revised spec, approved plan, ticket #587 body via gh, round-1 and round-2 reports, plan challenge round-3 report, and current worktree code/tests/docs/scripts. Verified S2-F1 is fixed across lines 128, 134, and test 15 (loadMoreError retained while retry pending; Callout and Retry mounted with isLoading/disabled; cleared on success; Callout stays with Retry re-enabled on failure; top Show more also isLoading/disabled). Verified all prior fixes hold: Combobox defaultFilter pass-through and folded-query tests (lines 172, 292, 297); Show more shared guard/malformed/disabled/stale/new-submit behavior and tests (lines 131, 134, 296); near-result ordering test with distance then comparePrintingResults tie-breakers (line 286); /api/card-names byte measurement in test 9 and verification (lines 290, 316); all touchpoint paths/exports/types, verification commands/scripts, docs targets (docs/INDEX.md:62/128, ui-guidelines lines 34-53), rollback/stop points, and open gaps. No supported finding remains across the 10 spec checks. Remaining risks are implementation-time: no unit/typecheck/lint/Storybook/Playwright commands were run at spec stage because no implementation exists yet, and payload/name-index byte sizes and final E2E mocks are mandated evidence during slices. Missing audits: none material for a spec gate. What would raise confidence: post-implementation verification runs and recorded payload measurements already required by the spec.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "All 10 spec checklist checks pass with no findings, confidence 90 is above the default 80 threshold, no audit is missing, no check is not_run, and this pass ends the prior two-round revise streak below the round cap.",
+      "The spec is clear for the human spec-approval gate; implementation must still complete the mandated slice verifications and payload/name-index byte measurements."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}
