@@ -9,10 +9,13 @@ import {
 } from "@pokedojo/ingest-framework";
 import * as cheerio from "cheerio";
 import { Effect } from "effect";
+import { createHash } from "node:crypto";
 
+import type { BigQueryClient } from "../bigquery/client.js";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
+import { readLatestRawItems } from "../bigquery/reader.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { dedupeBy } from "./dedupe-by.js";
 
@@ -22,6 +25,8 @@ const OFFICIAL_BASE = "https://limitlesstcg.com";
 const OFFICIAL_EVENT_TYPES = ["worlds", "international", "regional", "special"] as const;
 /** Concurrent deck fetches within one tournament unit. */
 const DECKLIST_FETCH_CONCURRENCY = 20;
+/** Upper bound for existing official decklist identities loaded from BigQuery. */
+const EXISTING_DECKLIST_LOOKUP_LIMIT = 100_000;
 
 interface ParsedCard {
   readonly category: string;
@@ -58,141 +63,170 @@ interface TournamentMetadata extends Record<string, unknown> {
 // --- Factory ---
 
 /**
- * Create a Limitless Decklist Source with injected BigQuery writer.
+ * Create a Limitless Decklist Source with injected BigQuery dependencies.
  *
  * Destination: BQ (source='limitless', category='meta-analysis', content_type='decklist')
  * Scheduler:   pokedojo-decklist-sync-daily (ENABLED)
  * Discovery:   Fetches official tournament pages (same filter as tournament source:
  *              regional, international, worlds, special), scrapes standings to find
- *              all published deck list links.
+ *              published deck list links, and skips decks already stored in BQ so
+ *              late-added decklists are ingested incrementally.
  * Work:        Fetches individual decklist page, extracts archetype + card list, writes to BQ.
  * Note:        Dispatch count scales with tournament size (e.g., 1000+ for a Regional).
  */
+export const loadExistingLimitlessDeckIds = (
+  client: BigQueryClient,
+): Effect.Effect<ReadonlySet<string>, DiscoverError> =>
+  readLatestRawItems(client, {
+    limit: EXISTING_DECKLIST_LOOKUP_LIMIT,
+    slice: {
+      contentTypes: ["deck_list"],
+      sources: ["limitless"],
+    },
+    where: ["JSON_VALUE(metadata, '$.platform') = 'official'"],
+  }).pipe(
+    Effect.map((rows) => new Set(rows.map((row) => row.source_item_id))),
+    Effect.mapError(
+      (cause) =>
+        new DiscoverError({
+          cause,
+          message: `Failed to load existing Limitless decklist identities: ${cause.message}`,
+          source: "limitless-decklists",
+        }),
+    ),
+  );
+
 export const makeLimitlessDecklistSource = (deps: {
   bqIngest: BigQueryIngest;
+  existingDeckIds: () => Effect.Effect<ReadonlySet<string>, DiscoverError>;
 }) =>
   createWatermarkedSource({
     discoverItems: (_ctx: WatermarkedDiscoverContext<unknown>) =>
-      Effect.tryPromise({
-        catch: (cause) =>
-          new DiscoverError({
-            cause,
-            message: `Failed to discover deck lists: ${cause instanceof Error ? cause.message : String(cause)}`,
-            source: "limitless-decklists",
-          }),
-        try: async () => {
-          const tournamentIds: { date: string; eventTier: string; id: string; name: string; playerCount: number; tournamentUrl: string }[] = [];
-          // The listing renders one row per tournament-day, and the same tournament
-          // can appear under several event tiers. Without this guard a single
-          // tournament was scraped once per listing row — one production run
-          // emitted 43 units for the same deck, causing 43 fetches and 43
-          // duplicate rows.
-          const seenTournamentIds = new Set<string>();
+      Effect.gen(function* () {
+        const existingDeckIds = yield* deps.existingDeckIds();
+        return yield* Effect.tryPromise({
+          catch: (cause) =>
+            new DiscoverError({
+              cause,
+              message: `Failed to discover deck lists: ${cause instanceof Error ? cause.message : String(cause)}`,
+              source: "limitless-decklists",
+            }),
+          try: async () => {
+            const tournamentIds: { date: string; eventTier: string; id: string; name: string; playerCount: number; tournamentUrl: string }[] = [];
+            // The listing renders one row per tournament-day, and the same tournament
+            // can appear under several event tiers. Without this guard a single
+            // tournament was scraped once per listing row — one production run
+            // emitted 43 units for the same deck, causing 43 fetches and 43
+            // duplicate rows.
+            const seenTournamentIds = new Set<string>();
 
-          for (const tier of OFFICIAL_EVENT_TYPES) {
-            const tournamentsUrl = `${OFFICIAL_BASE}/tournaments?type=${tier}&format=standard&time=3months`;
-            const tournamentsRes = await fetch(tournamentsUrl);
-            if (!tournamentsRes.ok) {
-              return Promise.reject(new Error(`HTTP ${tournamentsRes.status} fetching tournaments`));
-            }
-            const tournamentsHtml = await tournamentsRes.text();
-            const $tournaments = cheerio.load(tournamentsHtml);
-
-            $tournaments("tr[data-date][data-name]").each((_, row) => {
-              const $row = $tournaments(row);
-              const name = $row.attr("data-name") ?? "";
-              const date = $row.attr("data-date") ?? "";
-              const players = Number.parseInt($row.attr("data-players") ?? "", 10);
-              const link = $row.find('a[href^="/tournaments/"]').attr("href") ?? "";
-              const idMatch = /\/tournaments\/(\d+)/.exec(link);
-              const id = idMatch?.[1] ?? "";
-              if (id && !seenTournamentIds.has(id)) {
-                seenTournamentIds.add(id);
-                tournamentIds.push({
-                  date,
-                  eventTier: tier,
-                  id,
-                  name,
-                  playerCount: Number.isNaN(players) ? 0 : players,
-                  tournamentUrl: `${OFFICIAL_BASE}/tournaments/${id}`,
-                });
+            for (const tier of OFFICIAL_EVENT_TYPES) {
+              const tournamentsUrl = `${OFFICIAL_BASE}/tournaments?type=${tier}&format=standard&time=3months`;
+              const tournamentsRes = await fetch(tournamentsUrl);
+              if (!tournamentsRes.ok) {
+                return Promise.reject(new Error(`HTTP ${tournamentsRes.status} fetching tournaments`));
               }
-            });
-          }
+              const tournamentsHtml = await tournamentsRes.text();
+              const $tournaments = cheerio.load(tournamentsHtml);
 
-          // One work unit per TOURNAMENT, not per decklist. Each unit fetches its
-          // own decks and writes them in a single batched append — emitting one
-          // unit per decklist meant one write per row.
-          const units: { id: string; metadata: Record<string, unknown> }[] = [];
-
-          for (const tournament of tournamentIds) {
-            const standingsRes = await fetch(`${OFFICIAL_BASE}/tournaments/${tournament.id}`);
-            if (!standingsRes.ok) continue;
-            const standingsHtml = await standingsRes.text();
-            const $ = cheerio.load(standingsHtml);
-
-            const players: Record<string, unknown>[] = [];
-
-            $("tr[data-rank][data-name]").each((_, row) => {
-              const $row = $(row);
-              const deckLink = $row.find('a[href*="/decks/list/"]').attr("href") ?? "";
-              const deckIdMatch = /\/decks\/list\/(\d+)/.exec(deckLink);
-              if (!deckIdMatch) return;
-
-              const placement = parseInt($row.attr("data-rank") ?? "", 10);
-              const player = $row.attr("data-name") ?? "";
-              const archetype = $row.attr("data-deck") ?? "";
-              const country = $row.attr("data-country") ?? "";
-
-              // Limitless embeds fine-grained variant classification in the deck-icon
-              // cell as: <a href="/decks/<archId>?variant=<n>"><span data-tooltip="Full Variant Name">
-              // When Limitless has not sub-classified the list, the href lacks ?variant
-              // and the tooltip equals the coarse archetype. We capture both so downstream
-              // cohort queries can filter on the fine label without re-scraping.
-              const variantAnchor = $row.find('a[href^="/decks/"]').filter((_i, el) => {
-                const href = $(el).attr("href") ?? "";
-                return /^\/decks\/\d+(\?|$)/.test(href);
-              }).first();
-              const variantHref = variantAnchor.attr("href") ?? "";
-              const variantIdMatch = /[?&]variant=(\d+)/.exec(variantHref);
-              const variantId = variantIdMatch === null ? null : parseInt(variantIdMatch[1], 10);
-              const tooltipName = variantAnchor.find("span[data-tooltip]").attr("data-tooltip") ?? "";
-              const variantName = tooltipName === "" ? archetype : tooltipName;
-
-              players.push({
-                archetype,
-                country,
-                deck_id: deckIdMatch[1],
-                placement,
-                player,
-                variant_id: variantId,
-                variant_name: variantName,
+              $tournaments("tr[data-date][data-name]").each((_, row) => {
+                const $row = $tournaments(row);
+                const name = $row.attr("data-name") ?? "";
+                const date = $row.attr("data-date") ?? "";
+                const players = Number.parseInt($row.attr("data-players") ?? "", 10);
+                const link = $row.find('a[href^="/tournaments/"]').attr("href") ?? "";
+                const idMatch = /\/tournaments\/(\d+)/.exec(link);
+                const id = idMatch?.[1] ?? "";
+                if (id && !seenTournamentIds.has(id)) {
+                  seenTournamentIds.add(id);
+                  tournamentIds.push({
+                    date,
+                    eventTier: tier,
+                    id,
+                    name,
+                    playerCount: Number.isNaN(players) ? 0 : players,
+                    tournamentUrl: `${OFFICIAL_BASE}/tournaments/${id}`,
+                  });
+                }
               });
-            });
+            }
 
-            // The same deck id can appear on more than one standings row (a
-            // player registering an identical list for two classes). Each
-            // duplicate became its own fetch and its own row.
-            // Keep the first occurrence in standings order.
-            const distinctDecks = dedupeBy(players, (player) => String(player.deck_id));
+            // One work unit per TOURNAMENT with new decks, not per decklist. Each
+            // unit fetches its own decks and writes them in a single batched append;
+            // emitting one unit per decklist meant one write per row.
+            const units: { id: string; metadata: Record<string, unknown> }[] = [];
 
-            if (distinctDecks.length === 0) continue;
+            for (const tournament of tournamentIds) {
+              const standingsRes = await fetch(`${OFFICIAL_BASE}/tournaments/${tournament.id}`);
+              if (!standingsRes.ok) continue;
+              const standingsHtml = await standingsRes.text();
+              const $ = cheerio.load(standingsHtml);
 
-            units.push({
-              id: tournament.id,
-              metadata: {
-                date: tournament.date,
-                event_tier: tournament.eventTier,
-                name: tournament.name,
-                player_count: tournament.playerCount,
-                players: distinctDecks,
-                tournament_url: tournament.tournamentUrl,
-              },
-            });
-          }
+              const players: Record<string, unknown>[] = [];
 
-          return units;
-        },
+              $("tr[data-rank][data-name]").each((_, row) => {
+                const $row = $(row);
+                const deckLink = $row.find('a[href*="/decks/list/"]').attr("href") ?? "";
+                const deckIdMatch = /\/decks\/list\/(\d+)/.exec(deckLink);
+                if (!deckIdMatch) return;
+
+                const placement = parseInt($row.attr("data-rank") ?? "", 10);
+                const player = $row.attr("data-name") ?? "";
+                const archetype = $row.attr("data-deck") ?? "";
+                const country = $row.attr("data-country") ?? "";
+
+                // Limitless embeds fine-grained variant classification in the deck-icon
+                // cell as: <a href="/decks/<archId>?variant=<n>"><span data-tooltip="Full Variant Name">
+                // When Limitless has not sub-classified the list, the href lacks ?variant
+                // and the tooltip equals the coarse archetype. We capture both so downstream
+                // cohort queries can filter on the fine label without re-scraping.
+                const variantAnchor = $row.find('a[href^="/decks/"]').filter((_i, el) => {
+                  const href = $(el).attr("href") ?? "";
+                  return /^\/decks\/\d+(\?|$)/.test(href);
+                }).first();
+                const variantHref = variantAnchor.attr("href") ?? "";
+                const variantIdMatch = /[?&]variant=(\d+)/.exec(variantHref);
+                const variantId = variantIdMatch === null ? null : parseInt(variantIdMatch[1], 10);
+                const tooltipName = variantAnchor.find("span[data-tooltip]").attr("data-tooltip") ?? "";
+                const variantName = tooltipName === "" ? archetype : tooltipName;
+
+                players.push({
+                  archetype,
+                  country,
+                  deck_id: deckIdMatch[1],
+                  placement,
+                  player,
+                  variant_id: variantId,
+                  variant_name: variantName,
+                });
+              });
+
+              // The same deck id can appear on more than one standings row (a
+              // player registering an identical list for two classes). Each
+              // duplicate became its own fetch and its own row.
+              // Keep the first occurrence in standings order.
+              const distinctDecks = dedupeBy(players, (player) => String(player.deck_id));
+              const newDecks = distinctDecks.filter((player) => !existingDeckIds.has(String(player.deck_id)));
+
+              if (newDecks.length === 0) continue;
+
+              units.push({
+                id: deckBatchUnitId(tournament.id, newDecks.map((player) => String(player.deck_id))),
+                metadata: {
+                  date: tournament.date,
+                  event_tier: tournament.eventTier,
+                  name: tournament.name,
+                  player_count: tournament.playerCount,
+                  players: newDecks,
+                  tournament_id: tournament.id,
+                  tournament_url: tournament.tournamentUrl,
+                },
+              });
+            }
+
+            return units;
+          },
+        });
       }),
 
     displayName: "Limitless TCG",
@@ -355,6 +389,14 @@ function parseDecklistCards(html: string): ParsedCard[] {
   return cards;
 }
 
+function deckBatchUnitId(tournamentId: string, deckIds: readonly string[]): string {
+  const digest = createHash("sha256")
+    .update([...deckIds].sort().join("|"))
+    .digest("hex")
+    .slice(0, 16);
+  return `${tournamentId}:${digest}`;
+}
+
 function readTournamentMetadata(unit: WorkUnit): TournamentMetadata & { readonly id: string } {
   const raw = unit.metadata;
   const record: Record<string, unknown> = raw != null && typeof raw === "object" ? { ...raw } : {};
@@ -371,7 +413,7 @@ function readTournamentMetadata(unit: WorkUnit): TournamentMetadata & { readonly
   return {
     date: typeof record.date === "string" ? record.date : new Date().toISOString().slice(0, 10),
     event_tier: typeof record.event_tier === "string" ? record.event_tier : "",
-    id: unit.id,
+    id: typeof record.tournament_id === "string" ? record.tournament_id : unit.id,
     name: typeof record.name === "string" ? record.name : "Unknown",
     player_count: typeof record.player_count === "number" ? record.player_count : players.length,
     players,

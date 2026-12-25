@@ -20,7 +20,10 @@ import { WorkOrchestratorLive } from "./orchestration/work-orchestrator.js";
 import { HttpLive } from "./server.js";
 import { makeCloudDispatcher } from "./services/cloud-dispatcher.js";
 import { Dispatcher, makeLocalDispatcher } from "./services/dispatcher.js";
-import { makeLimitlessDecklistSource } from "./sources/limitless-decklist-source.js";
+import {
+  loadExistingLimitlessDeckIds,
+  makeLimitlessDecklistSource,
+} from "./sources/limitless-decklist-source.js";
 import { makeLimitlessMatchupSource } from "./sources/limitless-matchup-source.js";
 import { makeLimitlessMetaSource } from "./sources/limitless-meta-source.js";
 import { makeLimitlessPlayDecklistSource } from "./sources/limitless-play-decklist-source.js";
@@ -97,7 +100,10 @@ const SourceRegistryLayer = Layer.unwrapEffect(
     const transcript = makeTranscriptService();
 
     return makeSourceRegistry({
-      "limitless-decklists": makeLimitlessDecklistSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
+      "limitless-decklists": makeLimitlessDecklistSource({
+        bqIngest: withDisplayName(bqIngest, "Limitless TCG"),
+        existingDeckIds: () => loadExistingLimitlessDeckIds(bqClient),
+      }),
       "limitless-matchups": makeLimitlessMatchupSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
       "limitless-meta": makeLimitlessMetaSource({ bqIngest: withDisplayName(bqIngest, "Limitless TCG") }),
       "limitless-play-decklists": makeLimitlessPlayDecklistSource({ bqIngest: withDisplayName(bqIngest, "Limitless Play") }),

@@ -1,16 +1,37 @@
+import type { BigQuery } from "@google-cloud/bigquery";
 import type { IngestRun } from "@pokedojo/ingest-framework";
 
+import { DiscoverError } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { BigQueryClient } from "../bigquery/client.js";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 
-import { makeLimitlessDecklistSource } from "./limitless-decklist-source.js";
+import {
+  loadExistingLimitlessDeckIds,
+  makeLimitlessDecklistSource,
+} from "./limitless-decklist-source.js";
 
 // Minimal mock for BigQueryIngest
 const mockBqIngest = { // eslint-disable-line @typescript-eslint/consistent-type-assertions -- partial mock
   appendItems: vi.fn(() => Effect.succeed({ appendedCount: 1, collapsedCount: 0 })),
 } as unknown as BigQueryIngest & { appendItems: ReturnType<typeof vi.fn> };
+
+const emptyExistingDeckIds = () => Effect.succeed(new Set<string>());
+
+const makeSource = (
+  overrides: Partial<Parameters<typeof makeLimitlessDecklistSource>[0]> = {},
+) =>
+  makeLimitlessDecklistSource({
+    bqIngest: mockBqIngest,
+    existingDeckIds: emptyExistingDeckIds,
+    ...overrides,
+  });
+
+const hashedUnitId = (tournamentId: string, deckIds: readonly string[]) =>
+  `${tournamentId}:${createHash("sha256").update([...deckIds].sort().join("|")).digest("hex").slice(0, 16)}`;
 
 // HTML fixture: tournament standings page with deck list links.
 // Mirrors real Limitless markup: each row carries a coarse data-deck attribute
@@ -44,6 +65,15 @@ const TOURNAMENTS_HTML = `
   </tr>
   <tr data-date="2026-05-16" data-country="US" data-name="Regional Charlotte" data-format="standard" data-players="800" data-winner="US-Bob">
     <td><a href="/tournaments/548">Regional Charlotte</a></td>
+  </tr>
+</table>
+</body></html>`;
+
+const TOURNAMENT_550_HTML = `
+<html><body>
+<table>
+  <tr data-date="2026-05-23" data-country="AU" data-name="Regional Melbourne" data-format="standard" data-players="959" data-winner="JP-Hiromu Sasaki">
+    <td><a href="/tournaments/550">Regional Melbourne</a></td>
   </tr>
 </table>
 </body></html>`;
@@ -109,7 +139,7 @@ describe("limitless-decklists source", () => {
 
   describe("metadata", () => {
     it("has correct source name", () => {
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       expect(source.name).toBe("limitless-decklists");
     });
   });
@@ -125,7 +155,7 @@ describe("limitless-decklists source", () => {
         .mockResolvedValue({ ok: true, text: () => Promise.resolve(STANDINGS_HTML) });
       vi.stubGlobal("fetch", fetchMock);
 
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       const units = await Effect.runPromise(
         source.discover({ lastRun: null, params: {} })
       );
@@ -143,12 +173,16 @@ describe("limitless-decklists source", () => {
       // single tournament. Now: 2 units, each carrying its decks, written in one
       // batched append instead of one write per row.
       expect(units.length).toBe(2);
-      expect(units.map((u) => u.id)).toEqual(["550", "548"]);
+      expect(units.map((u) => u.id)).toEqual([
+        hashedUnitId("550", ["27431", "27432"]),
+        hashedUnitId("548", ["27431", "27432"]),
+      ]);
       expect(units[0].metadata).toMatchObject({
         date: "2026-05-23",
         event_tier: "worlds",
         name: "Regional Melbourne",
         player_count: 959,
+        tournament_id: "550",
         tournament_url: "https://limitlesstcg.com/tournaments/550",
       });
       // The unit carries every deck of the tournament. The third standings row
@@ -205,7 +239,7 @@ describe("limitless-decklists source", () => {
         .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(singleRow) });
       vi.stubGlobal("fetch", fetchMock);
 
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       const units = await Effect.runPromise(
         source.discover({ lastRun: null, params: {} })
       );
@@ -218,8 +252,70 @@ describe("limitless-decklists source", () => {
       vi.unstubAllGlobals();
     });
 
-    it("filters out already-processed deck IDs via watermark", async () => {
+    it("discovers only late-added decks when previous watermark has tournament ids", async () => {
       const fetchMock = vi.fn()
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENT_550_HTML) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENT_550_HTML) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENT_550_HTML) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENT_550_HTML) })
+        .mockResolvedValue({ ok: true, text: () => Promise.resolve(STANDINGS_HTML) });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const lastRun: IngestRun = {
+        completedAt: new Date(),
+        errors: [],
+        id: "prev-run",
+        itemsFailed: 0,
+        itemsProcessed: 1,
+        source: "limitless-decklists",
+        startedAt: new Date(),
+        status: "completed",
+        watermark: { processedIds: ["550"] },
+      };
+
+      const source = makeSource({
+        existingDeckIds: () => Effect.succeed(new Set(["27431"])),
+      });
+      const units = await Effect.runPromise(
+        source.discover({ lastRun, params: {} })
+      );
+
+      expect(units).toHaveLength(1);
+      expect(units[0].id).toBe(hashedUnitId("550", ["27432"]));
+      expect(units[0].metadata).toMatchObject({
+        players: [
+          expect.objectContaining({ deck_id: "27432" }),
+        ],
+        tournament_id: "550",
+      });
+      vi.unstubAllGlobals();
+    });
+
+    it("skips tournaments when all deck ids already exist", async () => {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENT_550_HTML) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENT_550_HTML) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENT_550_HTML) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENT_550_HTML) })
+        .mockResolvedValue({ ok: true, text: () => Promise.resolve(STANDINGS_HTML) });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const source = makeSource({
+        existingDeckIds: () => Effect.succeed(new Set(["27431", "27432"])),
+      });
+      const units = await Effect.runPromise(
+        source.discover({ lastRun: null, params: {} })
+      );
+
+      expect(units).toEqual([]);
+      vi.unstubAllGlobals();
+    });
+
+    it("filters previously processed hashed unit ids via watermark", async () => {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENTS_HTML) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENTS_HTML) })
+        .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENTS_HTML) })
         .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(TOURNAMENTS_HTML) })
         .mockResolvedValue({ ok: true, text: () => Promise.resolve(STANDINGS_HTML) });
       vi.stubGlobal("fetch", fetchMock);
@@ -233,25 +329,55 @@ describe("limitless-decklists source", () => {
         source: "limitless-decklists",
         startedAt: new Date(),
         status: "completed",
-        watermark: { processedIds: ["550", "548"] },
+        watermark: {
+          processedIds: [
+            hashedUnitId("550", ["27431", "27432"]),
+            hashedUnitId("548", ["27431", "27432"]),
+          ],
+        },
       };
 
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       const units = await Effect.runPromise(
         source.discover({ lastRun, params: {} })
       );
 
-      // Both tournaments already processed → 0 new. The watermark tracks
-      // tournament ids, which is what a work unit now represents.
-      expect(units.length).toBe(0);
+      expect(units).toEqual([]);
+      vi.unstubAllGlobals();
+    });
 
+    it("fails closed when existing deck id lookup fails", async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+
+      const source = makeSource({
+        existingDeckIds: () =>
+          Effect.fail(
+            new DiscoverError({
+              cause: new Error("bq down"),
+              message: "lookup failed",
+              source: "limitless-decklists",
+            }),
+          ),
+      });
+      const result = await Effect.runPromise(
+        Effect.either(source.discover({ lastRun: null, params: {} })),
+      );
+
+      expect(result._tag).toBe("Left");
+      if (result._tag === "Left") {
+        expect(result.left).toBeInstanceOf(DiscoverError);
+        expect(result.left.message).toBe("lookup failed");
+        expect(result.left.source).toBe("limitless-decklists");
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
       vi.unstubAllGlobals();
     });
 
     it("handles fetch failures with DiscoverError", async () => {
       vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network error")));
 
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       const result = await Effect.runPromiseExit(
         source.discover({ lastRun: null, params: {} })
       );
@@ -272,7 +398,7 @@ describe("limitless-decklists source", () => {
         .mockResolvedValueOnce({ ok: true, text: () => Promise.resolve(STANDINGS_HTML) });
       vi.stubGlobal("fetch", fetchMock);
 
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       const units = await Effect.runPromise(
         source.discover({ lastRun: null, params: {} })
       );
@@ -309,7 +435,7 @@ describe("limitless-decklists source", () => {
       }));
       mockBqIngest.appendItems.mockClear();
 
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       const result = await Effect.runPromise(source.work(tournamentUnit(), WORK_CTX));
 
       expect(result.rowsWritten).toBe(1);
@@ -323,6 +449,34 @@ describe("limitless-decklists source", () => {
       expect(row.metadata.cards.map((c: { category: string }) => c.category)).toContain("pokemon");
     });
 
+    it("preserves tournament_id for hashed unit ids and legacy units", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(DECKLIST_HTML),
+      }));
+      mockBqIngest.appendItems.mockClear();
+
+      const source = makeSource();
+      const hashedUnit = {
+        id: hashedUnitId("550", ["27431"]),
+        metadata: {
+          date: "2026-05-23",
+          event_tier: "regional",
+          name: "Regional Melbourne",
+          player_count: 959,
+          players: [DEFAULT_DECK],
+          tournament_id: "550",
+          tournament_url: "https://limitlesstcg.com/tournaments/550",
+        },
+      };
+      await Effect.runPromise(source.work(hashedUnit, WORK_CTX));
+      expect(mockBqIngest.appendItems.mock.calls[0][0][0].metadata.tournament_id).toBe("550");
+
+      mockBqIngest.appendItems.mockClear();
+      await Effect.runPromise(source.work(tournamentUnit(), WORK_CTX));
+      expect(mockBqIngest.appendItems.mock.calls[0][0][0].metadata.tournament_id).toBe("550");
+    });
+
     it("writes the whole tournament in ONE batched appendItems call", async () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
         ok: true,
@@ -330,7 +484,7 @@ describe("limitless-decklists source", () => {
       }));
       mockBqIngest.appendItems.mockClear();
 
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       const result = await Effect.runPromise(
         source.work(tournamentUnit([DEFAULT_DECK, SECOND_DECK]), WORK_CTX),
       );
@@ -350,7 +504,7 @@ describe("limitless-decklists source", () => {
       }));
       mockBqIngest.appendItems.mockClear();
 
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       await Effect.runPromise(source.work(tournamentUnit(), WORK_CTX));
       const first = mockBqIngest.appendItems.mock.calls[0][0][0].row_id;
 
@@ -374,7 +528,7 @@ describe("limitless-decklists source", () => {
       }));
       mockBqIngest.appendItems.mockClear();
 
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       await Effect.runPromise(source.work(tournamentUnit(), WORK_CTX));
 
       const row = mockBqIngest.appendItems.mock.calls[0][0][0];
@@ -389,7 +543,7 @@ describe("limitless-decklists source", () => {
       }));
       mockBqIngest.appendItems.mockClear();
 
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       const legacyUnit = {
         id: "550",
         metadata: {
@@ -410,7 +564,7 @@ describe("limitless-decklists source", () => {
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 404 }));
       mockBqIngest.appendItems.mockClear();
 
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       const exit = await Effect.runPromiseExit(source.work(tournamentUnit(), WORK_CTX));
 
       expect(exit._tag).toBe("Failure");
@@ -424,7 +578,7 @@ describe("limitless-decklists source", () => {
       }));
       mockBqIngest.appendItems.mockClear();
 
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       await Effect.runPromise(source.work(tournamentUnit(), WORK_CTX));
 
       const row = mockBqIngest.appendItems.mock.calls[0][0][0];
@@ -457,7 +611,7 @@ describe("limitless-decklists source", () => {
         .mockResolvedValue({ ok: true, text: () => Promise.resolve(duplicatedDeck) });
       vi.stubGlobal("fetch", fetchMock);
 
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
 
       // players live inside the unit metadata, so assert on the shape rather than cast
@@ -474,9 +628,79 @@ describe("limitless-decklists source", () => {
       vi.unstubAllGlobals();
     });
 
+  describe("loadExistingLimitlessDeckIds", () => {
+    const row = {
+      category: "meta-analysis",
+      content_hash: "h1",
+      content_type: "deck_list",
+      ingested_at: { value: "2026-12-22T00:00:00.000Z" },
+      metadata: { platform: "official" },
+      published_at: null,
+      row_id: "limitless:deck:27431",
+      run_id: "run-1",
+      source: "limitless",
+      source_item_id: "27431",
+      tags: [],
+      title: "Dragapult by Hiromu Sasaki",
+    };
+
+    interface Captured {
+      params?: Record<string, unknown>;
+      query?: string;
+    }
+
+    function clientQuerying(result: Promise<unknown[]>, captured: Captured = {}): BigQueryClient {
+      const instance = {
+        query: (opts: { params: Record<string, unknown>; query: string }) => {
+          captured.params = opts.params;
+          captured.query = opts.query;
+          return result.then((rows) => [rows]);
+        },
+      };
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- test mock: only query() is used
+      return { dataset: "ds", instance: instance as unknown as BigQuery, table: "tbl" };
+    }
+
+    it("loads existing official decklist ids from latest raw items", async () => {
+      const captured: Captured = {};
+      const ids = await Effect.runPromise(
+        loadExistingLimitlessDeckIds(clientQuerying(Promise.resolve([row]), captured)),
+      );
+
+      expect(ids).toEqual(new Set(["27431"]));
+      expect(captured.params?.ri_sources).toEqual(["limitless"]);
+      expect(captured.params?.ri_contentTypes).toEqual(["deck_list"]);
+      expect(captured.params?.limit).toBe(100000);
+      const sql = (captured.query ?? "").replace(/\s+/g, " ");
+      expect(sql).toContain("JSON_VALUE(metadata, '$.platform') = 'official'");
+      expect(sql).toContain("source IN UNNEST(@ri_sources)");
+      expect(sql).toContain("content_type IN UNNEST(@ri_contentTypes)");
+    });
+
+    it("maps read and decode failures to DiscoverError", async () => {
+      const readError = await Effect.runPromise(
+        Effect.flip(loadExistingLimitlessDeckIds(clientQuerying(Promise.reject(new Error("bq down"))))),
+      );
+      expect(readError).toBeInstanceOf(DiscoverError);
+      expect(readError.message).toContain("bq down");
+      expect(readError.source).toBe("limitless-decklists");
+
+      const decodeError = await Effect.runPromise(
+        Effect.flip(
+          loadExistingLimitlessDeckIds(
+            clientQuerying(Promise.resolve([{ ...row, source: "not-a-source" }])),
+          ),
+        ),
+      );
+      expect(decodeError).toBeInstanceOf(DiscoverError);
+      expect(decodeError.message).toContain("Failed to decode rows");
+      expect(decodeError.source).toBe("limitless-decklists");
+    });
+  });
+
   describe("computeWatermark", () => {
     it("accumulates processed IDs from discovery metadata", () => {
-      const source = makeLimitlessDecklistSource({ bqIngest: mockBqIngest });
+      const source = makeSource();
       const result = Effect.runSync(
         source.computeWatermark!({
           params: {},
