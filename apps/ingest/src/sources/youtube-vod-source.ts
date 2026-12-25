@@ -58,14 +58,24 @@ const TRANSCRIPT_FETCH_CONCURRENCY = 5;
 /** Upper bound for existing VOD identities loaded from BigQuery latest rows. */
 const EXISTING_VOD_LOOKUP_LIMIT = 100_000;
 
+/**
+ * Raw-item identity for YouTube VOD transcript rows. Discovery's existing-item
+ * lookup and work()'s row writer share this so the skip filter cannot drift
+ * from the written identity.
+ */
+const YOUTUBE_VOD_IDENTITY = {
+  contentType: "vod_transcript",
+  source: "youtube",
+} as const;
+
 export const loadExistingYouTubeVodIds = (
   client: BigQueryClient,
 ): Effect.Effect<ReadonlySet<string>, DiscoverError> =>
   readLatestRawItems(client, {
     limit: EXISTING_VOD_LOOKUP_LIMIT,
     slice: {
-      contentTypes: ["vod_transcript"],
-      sources: ["youtube"],
+      contentTypes: [YOUTUBE_VOD_IDENTITY.contentType],
+      sources: [YOUTUBE_VOD_IDENTITY.source],
     },
   }).pipe(
     Effect.map((rows) => new Set(rows.map((row) => row.source_item_id))),
@@ -281,7 +291,7 @@ export const makeYouTubeVodSource = (deps: {
           rows.push({
             category: "video",
             content_hash: stableContentHash(vodMetadata),
-            content_type: "vod_transcript",
+            content_type: YOUTUBE_VOD_IDENTITY.contentType,
             ingested_at: new Date().toISOString(),
             metadata: vodMetadata,
             published_at: video.publishedAt,
@@ -289,7 +299,7 @@ export const makeYouTubeVodSource = (deps: {
             // entirely (ADR 0010, rule 2).
             row_id: `youtube:vod:${candidate.videoId}`,
             run_id: ctx.runId,
-            source: "youtube",
+            source: YOUTUBE_VOD_IDENTITY.source,
             source_item_id: candidate.videoId,
             tags,
             title: video.title,
