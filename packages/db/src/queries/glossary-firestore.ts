@@ -3,7 +3,7 @@ import type { GlossaryDoc } from "@pokedojo/types";
 import { GlossaryDocSchema } from "@pokedojo/types";
 import { Effect, Layer } from "effect";
 
-import type { GlossaryQueryError, ListOptions, SearchOptions } from "./glossary.js";
+import type { GlossaryMetadataPatchEntry, GlossaryQueryError, ListOptions, SearchOptions } from "./glossary.js";
 
 import { decodeFirestoreDocOrFail, decodeFirestoreDocs } from "../decode.js";
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
@@ -146,6 +146,24 @@ export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQu
         id: doc.id,
       }));
     }).pipe(Effect.withSpan("db.glossary.listSummaries")),
+
+  patchMetadataMany: (entries: readonly GlossaryMetadataPatchEntry[]) =>
+    Effect.tryPromise({
+      catch: (err) => classifyGlossaryError("glossary.patchMetadataMany", err),
+      try: async () => {
+        if (entries.length === 0) return 0;
+        for (let i = 0; i < entries.length; i += FIRESTORE_BATCH_LIMIT) {
+          const chunk = entries.slice(i, i + FIRESTORE_BATCH_LIMIT);
+          const batch = db.batch();
+          for (const entry of chunk) {
+            const ref = db.collection(COLLECTION).doc(entry.id);
+            batch.set(ref, { ...entry.metadata }, { merge: true });
+          }
+          await batch.commit();
+        }
+        return entries.length;
+      },
+    }).pipe(Effect.withSpan("db.glossary.patchMetadataMany")),
 
   search: (queryText: string, opts?: SearchOptions) =>
     Effect.gen(function* () {

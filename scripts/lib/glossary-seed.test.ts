@@ -1,5 +1,8 @@
 import type { GlossaryDoc } from "@pokedojo/types";
 
+import fs from "fs";
+import os from "os";
+import path from "path";
 import { describe, expect, it } from "vitest";
 
 import { buildSeedDocs, planGlossarySync } from "./glossary-seed.js";
@@ -158,5 +161,16 @@ describe("planGlossarySync", () => {
     expect(plan.deletes).toEqual([]);
     expect(plan.deletes).not.toContain("checkmate");
     expect(plan.deletes).not.toContain("check_step_ko");
+  });
+
+  it("fails closed when the glossary MDX directory is missing or empty", () => {
+    const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "glossary-empty-"));
+    expect(() =>
+      buildSeedDocs({ glossaryDir: "/nonexistent/glossary", now: "2026-12-25T00:00:00.000Z" }),
+    ).toThrow(/Glossary MDX directory not found/);
+    expect(() =>
+      buildSeedDocs({ glossaryDir: emptyDir, now: "2026-12-25T00:00:00.000Z" }),
+    ).toThrow(/No glossary MDX files found/);
+    fs.rmSync(emptyDir, { force: true, recursive: true });
   });
 });

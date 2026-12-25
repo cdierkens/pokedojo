@@ -100,17 +100,70 @@ describe("verifyGlossaryState", () => {
       ]),
     );
   });
+
+  const driftCases: readonly {
+    readonly expected: string;
+    readonly field: string;
+    readonly overrides: Partial<GlossaryDoc>;
+  }[] = [
+    {
+      expected: "createdAt mismatch for gusting",
+      field: "createdAt",
+      overrides: { createdAt: "2020-01-01T00:00:00.000Z" },
+    },
+    {
+      expected: "lastRefinedAt mismatch for gusting",
+      field: "lastRefinedAt",
+      overrides: { lastRefinedAt: "2020-01-01T00:00:00.000Z" },
+    },
+    {
+      expected: "frequency mismatch for gusting",
+      field: "frequency",
+      overrides: { frequency: 99 },
+    },
+    {
+      expected: "sourceRefs mismatch for gusting",
+      field: "sourceRefs",
+      overrides: {
+        sourceRefs: [
+          {
+            contentType: "extracted",
+            excerpt: "Changed excerpt",
+            retrievedAt: "2026-06-03T00:00:00.000Z",
+            source: "reddit",
+          },
+        ],
+      },
+    },
+    {
+      expected: "usageContexts mismatch for gusting",
+      field: "usageContexts",
+      overrides: { usageContexts: ["Changed context"] },
+    },
+  ];
+
+  for (const driftCase of driftCases) {
+    it(`reports ${driftCase.field} drift`, () => {
+      const result = verifyGlossaryState({
+        docs: [makeDoc(driftCase.overrides)],
+        manifest,
+        summaries,
+      });
+
+      expect(result.errors).toContain(driftCase.expected);
+    });
+  }
 });
 
 describe("metadata restore helpers", () => {
-  it("builds a payload with only the five preserved metadata fields", () => {
-    expect(Object.keys(metadataRestorePayload(sharedEntry)).sort()).toEqual([
-      "createdAt",
-      "frequency",
-      "lastRefinedAt",
-      "sourceRefs",
-      "usageContexts",
-    ]);
+  it("builds the full five-field metadata payload", () => {
+    expect(metadataRestorePayload(sharedEntry)).toEqual({
+      createdAt: sharedEntry.createdAt,
+      frequency: sharedEntry.frequency,
+      lastRefinedAt: sharedEntry.lastRefinedAt,
+      sourceRefs: sharedEntry.sourceRefs,
+      usageContexts: sharedEntry.usageContexts,
+    });
   });
 
   it("selects only existing curated or verified shared docs for restore", () => {
@@ -119,6 +172,7 @@ describe("metadata restore helpers", () => {
       expectedCounts: { curated: 3, drafts: 0, extracted: 0, total: 3 },
       sharedCuratedMetadata: [
         sharedEntry,
+        { ...sharedEntry, id: "verified-doc" },
         { ...sharedEntry, id: "draft-doc" },
         { ...sharedEntry, id: "missing-doc" },
       ],
@@ -127,12 +181,13 @@ describe("metadata restore helpers", () => {
     const selected = selectRestorableMetadata(
       [
         makeDoc(),
+        makeDoc({ confidence: "verified", id: "verified-doc" }),
         makeDoc({ confidence: "draft", id: "draft-doc" }),
       ],
       manifestWithExtra,
     );
 
-    expect(selected.map((entry) => entry.id)).toEqual(["gusting"]);
+    expect(selected.map((entry) => entry.id)).toEqual(["gusting", "verified-doc"]);
   });
 });
 

@@ -11,14 +11,12 @@
  * curated docs, then verifies the collection.
  */
 import {
-  FirestoreClient,
-  FirestoreClientLive,
   firestoreDatabaseId,
   firestoreProjectId,
   GlossaryQueries,
   GlossaryQueriesLive,
 } from "@pokedojo/db";
-import { Effect, Layer, Logger, LogLevel } from "effect";
+import { Effect, Logger, LogLevel } from "effect";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -36,7 +34,6 @@ import {
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(SCRIPT_DIR, "..");
 const MANIFEST_PATH = path.join(ROOT_DIR, "docs/reports/glossary-cleanup-firestore-sync.json");
-const RESTORE_BATCH_LIMIT = 500;
 
 const restoreMetadata = process.argv.includes("--restore-metadata");
 const allowTargetMismatch = process.argv.includes("--allow-target-mismatch");
@@ -67,23 +64,12 @@ const program = Effect.gen(function* () {
   if (restoreMetadata) {
     const existingDocs = yield* glossary.list({});
     const restorable = selectRestorableMetadata(existingDocs, manifest);
-    const db = (yield* FirestoreClient).db;
-
-    for (let i = 0; i < restorable.length; i += RESTORE_BATCH_LIMIT) {
-      const chunk = restorable.slice(i, i + RESTORE_BATCH_LIMIT);
-      const batch = db.batch();
-      for (const entry of chunk) {
-        batch.set(
-          db.collection("glossary").doc(entry.id),
-          metadataRestorePayload(entry),
-          { merge: true },
-        );
-      }
-      yield* Effect.tryPromise({
-        catch: (err) => new Error(`Metadata restore batch failed: ${String(err)}`),
-        try: () => batch.commit(),
-      });
-    }
+    yield* glossary.patchMetadataMany(
+      restorable.map((entry) => ({
+        id: entry.id,
+        metadata: metadataRestorePayload(entry),
+      })),
+    );
     yield* Effect.logInfo(`Restored metadata fields for ${restorable.length} curated docs`);
   }
 
@@ -102,7 +88,7 @@ const program = Effect.gen(function* () {
   yield* Effect.logInfo("Glossary verification passed");
 });
 
-const Layers = Layer.mergeAll(GlossaryQueriesLive, FirestoreClientLive);
+const Layers = GlossaryQueriesLive;
 
 const programWithReporting = program.pipe(
   Effect.catchAll((err) =>

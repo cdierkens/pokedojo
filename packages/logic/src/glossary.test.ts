@@ -75,10 +75,10 @@ const sortConcepts: GlossaryConceptWithFrequency[] = [
   {
     aliases: [],
     category: "Game State",
-    definition: "Last name, last id.",
+    definition: "Last name, first id; ID-only sorting would put this first.",
     developer_rule: "Rule 2",
     frequency: 2,
-    id: "zeta-term-id",
+    id: "alpha-upper-id",
     name: "Zeta Term",
     related: [],
     weight: 0.9,
@@ -86,10 +86,10 @@ const sortConcepts: GlossaryConceptWithFrequency[] = [
   {
     aliases: [],
     category: "Game State",
-    definition: "Upper-case name, first id.",
+    definition: "Upper-case name, later id; tie broken by id.",
     developer_rule: "Rule 1",
     frequency: 1,
-    id: "alpha-upper-id",
+    id: "zeta-term-id",
     name: "Alpha Term",
     related: [],
     weight: 0.8,
@@ -129,9 +129,9 @@ describe("searchGlossary", () => {
     const results = searchGlossary(sortConcepts, "");
     expect(results).toHaveLength(3);
     expect(results.map((r) => r.id)).toEqual([
-      "alpha-upper-id",
       "zeta-lower-id",
       "zeta-term-id",
+      "alpha-upper-id",
     ]);
   });
 

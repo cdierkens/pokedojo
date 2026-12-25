@@ -61,6 +61,25 @@ describe("aggregateExtractedTerms", () => {
     expect(result[0].name).toBe("Check-Step KO");
   });
 
+  it("removes straight and curly apostrophes from term IDs", () => {
+    const outputs: GlossaryExtractionOutput[] = [
+      {
+        extracted_at: "2026-06-03T00:00:00Z",
+        prompt_hash: "abc",
+        run_id: "run-1",
+        source: "reddit",
+        source_item_id: "rd:1",
+        terms: [
+          { aliases: [], category: "slang", definition: "Retired card verb", term: "Boss’d", usageContext: "got boss’d" },
+          { aliases: [], category: "slang", definition: "Retired card verb", term: "Iono'd", usageContext: "got iono'd" },
+        ],
+      },
+    ];
+
+    const result = aggregateExtractedTerms(outputs);
+    expect(result.map((term) => term.id)).toEqual(["bossd", "ionod"]);
+  });
+
   it("uses first definition encountered as the canonical one", () => {
     const outputs: GlossaryExtractionOutput[] = [
       {

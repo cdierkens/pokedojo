@@ -241,19 +241,19 @@ describe("publishGlossaryTerms", () => {
     expect(count).toBe(0);
   });
 
-  it("skips retired glossary ids", async () => {
+  it("skips retired glossary ids even when name and aliases are not retired", async () => {
     const { queries, upserted } = makeMockQueries([]);
 
     const aggregated = [
       {
-        aliases: ["iono"],
+        aliases: ["turbo card"],
         categories: ["slang" as const],
         definition: "Retired card verb",
         frequency: 2,
         id: "ionod",
-        name: "Iono'd",
+        name: "Turbo Card",
         sourceRefs: [{ contentType: "extracted", retrievedAt: "2026-06-03T00:00:00Z", source: "reddit" }],
-        usageContexts: ["got iono'd"],
+        usageContexts: ["got turbo"],
       },
     ];
 
@@ -263,19 +263,19 @@ describe("publishGlossaryTerms", () => {
     expect(upserted).toHaveLength(0);
   });
 
-  it("skips retired term name variants whose slug differs from the retired id", async () => {
+  it("skips retired term name variants whose id and aliases are not retired", async () => {
     const { queries, upserted } = makeMockQueries([]);
 
     const aggregated = [
       {
-        aliases: ["boss"],
+        aliases: ["instant boss"],
         categories: ["slang" as const],
         definition: "Retired card verb",
         frequency: 2,
-        id: "bossed",
-        name: "Bossed",
+        id: "boss-d",
+        name: "Boss’d",
         sourceRefs: [{ contentType: "extracted", retrievedAt: "2026-06-03T00:00:00Z", source: "reddit" }],
-        usageContexts: ["got bossed"],
+        usageContexts: ["got boss’d"],
       },
     ];
 

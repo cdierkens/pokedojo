@@ -36,6 +36,7 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
         return Effect.succeed(fakeState.docs.filter((doc) => allowed.has(doc.confidence)));
       },
       listSummaries: () => Effect.succeed([]),
+      patchMetadataMany: () => Effect.succeed(0),
       search: () => Effect.die("unused"),
       upsert: () => Effect.void,
     }),

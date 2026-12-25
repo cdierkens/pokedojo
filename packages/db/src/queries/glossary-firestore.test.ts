@@ -233,6 +233,98 @@ describe("makeGlossaryQueries", () => {
     expect(db.batch).not.toHaveBeenCalled();
   });
 
+  it("patchMetadataMany merges only metadata fields for each entry", async () => {
+    const db = buildMockDb([]);
+    const queries = makeGlossaryQueries(db);
+    const metadata = {
+      createdAt: "2026-06-03T00:00:00.000Z",
+      frequency: 2,
+      lastRefinedAt: "2026-06-03T00:00:00.000Z",
+      sourceRefs: [],
+      usageContexts: ["ctx"],
+    };
+
+    const count = await Effect.runPromise(
+      queries.patchMetadataMany([{ id: "gusting", metadata }]),
+    );
+
+    const collection = (db.collection as any).mock.results[0].value;
+    const batch = (db.batch as any).mock.results[0].value;
+    expect(count).toBe(1);
+    expect(collection.doc).toHaveBeenCalledWith("gusting");
+    expect(batch.set).toHaveBeenCalledTimes(1);
+    expect(batch.set.mock.calls[0][1]).toEqual(metadata);
+    expect(batch.set.mock.calls[0][2]).toEqual({ merge: true });
+    expect(batch.commit).toHaveBeenCalledTimes(1);
+  });
+
+  it("patchMetadataMany splits more than 500 entries into two batches", async () => {
+    const db = buildMockDb([]);
+    const queries = makeGlossaryQueries(db);
+    const metadata = {
+      createdAt: "2026-06-03T00:00:00.000Z",
+      frequency: 1,
+      lastRefinedAt: "2026-06-03T00:00:00.000Z",
+      sourceRefs: [],
+      usageContexts: [],
+    };
+    const entries = Array.from({ length: 501 }, (_, index) => ({
+      id: `term-${index}`,
+      metadata,
+    }));
+
+    const count = await Effect.runPromise(queries.patchMetadataMany(entries));
+
+    expect(count).toBe(501);
+    expect(db.batch).toHaveBeenCalledTimes(2);
+    const firstBatch = (db.batch as any).mock.results[0].value;
+    const secondBatch = (db.batch as any).mock.results[1].value;
+    expect(firstBatch.set).toHaveBeenCalledTimes(500);
+    expect(secondBatch.set).toHaveBeenCalledTimes(1);
+    expect(firstBatch.commit).toHaveBeenCalledTimes(1);
+    expect(secondBatch.commit).toHaveBeenCalledTimes(1);
+  });
+
+  it("patchMetadataMany classifies commit failures", async () => {
+    const batch = {
+      commit: vi.fn().mockRejectedValue(new Error("write down")),
+      set: vi.fn(),
+    };
+    const db = {
+      batch: vi.fn().mockReturnValue(batch),
+      collection: vi.fn().mockReturnValue({ doc: vi.fn().mockReturnValue({}) }),
+    } as unknown as FirebaseFirestore.Firestore;
+    const queries = makeGlossaryQueries(db);
+    const metadata = {
+      createdAt: "2026-06-03T00:00:00.000Z",
+      frequency: 1,
+      lastRefinedAt: "2026-06-03T00:00:00.000Z",
+      sourceRefs: [],
+      usageContexts: [],
+    };
+
+    const exit = await Effect.runPromiseExit(
+      queries.patchMetadataMany([{ id: "gusting", metadata }]),
+    );
+
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag !== "Failure") return;
+    expect(exit.cause._tag).toBe("Fail");
+    if (exit.cause._tag !== "Fail") return;
+    expect(exit.cause.error).toMatchObject({
+      _tag: "FirestoreUnknownError",
+      operation: "glossary.patchMetadataMany",
+    });
+  });
+
+  it("patchMetadataMany returns 0 for empty entries", async () => {
+    const db = buildMockDb([]);
+    const queries = makeGlossaryQueries(db);
+    const count = await Effect.runPromise(queries.patchMetadataMany([]));
+    expect(count).toBe(0);
+    expect(db.batch).not.toHaveBeenCalled();
+  });
+
   it("list drops an undecodable term instead of throwing", async () => {
     const db = buildMockDb([mockTerm, { id: "broken" }]);
     const queries = makeGlossaryQueries(db);

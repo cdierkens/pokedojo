@@ -17,6 +17,16 @@ export interface GlossaryDocumentSummary {
   readonly id: string;
 }
 
+export type GlossaryMetadataPatch = Pick<
+  GlossaryDoc,
+  "createdAt" | "frequency" | "lastRefinedAt" | "sourceRefs" | "usageContexts"
+>;
+
+export interface GlossaryMetadataPatchEntry {
+  readonly id: string;
+  readonly metadata: GlossaryMetadataPatch;
+}
+
 export interface GlossaryQueries {
   readonly batchUpsert: (terms: GlossaryDoc[]) => Effect.Effect<number, GlossaryWriteError>;
 
@@ -27,6 +37,8 @@ export interface GlossaryQueries {
   readonly list: (opts?: ListOptions) => Effect.Effect<GlossaryDoc[], GlossaryQueryError>;
 
   readonly listSummaries: () => Effect.Effect<GlossaryDocumentSummary[], GlossaryQueryError>;
+
+  readonly patchMetadataMany: (entries: readonly GlossaryMetadataPatchEntry[]) => Effect.Effect<number, GlossaryWriteError>;
 
   readonly search: (query: string, opts?: SearchOptions) => Effect.Effect<GlossaryDoc[], GlossaryQueryError>;
 

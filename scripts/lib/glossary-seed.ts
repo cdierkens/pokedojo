@@ -2,6 +2,7 @@ import type { GlossaryDocumentSummary } from "@pokedojo/db";
 import type { GlossaryCategory, GlossaryDoc } from "@pokedojo/types";
 
 import fs from "fs";
+import assert from "node:assert";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -167,8 +168,14 @@ function mergeAliases(existing: readonly string[], incoming: readonly string[]):
 }
 
 function readMdxFiles(dir: string): string[] {
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter((file) => file.endsWith(".mdx")).map((file) => path.join(dir, file));
+  if (!fs.existsSync(dir)) {
+    assert.fail(`Glossary MDX directory not found: ${dir}`);
+  }
+  const files = fs.readdirSync(dir).filter((file) => file.endsWith(".mdx"));
+  if (files.length === 0) {
+    assert.fail(`No glossary MDX files found in: ${dir}`);
+  }
+  return files.map((file) => path.join(dir, file));
 }
 
 function tcgEntryToDoc(entry: (typeof TCG_GLOSSARY)[number], now: string): GlossaryDoc {
