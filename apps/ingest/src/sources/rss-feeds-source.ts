@@ -40,7 +40,7 @@ import { parseRssFeed } from "../rss/parser.js";
 export interface RssFeedConfig {
   readonly feeds: readonly {
     readonly category: RawItemRow["category"];
-    readonly contentType: RawItemRow["content_type"];
+    readonly contentType: RssFeedContentType;
     readonly feedKey: string;
     readonly feedName: string;
     readonly url: string;
@@ -52,6 +52,16 @@ export interface RssFeedConfig {
 const USER_AGENT = "Mozilla/5.0 (compatible; PokeDojo/1.0; +https://pokemon.dierkens.dev)";
 /** Upper bound for existing RSS item identities loaded from BigQuery. */
 const EXISTING_RSS_LOOKUP_LIMIT = 100_000;
+
+/**
+ * Raw-item identity for RSS rows. The discovery lookup and work() row writer
+ * share this; feed configs are constrained to the supported content types.
+ */
+const RSS_ITEM_IDENTITY = {
+  contentTypes: ["article", "podcast"],
+  source: "rss",
+} as const;
+export type RssFeedContentType = (typeof RSS_ITEM_IDENTITY.contentTypes)[number];
 
 // --- Helpers ---
 
@@ -82,8 +92,8 @@ export const loadExistingRssItemIds = (
   readLatestRawItems(client, {
     limit: EXISTING_RSS_LOOKUP_LIMIT,
     slice: {
-      contentTypes: ["article", "podcast"],
-      sources: ["rss"],
+      contentTypes: [...RSS_ITEM_IDENTITY.contentTypes],
+      sources: [RSS_ITEM_IDENTITY.source],
     },
   }).pipe(
     Effect.map((rows) => new Set(rows.map((row) => row.source_item_id))),
@@ -230,7 +240,7 @@ export const makeRssFeedsSource = (deps: {
             published_at: publishedAt,
             row_id: `rss:${sourceItemId}`,
             run_id: ctx.runId,
-            source: "rss",
+            source: RSS_ITEM_IDENTITY.source,
             source_item_id: sourceItemId,
             tags: [feedKey],
             title,

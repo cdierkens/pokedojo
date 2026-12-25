@@ -443,6 +443,7 @@ describe("limitless-decklists source", () => {
       expect(row.content_type).toBe("deck_list");
       expect(row.source).toBe("limitless");
       expect(row.category).toBe("meta-analysis");
+      expect(row.metadata.platform).toBe("official");
       expect(row.title).toContain("Dragapult");
       expect(row.title).toContain("Hiromu Sasaki");
       expect(row.metadata.cards.length).toBeGreaterThan(0);

@@ -28,6 +28,17 @@ const DECKLIST_FETCH_CONCURRENCY = 20;
 /** Upper bound for existing official decklist identities loaded from BigQuery. */
 const EXISTING_DECKLIST_LOOKUP_LIMIT = 100_000;
 
+/**
+ * Raw-item identity for Limitless official decklist rows. The discovery lookup
+ * and work() row writer share this so the skip filter cannot drift from the
+ * written identity.
+ */
+const LIMITLESS_DECKLIST_IDENTITY = {
+  contentType: "deck_list",
+  platform: "official",
+  source: "limitless",
+} as const;
+
 interface ParsedCard {
   readonly category: string;
   readonly count: number;
@@ -57,6 +68,7 @@ interface TournamentMetadata extends Record<string, unknown> {
   readonly name: string;
   readonly player_count: number;
   readonly players: readonly TournamentDeck[];
+  readonly tournament_id: string;
   readonly tournament_url: string;
 }
 
@@ -80,10 +92,10 @@ export const loadExistingLimitlessDeckIds = (
   readLatestRawItems(client, {
     limit: EXISTING_DECKLIST_LOOKUP_LIMIT,
     slice: {
-      contentTypes: ["deck_list"],
-      sources: ["limitless"],
+      contentTypes: [LIMITLESS_DECKLIST_IDENTITY.contentType],
+      sources: [LIMITLESS_DECKLIST_IDENTITY.source],
     },
-    where: ["JSON_VALUE(metadata, '$.platform') = 'official'"],
+    where: [`JSON_VALUE(metadata, '$.platform') = '${LIMITLESS_DECKLIST_IDENTITY.platform}'`],
   }).pipe(
     Effect.map((rows) => new Set(rows.map((row) => row.source_item_id))),
     Effect.mapError(
@@ -154,7 +166,7 @@ export const makeLimitlessDecklistSource = (deps: {
             // One work unit per TOURNAMENT with new decks, not per decklist. Each
             // unit fetches its own decks and writes them in a single batched append;
             // emitting one unit per decklist meant one write per row.
-            const units: { id: string; metadata: Record<string, unknown> }[] = [];
+            const units: { id: string; metadata: TournamentMetadata }[] = [];
 
             for (const tournament of tournamentIds) {
               const standingsRes = await fetch(`${OFFICIAL_BASE}/tournaments/${tournament.id}`);
@@ -162,13 +174,14 @@ export const makeLimitlessDecklistSource = (deps: {
               const standingsHtml = await standingsRes.text();
               const $ = cheerio.load(standingsHtml);
 
-              const players: Record<string, unknown>[] = [];
+              const players: TournamentDeck[] = [];
 
               $("tr[data-rank][data-name]").each((_, row) => {
                 const $row = $(row);
                 const deckLink = $row.find('a[href*="/decks/list/"]').attr("href") ?? "";
                 const deckIdMatch = /\/decks\/list\/(\d+)/.exec(deckLink);
-                if (!deckIdMatch) return;
+                const deckId = deckIdMatch?.[1];
+                if (!deckId) return;
 
                 const placement = parseInt($row.attr("data-rank") ?? "", 10);
                 const player = $row.attr("data-name") ?? "";
@@ -193,7 +206,7 @@ export const makeLimitlessDecklistSource = (deps: {
                 players.push({
                   archetype,
                   country,
-                  deck_id: deckIdMatch[1],
+                  deck_id: deckId,
                   placement,
                   player,
                   variant_id: variantId,
@@ -205,13 +218,13 @@ export const makeLimitlessDecklistSource = (deps: {
               // player registering an identical list for two classes). Each
               // duplicate became its own fetch and its own row.
               // Keep the first occurrence in standings order.
-              const distinctDecks = dedupeBy(players, (player) => String(player.deck_id));
-              const newDecks = distinctDecks.filter((player) => !existingDeckIds.has(String(player.deck_id)));
+              const distinctDecks = dedupeBy(players, (player) => player.deck_id);
+              const newDecks = distinctDecks.filter((player) => !existingDeckIds.has(player.deck_id));
 
               if (newDecks.length === 0) continue;
 
               units.push({
-                id: deckBatchUnitId(tournament.id, newDecks.map((player) => String(player.deck_id))),
+                id: deckBatchUnitId(tournament.id, newDecks.map((player) => player.deck_id)),
                 metadata: {
                   date: tournament.date,
                   event_tier: tournament.eventTier,
@@ -269,7 +282,7 @@ export const makeLimitlessDecklistSource = (deps: {
             deck_image_url: `https://s3.limitlesstcg.com/decklists/${player.deck_id}.png`,
             event_tier: tournament.event_tier,
             placement: player.placement,
-            platform: "official",
+            platform: LIMITLESS_DECKLIST_IDENTITY.platform,
             player: player.player,
             player_count: tournament.player_count,
             source_url: `${OFFICIAL_BASE}/decks/list/${player.deck_id}`,
@@ -289,7 +302,7 @@ export const makeLimitlessDecklistSource = (deps: {
           rows.push({
             category: "meta-analysis",
             content_hash: stableContentHash(deckData),
-            content_type: "deck_list",
+            content_type: LIMITLESS_DECKLIST_IDENTITY.contentType,
             ingested_at: new Date().toISOString(),
             metadata: deckData,
             published_at: new Date(tournament.date).toISOString(),
@@ -297,9 +310,9 @@ export const makeLimitlessDecklistSource = (deps: {
             // de-duplication entirely (ADR 0010, rule 2).
             row_id: `limitless:deck:${player.deck_id}`,
             run_id: ctx.runId,
-            source: "limitless",
+            source: LIMITLESS_DECKLIST_IDENTITY.source,
             source_item_id: player.deck_id,
-            tags: [String(player.archetype).toLowerCase().replace(/\s+/g, "-")],
+            tags: [player.archetype.toLowerCase().replace(/\s+/g, "-")],
             title: `${player.archetype} by ${player.player} (${getOrdinalSuffix(player.placement)} - ${tournament.name})`,
           });
         }
@@ -410,14 +423,16 @@ function readTournamentMetadata(unit: WorkUnit): TournamentMetadata & { readonly
         variant_name: typeof deck.variant_name === "string" ? deck.variant_name : deck.archetype,
       }))
     : [];
+  const tournamentId = typeof record.tournament_id === "string" ? record.tournament_id : unit.id;
   return {
     date: typeof record.date === "string" ? record.date : new Date().toISOString().slice(0, 10),
     event_tier: typeof record.event_tier === "string" ? record.event_tier : "",
-    id: typeof record.tournament_id === "string" ? record.tournament_id : unit.id,
+    id: tournamentId,
     name: typeof record.name === "string" ? record.name : "Unknown",
     player_count: typeof record.player_count === "number" ? record.player_count : players.length,
     players,
+    tournament_id: tournamentId,
     tournament_url:
-      typeof record.tournament_url === "string" ? record.tournament_url : `${OFFICIAL_BASE}/tournaments/${unit.id}`,
+      typeof record.tournament_url === "string" ? record.tournament_url : `${OFFICIAL_BASE}/tournaments/${tournamentId}`,
   };
 }

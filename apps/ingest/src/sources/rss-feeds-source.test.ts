@@ -318,6 +318,46 @@ describe("rss-feeds-source", () => {
       expect(decodeError.message).toContain("Failed to decode rows");
       expect(decodeError.source).toBe("rss-feeds");
     });
+
+    it("matches the identity written by work rows", async () => {
+      const captured: Captured = {};
+      await Effect.runPromise(loadExistingRssItemIds(clientQuerying(Promise.resolve([]), captured)));
+      const lookupSources = captured.params?.ri_sources;
+      const lookupTypes = captured.params?.ri_contentTypes;
+      expect(Array.isArray(lookupSources)).toBe(true);
+      expect(Array.isArray(lookupTypes)).toBe(true);
+
+      vi.mocked(mockBq.appendItems).mockReturnValue(
+        Effect.succeed({ appendedCount: 1, collapsedCount: 0 }),
+      );
+      const source = makeSource();
+      for (const feed of config.feeds) {
+        vi.mocked(mockBq.appendItems).mockClear();
+        await Effect.runPromise(
+          source.work(
+            chunkUnit({
+              author: null,
+              contentHtml: "<p>Body text for identity check.</p>",
+              enclosureUrl: null,
+              feedKey: feed.feedKey,
+              feedName: feed.feedName,
+              itemId: `item-${feed.feedKey}`,
+              link: `https://example.com/${feed.feedKey}`,
+              publishedAt: "2026-09-02T08:00:00.000Z",
+              title: `Post for ${feed.feedKey}`,
+            }),
+            { runId: "run-identity", source: "rss-feeds" },
+          ),
+        );
+        const write = vi.mocked(mockBq.appendItems).mock.calls[0];
+        expect(write).toBeDefined();
+        const row = write?.[0][0];
+        expect(row).toBeDefined();
+        if (!row) continue;
+        expect(lookupSources).toContain(row.source);
+        expect(lookupTypes).toContain(row.content_type);
+      }
+    });
   });
 
   describe("work", () => {
