@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-25-glossary-cleanup.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec sections trace to plan slices 1-2, done criteria, decisions, acceptance criteria, and non-goals. No plan scope is dropped; round-1 plan fixes are present in the current plan."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Spec mirrors the approved plan decisions: keep Lethal and retire Checkmate, remove card verbs and bare N, resolve curated targets before retired checks, dry-run by default with --apply, restore metadata from committed manifest, drop generated-MDX path, and share the glossary frontmatter parser."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited touchpoints exist and match the working tree. Verified check-step-ko.mdx/lethal.mdx additions, check_step_ko.mdx/checkmate.mdx deletions, packages/types/src/glossary.ts and test deletion, packages/logic index export removal, .gitignore removal, CONTEXT/INDEX updates, verify scripts, and legacy extract/generate/merge removal."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Manifest schema declares project and database fields, but verifyGlossaryState and verify-glossary-firestore.mts never validate live target identity against them before metadata restore. See F1."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Targeted suites pass (scripts 6, logic 8, db 15, ingest 33, web 11). However, the seed test does not assert the spec's claimed 'no unconditional delete requests for absent IDs', and refiner tests omit assertions for longer-existing definition retention and usageContexts accumulation. See F3 and F4."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Final snapshot simulation gives errors=[], metrics total=66 curated=47 extracted=19 drafts=0 sharedMetadataChecked=42, and planGlossarySync gives 47 upserts/0 deletes. CI passes at HEAD 069b5d15. But the migration command order fails on fresh/stale environments, the verify CLI hides error details, and manifest target fields are unvalidated. See F1, F2, and F5."
+    },
+    {
+      "id": "spec-docs",
+      "status": "fail",
+      "evidence": "Current-state docs and INDEX updates are present and accurate. The Firestore migration and rollback procedure is not executable as ordered in fresh/stale environments or after reverting the PR. See F2."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope matches the non-goals: no new UI, route, collection, external dependency, BigQuery/raw_items change, or product taxonomy."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "No unstated product or design gap remains. Review round-3 advisory duplicated discipline vocabulary is recorded as a low-severity follow-up; the findings here are verification and documentation defects rather than a hidden design decision."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter has title, status active, date 2026-12-25; docs/INDEX adds an Active Glossary Cleanup row and updates Last updated; no earlier dated record was rewritten."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Spec manifest and verification sections leave target identity unvalidated. Trigger: GOOGLE_CLOUD_PROJECT or FIRESTORE_DATABASE_ID points at another project/database with matching curated glossary docs. Consequence: verify --restore-metadata writes five metadata fields to the wrong target before verifying, and verification ignores the manifest project/database fields so a matching target can still pass. Fix: compare firestoreProjectId() and firestoreDatabaseId() with manifest.project and manifest.database before any restore or verification write, log and fail on mismatch, and add a test.",
+      "evidence": "docs/specs/2026-12-25-glossary-cleanup.md:61,74,100,109; scripts/lib/glossary-firestore-verify.ts:18-32,53-158 never reads manifest.project or manifest.database; scripts/verify-glossary-firestore.mts:45-76 writes via db.collection('glossary') without target check; packages/db/src/firestore.ts:10-17 supplies live IDs.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:61,74,100,109"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Spec Firestore migration and rollback sections give an unexecutable order on fresh/stale environments and after reversion. Trigger: a fresh environment, a stale environment, or operator following rollback after reverting the PR. Consequence: restore-before-seed cannot restore docs the seed has not created yet; the pre-cleanup snapshot has 10 of 42 shared docs as draft and restore skips them; stale environments make restore exit nonzero when it verifies before seed cleanup; and after reverting the PR the restore script and manifest no longer exist. Fix: document seed dry-run, seed apply, then verify --restore-metadata (or explicitly rerun restore and verify after apply), explain expected intermediate failure on stale data, and say rollback restore must run from pre-revert branch before reverting or preserve the tool.",
+      "evidence": "docs/specs/2026-12-25-glossary-cleanup.md:100,109,121; scripts/verify-glossary-firestore.mts:45-90 restores only existing curated/verified decoded docs then immediately verifies; scripts/lib/glossary-seed.ts:38,112-119,144,180-186 gives newly created docs now timestamps and seed frequencies; /tmp/glossary-firestore.json has 42 shared IDs present with 32 curated/verified and 10 draft; /tmp/glossary-firestore-final.json passes all 42 metadata checks only because docs already existed and metadata was restored.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:100,109,121"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Spec seed test claim is not backed by assertions. Trigger: regression that reintroduces the round-1 unconditional RETIRED_GLOSSARY_IDS delete loop. Consequence: both seed tests still pass because they only use arrayContaining/contains and one not.toContain('preserved-malformed'), so absent retired IDs could appear in deletes and dry-run/deleteMany counts without failing tests. Fix: assert the exact clean plan (47 upserts, 0 deletes) and explicitly assert absent retired IDs are absent from deletes.",
+      "evidence": "docs/specs/2026-12-25-glossary-cleanup.md:87; scripts/lib/glossary-seed.test.ts:106-112,124-145; scripts/lib/glossary-seed.ts:93-102; prior round-1 F8 reported the unconditional loop bug, and reintroducing that loop would satisfy all current test assertions.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:87"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Spec refiner behavior and publish test cases omit failure assertions for longer existing definitions and usageContexts accumulation. Trigger: regression that always replaces an existing draft/extracted definition with a shorter incoming one, or drops usageContexts/sourceRefs accumulation for protected or draft updates. Consequence: current tests remain green because they only cover an incoming longer definition and do not assert usageContexts accumulation. Fix: add failure-path assertions for keeping an existing longer definition and for frequency/sourceRefs/usageContexts accumulation on curated and draft updates, and list them in Test cases.",
+      "evidence": "docs/specs/2026-12-25-glossary-cleanup.md:71,81; apps/ingest/src/transform/glossary-refiner/__tests__/publish.test.ts:68-114,116-155,310-343; apps/ingest/src/transform/glossary-refiner/publish.ts:106-126.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:71,81"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Spec verification CLI behavior hides failed invariant details. Trigger: live verification finds count, metadata, related, alias, or retired drift. Consequence: verify-glossary-firestore.mts fails with an Effect FiberFailure whose String output is only '(FiberFailure) GlossaryVerificationError: An error has occurred'; result.errors is never printed, so the operator cannot see which invariant failed. Fix: print result.errors before failing or format the tagged error explicitly, and add CLI-level failure-output coverage.",
+      "evidence": "docs/specs/2026-12-25-glossary-cleanup.md:74,88,99; scripts/verify-glossary-firestore.mts:86-105 uses String(err); direct probe of Effect.runPromise(Effect.fail(new GlossaryVerificationError({errors:['count mismatch']}))) prints '(FiberFailure) GlossaryVerificationError: An error has occurred' and no errors array.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:74,88,99"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The current working tree, including uncommitted verify scripts, manifest, legacy removals, and updated tests, is the code state under challenge; PR #589 and CI remain at HEAD 069b5d15 until those changes are committed.",
+      "impact": "CI and gh pr checks 589 pass only for HEAD 069b5d15, not for the uncommitted changes inspected here.",
+      "validation": "git status --short; git rev-parse HEAD; gh pr view 589 metadata and checks."
+    },
+    {
+      "text": "/tmp/glossary-firestore.json is the pre-cleanup snapshot and /tmp/glossary-firestore-final.json is the clean post-migration snapshot.",
+      "impact": "The migration-ordering finding and verification simulation rely on field-level snapshot comparisons.",
+      "validation": "Snapshot comparison: pre has 86 docs with 42 shared present as 32 curated/verified plus 10 draft; final has 66 docs, 47 curated, 19 extracted, 42/42 shared metadata match, and verifyGlossaryState returns no errors."
+    },
+    {
+      "text": "Manifest project and database fields are intended as target identity safeguards, not merely provenance metadata, because the spec includes them in the manifest schema and the verification command performs writes.",
+      "impact": "If the fields are only provenance, F1 drops to a clarity gap, though the restore target check is still a concrete data-safety improvement.",
+      "validation": "docs/reports/glossary-cleanup-firestore-sync.json contains project and database; verify code ignores both."
+    },
+    {
+      "text": "Full pnpm lint && pnpm typecheck && pnpm test was not run on the uncommitted working tree; only the spec's targeted vitest suites were run.",
+      "impact": "Residual risk that an uncommitted change fails full lint or typecheck despite targeted tests passing.",
+      "validation": "Targeted suites passed; gh pr checks 589 passed at HEAD 069b5d15 only."
+    }
+  ],
+  "openQuestions": [
+    "Should verify-glossary-firestore.mts enforce manifest project/database against the live Firestore target before --restore-metadata, or should the manifest fields be documented as informational only?",
+    "Should the migration procedure run --restore-metadata after seed apply (and rerun after apply on stale/fresh environments), or should the restore command itself handle docs that the seed creates or promotes?",
+    "Is a fresh-environment bootstrap required by the reproducible-reconciliation contract, or is migration defined only for the existing shared collection?",
+    "Should the verify CLI's failure-output detail and seed delete-assertion gaps be fixed in this spec or carried as follow-up test hardening?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified all checklist areas against the plan, PR metadata, review rounds 1-3, current working tree source/tests, committed manifest, and pre/final Firestore snapshots. Ran targeted vitest suites (all pass), simulated verifyGlossaryState on the final snapshot (passes with expected metrics), simulated planGlossarySync on the final snapshot (47 upserts, 0 deletes), and checked legacy removals and targeted type/export references. Did not run full lint/typecheck/test, live Firestore reads/writes, --restore-metadata, --apply, or CI on the uncommitted tree. Risks left open: wrong-environment metadata restore, migration ordering on fresh/stale environments, false test coverage for absent-ID deletion, missing refiner assertions, and opaque verify failure output. What would raise confidence: target validation tests, corrected migration/rollback sequencing, added seed and refiner assertions, CLI error-output coverage, then full local/CI verification on the committed branch.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Medium finding F1: --restore-metadata writes without validating live project/database against the manifest target.",
+      "Medium finding F2: migration and rollback procedure ordering fails on fresh/stale environments or after reversion.",
+      "Spec tests, verification, and docs checks fail on F3-F5.",
+      "Missing audits: full local/CI verification on the uncommitted tree, live Firestore restore/verify/apply checks, and a fresh final review report.",
+      "Confidence is below the 80 threshold. This is the second consecutive revise round; another revise would hit the round cap."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 77,
+    "challenge.findings_total": 5,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 3
+  }
+}

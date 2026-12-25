@@ -1,0 +1,160 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-25-glossary-cleanup.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec sections trace to plan slices, done criteria, decisions, acceptance criteria, and non-goals; no plan scope dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Spec mirrors approved plan decisions: keep Lethal, remove card verbs, normalized retired keys with curated precedence, drop generated-MDX path, dry-run/--apply, restore metadata, shared frontmatter parser."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Spec omits deletion/rename of check_step_ko.mdx and checkmate.mdx, packages/logic index export removals, and misstates CONTEXT The Lab; claims extractor types removed while packages/types GlossaryTermSchema remains (F3, F7)."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Spec says draft/extracted updates merge categories but publish.ts replaces categories with nonempty incoming; legacy GlossaryTermSchema remains exported despite removal claim (F4, F7)."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Missing assertions for invalid frontmatter category and alias-only retired new term; seed test's alias check allows same-doc duplicates though spec claims unique aliases; lacks category-replacement and legacy-type coverage (F4-F7)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Metadata restore from /tmp has no committed command/script; rollback claim about older seed --apply is false; dry-run delete set/count wording ambiguous (F1, F2, F8). Targeted vitest suites and PR checks pass."
+    },
+    {
+      "id": "spec-docs",
+      "status": "fail",
+      "evidence": "Firestore migration depends on ephemeral /tmp snapshot with no executable restore procedure; rollback misdescribes older seed and can re-clobber metadata (F1, F2)."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope matches non-goals: no new UI, route, auth, collection, dependency, BigQuery/raw_items change, or product taxonomy."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "No unstated product/data gap beyond migration/rollback defects recorded under other checks; review F8 advisory recorded as residual risk in plan."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter status active, date 2026-12-25; docs/INDEX adds Active spec row; plan present untracked; no historical record rewritten."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Firestore migration is not executable from committed code. Trigger: different environment or /tmp cleared. Spec says restore metadata from /tmp snapshot then seed, but no script reads snapshot; seed only preserves existing Firestore fields. Fix: commit idempotent restore tool with commands/verification or declare restoration one-off and remove from reproducible contract.",
+      "evidence": "Spec lines 98,110 reference /tmp/glossary-firestore.json; grep shows no code reading it; seed only reads current Firestore; snapshot only local.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:98,110"
+    },
+    {
+      "id": "F2",
+      "severity": "high",
+      "summary": "Rollback instructions can cause unconditional writes and metadata loss. Trigger: operator follows rollback after revert. Older seed checkout has no --apply/dry-run gate, sets createdAt/lastRefinedAt now, frequency 0, sourceRefs/usageContexts [], undo snapshot restore. Fix: correct rollback ordering/behavior and remove false --apply claim.",
+      "evidence": "git show 29947c49:scripts/seed-glossary-firestore.mts sets fields and writes with merge:true, no argv gate; current HEAD adds --apply.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:110"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Touchpoints omit file deletions and export removals. Trigger: follow Touchpoints literally. Spec omits check_step_ko.mdx/checkmate.mdx deletions, packages/logic index export removal, misstates The Lab as CONTEXT term. Consequence leftover duplicates, broken import graph until exports removed. Fix: list deletions/exports and correct CONTEXT citation.",
+      "evidence": "git diff shows deleted check_step_ko.mdx/checkmate.mdx and modified packages/logic/src/index.ts; spec lines 26-27,40 omit them; CONTEXT has no The Lab term.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:13,26-40"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Spec says categories merge but code replaces them. Trigger: existing categories ['mechanic','slang'], incoming ['mechanic']. Consequence slang dropped without spec/test. Fix: state replace behavior explicitly or union in code and add test.",
+      "evidence": "Spec line 63; publish.ts:115-126 uses term.categories.length > 0 ? term.categories : current.categories; publish.test uses identical categories.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:63; apps/ingest/src/transform/glossary-refiner/publish.ts:115-126"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Failure-path claims lack tests: invalid frontmatter category and alias-only retired new term. Fix: add tests and list in Test cases.",
+      "evidence": "frontmatter.test only missing required fields; publish.test retired cases use retired IDs/names; spec lines 63-64,72,76.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:63-64,72,76"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Spec overstates seed alias uniqueness; test checks cross-doc ownership only and allows same-doc duplicates (likely due name/alias). Fix clarify cross-document only or add within-doc dedupe invariant/test.",
+      "evidence": "Spec line 78; glossary-seed.test.ts:46-56 accepts owner===doc.id; live curated has same-doc name/alias duplicates.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:78; scripts/lib/glossary-seed.test.ts:46-56"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Spec claims old extractor types removed but packages/types GlossaryTermSchema/GlossaryTerm remain exported/tested. Fix: remove them and add to Touchpoints/Scope or reword claim.",
+      "evidence": "Spec line 66; packages/types/src/glossary.ts:11-24; packages/types/src/glossary.test.ts; packages/types/src/index.ts:115-117.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:66; packages/types/src/glossary.ts"
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "summary": "Dry-run delete verification wording does not distinguish delete requests from actually present stale docs. Run on clean final collection reports 47 upserts/25 deletes even though none of 25 IDs exist; deleteMany returns ids.length. Fix specify expected 25 retired requests vs 0 present and clarify/log wording or change return.",
+      "evidence": "Dry-run output: 47 upserts, 25 deletes; final snapshot none of those IDs; glossary-firestore.ts returns ids.length; spec lines 50,62,87.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:50,62,87"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "HEAD 069b5d15 is code state; plan/spec/INDEX working-tree changes are the artifacts under challenge.",
+      "impact": "All code/test comparisons use HEAD plus uncommitted artifacts.",
+      "validation": "git status/HEAD and PR headRefName fix/glossary-cleanup."
+    },
+    {
+      "text": "/tmp/glossary-firestore.json is pre-cleanup; /tmp/glossary-firestore-final.json is post-migration live snapshot.",
+      "impact": "Snapshot verification and 42 shared metadata claim rely on these files.",
+      "validation": "Counts/field comparison match: 66 final docs (47 curated, 19 extracted), 42/42 metadata match, 0 missing related, 0 cross-doc alias collisions."
+    },
+    {
+      "text": "Older seed checkout referenced by rollback is pre-PR main 29947c49.",
+      "impact": "F2 rollback finding depends on pre-PR seed behavior.",
+      "validation": "git show 29947c49:scripts/seed-glossary-firestore.mts inspected."
+    }
+  ],
+  "openQuestions": [
+    "Should GlossaryTermSchema/GlossaryTerm be removed or explicitly retained?",
+    "Should draft/extracted category updates union or replace existing categories?",
+    "Is a committed snapshot-restore script required or was /tmp restore intentionally one-off?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified all checklist areas against HEAD, plan, PR metadata, targeted vitest suites, gh checks, dry-run output, and Firestore snapshots. Findings concrete but severity depends on spec as pre-implementation vs retrospective. What would raise confidence: reproducible restore/rollback procedure, category shape decision, complete touchpoints/tests, legacy type scope.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "High finding F2: rollback can trigger unconditional writes and metadata overwrite.",
+      "Confidence below 80 due medium migration/rollback and touchpoint/shape contradictions plus test gaps.",
+      "Open design questions on category union vs replacement, legacy GlossaryTerm, and committed restore tooling."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 76,
+    "challenge.findings_total": 8,
+    "challenge.risks_open": 8,
+    "challenge.audits_missing": 3
+  }
+}

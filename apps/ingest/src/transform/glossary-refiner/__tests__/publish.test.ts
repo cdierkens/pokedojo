@@ -109,6 +109,8 @@ describe("publishGlossaryTerms", () => {
     expect(upserted[0].confidence).toBe("curated");
     // Appends new source refs
     expect(upserted[0].sourceRefs).toHaveLength(1);
+    // Appends new usage contexts
+    expect(upserted[0].usageContexts).toEqual(["existing context", "He gusted"]);
     // Preserves weight
     expect(upserted[0].weight).toBe(0.9);
   });
@@ -152,6 +154,85 @@ describe("publishGlossaryTerms", () => {
     expect(upserted[0].frequency).toBe(5);
     expect(upserted[0].aliases).toContain("bricked");
     expect(upserted[0].aliases).toContain("bricking");
+    expect(upserted[0].sourceRefs).toHaveLength(1);
+    expect(upserted[0].usageContexts).toEqual(["old context", "Bricked so hard"]);
+  });
+
+  it("keeps an existing longer definition on draft/extracted updates", async () => {
+    const existingDraft: GlossaryDoc = {
+      aliases: [],
+      categories: ["mechanic"],
+      confidence: "extracted",
+      contentMode: "plain",
+      createdAt: "2026-06-01T00:00:00Z",
+      definition: "A longer existing definition that should be retained",
+      frequency: 2,
+      id: "brick",
+      lastRefinedAt: "2026-06-01T00:00:00Z",
+      name: "brick",
+      related: [],
+      sourceRefs: [{ contentType: "extracted", retrievedAt: "2026-06-01T00:00:00Z", source: "youtube" }],
+      usageContexts: ["old context"],
+      weight: 0,
+    };
+    const { queries, upserted } = makeMockQueries([existingDraft]);
+
+    const aggregated = [
+      {
+        aliases: [],
+        categories: ["mechanic" as const],
+        definition: "Short def",
+        frequency: 1,
+        id: "brick",
+        name: "brick",
+        sourceRefs: [{ contentType: "extracted", retrievedAt: "2026-06-03T00:00:00Z", source: "reddit" }],
+        usageContexts: ["new context"],
+      },
+    ];
+
+    await Effect.runPromise(publishGlossaryTerms(aggregated, queries));
+
+    expect(upserted[0].definition).toBe("A longer existing definition that should be retained");
+    expect(upserted[0].frequency).toBe(3);
+    expect(upserted[0].sourceRefs).toHaveLength(2);
+    expect(upserted[0].usageContexts).toEqual(["old context", "new context"]);
+  });
+
+  it("replaces categories on draft/extracted updates when incoming categories are nonempty", async () => {
+    const existingDraft: GlossaryDoc = {
+      aliases: [],
+      categories: ["mechanic", "slang"],
+      confidence: "draft",
+      contentMode: "plain",
+      createdAt: "2026-06-01T00:00:00Z",
+      definition: "Short def",
+      frequency: 1,
+      id: "brick",
+      lastRefinedAt: "2026-06-01T00:00:00Z",
+      name: "brick",
+      related: [],
+      sourceRefs: [],
+      usageContexts: [],
+      weight: 0,
+    };
+    const { queries, upserted } = makeMockQueries([existingDraft]);
+
+    const aggregated = [
+      {
+        aliases: [],
+        categories: ["mechanic" as const],
+        definition: "Better definition",
+        frequency: 1,
+        id: "brick",
+        name: "brick",
+        sourceRefs: [],
+        usageContexts: ["context"],
+      },
+    ];
+
+    await Effect.runPromise(publishGlossaryTerms(aggregated, queries));
+
+    expect(upserted[0].categories).toEqual(["mechanic"]);
   });
 
   it("returns 0 for empty input", async () => {
@@ -195,6 +276,28 @@ describe("publishGlossaryTerms", () => {
         name: "Bossed",
         sourceRefs: [{ contentType: "extracted", retrievedAt: "2026-06-03T00:00:00Z", source: "reddit" }],
         usageContexts: ["got bossed"],
+      },
+    ];
+
+    const count = await Effect.runPromise(publishGlossaryTerms(aggregated, queries));
+
+    expect(count).toBe(0);
+    expect(upserted).toHaveLength(0);
+  });
+
+  it("skips terms whose only retired match is an alias", async () => {
+    const { queries, upserted } = makeMockQueries([]);
+
+    const aggregated = [
+      {
+        aliases: ["checkmate"],
+        categories: ["slang" as const],
+        definition: "Alias collision with retired term",
+        frequency: 1,
+        id: "fresh-term",
+        name: "Fresh Term",
+        sourceRefs: [],
+        usageContexts: ["fresh term"],
       },
     ];
 

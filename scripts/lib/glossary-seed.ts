@@ -1,10 +1,11 @@
+import type { GlossaryDocumentSummary } from "@pokedojo/db";
 import type { GlossaryCategory, GlossaryDoc } from "@pokedojo/types";
 
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 
-import { isRetiredGlossaryTerm, RETIRED_GLOSSARY_IDS } from "../../apps/ingest/src/context/glossary-hygiene.js";
+import { isRetiredGlossaryTerm } from "../../apps/ingest/src/context/glossary-hygiene.js";
 import { TCG_GLOSSARY } from "../../apps/ingest/src/context/tcg-glossary.js";
 import { parseGlossaryFile } from "../../apps/web/app/lib/frontmatter.js";
 
@@ -26,11 +27,6 @@ const DISCIPLINE_TO_CATEGORY: Record<Discipline, GlossaryCategory> = {
 export interface BuildSeedDocsOptions {
   readonly glossaryDir?: string;
   readonly now?: string;
-}
-
-export interface GlossaryDocumentSummary {
-  readonly confidence?: GlossaryDoc["confidence"];
-  readonly id: string;
 }
 
 export interface GlossarySyncPlan {
@@ -92,10 +88,6 @@ export function planGlossarySync(
   }
   for (const doc of existingDocs) {
     summaries.set(doc.id, doc.confidence);
-  }
-
-  for (const id of RETIRED_GLOSSARY_IDS) {
-    if (!seedIds.has(id)) deletes.add(id);
   }
 
   for (const [id, confidence] of summaries) {

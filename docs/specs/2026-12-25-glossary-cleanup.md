@@ -1,81 +1,121 @@
-# Glossary Cleanup
+---
+title: Glossary cleanup and review hardening (code-change spec)
+status: active
+date: 2026-12-25
+---
 
-**Status:** Accepted
-**Date:** 2026-12-25
+# Glossary cleanup and review hardening (code-change spec)
 
-## Problem
+## Source
 
-The live glossary exposes 18 unreviewed LLM draft entries because the loader
-requests `minConfidence: "draft"`. It also contains single-card verbs, duplicate
-curated entries, alias collisions, dead related-term links, and weight-based
-ordering that makes the page hard to scan.
+- Plan: `docs/plans/2026-12-25-glossary-cleanup.md` (active).
+- PR: [#589](https://github.com/cdierkens/pokedojo/pull/589), branch `fix/glossary-cleanup`.
+- Glossary and ADRs: `CONTEXT.md` terms Glossary and The Academy. Existing ADRs remain unchanged.
+- Review evidence: `docs/reports/review-change-589-round-1.report.json`, round-2, round-3.
+- No existing plan/spec checker report existed before this SDLC validation pass.
 
-## Scope
+## Change summary
 
-- Show only `verified` and `curated` terms in the web loader.
-- Sort the empty-query glossary alphabetically by name. Search keeps relevance
-  scoring.
-- Remove single-card verbs: Boss'd, Iono'd, Judge'd, N'd, Roxanne'd, Research.
-- Merge Checkmate into Lethal and merge the duplicate Check-Step KO entries.
-- Curate the useful competitive terms: Meta, Matchup, Mirror Match, Regional
-  Championship, Day 2, Win-and-In, League Cup, PTCGL, Ladder, Rotation.
-- Delete low-value draft terms: ace trainer, deck, lcs, high agency decks, skill
-  expressive decks, league battle deck, pokemon league, pult.
-- Add missing core terms: Archetype, Top Cut, Swiss, Win Condition, Regulation
-  Mark.
-- Fix alias collisions and ensure every `related` value on a live curated term
-  points to an existing glossary ID.
-- Remove known hidden extracted duplicates for retired or curated terms.
-- Make the Firestore cleanup reproducible with a committed seed reconciliation
-  path that deletes stale curated/verified docs and retired IDs or normalized
-  retired variants while preserving non-retired hidden extracted and draft docs.
-- Preserve pipeline-writable fields on reseed and union TCG and MDX aliases.
-- Remove `card-verb` from the refiner prompt, schema, types, and seed path, and
-  make the refiner resolve curated targets before applying retired-term checks.
-- Reuse the shared glossary MDX frontmatter parser and schema in the seed.
-- Drop the legacy generated-MDX seed path and remove the obsolete glossary
-  extract, generate, and merge CLI/services. The glossary refiner owns extracted
-  terms in Firestore.
-- Make the seed reconciliation dry-run by default with an explicit `--apply`
-  gate and target project/database logging.
-- Correct the Check-Step KO, Lethal, and Regional Championship definitions, and
-  retire the stale `concepts.json` and `seed-glossary.js` copies.
+Clean the public glossary to curated terms, hide drafts, sort alphabetically, reconcile Firestore reproducibly, harden refiner identity/retired matching, preserve pipeline metadata, and remove the obsolete generated-MDX seeding path and services.
 
-## Data Flow
+## Touchpoints
 
-Local curated sources remain `apps/ingest/src/context/tcg-glossary.ts` and
-`apps/web/app/content/glossary/*.mdx`. `scripts/lib/glossary-seed.ts` builds the
-curated seed set and plans reconciliation, including the retired-ID and retired
-alias list in `apps/ingest/src/context/glossary-hygiene.ts`.
-`scripts/seed-glossary-firestore.mts` upserts the curated set and deletes stale
-curated/verified docs plus retired IDs and normalized retired variants. Seeding
-is dry-run by default and requires `--apply` to write. TCG entries no longer map
-`relatedCards` into the glossary `related` ID array. MDX overlays use the shared
-frontmatter parser, union TCG and MDX aliases, and only override frequency or
-weight when the MDX frontmatter declares them. Reseeding preserves existing
-`createdAt`, `lastRefinedAt`, `frequency`, `sourceRefs`, and `usageContexts`.
+- `apps/web/app/routes/academy.glossary.tsx`: request `minConfidence: "verified"`; remove card-verb category mapping.
+- `packages/logic/src/glossary.ts`: empty-query alphabetical sort by `name` with `sensitivity: "base"` and ID tiebreaker; preserve weighted search scoring.
+- `apps/ingest/src/context/tcg-glossary.ts`: remove card-verb entries/type/section; fix Check-Step KO, Regional Championship, and Lethal definitions; retain curated terms.
+- `apps/web/app/content/glossary/check-step-ko.mdx`: replaces `check_step_ko.mdx`; valid ID, aliases, related target `lethal`, corrected Check-Step KO definition.
+- `apps/web/app/content/glossary/lethal.mdx`: replaces `checkmate.mdx`; merged Lethal entry, valid LogicNode, corrected Dojo Discipline.
+- `apps/web/app/content/glossary/check_step_ko.mdx`, `checkmate.mdx`: deleted/renamed to the canonical entries above.
+- `apps/web/app/content/glossary/liability.mdx`, `prize_mapping.mdx`, `slot_conflict.mdx`, `thinning.mdx`: alias/related cleanup.
+- `apps/ingest/src/context/glossary-hygiene.ts`: `RETIRED_GLOSSARY_IDS`, retired aliases (including `n`), `normalizeGlossaryKey`, `isRetiredGlossaryId`, `isRetiredGlossaryTerm`.
+- `apps/ingest/src/transform/glossary-refiner/publish.ts`: resolve curated targets before retired checks; accumulate upserts by resolved ID; reject retired IDs/names/aliases when no protected match.
+- `apps/ingest/src/transform/glossary-refiner/prompts/extraction.ts`, `prompts/definition.ts`, `schemas.ts`, `aggregate-terms.ts`: remove card-verb from prompt, schema, and category unions.
+- `packages/types/src/glossary-doc.ts`, `packages/types/src/glossary-doc.test.ts`: `GlossaryCategoryLiteral` is `mechanic | format | slang`.
+- `packages/types/src/index.ts`: remove stale `concepts.json` reference in `logicConceptId` description; remove `GlossaryTermSchema`/`GlossaryTerm` exports.
+- `packages/types/src/glossary.ts`, `glossary.test.ts`: legacy extractor types deleted.
+- `packages/logic/src/index.ts`: remove `./terms/extractor.js` and `./terms/frequency.js` exports.
+- `apps/web/app/lib/frontmatter.ts`, `frontmatter.test.ts`: shared glossary parser; optional `frequency`/`weight`; first paragraph as definition; invalid category failure test.
+- `packages/db/src/queries/glossary.ts`, `glossary-firestore.ts`, `glossary-firestore.test.ts`: add `deleteMany` batching and `listSummaries` raw metadata; keep list/search filters.
+- `packages/db/src/index.ts`: export `GlossaryDocumentSummary` type.
+- `scripts/lib/glossary-seed.ts`, `scripts/lib/glossary-seed.test.ts`: pure curated seed build and reconciliation plan; no generated-MDX path; raw-summary normalized retired pruning; reuse `GlossaryDocumentSummary` from `@pokedojo/db`.
+- `scripts/lib/glossary-firestore-verify.ts`, `glossary-firestore-verify.test.ts`, `scripts/verify-glossary-firestore.mts`: manifest schema, live verification, and targeted metadata restore command.
+- `scripts/seed-glossary-firestore.mts`: query decoded docs plus raw summaries, dry-run by default, `--apply` writes/deletes, logs target project/database.
+- `docs/reports/glossary-cleanup-firestore-sync.json`: committed manifest with counts, retired ids, and 42 shared curated metadata entries.
+- `apps/ingest/src/index.ts`: remove `glossary-extract`, `glossary-generate`, and `glossary-merge` commands.
+- Deleted legacy files: `apps/ingest/src/glossary-extract.ts`, `glossary-generate.ts`, `glossary-extract.test.ts`, `packages/logic/src/terms/extractor.ts`, `frequency.ts`, their tests, `docs/knowledge-base/concepts.json`, `scripts/seed-glossary.js`, `packages/types/src/glossary.ts`, `packages/types/src/glossary.test.ts`.
+- `.gitignore`: remove `apps/web/app/content/glossary-generated/`.
+- `docs/INDEX.md`: add Glossary Cleanup spec row; update Glossary/Refiner rows and Last updated date.
+- `CONTEXT.md`: clarify curated glossary sources seed Firestore `glossary` read by `apps/web`.
+- `docs/knowledge-base/core-concepts.md`: corrected Check-Step KO wording.
 
-The refiner resolves aggregated terms to curated docs by normalized name and
-alias before checking retired keys, so protected docs such as Check-Step KO,
-Mirror Match, Lethal, Regional Championship, and PTCGL still receive
-pipeline-writable updates. Multiple aggregated terms resolving to one curated doc
-are accumulated before writing.
+## Data shapes and interfaces
 
-The web loader reads Firestore through `GlossaryQueries` and filters to
-`minConfidence: "verified"`. `searchGlossary` sorts by name when the query is
-empty; non-empty queries keep weighted relevance ranking.
+- `GlossaryCategory = "mechanic" | "format" | "slang"`.
+- `GlossaryDoc` unchanged in fields; `discipline` remains optional display axis.
+- `GlossaryDocumentSummary = { id: string; confidence?: GlossaryDoc["confidence"] }`.
+- `GlossaryQueries` additions:
+  - `deleteMany(ids: readonly string[]): Effect.Effect<number, GlossaryWriteError>` deletes in batches of 500 and returns count.
+  - `listSummaries(): Effect.Effect<GlossaryDocumentSummary[], GlossaryQueryError>` reads raw doc IDs/confidence without schema filtering.
+- `GlossarySyncPlan = { deletes: readonly string[]; upserts: readonly GlossaryDoc[] }`.
+- `GlossaryFrontmatterSchema` fields: `aliases: string[]`, `category: display discipline default "Game State"`, `frequency?: number`, `id: string`, `name: string`, `related: string[]`, `weight?: number`.
+- `GlossarySyncManifest` fields: `schemaVersion: 1`, `capturedAt: string`, `collection: "glossary"`, `project: string`, `database: string`, `expectedCounts: { total, curated, extracted, drafts }`, `retiredIds: string[]`, `sharedCuratedMetadata: Array<{ id, createdAt, lastRefinedAt, frequency, sourceRefs, usageContexts }>`.
+- Retired term matching normalizes lowercase, removes apostrophes, collapses non-alphanumerics to hyphens, and trims hyphens.
+
+## Behavior and failure paths
+
+- Web loader: always requests `minConfidence: "verified"`; `GlossaryQueries.list` translates that to confidence in `["verified", "curated"]`; draft/extracted docs never reach the page.
+- Sort: empty query sorts by `name.localeCompare(other, "en", { sensitivity: "base" })`, then ID; non-empty query uses existing relevance score.
+- Seed build: TCG_GLOSSARY entries first, curated MDX overlays second. Overlay unions aliases, uses MDX definition/name/related/discipline, applies MDX frequency/weight only when declared, and keeps TCG weight otherwise.
+- Seed reconciliation: deletes normalized retired IDs/variants and stale curated/verified docs absent from curated seed IDs; preserves non-retired extracted/draft docs. Upserts preserve existing `createdAt`, `frequency`, `lastRefinedAt`, `sourceRefs`, `usageContexts`.
+- Seed CLI: no writes without `--apply`; logs `project` and `database`; dry run reports upsert and delete-plan counts and stale IDs; on a clean live collection the plan is 47 upserts and 0 deletes, while a stale environment includes only existing retired/stale IDs.
+- Refiner publish: resolve curated lookup by normalized name/alias before retired check; protected curated/verified docs always accumulate frequency/sourceRefs/usageContexts; duplicate aggregated terms resolving to one doc merge into one upsert; new terms skip retired IDs/names/aliases; draft/extracted updates merge aliases, keep the longer definition, replace categories when incoming categories are non-empty, and add frequency/sourceRefs/usageContexts.
+- Frontmatter parse: first non-heading paragraph is definition; invalid category or missing required fields throw.
+- Firestore failures: `deleteMany` commit rejection maps through `classifyGlossaryError` to `FirestoreUnknownError`; batch chunking at 500 IDs.
+- Verification: `scripts/verify-glossary-firestore.mts` decodes the manifest, checks live `firestoreProjectId()`/`firestoreDatabaseId()` against `manifest.project`/`manifest.database` before any restore or verification (logs the target and fails on mismatch unless `--allow-target-mismatch`), reads live docs/summaries, checks expected counts, no card-verb/category retired variants, related resolution, no cross-document alias collisions, and all 42 shared curated metadata entries. `--restore-metadata` updates only the five metadata fields for existing curated/verified manifest IDs, then verifies. On failure, the CLI prints every failed invariant.
+- Legacy path: no code reads `glossary-generated`; generated/extract/merge services and CLI, old `packages/logic/src/terms` modules, and legacy `GlossaryTerm` types are removed.
+
+## Test cases
+
+- `packages/logic/src/glossary.test.ts`: empty query sorts case-insensitively with ID tiebreaker, sensitivity base required, input order conflicts with tiebreak winner; weighted partial search still works.
+- `apps/ingest/src/context/__tests__/tcg-glossary.test.ts`: no card-verb entries; required new terms present; Check-Step KO has no Adrenabrain; Regional says draws players; context sections exclude Card-as-Verb.
+- `apps/ingest/src/transform/glossary-refiner/__tests__/publish.test.ts`: retired ID, retired name variant, retired alias-only term, and bare N skip; curated slug mismatch maps to curated ID (League Cup -> cups); protected collision terms update; duplicate resolved terms merge frequency/refs; categories replace when incoming non-empty; curated terms keep definitions and accumulate frequency/sourceRefs/usageContexts; draft/extracted updates keep the longer existing definition and accumulate frequency/sourceRefs/usageContexts.
+- `apps/ingest/src/transform/glossary-refiner/__tests__/schemas.test.ts`: card-verb rejected.
+- `packages/types/src/glossary-doc.test.ts`: card-verb rejected.
+- `apps/web/app/features/glossary/academy-glossary-route.test.ts`: loader calls `list({ minConfidence: "verified" })`, excludes draft/extracted.
+- `apps/web/app/lib/frontmatter.test.ts`: frequency/weight optional; invalid category throws; first paragraph definition with following LogicNode ignored.
+- `packages/db/src/queries/glossary-firestore.test.ts`: list confidence where filter and filtered query `.get()`; listSummaries raw docs including malformed; deleteMany target IDs, 501-ID two-batch split, commit failure mapping.
+- `scripts/lib/glossary-seed.test.ts`: 47 curated docs, unique IDs, no cross-document alias collisions, no missing related IDs, no undefined values, no card-verb; overlay aliases/weight; plan deletes the exact stale/retired summaries present including normalized retired variants and preserves pipeline fields; clean collection plan is exactly 47 upserts and 0 deletes with no absent retired IDs in the delete list.
+- `scripts/lib/glossary-firestore-verify.test.ts`: manifest match passes; reports metadata drift, missing related IDs, and retired variants; metadata restore payload contains only the five preserved fields; restore selection includes only existing curated/verified docs; manifest target guard accepts matching project/database, rejects mismatches unless explicitly overridden, and failure formatting lists every error.
 
 ## Verification
 
-- `packages/logic` tests cover alphabetical empty-query ordering, case-insensitive
-  name sorting, and the ID tiebreaker.
-- `apps/ingest`, `packages/logic`, `packages/db`, `apps/web`, and `scripts` tests
-  cover the curated glossary contents, removed card verbs, retired-name
-  variants, protected curated collision updates, duplicate resolved upserts,
-  overlay merge behavior, reconciliation deletes, delete batching and failure
-  mapping, related/alias invariants, the loader confidence filter, and
-  case-insensitive alphabetical sorting with the ID tiebreaker.
-- Firestore verification checks live curated count, no draft or extracted docs
-  visible, no `card-verb` categories, no retired IDs, all curated `related` IDs
-  resolve, and restored pre-cleanup pipeline metadata.
-- `pnpm lint`, `pnpm typecheck`, and `pnpm test`.
+- `pnpm --filter @pokedojo/scripts exec vitest run lib/glossary-seed.test.ts lib/glossary-firestore-verify.test.ts`
+- `pnpm --filter @pokedojo/logic exec vitest run src/glossary.test.ts`
+- `pnpm --filter @pokedojo/db exec vitest run src/queries/glossary-firestore.test.ts`
+- `pnpm --filter @pokedojo/ingest exec vitest run src/transform/glossary-refiner/__tests__/publish.test.ts src/transform/glossary-refiner/__tests__/schemas.test.ts src/context/__tests__/tcg-glossary.test.ts`
+- `pnpm --filter web exec vitest run app/features/glossary/academy-glossary-route.test.ts app/lib/frontmatter.test.ts`
+- `pnpm tsx scripts/seed-glossary-firestore.mts` (dry run): on the clean final collection, 47 upserts and 0 deletes; on a stale snapshot, stale IDs from raw summaries are listed and no writes occur.
+- `pnpm tsx scripts/seed-glossary-firestore.mts --apply`: writes the 47 curated docs, creating missing curated docs on a fresh environment and deleting only stale/retired IDs present in raw summaries; preserves existing metadata for existing curated docs.
+- `pnpm tsx scripts/verify-glossary-firestore.mts --restore-metadata`: run after `--apply` on fresh/stale environments, or idempotently on the clean final collection; validates target project/database against the manifest, restores the five manifest metadata fields for existing curated/verified shared docs, then verifies. Running it before `--apply` on a fresh/stale environment exits nonzero because seed-created/missing docs lack metadata and stale docs remain; rerun from the apply step.
+- `pnpm tsx scripts/verify-glossary-firestore.mts`: expects total 66, curated 47, extracted 19, drafts 0, sharedMetadataChecked 42, and zero errors.
+- `pnpm lint && pnpm typecheck && pnpm test`
+- `gh pr checks 589`
+
+## Docs and migration
+
+- Added/updated docs: `docs/plans/2026-12-25-glossary-cleanup.md`, this spec, `docs/reports/glossary-cleanup-firestore-sync.json`, `docs/INDEX.md` (spec row, Glossary/Refiner rows, Last updated), `CONTEXT.md` data ownership, `docs/knowledge-base/core-concepts.md`, `apps/web/app/content/glossary/check-step-ko.mdx`, `lethal.mdx`, and related alias/related MDX edits.
+- Kept `docs/reports/review-change-589-round-1/2/3.report.json`; add plan/spec challenge reports and a fresh final review report.
+- Removed legacy files: `docs/knowledge-base/concepts.json`, `scripts/seed-glossary.js`, generated-MDX seed path, legacy extract/generate/merge code and CLI, `packages/logic/src/terms/*`, `packages/types/src/glossary.ts` and its test/exports.
+- Firestore migration: the committed manifest `docs/reports/glossary-cleanup-firestore-sync.json` records expected counts, retired IDs, and the 42 shared curated metadata entries. Sequence: (1) run `pnpm tsx scripts/seed-glossary-firestore.mts` dry run and inspect the plan (clean final: 47 upserts/0 deletes; fresh/stale: 47 upserts and only present stale/retired deletes); (2) run `--apply` to create or prune curated docs while preserving existing metadata; (3) run `pnpm tsx scripts/verify-glossary-firestore.mts --restore-metadata` to validate the live target against the manifest and restore `createdAt`, `lastRefinedAt`, `frequency`, `sourceRefs`, and `usageContexts` on existing curated/verified shared docs, then verify; (4) run `pnpm tsx scripts/verify-glossary-firestore.mts` to confirm counts, metadata, related IDs, aliases, and retired-term absence. On the clean final collection these commands are idempotent. Running restore before apply on a fresh/stale environment exits nonzero (missing seed-created metadata or stale docs remain); resume from apply. Verification does not depend on ephemeral `/tmp` files.
+
+## Scope
+
+This spec covers only glossary curation, read/filter/sort behavior, seed/refiner reconciliation, related types/DB queries, tests, docs, verification manifest/tooling, and legacy generated-MDX removal. It does not add new product surfaces, collections, or external dependencies.
+
+## Open gaps
+
+None open for code or data behavior. Review rounds 1-3 found issues that were fixed in the branch commits; residual governance gap was the missing plan/spec checker reports, which this SDLC pass supplies. The advisory duplicated discipline vocabulary remains a low-severity follow-up.
+
+## Rollback
+
+To roll back: first, while the slice scripts and manifest are still present, run `pnpm tsx scripts/verify-glossary-firestore.mts --restore-metadata`; it restores only the five metadata fields on existing curated/verified shared docs and refuses a target that mismatches the manifest. Then revert the branch commits or merged PR. Running the command after revert is impossible because the script and manifest are removed by the revert. Deleted Firestore docs are not stored in the metadata manifest and require a Firestore export/backup to restore. Do not run the pre-PR seed script after restoring metadata: `29947c49:scripts/seed-glossary-firestore.mts` writes unconditionally (no `--apply`) and resets `createdAt`, `lastRefinedAt`, `frequency`, `sourceRefs`, and `usageContexts`; if an older seed is run, run the metadata restore again afterward while the slice commit's script is available.

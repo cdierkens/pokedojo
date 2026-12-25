@@ -23,7 +23,7 @@ function makeDoc(overrides: Partial<GlossaryDoc> & Pick<GlossaryDoc, "id" | "nam
 }
 
 describe("buildSeedDocs", () => {
-  it("builds the curated set with unique ids, aliases, and resolving related ids", () => {
+  it("builds the curated set with unique ids and no cross-document alias collisions", () => {
     const docs = buildSeedDocs({ now: "2026-12-25T00:00:00.000Z" });
     const ids = docs.map((doc) => doc.id);
     const idSet = new Set(ids);
@@ -107,8 +107,6 @@ describe("planGlossarySync", () => {
     const checkStep = plan.upserts.find((doc) => doc.id === "check-step-ko");
 
     expect(plan.deletes).toEqual(expect.arrayContaining(["mirror-match", "old-curated", "old-verified"]));
-    expect(plan.deletes).toContain("arvin");
-    expect(plan.deletes).toContain("ionod");
     expect(plan.deletes).not.toContain("consistency");
     expect(plan.deletes).not.toContain("new-draft");
     expect(plan.upserts).toHaveLength(seedDocs.length);
@@ -127,6 +125,8 @@ describe("planGlossarySync", () => {
     const seedDocs = buildSeedDocs({ now: "2026-12-25T00:00:00.000Z" });
     const summaries = [
       { confidence: "curated" as const, id: "legacy-malformed" },
+      { confidence: "extracted" as const, id: "arvin" },
+      { confidence: "extracted" as const, id: "ionod" },
       { confidence: "extracted" as const, id: "bossed" },
       { confidence: "extracted" as const, id: "n" },
       { confidence: "extracted" as const, id: "professors-research" },
@@ -135,10 +135,28 @@ describe("planGlossarySync", () => {
 
     const plan = planGlossarySync([], seedDocs, summaries);
 
-    expect(plan.deletes).toContain("legacy-malformed");
-    expect(plan.deletes).toContain("bossed");
-    expect(plan.deletes).toContain("n");
-    expect(plan.deletes).toContain("professors-research");
+    expect(plan.deletes).toEqual([
+      "arvin",
+      "bossed",
+      "ionod",
+      "legacy-malformed",
+      "n",
+      "professors-research",
+    ]);
     expect(plan.deletes).not.toContain("preserved-malformed");
+    expect(plan.deletes).not.toContain("checkmate");
+    expect(plan.deletes).not.toContain("check-step-ko");
+  });
+
+  it("plans 47 upserts and no deletes for the clean curated collection", () => {
+    const seedDocs = buildSeedDocs({ now: "2026-12-25T00:00:00.000Z" });
+    const summaries = seedDocs.map((doc) => ({ confidence: doc.confidence, id: doc.id }));
+
+    const plan = planGlossarySync(seedDocs, seedDocs, summaries);
+
+    expect(plan.upserts).toHaveLength(47);
+    expect(plan.deletes).toEqual([]);
+    expect(plan.deletes).not.toContain("checkmate");
+    expect(plan.deletes).not.toContain("check_step_ko");
   });
 });

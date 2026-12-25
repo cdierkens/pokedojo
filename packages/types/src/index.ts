@@ -112,9 +112,6 @@ export type {
   GlossarySourceRef,
 } from "./glossary-doc.js";
 
-export { GlossaryTermSchema, SourceRefSchema } from "./glossary.js";
-
-export type { GlossaryTerm, SourceRef } from "./glossary.js";
 export {
   IndexerCountsSchema,
   IndexerReportReadSchema,

@@ -72,6 +72,16 @@ describe("GlossaryFrontmatterSchema", () => {
     expect(() => Schema.decodeUnknownSync(GlossaryFrontmatterSchema)({})).toThrow();
   });
 
+  it("should fail on an invalid display category", () => {
+    expect(() =>
+      Schema.decodeUnknownSync(GlossaryFrontmatterSchema)({
+        category: "Bogus Category",
+        id: "bad-category",
+        name: "Bad Category",
+      }),
+    ).toThrow();
+  });
+
   it("should apply defaults for optional fields", () => {
     const result = Schema.decodeUnknownSync(GlossaryFrontmatterSchema)({
       id: "test-1",

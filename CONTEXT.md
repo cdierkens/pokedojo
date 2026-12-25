@@ -78,12 +78,12 @@ External APIs ──→ Source ──→ BigQuery (raw_items) ──→ Transfor
 - **Card/set reference data**: TCGdex → ingest → BQ → card-normalizer → Firestore `cards`, `sets`
 - **Tournament/standings data**: Limitless → ingest → BQ → standings-normalizer → Firestore `standings`
 - **Training scenarios**: YouTube VODs → ingest → BQ → decision-trainer → Firestore `scenarios`
-- **Articles/glossary/guides**: MDX files in repo → build-time static routes
+- **Articles/glossary/guides**: MDX files in repo → build-time static routes; curated glossary sources seed Firestore `glossary` and are read by `apps/web`
 - **`apps/web` MUST NOT call external Pokémon APIs directly** — all external data flows through ingest
 
 ### Generated vs authored
 
-- **Authored**: MDX articles, glossary entries, guides (committed to repo)
+- **Authored**: MDX articles, curated glossary sources (`TCG_GLOSSARY` + glossary MDX), guides (committed to repo; glossary sources seed Firestore)
 - **Ingested raw**: BigQuery `raw_items` table (preserved source data, not app-facing)
 - **Normalized read model**: Firestore `cards`, `sets`, `standings` (derived from BQ)
 - **Generated training**: Firestore `scenarios` (generated from pipeline, has approval lifecycle)
