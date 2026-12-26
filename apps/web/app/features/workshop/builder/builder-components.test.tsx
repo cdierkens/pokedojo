@@ -189,12 +189,53 @@ describe("BuilderDecklist", () => {
   it("renders exact printings and disables increment at the limit", () => {
     render(
       <MemoryRouter>
-        <BuilderDecklist copyText="Trainer: 4" decklist={fullUltraBall} onChange={vi.fn()} />
+        <BuilderDecklist copyText="Trainer: 4" decklist={fullUltraBall} onChange={vi.fn()} onPaste={vi.fn()} />
       </MemoryRouter>,
     );
     expect(screen.getByText("ASC 264")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /add one ultra ball/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /remove one ultra ball/i })).toBeEnabled();
+  });
+
+  it("renders the panel header for an empty deck with Copy disabled and Paste enabled", () => {
+    const onPaste = vi.fn();
+    render(
+      <MemoryRouter>
+        <BuilderDecklist copyText="" decklist={emptyDecklist} onChange={vi.fn()} onPaste={onPaste} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { name: "Decklist" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy list" })).toBeDisabled();
+    const paste = screen.getByRole("button", { name: "Paste TCG Live list" });
+    expect(paste).toBeEnabled();
+    fireEvent.click(paste);
+    expect(onPaste).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("No cards yet")).toBeInTheDocument();
+    expect(
+      screen.getByText("Search for a card by name, set, or number to add it, or paste a TCG Live list."),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps Copy enabled for a non-empty deck and emits Paste", () => {
+    const two: Decklist = {
+      sections: [
+        {
+          entries: [{ count: 2, name: "Ultra Ball", ref: { collectorNumber: "264", setCode: "ASC" } }],
+          type: "Trainer",
+        },
+      ],
+    };
+    const onPaste = vi.fn();
+    render(
+      <MemoryRouter>
+        <BuilderDecklist copyText="Trainer: 2" decklist={two} onChange={vi.fn()} onPaste={onPaste} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("button", { name: "Copy list" })).toBeEnabled();
+    const paste = screen.getByRole("button", { name: "Paste TCG Live list" });
+    expect(paste).toBeEnabled();
+    fireEvent.click(paste);
+    expect(onPaste).toHaveBeenCalledTimes(1);
   });
 
   it("emits plus, minus, and remove payloads and copies the list", async () => {
@@ -211,7 +252,7 @@ describe("BuilderDecklist", () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     render(
       <MemoryRouter>
-        <BuilderDecklist copyText="Trainer: 2" decklist={two} onChange={onChange} />
+        <BuilderDecklist copyText="Trainer: 2" decklist={two} onChange={onChange} onPaste={vi.fn()} />
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole("button", { name: /add one ultra ball/i }));
@@ -244,7 +285,7 @@ describe("BuilderDecklist", () => {
     const onChange = vi.fn();
     render(
       <MemoryRouter>
-        <BuilderDecklist copyText="x" decklist={dup} onChange={onChange} />
+        <BuilderDecklist copyText="x" decklist={dup} onChange={onChange} onPaste={vi.fn()} />
       </MemoryRouter>,
     );
     fireEvent.click(screen.getAllByRole("button", { name: /remove one slowking/i })[1]!);
@@ -275,7 +316,7 @@ describe("BuilderDecklist", () => {
     };
     render(
       <MemoryRouter>
-        <BuilderDecklist copyText="x" decklist={energy} onChange={vi.fn()} />
+        <BuilderDecklist copyText="x" decklist={energy} onChange={vi.fn()} onPaste={vi.fn()} />
         <DeckReadinessSummary decklist={energy} />
       </MemoryRouter>,
     );
@@ -298,7 +339,7 @@ describe("BuilderDecklist", () => {
     const onChange = vi.fn();
     render(
       <MemoryRouter>
-        <BuilderDecklist copyText="x" decklist={dup} onChange={onChange} />
+        <BuilderDecklist copyText="x" decklist={dup} onChange={onChange} onPaste={vi.fn()} />
       </MemoryRouter>,
     );
     fireEvent.click(screen.getAllByRole("button", { name: /^Remove Slowking$/ })[1]!);

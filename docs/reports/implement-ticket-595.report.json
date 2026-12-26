@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "subject": "cdierkens/pokedojo#595 feat(web): move builder search right and paste into decklist panel",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-25-deck-builder-layout.md active and approved; spec docs/specs/2026-12-25-deck-builder-layout.md active and approved by Chris 2026-12-25. Ticket #595 Worktree record matches branch feat/deck-builder-layout and path .worktrees/feat-deck-builder-layout; worktree clean before edits."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge round 2 pass/proceed confidence 90, no findings; spec challenge round 2 pass/proceed confidence 90, no findings; both reports committed on branch; no missing audits."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Added component tests, route layout/mobile tests, and E2E geometry tests before production code. Targeted Web run failed 5/57 as expected: empty BuilderDecklist header missing, Paste button missing, decklist-before-search assertion failed, mobile Paste missing in dialog and existing mobile sheet."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "Targeted builder/route tests pass 57/57. Full pnpm test passes all 9 package suites, 3323 tests total including Web 778 (90 files). Workshop E2E passes 18/18 with the new desktop and mobile layout tests."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0 (9 tasks); pnpm typecheck exit 0 (11 tasks); pnpm test exit 0 (11 tasks); Workshop Playwright 18/18 via emulator script; manual dev browser smoke at 1440, 1024, and 390 passed sticky 50/50 columns (540/540 and 476/476), disabled empty Copy, enabled Paste, wrapped mobile header buttons inside viewport, and mobile Paste replacing Decklist dialog with Paste dialog."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Six files changed: BuilderDecklist.tsx, toolbelt.workshop.$deckId._index.tsx, builder-components.test.tsx, workshop-deck-route-component.test.tsx, tests/e2e/workshop.spec.ts, docs/INDEX.md. Added required onPaste prop, always-visible panel header with wrapping, disabled Copy at zero, embedded EmptyState copy, lg:grid-cols-2 with preserved !mobileDeckOpen guard and testids, desktop/mobile Paste wiring, and docs index links. No new primitives, APIs, schemas, storage, analytics, or unrelated refactors."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "An orphaned Vite process from the previous release dev server held port 5173 and caused the first E2E webServer timeout.",
+      "impact": "none on product",
+      "validation": "Stopped the orphaned listener, reran Workshop E2E successfully 18/18, and stopped the new dev server after manual smoke."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All plan/spec prerequisites and checkers passed; tests were red before code and green after; lint, typecheck, full unit tests, Workshop E2E 18/18, and manual browser smoke at 1440/1024/390 all passed. No missing audits; remaining verification is independent review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 5,
+    "implement.tests_passed": 3323,
+    "implement.files_changed": 6,
+    "implement.fix_round": 0,
+    "implement.confidence": 96,
+    "implement.audits_missing": 0
+  }
+}

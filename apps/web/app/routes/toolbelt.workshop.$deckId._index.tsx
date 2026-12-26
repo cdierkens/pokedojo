@@ -689,8 +689,21 @@ function DeckEditor({
 
             {effectiveMode === "builder" ? (
               <>
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_27rem] lg:items-start">
-                  <div className="space-y-6">
+                <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+                  {!mobileDeckOpen ? (
+                    <div
+                      className="hidden overflow-y-auto rounded-lg bg-background lg:sticky lg:top-20 lg:z-10 lg:block lg:max-h-[calc(100vh-6rem)] lg:self-start"
+                      data-testid="builder-decklist-column"
+                    >
+                      <BuilderDecklist
+                        copyText={saveDecklistText(draft, "builder")}
+                        decklist={draft.decklist}
+                        onChange={(decklist) => setDraft({ ...draft, decklist })}
+                        onPaste={() => setPasteOpen(true)}
+                      />
+                    </div>
+                  ) : null}
+                  <div className="space-y-6" data-testid="builder-search-column">
                     <BuilderSearchPanel
                       draftDecklist={draft.decklist}
                       onAdd={handleAdd}
@@ -707,21 +720,7 @@ function DeckEditor({
                         {builderNotice}
                       </Callout>
                     ) : null}
-                    <div className="flex justify-end">
-                      <Button onClick={() => setPasteOpen(true)} type="button" variant="outline">
-                        Paste TCG Live list
-                      </Button>
-                    </div>
                   </div>
-                  {!mobileDeckOpen ? (
-                    <div className="hidden overflow-y-auto rounded-lg bg-background lg:sticky lg:top-20 lg:z-10 lg:block lg:max-h-[calc(100vh-6rem)] lg:self-start">
-                      <BuilderDecklist
-                        copyText={saveDecklistText(draft, "builder")}
-                        decklist={draft.decklist}
-                        onChange={(decklist) => setDraft({ ...draft, decklist })}
-                      />
-                    </div>
-                  ) : null}
                 </div>
                 <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 py-3 backdrop-blur lg:hidden">
                   <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
@@ -746,6 +745,10 @@ function DeckEditor({
                     copyText={saveDecklistText(draft, "builder")}
                     decklist={draft.decklist}
                     onChange={(decklist) => setDraft({ ...draft, decklist })}
+                    onPaste={() => {
+                      setMobileDeckOpen(false);
+                      setPasteOpen(true);
+                    }}
                   />
                 </Dialog>
               </>

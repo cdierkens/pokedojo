@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#595 feat/deck-builder-layout round-1 @ c053dcb4a06aced98a271ca55b8209f837a42d92",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree .worktrees/feat-deck-builder-layout HEAD is c053dcb4a06aced98a271ca55b8209f837a42d92 on branch feat/deck-builder-layout, matching the supplied head and ticket #595 Worktree record (branch feat/deck-builder-layout, path .worktrees/feat-deck-builder-layout, reviewed head none before round 1). git status --porcelain --untracked-files=all was empty before this report. Branch commits are e7b8a038 plan/spec, cf7d4afe feature, c053dcb4 implementation report; base fd231270. origin/main has since advanced to 549c6d12 (unrelated zero-output ingest fix), so the feature diff is fd231270..HEAD across six apps/web files plus docs and docs/INDEX.md; diff origin/main..HEAD additionally shows the reverse of 549c6d12 outside the feature."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four required fresh-context lenses ran: behavior and plan conformance (0 findings), architecture and maintainability (4 candidate findings: clipboard copy duplication, Tailwind class assertions in route test, mobileDeckOpen/pasteOpen state coupling and mount guard, duplicate Decklist headings in mobile dialog), tests and edge cases (0 findings), security and data safety (0 findings). Behavior and tests lenses re-ran targeted Web tests: 2 files, 57/57 passed."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate fresh judge verified all four architecture candidates against BuilderDecklist.tsx, CopyListButton.tsx, toolbelt.workshop.$deckId._index.tsx, builder-components.test.tsx, workshop-deck-route-component.test.tsx, tests/e2e/workshop.spec.ts, Dialog.tsx, plan decisions/non-goals, spec touchpoints/test cases, and ticket #595. No duplicates to merge. All four were rejected as pre-existing, plan-preserved, or spec-mandated behavior rather than defects in this change; zero findings accepted. Verdict pass/proceed at confidence 90."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected A1 (location BuilderDecklist.tsx:26-53 and CopyListButton.tsx:7-52): the copy state machine in BuilderDecklist is byte-for-byte unchanged from base fd231270; this change only adds disabled={isEmpty} and the Paste button, and the active plan explicitly leaves CopyListButton and the clipboard helper unchanged (plan non-goals line 41 and repo fact line 106). Pre-existing duplication, not introduced or worsened as a defect here. Rejected A2 (workshop-deck-route-component.test.tsx:162-203): asserting grid lg:grid-cols-2 and the decklist wrapper's hidden/overflow-y-auto/lg:sticky/lg:top-20/lg:z-10/lg:block/lg:max-h/lg:self-start classes is exactly spec test case 3 (spec line 81), paired with E2E computed geometry at 1280/1024 and 390; this is an intentional approved test contract, not an unsupported pin. Rejected A3 (route toolbelt.workshop.$deckId._index.tsx:316-317,693-705,744-752): the !mobileDeckOpen guard is pre-existing and explicitly preserved by the approved plan (plan lines 88, 105, 142) and spec lines 22 and 82; closing mobile dialog and opening paste happen in one batched handler, tests assert the Decklist dialog closes before Paste opens with one Paste control, and both-booleans-open is only a hypothetical future-change path, not a current defect. Rejected A4 (route line 742 and BuilderDecklist.tsx:60-62): duplicate Decklist headings inside the mobile dialog are explicitly acknowledged and accepted by spec test case 4 ('pre-existing duplicate heading is untouched', spec line 82) with the route test required to assert length 2; changing them would be a scope/behavior change beyond this approved spec, not a defect in this change."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "pass",
+      "evidence": "Behavior lens found no missing acceptance criteria or scope drift. Verified against diff fd231270..HEAD: grid is lg:grid-cols-2 with decklist column first and guard preserved, search column second and standalone Paste removed, BuilderDecklist always renders Panel/header with flex-wrap rows, Copy disabled only at zero cards, Paste enabled and wired to required onPaste, embedded EmptyState uses exact copy 'Search for a card by name, set, or number to add it, or paste a TCG Live list.', desktop Paste opens PasteDecklistDialog directly, mobile Paste closes Decklist dialog then opens paste dialog, docs/INDEX.md links the new spec, and existing copy/add/remove/paste/save/fallback paths are unchanged."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture lens proposed four candidates; judge rejected all four with evidence recorded in judge-rejections (pre-existing copy duplication untouched by plan, spec-mandated layout class assertions, pre-existing plan-preserved mobileDeckOpen mount guard with batched modal transition, and spec-acknowledged duplicate headings). Implementation composes existing Panel, Button, EmptyState, Dialog, Textarea, and Field primitives with no new primitive, shared state, API, or boundary change."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "Tests lens found no defects and re-ran builder-components.test.tsx and workshop-deck-route-component.test.tsx (57/57). Tests cover empty and non-empty header actions, Copy disabled/enabled, onPaste invocation, decklist-before-search document order, lg:grid-cols-2 grid, sticky classes, both testids, single Paste control, mobile dialog transition with one mounted BuilderDecklist, and E2E geometry at 1280/1024 plus 390px wrapped header and Paste transition; existing copy/add/remove/save tests remain green."
+    },
+    {
+      "id": "concern-security",
+      "status": "pass",
+      "evidence": "Security and data-safety lens found no defects. Diff is UI-only: no routes/loaders/actions, auth, API calls, analytics, storage, IAM, secrets, or schema changes. Clipboard write still requires explicit Copy click through unchanged writeDecklistToClipboard; Copy disabled at zero cards; Paste opens existing PasteDecklistDialog; mobile handler closes Decklist dialog in same batched update so modals do not stack; test ids are confined to the two layout wrappers."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits for the review gate. Problem, plan, and spec challenge round 2 all passed at confidence 90 with no missing audits; implement report records lint, typecheck, full pnpm test (3323 tests), targeted Web tests 57/57, Workshop Playwright 18/18, and manual browser smoke at 1440/1024/390. Branch is one commit behind origin/main (549c6d12) with non-overlapping files; CI on the PR merge commit remains verification, not a missing review audit."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The reviewed feature change is the six apps/web files plus docs relative to base fd231270; origin/main advanced by one unrelated commit 549c6d12 after the branch was created, so `git diff origin/main..HEAD` also shows the reverse of that commit outside the feature.",
+      "impact": "low",
+      "validation": "Confirm CI runs on the PR merge commit and the branch is rebased or merged cleanly with current origin/main; files do not overlap the feature touchpoints."
+    },
+    {
+      "text": "Pre-existing architecture tradeoffs (BuilderDecklist/CopyListButton copy-state duplication, !mobileDeckOpen mount guard, and duplicate Decklist heading in the mobile dialog) were intentionally left in place by the approved plan and spec.",
+      "impact": "low",
+      "validation": "If desired later, address as separate cleanup/follow-up with its own plan or spec change; no action required for #595."
+    },
+    {
+      "text": "Desktop 1280/1024 geometry, sticky behavior, and 390px wrapped mobile header were verified by the implementation report's Workshop Playwright run and manual smoke; the judge did not rerun Playwright.",
+      "impact": "low",
+      "validation": "CI or verify-change can rerun Workshop Playwright if desired; accepted evidence is lens targeted 57/57 plus implementation report E2E 18/18."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses and a separate judge reviewed the full feature diff fd231270..HEAD, BuilderDecklist.tsx, CopyListButton.tsx, toolbelt.workshop.$deckId._index.tsx, Dialog.tsx, component/route/E2E tests, ticket #595, active plan and spec, and both round-2 checker reports. Judge verified HEAD c053dcb4, clean tree, and rejected all four architecture candidates as pre-existing, plan-preserved, or spec-mandated. Targeted Web tests passed 57/57 (lens rerun); implementation report records lint, typecheck, full tests 3323, Workshop Playwright 18/18, and manual smoke at 1440/1024/390. No missing audits. Residual risks: branch is one commit behind origin/main with non-overlapping files; judge did not rerun full test suite or Playwright. What would raise confidence: CI green on the PR merge commit and verify-change confirmation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "All four required lenses ran, no block or escalate findings exist, no audits are missing, confidence 90 is at or above the default 80 threshold, and all four architecture candidates were rejected with evidence against the approved plan, spec, and pre-existing code."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 4,
+    "review.findings_accepted": 0,
+    "review.findings_rejected": 4,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

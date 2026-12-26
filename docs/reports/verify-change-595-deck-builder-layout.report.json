@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "subject": "cdierkens/pokedojo#595 feat/deck-builder-layout @ c053dcb4a06aced98a271ca55b8209f837a42d92",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree on branch feat/deck-builder-layout at HEAD c053dcb4a06aced98a271ca55b8209f837a42d92; worktree clean apart from allowed review-change and verify-change report files. Ticket #595 Worktree record matches branch/path and reviewed head. Plan and spec active; challenge round 2 pass 90 each; review round 1 pass 90."
+    },
+    {
+      "id": "command-targeted",
+      "status": "pass",
+      "evidence": "pnpm --filter web test -- app/features/workshop/builder/builder-components.test.tsx app/features/workshop/workshop-deck-route-component.test.tsx: 2 files, 57/57 tests passed, exit 0."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "pnpm lint: 9 tasks successful, exit 0."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "pnpm typecheck: 11 tasks successful, exit 0."
+    },
+    {
+      "id": "command-test",
+      "status": "pass",
+      "evidence": "pnpm test: 11 tasks successful; 9 package suites pass, 3323 tests including Web 778 in 90 files, exit 0."
+    },
+    {
+      "id": "command-e2e",
+      "status": "pass",
+      "evidence": "bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop tests/e2e/workshop.spec.ts --workers=1: 18 passed, exit 0, including new desktop 1280/1024 and mobile 390 layout tests."
+    },
+    {
+      "id": "command-browser-smoke",
+      "status": "pass",
+      "evidence": "Automated Playwright smoke against local pnpm --filter web dev at 1440 (540/540 columns), 1024 (476/476 columns, sticky), and 390 (mobile Copy/Paste fully inside viewport, Paste closes Decklist dialog and opens Paste dialog): exit 0. Evidence saved in /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/layout-smoke.{json,desktop.png,mobile-dialog.png}."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "Human confirmed \"looks good\" after reviewing local dev server at http://localhost:5173 on 2026-12-25. All three visual checks (desktop 1440/1024 layout, empty deck header, 390px mobile header and Paste transition) accepted."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Route uses grid gap-6 lg:grid-cols-2 with decklist wrapper first, sticky classes, and search second; below lg decklist hidden and search visible. Route test asserts document order, grid classes, testids, sticky/top/max-height/self-start; E2E and browser smoke confirm left decklist/search-right equal columns at 1280/1440 and 1024, sticky computed position, no overflow."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "BuilderDecklist always renders Panel heading/header, disables Copy list at zero, enables Paste TCG Live list, and calls required onPaste; component tests cover empty and non-empty states; route and E2E cover empty deck header actions."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "Header and actions use flex-wrap; E2E at 390px asserts both buttons have bounding boxes inside viewport, Copy disabled, Paste enabled, no horizontal document overflow; browser smoke reports copy box x=58,y=282,w=77,h=32 and paste box x=143,y=282,w=135,h=32."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "Empty state lives inside Panel with exact copy 'Search for a card by name, set, or number to add it, or paste a TCG Live list.', asserted by component test."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "Standalone Paste row removed from search column; E2E asserts zero Paste/Copy buttons inside builder-search-column; route test clicks the header Paste and sees Paste dialog textarea."
+    },
+    {
+      "id": "criterion-6",
+      "status": "pass",
+      "evidence": "Route mobile callback closes mobileDeckOpen before setting pasteOpen; route test asserts desktop column unmounted and one Paste button while Decklist dialog open, then Decklist dialog removed and Paste dialog visible; E2E and browser smoke confirm transition at 390px. !mobileDeckOpen guard preserved."
+    },
+    {
+      "id": "criterion-7",
+      "status": "pass",
+      "evidence": "Existing copy/add/remove, paste validation, dirty replacement, save, search, and mobile sheet tests remain green in targeted suite (57/57), full root tests (3323), and Workshop E2E (18/18)."
+    },
+    {
+      "id": "criterion-8",
+      "status": "pass",
+      "evidence": "docs/INDEX.md updated with Deck Builder Layout link in Deck Workshop row and Lab specs table; docs/plans and spec docs active; no generated files or new primitives."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Human visual confirmation covered local dev at desktop and mobile widths; automated checks cover layout geometry, state transitions, and existing behavior.",
+      "impact": "low",
+      "validation": "Confirmed by Chris on 2026-12-25; committed E2E 18/18 and browser smoke passed at 1440/1024/390."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All six automated verification commands pass at reviewed HEAD c053dcb4, all eight functional criteria pass, review round 1 passed at confidence 90 with no accepted findings, and human visual Manual QA was confirmed on 2026-12-25. Missing audits: none.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "verify.checks_run": 6,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 8,
+    "verify.criteria_verified": 8,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 94,
+    "verify.audits_missing": 0
+  }
+}

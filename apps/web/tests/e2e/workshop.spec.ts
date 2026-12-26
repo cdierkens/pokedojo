@@ -616,4 +616,92 @@ test.describe("Deck Workshop", () => {
     await sheet.getByRole("button", { name: "Done" }).click();
     await expect(page.getByRole("button", { name: "View deck" })).toBeVisible();
   });
+
+  test("desktop builder places the decklist left of search with equal columns and header actions", async ({ page }) => {
+    await page.setViewportSize({ height: 900, width: 1280 });
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Desktop Layout");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Desktop Layout");
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.getByRole("heading", { exact: true, name: "Decklist" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy list" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Paste TCG Live list" })).toBeEnabled();
+
+    const deckColumn = page.getByTestId("builder-decklist-column");
+    const searchColumn = page.getByTestId("builder-search-column");
+    await expect(deckColumn).toBeVisible();
+    await expect(searchColumn).toBeVisible();
+    await expect(searchColumn.getByRole("button", { name: "Paste TCG Live list" })).toHaveCount(0);
+    await expect(searchColumn.getByRole("button", { name: "Copy list" })).toHaveCount(0);
+
+    for (const width of [1280, 1024]) {
+      await page.setViewportSize({ height: 900, width });
+      const deckBox = await deckColumn.boundingBox();
+      const searchBox = await searchColumn.boundingBox();
+      expect(deckBox).not.toBeNull();
+      expect(searchBox).not.toBeNull();
+      if (deckBox === null || searchBox === null) return;
+      expect(deckBox.x).toBeLessThan(searchBox.x);
+      expect(Math.abs(deckBox.width - searchBox.width)).toBeLessThanOrEqual(1);
+      const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
+      expect(searchBox.x + searchBox.width).toBeLessThanOrEqual(clientWidth + 1);
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(hasOverflow).toBe(false);
+      const position = await deckColumn.evaluate((element) => getComputedStyle(element).position);
+      expect(position).toBe("sticky");
+    }
+  });
+
+  test("mobile decklist dialog header wraps actions and Paste replaces the dialog", async ({ page }) => {
+    await page.setViewportSize({ height: 844, width: 390 });
+    await page.goto("/toolbelt/workshop");
+    await expect(page.getByText(/guest workspace/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByPlaceholder("New deck name (optional)").fill("Mobile Layout");
+    await page.getByRole("button", { name: /new deck/i }).click();
+    await expect(page.getByLabel("Deck name")).toHaveValue("Mobile Layout");
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.getByTestId("builder-decklist-column")).toBeHidden();
+    await expect(page.getByLabel("Search cards by name, set, or number")).toBeVisible();
+    await expect(page.getByRole("button", { name: "View deck" })).toBeVisible();
+
+    await page.getByRole("button", { name: "View deck" }).click();
+    const sheet = page.getByRole("dialog", { name: "Decklist" });
+    await expect(sheet).toBeVisible();
+    const copy = sheet.getByRole("button", { name: "Copy list" });
+    const paste = sheet.getByRole("button", { name: "Paste TCG Live list" });
+    await expect(copy).toBeDisabled();
+    await expect(paste).toBeEnabled();
+
+    const copyBox = await copy.boundingBox();
+    const pasteBox = await paste.boundingBox();
+    expect(copyBox).not.toBeNull();
+    expect(pasteBox).not.toBeNull();
+    if (copyBox === null || pasteBox === null) return;
+    for (const box of [copyBox, pasteBox]) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      expect(box.y + box.height).toBeLessThanOrEqual(844);
+    }
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(hasOverflow).toBe(false);
+
+    await paste.click();
+    await expect(sheet).toBeHidden();
+    const pasteDialog = page.getByRole("dialog", { name: "Paste TCG Live list" });
+    await expect(pasteDialog).toBeVisible();
+    await expect(pasteDialog.getByLabel("Decklist")).toBeVisible();
+    await pasteDialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(pasteDialog).toBeHidden();
+    await expect(page.getByLabel("Search cards by name, set, or number")).toBeVisible();
+    await expect(page.getByRole("button", { name: "View deck" })).toBeVisible();
+  });
 });
