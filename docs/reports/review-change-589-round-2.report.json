@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#589 fix/glossary-cleanup @ 47710b7751e77655f36ac95710634edb0f22badc",
+  "outcome": "blocked",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD is 47710b7751e77655f36ac95710634edb0f22badc, matching PR #589 headRefOid. Merge-base with origin/main is 29947c49."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "git status --short returned empty output before writing this report."
+    },
+    {
+      "id": "pr-checks",
+      "status": "pass",
+      "evidence": "GitHub checks for PR #589 at 47710b77 all report success: Lint, Type Check, Unit Tests, E2E Tests, Set Catalog Drift, and Success. Deploy checks are skipped."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "All six fresh lenses evaluated HEAD 47710b77: behavior and plan conformance (0 findings), architecture and maintainability (3), tests and edge cases (4), security and data safety (2), domain correctness (2), and real-data migration (2). Raw lens findings: 13."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "A separate fresh judge verified load-bearing claims against the diff, spec, round-1 report, PR checks, both Firestore snapshots, generator/extractor/seed code, Node localeCompare behavior, and a runtime buildSeedDocs probe with generated category shapes. It merged duplicates to 10 accepted findings and returned blocked/escalate at confidence 88."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected the L5-F1 claim that the Discipline should say opponent remaining prizes, because each player takes their own Prize cards; accepted only the separate valid Outs == 0 gating defect. Rejected the L5-F2 wording that phrased lethal as taking opponent Prize cards; accepted the valid one-prize/single-active restriction. Rejected the L3-F4 claim that the route loader test does not assert the request contract, because the test asserts listCalls equals [{ minConfidence: 'verified' }]."
+    },
+    {
+      "id": "concern-behavior-conformance",
+      "status": "pass",
+      "evidence": "L1 reported no supported findings. Round-1 accepted F1-F11 code changes are present at HEAD 47710b77. Governance gaps remain under missing-audits."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Accepted F2 (generator/seed schema contract mismatch and explicit undefined discipline), F7 (generated seed can overwrite refined draft), F8 (reconciliation blind to undecodable docs), and F9 (refiner matches curated/retired terms only by exact slug id)."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted F4 (case-insensitive sort test passes without sensitivity base), F5 (deleteMany tests omit targets, chunk boundary, failure classification), and F6 (list filter test does not prove filtered query .get())."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Accepted F10 (seed reconciliation destructive by default without confirmation) and F1 (live Firestore curated metadata remains damaged from the round-1 seed)."
+    },
+    {
+      "id": "concern-domain-correctness",
+      "status": "fail",
+      "evidence": "Accepted F3: lethal.mdx LogicNode restricts lethal to the opponent having 1 Prize card remaining and a single Active attack, and the Discipline still gates lethal on Opponent Outs == 0."
+    },
+    {
+      "id": "concern-real-data",
+      "status": "fail",
+      "evidence": "Accepted F1: snapshots show live curated docs remain clobbered after the fixed seed preserved already-overwritten values. F8 notes non-retired undecodable docs would survive reconciliation. All 9 legacy card-verb docs in the pre-cleanup snapshot are retired IDs, so known snapshots are otherwise clean."
+    },
+    {
+      "id": "missing-audits",
+      "status": "fail",
+      "evidence": "Missing audits: no plan checker report exists, and no spec checker report exists because docs/specs/2026-12-25-glossary-cleanup.md was added and amended during implementation."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Disposition: block. Live Firestore glossary data remains damaged by the round-1 seed fafbf304. The fixed seed in 47710b77 preserves current fields for future runs, but it ran against the already-clobbered collection and preserved the clobbered values instead of restoring pre-cleanup metadata. Restore createdAt, lastRefinedAt, frequency, sourceRefs, and usageContexts from the pre-cleanup snapshot or replay the refiner, then rerun reconciliation and verify.",
+      "evidence": "Compared /tmp/glossary-firestore.json (pre-cleanup) with /tmp/glossary-firestore-after-fixes.json (current): 42 pre-existing curated docs had createdAt and lastRefinedAt changed from 2026-06-03 to 2026-12-25T19:10:15.471Z through 473Z; 11 curated docs lost frequency 2 or 3 to 0 plus reddit sourceRefs and usageContexts; all 47 curated docs have empty sourceRefs and usageContexts. scripts/lib/glossary-seed.ts:107-119 copies existing fields from the current collection, so the fixed seed cannot recover values already overwritten.",
+      "location": "live Firestore glossary collection; scripts/lib/glossary-seed.ts:107-119; scripts/seed-glossary-firestore.mts:25-44"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. The shared GlossaryFrontmatterSchema and seed path reject or mishandle output from glossary-generate. Generated MDX writes category from GlossaryTerm.category, which can be Prize Exchange or Uncategorized, and the seed sets discipline undefined for extracted docs. The seed can abort on decode before reconciliation or pass an explicit undefined field to Firestore.",
+      "evidence": "packages/logic/src/terms/extractor.ts:12 emits Prize Exchange and :49 has Uncategorized; apps/ingest/src/glossary-generate.ts:140-149 writes category verbatim; apps/web/app/lib/frontmatter.ts:22 accepts only display disciplines; scripts/lib/glossary-seed.ts:68-72 parses generated files before duplicate skip and :143 sets discipline undefined for extracted docs. Runtime probe with generator categories threw Struct decode error; valid Strategy generated doc had an own discipline key with undefined.",
+      "location": "apps/web/app/lib/frontmatter.ts:20-30; apps/ingest/src/glossary-generate.ts:131-157; packages/logic/src/terms/extractor.ts:10-20,49; scripts/lib/glossary-seed.ts:68-72,127-155"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. lethal.mdx remains internally and domain-wise inconsistent after the Checkmate merge. The LogicNode restricts lethal to Opponent has 1 Prize card remaining and a single Active attack taking that final prize, and the Discipline still gates lethal on opponent Outs being zero, which is a checkmate or lock condition. Lethal is the player taking all of their own remaining Prize cards this turn, including multi-prize or multi-step lines.",
+      "evidence": "apps/web/app/content/glossary/lethal.mdx:11 says final prize cards plural; :16-20 says Opponent has 1 Prize card remaining and Your Active Pokemon can take that final prize this turn; :32 requires Outs == 0. apps/web/app/content/glossary/prize_mapping.mdx:18-26 shows a 2-prize lethal line taking final 2 prizes. Each player takes their own Prize cards.",
+      "location": "apps/web/app/content/glossary/lethal.mdx:11,16-20,32; apps/web/app/content/glossary/prize_mapping.mdx:18-26"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Disposition: fix. The alphabetical sort test still passes if sensitivity base is removed, so it does not verify the case-insensitive sorting requirement.",
+      "evidence": "Node default localeCompare on sortConcepts returns [alpha term, Alpha Term, Zeta Term]; with ID tiebreak the result still matches expected order middle-id, zeta-first-name, alpha-last-name without sensitivity base.",
+      "location": "packages/logic/src/glossary.test.ts:63-97,128-136"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Disposition: fix. deleteMany tests assert only counts and commit count, leaving delete targets, the 500-ID batch boundary, and commit failure classification unverified.",
+      "evidence": "packages/db/src/queries/glossary-firestore.test.ts:125-141 asserts count 2, batch.delete twice, batch.commit once. It never checks which IDs are deleted, never tests more than 500 IDs, and never tests a rejected commit.",
+      "location": "packages/db/src/queries/glossary-firestore.test.ts:125-141"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Disposition: fix. The list minConfidence test does not prove that .get() runs on the filtered query because collection.get and mockQuery.get return the same documents.",
+      "evidence": "packages/db/src/queries/glossary-firestore.test.ts:33-51,117-123: collection.where returns mockQuery, but both mockCollection.get and mockQuery.get resolve the same mockDocs. The test asserts collection.where was called but not that get runs on the query returned by where.",
+      "location": "packages/db/src/queries/glossary-firestore.test.ts:117-123"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Disposition: fix. Reconciliation can overwrite a refined draft doc with a generated extracted stub. planGlossarySync upserts every seed doc and preserves only createdAt, frequency, lastRefinedAt, sourceRefs, and usageContexts. If glossary-generated contains the same ID as a Firestore draft promoted by publishDefinedTerms, confidence resets to extracted and definition/aliases/related/weight/discipline are replaced.",
+      "evidence": "scripts/lib/glossary-seed.ts:68-72 adds generated MDX docs as extracted unless retired or a curated duplicate; :107-119 maps every seed to upsert with only five preserved fields; apps/ingest/src/transform/glossary-refiner/publish.ts:57-64 promotes extracted to draft with a refined definition; seed test only covers an absent fresh-term.",
+      "location": "scripts/lib/glossary-seed.ts:68-72,80-125,135-152; scripts/seed-glossary-firestore.mts:25-43; apps/ingest/src/transform/glossary-refiner/publish.ts:57-64"
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "summary": "Disposition: fix. Seed reconciliation only sees docs that decode under GlossaryDocSchema. glossary.list({}) drops undecodable docs, so stale curated/verified docs or malformed legacy-category docs not in RETIRED_GLOSSARY_IDS are invisible to planGlossarySync and survive cleanup.",
+      "evidence": "packages/db/src/queries/glossary-firestore.ts:114-118 uses decodeDocs which drops invalid docs; scripts/seed-glossary-firestore.mts:25 reads list({}); scripts/lib/glossary-seed.ts:96-105 iterates only existingDocs plus literal retired IDs. Known snapshots are clean because all 9 legacy card-verb IDs are retired.",
+      "location": "scripts/lib/glossary-seed.ts:84-105; scripts/seed-glossary-firestore.mts:25; packages/db/src/queries/glossary-firestore.ts:114-118"
+    },
+    {
+      "id": "F9",
+      "severity": "low",
+      "summary": "Disposition: fix. Refiner publish matches curated and retired terms only by exact slug ID, so curated terms whose IDs differ from their name slug, and retired variants whose slugs differ from RETIRED_GLOSSARY_IDS, can be inserted as conflicting extracted docs and split provenance.",
+      "evidence": "apps/ingest/src/transform/glossary-refiner/aggregate-terms.ts:43,95-101 slugifies term name; publish.ts:98-103 checks exact isRetiredGlossaryId and exact existingMap.get(term.id). Curated IDs that differ from slugs include cups/League Cup, regional/Regional Championship, matchups/Matchup, mirrors/Mirror Match, energy-accel/Energy Acceleration, scoop/Scoop Up, and tech/Tech Card. Retired variants Bossed, Judge, Roxanne, N, and Professor's Research are not in RETIRED_GLOSSARY_IDS. Current snapshot still has hidden extracted alias collisions dragapult-mirror vs mirror match and upgrade vs tech.",
+      "location": "apps/ingest/src/transform/glossary-refiner/aggregate-terms.ts:43,95-101; apps/ingest/src/transform/glossary-refiner/publish.ts:98-121; apps/ingest/src/context/glossary-hygiene.ts:8-32; apps/ingest/src/context/tcg-glossary.ts:121,129,166,173,194,280"
+    },
+    {
+      "id": "F10",
+      "severity": "low",
+      "summary": "Disposition: fix. The new seed reconciliation command is destructive by default. Without --dry-run it immediately upserts and deleteMany()s live Firestore, including in the fallback pokemon-496719 project, unlike the repo prune-retired-sets convention of dry-run default plus explicit confirmation.",
+      "evidence": "scripts/seed-glossary-firestore.mts:21 sets dryRun only from --dry-run and :37-44 returns only when dryRun is true; otherwise batchUpsert and deleteMany run unconditionally. packages/db/src/firestore.ts:15-17 falls back to pokemon-496719. scripts/commands/prune-retired-sets.ts makes dry-run default and requires explicit confirmation.",
+      "location": "scripts/seed-glossary-firestore.mts:21,33-44; scripts/lib/glossary-seed.ts:92-105; packages/db/src/firestore.ts:15-17; scripts/commands/prune-retired-sets.ts:14-23,159"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "PR #589 has no linked GitHub issue or stage labels; the review uses the PR, branch, and HEAD as its subject.",
+      "impact": "low",
+      "validation": "gh pr view 589 metadata."
+    },
+    {
+      "text": "/tmp/glossary-firestore.json is the pre-cleanup snapshot and /tmp/glossary-firestore-after-fixes.json is the current live collection snapshot after the fixed seed ran.",
+      "impact": "high",
+      "validation": "File contents and timestamps; pre snapshot has 86 docs including 40 curated and 18 draft, after-fixes has 68 docs including 47 curated and 21 extracted."
+    },
+    {
+      "text": "The generated glossary directory is gitignored and absent in the worktree, but the generator command and seed support for apps/web/app/content/glossary-generated remain part of the changed flow.",
+      "impact": "medium",
+      "validation": ".gitignore:20, apps/ingest/src/index.ts:145-184, scripts/lib/glossary-seed.ts:15,68-72, and docs/specs/2026-06-02-glossary-refinement-pipeline.md."
+    }
+  ],
+  "openQuestions": [
+    "Should the live curated pipeline fields be restored from /tmp/glossary-firestore.json or explicitly accepted as lost?",
+    "Should generator categories map to the display-discipline enum, or should generated MDX use a separate tolerant schema from curated MDX?",
+    "Should the seed script switch to dry-run default plus explicit confirmation despite the spec wording describing a --dry-run option?",
+    "Should Lethal keep the Checkmate lock condition as a separate section or entry, or should the Discipline be rewritten strictly around taking all remaining prizes this turn?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "The judge verified code behavior directly at HEAD 47710b77, compared pre-cleanup and current Firestore snapshots field by field, ran a buildSeedDocs probe against generator-shaped categories, checked Node localeCompare on the sort fixture, and confirmed PR checks pass. Missing plan/spec checker reports remain governance gaps. No full local test run or direct live Firestore query was performed during review; snapshots were the primary live-data evidence. Residual uncertainty is mainly about the likelihood of future generator/refiner workflows producing mismatched categories or IDs, not the code mechanics.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Blocking finding F1: live Firestore curated docs remain damaged from the round-1 seed (42 docs with rewritten timestamps, 11 docs with lost frequency and provenance, all 47 curated docs with empty sourceRefs/usageContexts). Restore from the pre-cleanup snapshot or explicitly accept the loss.",
+      "Missing audits: no plan checker report and no spec checker report exist; the spec was added and amended during implementation commits.",
+      "Human domain decision is needed for the corrected Lethal definition and whether the Checkmate lock condition remains part of it.",
+      "Review-change requires human review for blocked reviews, missing audits, and confidence-blocking governance gaps."
+    ]
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 6,
+    "review.findings_reported": 10,
+    "review.lens_findings_raw": 13,
+    "review.duplicates_merged": 3,
+    "review.findings_accepted": 10,
+    "review.findings_rejected": 0,
+    "review.subclaims_rejected": 3,
+    "review.confidence": 88,
+    "review.audits_missing": 2,
+    "review.escalations": 1,
+    "review.blocking_findings": 1
+  }
+}

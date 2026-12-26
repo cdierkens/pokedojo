@@ -1,7 +1,7 @@
 # PokeDojo — Project Index
 
 > **Start here.** This is the single source of truth for navigating the PokeDojo project.
-> Last updated: 2026-12-23
+> Last updated: 2026-12-25
 
 ---
 
@@ -50,7 +50,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | Feature | Status | Docs |
 |---------|--------|------|
 | Landing Page / Brand | 🟢 Built | Refreshed around live Toolbelt, Academy, and Dispatch surfaces with Dojo Dispatch newsletter signup. [Public homepage refresh](specs/2026-12-19-public-homepage-refresh.md). [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
-| Glossary (10 hand-crafted + 5 generated, searchable) | 🟢 Built | [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
+| Glossary (47 curated, searchable) | 🟢 Built | [Glossary Cleanup](specs/2026-12-25-glossary-cleanup.md) + [PRD: Launch Phase 1](https://github.com/cdierkens/pokedojo/issues/2) |
 | Articles (13 MDX files, full rendering) | 🟢 Built | — |
 | Academy (25 chapters across Build, Learn, Play) | 🟢 Built | — |
 | Newsletter (Dojo Dispatch archive + signup/unsubscribe) | 🟢 Built | Published-only chronological archive grouped by month and year with featured latest issue and previous/next navigation, homepage signup, `/newsletter/unsubscribe` flow, and `pnpm ops newsletter` list/publish/backfill-published/send/resolve lifecycle. The scheduled Thursday newsletter run sends a Draft Ready approval email through MailerSend when a curated draft is saved. [PRD: Dojo Dispatch](https://github.com/cdierkens/pokedojo/issues/65) + [Public homepage refresh](specs/2026-12-19-public-homepage-refresh.md) + [Newsletter publishing and archive](specs/2026-12-20-newsletter-publishing-and-archive.md) + [Newsletter Draft Ready notification](specs/2026-12-23-newsletter-approval-notification.md) |
@@ -76,7 +76,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | Pipeline Orchestrator (dispatch + worker + Cloud Tasks) | 🟢 Built | [Pipeline Orchestrator](specs/2026-05-28-pipeline-orchestrator.md) |
 | Context Grounding (decklist fetch + Vertex AI cache) | 🟢 Built | [Context Grounding](specs/2026-05-29-context-grounding.md) |
 | Decision Trainer Pipeline (3-pass: extract→annotate→scenario) | 🟢 Built | [Game Event Taxonomy](https://github.com/cdierkens/pokedojo/issues/98) |
-| Glossary Extraction (LLM) | 🟢 Built | Not integrated into main loop |
+| Glossary Refiner (LLM) | 🟡 Built, manual | Firestore glossary enrichment; legacy extract/generate/merge removed. [Glossary Cleanup](specs/2026-12-25-glossary-cleanup.md) |
 | Web Scraping (browser-based) | ⚠️ Risk | Works locally, **blocked on Cloud Run** — see Risks below |
 | Scenario Approval CLI | 🟢 Built | `pnpm promote` / approve-scenarios command |
 
@@ -153,6 +153,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | [Printing-aware Deck Builder](specs/2026-12-23-deck-builder.md) | 2026-12-23 | Implemented | Lab |
 | [Streamline Deck Builder Search](specs/2026-12-25-deck-builder-search-review-2.md) | 2026-12-25 | Implemented | Lab |
 | [Deck Builder Layout](specs/2026-12-25-deck-builder-layout.md) | 2026-12-25 | Implemented | Lab |
+| [Glossary Cleanup](specs/2026-12-25-glossary-cleanup.md) | 2026-12-25 | Active | Lab |
 
 ### Design Documents (Superpowers)
 

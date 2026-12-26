@@ -1,0 +1,561 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-25T20:15:00.000Z",
+  "collection": "glossary",
+  "project": "pokemon-496719",
+  "database": "(default)",
+  "expectedCounts": {
+    "total": 66,
+    "curated": 47,
+    "extracted": 19,
+    "drafts": 0
+  },
+  "retiredIds": [
+    "ace-trainer",
+    "arvin",
+    "bossd",
+    "bosss-orders",
+    "check_step_ko",
+    "checkmate",
+    "deck",
+    "dragapult-mirror",
+    "high-agency-decks",
+    "iono",
+    "ionod",
+    "judged",
+    "lcs",
+    "league-battle-deck",
+    "lgls",
+    "mirror-match",
+    "nd",
+    "pokemon-league",
+    "pult",
+    "regionals",
+    "research",
+    "roxanned",
+    "skill-expressive-decks",
+    "tcg-live",
+    "upgrade"
+  ],
+  "sharedCuratedMetadata": [
+    {
+      "id": "attach",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "bench-snipe",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "board_state",
+      "createdAt": "2026-06-03T13:49:10.258Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.258Z",
+      "frequency": 2,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "brick",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "check-step-ko",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "cups",
+      "createdAt": "2026-06-03T14:45:34.309Z",
+      "lastRefinedAt": "2026-06-03T15:50:11.468Z",
+      "frequency": 2,
+      "sourceRefs": [
+        {
+          "contentType": "extracted",
+          "excerpt": "decent finishes at cups",
+          "source": "reddit",
+          "retrievedAt": "2026-06-03T14:45:21.552Z"
+        },
+        {
+          "source": "reddit",
+          "retrievedAt": "2026-06-03T15:40:32.900Z",
+          "contentType": "extracted",
+          "excerpt": "I strung together a pair of decent finishes at cups with garchomp"
+        }
+      ],
+      "usageContexts": [
+        "decent finishes at cups",
+        "I strung together a pair of decent finishes at cups with garchomp"
+      ]
+    },
+    {
+      "id": "day-2",
+      "createdAt": "2026-06-03T14:45:34.309Z",
+      "lastRefinedAt": "2026-06-03T15:50:11.468Z",
+      "frequency": 2,
+      "sourceRefs": [
+        {
+          "contentType": "extracted",
+          "source": "reddit",
+          "excerpt": "While I didn't make day 2",
+          "retrievedAt": "2026-06-03T14:45:21.552Z"
+        },
+        {
+          "excerpt": "While I didn't make day 2, losing my win and in with festival lead",
+          "contentType": "extracted",
+          "retrievedAt": "2026-06-03T15:40:32.900Z",
+          "source": "reddit"
+        }
+      ],
+      "usageContexts": [
+        "While I didn't make day 2",
+        "While I didn't make day 2, losing my win and in with festival lead"
+      ]
+    },
+    {
+      "id": "dead-draw",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "donk",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "energy-accel",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "evolve",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "fail_search",
+      "createdAt": "2026-06-03T13:49:10.259Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.259Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "gusting",
+      "createdAt": "2026-06-03T13:49:10.255Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "ladder",
+      "createdAt": "2026-06-03T14:45:34.309Z",
+      "lastRefinedAt": "2026-06-03T15:50:11.468Z",
+      "frequency": 2,
+      "sourceRefs": [
+        {
+          "excerpt": "I hit 1700 on ladder twice",
+          "retrievedAt": "2026-06-03T14:45:21.552Z",
+          "source": "reddit",
+          "contentType": "extracted"
+        },
+        {
+          "retrievedAt": "2026-06-03T15:40:32.900Z",
+          "source": "reddit",
+          "contentType": "extracted",
+          "excerpt": "I hit 1700 on ladder twice with two different decks"
+        }
+      ],
+      "usageContexts": [
+        "I hit 1700 on ladder twice",
+        "I hit 1700 on ladder twice with two different decks"
+      ]
+    },
+    {
+      "id": "lethal",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "liability",
+      "createdAt": "2026-06-03T13:49:10.259Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.259Z",
+      "frequency": 31,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "matchups",
+      "createdAt": "2026-06-03T14:45:34.309Z",
+      "lastRefinedAt": "2026-06-03T15:50:11.468Z",
+      "frequency": 2,
+      "sourceRefs": [
+        {
+          "contentType": "extracted",
+          "excerpt": "50 percent of my matchups be mirrors",
+          "retrievedAt": "2026-06-03T14:45:01.458Z",
+          "source": "reddit"
+        },
+        {
+          "contentType": "extracted",
+          "source": "reddit",
+          "excerpt": "50 percent of my matchups",
+          "retrievedAt": "2026-06-03T15:40:15.602Z"
+        }
+      ],
+      "usageContexts": [
+        "50 percent of my matchups be mirrors",
+        "50 percent of my matchups"
+      ]
+    },
+    {
+      "id": "meta",
+      "createdAt": "2026-06-03T14:45:34.309Z",
+      "lastRefinedAt": "2026-06-03T15:50:11.468Z",
+      "frequency": 3,
+      "sourceRefs": [
+        {
+          "retrievedAt": "2026-06-03T14:45:33.807Z",
+          "source": "reddit",
+          "contentType": "extracted",
+          "excerpt": "it\u2019s #3 in the meta rn"
+        },
+        {
+          "source": "reddit",
+          "retrievedAt": "2026-06-03T15:40:57.022Z",
+          "excerpt": "it\u2019s #3 in the meta rn",
+          "contentType": "extracted"
+        },
+        {
+          "excerpt": "broader impact on the meta",
+          "source": "reddit",
+          "contentType": "extracted",
+          "retrievedAt": "2026-06-03T15:41:08.371Z"
+        }
+      ],
+      "usageContexts": [
+        "it\u2019s #3 in the meta rn",
+        "it\u2019s #3 in the meta rn",
+        "broader impact on the meta"
+      ]
+    },
+    {
+      "id": "mirrors",
+      "createdAt": "2026-06-03T14:45:34.309Z",
+      "lastRefinedAt": "2026-06-03T15:50:11.468Z",
+      "frequency": 2,
+      "sourceRefs": [
+        {
+          "contentType": "extracted",
+          "retrievedAt": "2026-06-03T14:45:01.458Z",
+          "source": "reddit",
+          "excerpt": "50 percent of my matchups be mirrors"
+        },
+        {
+          "retrievedAt": "2026-06-03T15:40:15.602Z",
+          "source": "reddit",
+          "contentType": "extracted",
+          "excerpt": "my matchups be mirrors"
+        }
+      ],
+      "usageContexts": [
+        "50 percent of my matchups be mirrors",
+        "my matchups be mirrors"
+      ]
+    },
+    {
+      "id": "pivot",
+      "createdAt": "2026-06-03T13:49:10.259Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.259Z",
+      "frequency": 25,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "pop-off",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "prize-trade",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "prize_mapping",
+      "createdAt": "2026-06-03T13:49:10.259Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.259Z",
+      "frequency": 4,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "ptcgl",
+      "createdAt": "2026-06-03T14:45:34.309Z",
+      "lastRefinedAt": "2026-06-03T15:50:11.468Z",
+      "frequency": 2,
+      "sourceRefs": [
+        {
+          "contentType": "extracted",
+          "retrievedAt": "2026-06-03T14:45:21.552Z",
+          "source": "reddit",
+          "excerpt": "In the two ptcgl seasons before rotation"
+        },
+        {
+          "retrievedAt": "2026-06-03T15:40:32.900Z",
+          "excerpt": "In the two ptcgl seasons before rotation, I hit 1700 on ladder twice with two different decks",
+          "source": "reddit",
+          "contentType": "extracted"
+        }
+      ],
+      "usageContexts": [
+        "In the two ptcgl seasons before rotation",
+        "In the two ptcgl seasons before rotation, I hit 1700 on ladder twice with two different decks"
+      ]
+    },
+    {
+      "id": "regional",
+      "createdAt": "2026-06-03T14:45:34.309Z",
+      "lastRefinedAt": "2026-06-03T15:50:11.468Z",
+      "frequency": 3,
+      "sourceRefs": [
+        {
+          "source": "reddit",
+          "retrievedAt": "2026-06-03T14:45:21.552Z",
+          "contentType": "extracted",
+          "excerpt": "attended my first regional"
+        },
+        {
+          "source": "reddit",
+          "contentType": "extracted",
+          "retrievedAt": "2026-06-03T15:40:32.900Z",
+          "excerpt": "and attended my first regional."
+        },
+        {
+          "retrievedAt": "2026-06-03T15:44:27.253Z",
+          "contentType": "extracted",
+          "source": "youtube",
+          "excerpt": "Won a regional last year. He's won a regional this year already."
+        }
+      ],
+      "usageContexts": [
+        "attended my first regional",
+        "and attended my first regional.",
+        "Won a regional last year. He's won a regional this year already."
+      ]
+    },
+    {
+      "id": "retreat",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "rotation",
+      "createdAt": "2026-06-03T14:45:34.309Z",
+      "lastRefinedAt": "2026-06-03T15:50:11.468Z",
+      "frequency": 2,
+      "sourceRefs": [
+        {
+          "source": "reddit",
+          "retrievedAt": "2026-06-03T14:45:21.552Z",
+          "excerpt": "In the two ptcgl seasons before rotation",
+          "contentType": "extracted"
+        },
+        {
+          "source": "reddit",
+          "retrievedAt": "2026-06-03T15:40:32.900Z",
+          "contentType": "extracted",
+          "excerpt": "In the two ptcgl seasons before rotation, I hit 1700 on ladder twice with two different decks"
+        }
+      ],
+      "usageContexts": [
+        "In the two ptcgl seasons before rotation",
+        "In the two ptcgl seasons before rotation, I hit 1700 on ladder twice with two different decks"
+      ]
+    },
+    {
+      "id": "rule-box",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "scoop",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "sequencing",
+      "createdAt": "2026-06-03T13:49:10.260Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.260Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "setup",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "single-prizer",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "slot_conflict",
+      "createdAt": "2026-06-03T13:49:10.260Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.260Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "spread",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "standard-format",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "tech",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "thinning",
+      "createdAt": "2026-06-03T13:49:10.260Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.260Z",
+      "frequency": 5,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "top-deck",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T15:47:10.649Z",
+      "frequency": 1,
+      "sourceRefs": [
+        {
+          "retrievedAt": "2026-06-03T15:44:27.253Z",
+          "source": "youtube",
+          "excerpt": "if Ryuki doesn't top deck here, the Arvin really isn't having too much value.",
+          "contentType": "extracted"
+        }
+      ],
+      "usageContexts": [
+        "if Ryuki doesn't top deck here, the Arvin really isn't having too much value."
+      ]
+    },
+    {
+      "id": "two-prizer",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "uptrade",
+      "createdAt": "2026-06-03T13:49:10.260Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.260Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "whiff",
+      "createdAt": "2026-06-03T13:49:10.257Z",
+      "lastRefinedAt": "2026-06-03T13:49:10.257Z",
+      "frequency": 0,
+      "sourceRefs": [],
+      "usageContexts": []
+    },
+    {
+      "id": "win-and-in",
+      "createdAt": "2026-06-03T14:45:34.309Z",
+      "lastRefinedAt": "2026-06-03T15:50:11.468Z",
+      "frequency": 2,
+      "sourceRefs": [
+        {
+          "retrievedAt": "2026-06-03T14:45:21.552Z",
+          "source": "reddit",
+          "excerpt": "losing my win and in with festival lead",
+          "contentType": "extracted"
+        },
+        {
+          "retrievedAt": "2026-06-03T15:40:32.900Z",
+          "excerpt": "losing my win and in with festival lead",
+          "source": "reddit",
+          "contentType": "extracted"
+        }
+      ],
+      "usageContexts": [
+        "losing my win and in with festival lead",
+        "losing my win and in with festival lead"
+      ]
+    }
+  ]
+}

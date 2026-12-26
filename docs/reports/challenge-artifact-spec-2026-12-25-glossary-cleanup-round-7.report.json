@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-25-glossary-cleanup.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Read spec and active plan in full at HEAD b7e0b863. Every plan done criterion, slice scope/acceptance including fail-closed partial-MDX and undecodable-seed guards, decision, verification, docs, rollback reflected; no required scope dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product/scope/behavior decision beyond plan: Lethal with Checkmate alias, card-verb retirement including bare N, curated-first identity resolution, dry-run default with --apply, manifest target guard, five-field metadata restore on curated/verified, generated-MDX removal, shared frontmatter parser. Empty/partial environment limit documented."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited touchpoints verified at b7e0b863: loader verified; logic sort sensitivity base + ID tiebreak; hygiene retired IDs/aliases including n and normalizeGlossaryKey; publish curated first, duplicate accumulation, longer definitions; aggregate strips straight/curly apostrophes; DB listSummaries/deleteMany/patchMetadataMany and metadata types; glossary-seed 11 MDX/47 docs/raw-only seed ID guards; verify target guard/restore/verify; seed CLI dry-run; canonical MDX and docs present; legacy files absent."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes match code: GlossaryCategoryLiteral mechanic|format|slang; GlossaryDocSchema unchanged; GlossaryDocumentSummary {id,confidence?}; GlossaryQueries methods; GlossaryMetadataPatch/Entry; GlossarySyncPlan; GlossaryFrontmatterSchema optional frequency/weight defaults; manifest 66/47/19/0,25 retired IDs,42 unique shared metadata; metadataRestorePayload returns GlossaryMetadataPatch."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "All spec-listed tests pass: logic 8, scripts 21, db 19, ingest 40, web 11, types 6 = 105 tests. Comparator probe confirms sort fixture discriminates base+ID vs default+ID/base without tiebreak/ID-only. New tests cover 10-file partial MDX, raw-only undecodable seed ID, distinct multi-entry patch targets/payloads, second-chunk term-500 target/metadata, extracted restore exclusion, alias collision."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Read-only dry-run at b7e0b863: target project=pokemon-496719 database=(default), 47 upserts, 0 deletes, 66 decoded/raw, no writes. Live verify: total=66 curated=47 extracted=19 drafts=0 sharedMetadataChecked=42 passed. PR checks at exact HEAD: Lint, Type Check, Unit Tests, E2E Tests, Set Catalog Drift pass. Full local not independently rerun; CI covers. Writes not executed by read-only checker."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "docs/INDEX Active spec row dated 2026-12-25, updated Glossary/Refiner rows/date; CONTEXT ownership; core-concepts Check-Step KO corrected no Adrenabrain; canonical MDX replace old files; legacy files absent; manifest committed; rollback restore-before-revert and deleted-doc backup; review rounds 1-5 and challenge reports present, fresh final review recorded as next gate."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Diff origin/main..HEAD only glossary curation, loader/sort, seed/refiner reconciliation, types/DB queries, frontmatter parser, tests, docs/reports, manifest/tooling, legacy generated-MDX/extract/generate removal. No new route/UI layout, collection, dependency, auth, taxonomy, BigQuery, raw_items change."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "No hidden gap: round 4/5 required fixes reflected in spec and code/tests (partial MDX closed, raw-only seed ID closed, typed metadata patch, DB/verify tests); advisory duplication/follow-ups documented low severity; fresh final review explicitly next gate."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter title/status active/date 2026-12-25 matches docs/INDEX Active row; single-dated record not rewritten; HEAD b7e0b863 clean, gpgsig present, matches origin branch/PR headRefOid; prior reports unchanged."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "HEAD b7e0b863 pushed/signed and matches PR #589 headRefOid.",
+      "impact": "Evidence applies to reviewed state.",
+      "validation": "git rev-parse matches origin branch and gh pr view headRefOid; worktree clean; gpgsig present."
+    },
+    {
+      "text": "Firestore write commands not executed by read-only checker.",
+      "impact": "Residual risk limited to independent live write execution.",
+      "validation": "Scripts/DB code/tests inspected; read-only dry-run 47/0 and verify 66/47/19/0/42 passed."
+    },
+    {
+      "text": "Full local checks not independently rerun; CI at exact HEAD passed.",
+      "impact": "Low residual risk for gate readiness.",
+      "validation": "105 targeted tests passed plus gh pr checks 589."
+    },
+    {
+      "text": "Fresh final review-change report remains next gate, not missing audit.",
+      "impact": "Spec clear for gate while merge still requires fresh review.",
+      "validation": "Spec lines 107/109/119; review round 5 partial F1 fixed at b7e0b863 but no fresh review yet."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "No missing audits. Tested spec against plan, PR metadata/checks, review rounds 1-5, manifest, source, 105 targeted tests, live read-only dry-run/verify, comparator probe. Residual risks: write paths/CLI orchestration not executed live, full local not rerun although CI green, fresh review remains downstream gate. What would raise confidence: isolated write execution, full local rerun, fresh review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 7,
+    "challenge.confidence": 92,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}

@@ -28,7 +28,7 @@ A scenario where multiple essential mechanics require the same limited resource 
 *   **The Developer Rule:** Decouple dependencies. If a function (like Mobility) can be moved to a different slot (like the Stadium slot via N's Castle), do so to free up the primary slot for a different payload (like Damage or HP).
 
 #### Check-Step KO (Inter-turn Execution)
-Taking a knockout via status effects (Poison/Burn) or damage-moving abilities (Adrenabrain) during the transition between turns.
+Taking a knockout via status effects (Poison/Burn) during Pokémon Checkup between turns.
 *   **The Developer Rule:** This bypasses the standard "one attack per turn" restriction. A Check-Step KO forces the opponent to promote a new target *before* your turn begins, effectively allowing you to take a "Double KO" in a single turn cycle.
 
 #### Uptrading (Efficiency Ratios)

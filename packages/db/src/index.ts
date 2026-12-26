@@ -70,7 +70,7 @@ export type { FormatWindowLookup } from './queries/format-windows-in-memory.js';
 export { FormatWindowQueries } from './queries/format-windows.js';
 export { GlossaryQueriesLayer, GlossaryQueriesLive } from './queries/glossary-firestore.js';
 export { GlossaryNotFoundError, GlossaryQueries } from './queries/glossary.js';
-export type { GlossaryQueryError, GlossaryWriteError, ListOptions, SearchOptions } from './queries/glossary.js';
+export type { GlossaryDocumentSummary, GlossaryMetadataPatch, GlossaryMetadataPatchEntry, GlossaryQueryError, GlossaryWriteError, ListOptions, SearchOptions } from './queries/glossary.js';
 export { IngestStatusQueriesLayer, IngestStatusQueriesLive, makeIngestStatusQueries, TRACKED_SOURCES } from './queries/ingest-status-firestore.js';
 export { IngestStatusQueries } from './queries/ingest-status.js';
 

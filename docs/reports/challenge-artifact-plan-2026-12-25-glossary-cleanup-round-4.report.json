@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/plans/2026-12-25-glossary-cleanup.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "gh pr view 589 confirms PR #589 OPEN on fix/glossary-cleanup at head 78a8632e with mergeStateStatus CLEAN and all required checks SUCCESS. Updated PR body matches plan problem, outcome, and done criteria; no dropped criterion."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Plan model matches code: loader requests verified; logic sorts empty query by name sensitivity base with ID tiebreak; seed script dry-runs by default with --apply; publish resolves curated targets before retired guards and accumulates by ID; verify checks target project/database before restore/verify and restores only five metadata fields. Generated-MDX alternative recorded."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Cited paths exist and match behavior: hygiene, seed/verify modules and manifest, DB additions, frontmatter parser, refiner publish, glossary route, logic sort. Manifest has 66/47/19/0 counts, 25 retired IDs, 42 shared metadata entries. Targeted 102 tests passed. Inaccurate sort coverage claim recorded under plan-verification."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Decisions match code/spec: Lethal kept with Checkmate alias; card verbs and bare N retired; normalized keys apply after curated resolution; generated-MDX path removed; dry-run default with acknowledged weaker safety than prune-retired-sets; metadata restore manifest; shared frontmatter parser."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Plan line 69 records human approval of audit fixes, authorization for round-2 items, Option 2 to drop generated-MDX, and SDLC follow-through. Code reflects removal. No contrary source found."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Behavior and failure paths covered: loader verified filter and weighted search; sort ID tiebreak; drafts hidden; undecodable docs dropped for display and visible to summaries; seed missing/empty MDX fails closed; writes only with --apply; verify target guard before restore; restore selects existing curated/verified shared docs and writes five fields; failure print all errors; rollback restores metadata before revert and notes backup for deleted docs."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Slice 1 includes shared frontmatter extension, seed/reconciliation, DB additions, manifest, verify tooling, and independent verification. Slice 2 depends on Slice 1 and covers refiner hardening plus legacy removal. Shared missing pieces map to Slice 1."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "R4-F1: plan line 90 claims sort fixture proves name order over ID-only order with case-insensitive ID tiebreak, but fixture input order already matches expected tie order. Node probe shows with-tie and no-tie results identical and default/base/accent/case/variant sensitivities same order. Removing sensitivity base or ID tiebreak still passes packages/logic/src/glossary.test.ts:128-136. Other verification exists: 102 targeted tests pass, live read-only verify 66/47/19/0/42, dry-run 47 upserts/0 deletes, CI at 78a8632 green."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risk controls accurate: seed --apply safety limitation disclosed; verify compares firestoreProjectId/database with manifest before restore/verify and supports --allow-target-mismatch; rollback restores metadata before revert; deleted docs need export."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Current docs match: docs/INDEX Last updated 2026-12-25, Glossary 47 curated, refiner row, Active spec row; CONTEXT ownership lines; core-concepts Check-Step KO corrected. Legacy files and generated-MDX ignore entry absent; legacy names only in historical docs."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Planning lenses give trigger paths/reasons that resolve. Reused pieces cited accurately including GlossaryDocumentSummary from @pokedojo/db imported in seed/verify and exported in db index. Missing shared pieces map to Slice 1."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter title/status active/date 2026-12-25; no earlier dated plan rewritten. No prior reports changed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R4-F1",
+      "severity": "low",
+      "summary": "Plan line 90 claims the sort fixture proves name order over ID-only order with case-insensitive ID tiebreak, but the fixture does not discriminate sensitivity base or the ID tiebreak. Trigger: remove { sensitivity: \"base\" } or the id.localeCompare tiebreak from packages/logic/src/glossary.ts:19-22 and run packages/logic/src/glossary.test.ts; expected order still passes because input order already produces expected tie order. Consequence: acceptance evidence overstates regression coverage and spec line 80 claim is false; removal of sensitivity base or tiebreak would go undetected. Fix: reorder sortConcepts input or expected order so removing sensitivity base or the ID tiebreak fails the test.",
+      "evidence": "packages/logic/src/glossary.test.ts:63-97 input order [zeta-lower-id 'alpha term', alpha-upper-id 'Zeta Term', zeta-term-id 'Alpha Term']; lines 131-135 expect [zeta-lower-id, zeta-term-id, alpha-upper-id]. Node probe exact comparator: withTie/noTie both same; default/base/accent/case/variant all same; previous fixture at 405f36c9 discriminated.",
+      "location": "docs/plans/2026-12-25-glossary-cleanup.md:90; packages/logic/src/glossary.test.ts:63-97,128-136; packages/logic/src/glossary.ts:19-22"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "PR #589 is the ticket because no linked issue exists.",
+      "impact": "low",
+      "validation": "gh pr view 589 metadata and plan line 11."
+    },
+    {
+      "text": "Live Firestore write commands were not executed by this read-only check.",
+      "impact": "medium",
+      "validation": "Scripts read, 102 targeted tests passed, live read-only verify 66/47/19/0/42, dry-run 47 upserts/0 deletes."
+    },
+    {
+      "text": "Fresh final review-change report remains next SDLC gate after plan/spec acceptance.",
+      "impact": "low",
+      "validation": "docs/reports has review rounds 1-3 only; spec line 109 places fresh review as next gate."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified plan against PR metadata, spec, review reports 1-3, manifest, current code/tests, live read-only verify (66/47/19/0/42), live dry-run (47/0), git status/head, and CI at 78a8632 (all required checks SUCCESS). Ran 102 targeted tests. Did not run full local lint/typecheck/test or Firestore write paths. One low finding remains on sort-fixture discrimination. What would raise confidence: fix fixture and rerun logic test, persist next review report.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 4,
+    "challenge.confidence": 80,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 1,
+    "challenge.audits_missing": 0
+  }
+}

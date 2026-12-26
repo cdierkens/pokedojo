@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/plans/2026-12-25-glossary-cleanup.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "gh pr view 589 confirms PR #589 open on fix/glossary-cleanup at HEAD 2a63c0daacbc23f8e12b51cf9b74e7451255882e, mergeStateStatus CLEAN. Plan problem, outcome, and done criteria align with PR scope and the conditions added by review rounds 1-3; no dropped or contradicted criterion found."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Behavior model matches repo code: academy.glossary.tsx:65 requests minConfidence verified; packages/logic/src/glossary.ts:19-22 sorts by name sensitivity base with id tiebreak; seed-glossary-firestore.mts:23-47 computes plan and writes only with --apply; publish.ts:83-147 resolves curated targets first and accumulates by id; verify-glossary-firestore.mts:44-103 validates target, optionally restores metadata, verifies. Tradeoffs versus prune-retired-sets are stated."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "All material cited paths exist and match plan claims. Manifest docs/reports/glossary-cleanup-firestore-sync.json has 42 unique sharedCuratedMetadata entries and 25 unique retiredIds with expected counts 66/47/19/0. Plan line 13 baseline claims match origin/main (academy.glossary.tsx:66 minConfidence draft; 18 drafts in review report). Targeted suites ran green: scripts 12/12, ingest 34/34, web 11/11, logic 8/8, db 15/15, types 6/6."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Decisions align with code and spec: lethal retained with checkmate alias (tcg-glossary.ts:263-267); card verbs including bare n retired (glossary-hygiene.ts:38-54); normalized retired keys with curated precedence (publish.ts:90-104,154-183); generated-MDX path removed (buildSeedDocs has no generated dir); dry-run default with acknowledged weaker safety than prune-retired-sets; manifest metadata restore; shared frontmatter parser."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Plan line 69 records human approval of audit fixes, authority for round-2 items, Option 2 to drop generated-MDX, and SDLC follow-through. Bare N rationale now appears line 62. Prior review open questions are resolved by recorded decisions and existing plan/spec challenge reports; no contrary source found."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "R2-F3 resolved: verify-glossary-firestore.mts:50-64 compares firestoreProjectId/database against manifest before restore or verify and fails unless --allow-target-mismatch; helper test covers matching and mismatch override. R2-F4 resolved: plan line 94 and spec line 121 order metadata restore before revert and note deleted docs need an export. Failure paths for count, metadata, related, collisions, retired variants, undecodable docs, and restore selection are covered."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "R2-F1 resolved: frontmatter schema/parser extension moved into Slice 1 (plan lines 76, 88); Slice 2 scope no longer assigns it. Slice 1 is independently deliverable and verifiable with seed/reconciliation, verify tooling, tests, and observable page behavior; Slice 2 depends on Slice 1 and covers refiner hardening plus legacy removal."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "R2-F2 resolved: plan line 91 now includes dry-run seed, --apply, --restore-metadata, verify, and full lint/typecheck/test; acceptance line 90 includes helper tests for payload selection, target mismatch, failure formatting, and pass/failure checks, all present in glossary-firestore-verify.test.ts. Reran all listed targeted suites locally (86 tests) and all passed; gh pr checks shows all required checks SUCCESS on 2a63c0da."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "R2-F3/R2-F4 controls are accurate in plan lines 94, 109-110: verify target guard exists and rollback order is executable. Risk section explicitly acknowledges seed --apply is weaker than prune-retired-sets named-target confirmation/cap and records follow-up; stop point and backup/export limitation for deleted docs are stated."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Verified docs updates: docs/INDEX.md:4,53,79,155 updated to 47 curated, refiner status, spec row, date; CONTEXT.md:81,86 ownership lines updated; docs/knowledge-base/core-concepts.md Check-Step KO corrected; legacy concepts.json, seed-glossary.js, glossary-generated, packages/logic/src/terms, packages/types/src/glossary.ts absent; .gitignore path removed."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Planning lenses lines 73-81 give trigger paths and reasons; all cited paths resolve. Shared missing pieces map to early slices, including frontmatter in Slice 1. scripts/lib/glossary-seed.ts:1 imports GlossaryDocumentSummary from @pokedojo/db rather than duplicating it, and db exports it via packages/db/src/queries/glossary.ts:15."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter has title, status active, date 2026-12-25; file was added in commit 2a63c0da and no earlier plan record was rewritten."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "PR #589 is the ticket for this plan because no linked GitHub issue exists.",
+      "impact": "low",
+      "validation": "gh pr view 589 metadata and plan line 11."
+    },
+    {
+      "text": "Live Firestore claims (47 upserts/0 deletes dry-run, verify pass with 66/47/19/0/42, mismatch probe exit 1) are accurate; did not independently query live Firestore.",
+      "impact": "medium",
+      "validation": "Manifest contents, verify script and tests, caller state report. An independent local run of verify would raise confidence further."
+    },
+    {
+      "text": "The concurrent working-tree spec round-3 edit and untracked spec round-3 report do not alter the plan artifact or its scope.",
+      "impact": "low",
+      "validation": "git status showed plan unchanged; spec diff clarifies migration scope and states a fresh final review-change report is the next gate after plan/spec acceptance."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified plan, spec, PR metadata, review reports 1-3, manifest, cited code and tests, git history, and CI status; reran all listed targeted vitest suites (86 tests) green. Did not run live Firestore verify/apply or full lint/typecheck/test in this fresh context; trusted caller state and CI for those. No plan-required audit missing; the fresh final review-change report is explicitly the next SDLC gate after plan and spec acceptance. What would raise confidence: an independent live verify run on the current worktree and execution of the full local check command.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 86,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}

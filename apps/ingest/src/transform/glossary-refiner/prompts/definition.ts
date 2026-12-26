@@ -5,7 +5,7 @@ Rules:
 - Ground your definition in the provided usage contexts — don't invent meanings.
 - If the term has multiple senses in TCG, cover the primary meaning first.
 - Use plain language suitable for intermediate players learning competitive TCG.
-- Mention what category the term belongs to (mechanic, slang, format, card-verb) only if it helps clarity.
+- Mention what category the term belongs to (mechanic, slang, format) only if it helps clarity.
 - List 0-5 related terms that a reader might want to look up next.
 
 Respond with valid JSON matching this schema:

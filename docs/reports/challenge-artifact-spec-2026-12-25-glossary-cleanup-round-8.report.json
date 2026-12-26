@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-25-glossary-cleanup.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {"id": "spec-plan-fit", "status": "fail", "evidence": "Plan lines 88/90 require fail-closed expected MDX file/ID validation; spec lines 40/69/89 document only filenames/duplicates. Filename-preserving ID substitution still passes (F1)."},
+    {"id": "spec-design-decisions", "status": "pass", "evidence": "No new decision beyond approved plan; Lethal/Checkmate alias, card-verb/N retirement, curated-first, dry-run/apply, target guard, five-field restore, generated-MDX removal, shared parser; environment limit documented."},
+    {"id": "spec-touchpoints", "status": "pass", "evidence": "All cited files/exports/interfaces exist at 9dfcc3fe; guard behavior gap under F1."},
+    {"id": "spec-shapes", "status": "pass", "evidence": "Shapes match code: category literal, GlossaryDoc, summary, query signatures, metadata types, plan/frontmatter/manifest schemas; manifest counts 66/47/19/0, 25 retired IDs, 42 shared entries."},
+    {"id": "spec-tests", "status": "fail", "evidence": "107 targeted tests pass; existing tests cover filename substitution/unexpected/duplicate ID but no filename-to-frontmatter-ID binding. ID swap probe passes and plans substituted content (F1)."},
+    {"id": "spec-verification", "status": "pass", "evidence": "Read-only dry-run 47 upserts/0 deletes/66 docs; live verify 66/47/19/0/42; PR checks all green at 9dfcc3fe. Writes not executed."},
+    {"id": "spec-docs", "status": "fail", "evidence": "Core docs current, but spec lines 14/109/119 cite only review rounds 1-3 while rounds 4-6 reports exist and fixes are in branch (F2)."},
+    {"id": "spec-scope", "status": "pass", "evidence": "Diff from PR merge-base touches only glossary curation/read/sort/seed/refiner/types/DB/frontmatter/tests/docs/manifest/legacy removal; no new surfaces or integrations."},
+    {"id": "spec-gaps", "status": "fail", "evidence": "Open gaps claims no code/data gap while MDX filename/ID identity gap remains unguarded; relabeling check-step-ko id to gusting or new ID passes (F1)."},
+    {"id": "spec-status", "status": "pass", "evidence": "Spec frontmatter active/date 2026-12-25 matches docs/INDEX; HEAD signed/matches PR; earlier reports unchanged."}
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Guard validates filename set and duplicate MDX IDs but not frontmatter ID vs filename or curated identity/count. Trigger: change check-step-ko.mdx id to gusting or new term. Consequence: accepted 47/48-doc substituted seed plan, downgrade/overwrite live curated docs under --apply. Fix: validate filename-to-ID mapping/expected MDX ID set plus curated count identity; add swap/to-new-ID/TCG-removal tests and update spec.",
+      "evidence": "Probe: check-step-ko id=gusting accepted 47 docs with check-step-ko plain and gusting overlay; id=brand-new-term accepted 48 docs. glossary-seed.ts:28-42,63-86,197-214; tests lines177-228; plan lines88/90; spec lines40/69/89.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:40,69,89; scripts/lib/glossary-seed.ts:28-42,63-86,197-214; scripts/lib/glossary-seed.test.ts:177-228"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Disposition: fix. Spec review-evidence and docs/gaps sections cite only rounds 1-3 while rounds 4-6 exist and their fixes are in HEAD. Update citations to rounds 1-6 and plan report list.",
+      "evidence": "docs/reports/review-change-589-round-4/5/6.report.json committed; spec lines14/109/119 and plan lines116-119 stale.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:14,109,119; docs/plans/2026-12-25-glossary-cleanup.md:116-119"
+    }
+  ],
+  "assumptions": [
+    {"text": "HEAD 9dfcc3fe clean, pushed, signed, matches PR.", "impact": "high", "validation": "git status/rev-parse/cat-file gpgsig; gh headRefOid."},
+    {"text": "PR #589 is ticket; no linked issue.", "impact": "low", "validation": "gh pr view metadata."},
+    {"text": "Firestore writes not executed by read-only checker.", "impact": "medium", "validation": "source/tests; live dry-run47/0, verify66/47/19/0/42."},
+    {"text": "Full local checks not rerun; 107 targeted tests and CI exact HEAD pass.", "impact": "low", "validation": "local vitests; gh checks."},
+    {"text": "Fresh final review remains downstream, not missing audit.", "impact": "low", "validation": "spec lines107/109/119; review round6 at prior HEAD."}
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified spec against plan, PR, reviews 1-6, manifest, source/tests, 107 targeted tests, live read-only verify/dry-run, probes. F1 medium identity gap and F2 low traceability remain. Risks: writes not live, full local not rerun, fresh review downstream. What would raise confidence: filename-to-ID binding + curated identity tests, review references update, CI, fresh review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {"required": false, "reasons": []},
+  "metrics": {"challenge.round": 8, "challenge.confidence": 82, "challenge.findings_total": 2, "challenge.risks_open": 2, "challenge.audits_missing": 0}
+}

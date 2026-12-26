@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-25-glossary-cleanup.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Read spec and active plan in full. Every plan done criterion, slice acceptance, decision, verification, docs, rollback reflected; no required scope dropped. Plan round-4 finding was only sort fixture, fixed at 865f5c18."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Spec mirrors plan: Lethal with Checkmate alias; retire card verbs and bare N; resolve curated before retired checks; dry-run default with --apply; target guard; manifest metadata restore; drop generated-MDX; shared frontmatter parser; empty-environment count limit documented. No new decision."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited touchpoints exist at 865f5c18: loader verified; logic sort base plus ID tiebreak; hygiene normalized retired keys including n; publish curated-first and duplicate accumulation; aggregate strips straight/curly apostrophes; DB metadata patch types and deleteMany/listSummaries/patchMetadataMany; seed/verify scripts and manifest; canonical MDX present; legacy files and generated-MDX path absent."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "GlossaryCategoryLiteral mechanic|format|slang; GlossaryDoc unchanged; GlossaryDocumentSummary, GlossaryQueries methods, GlossaryMetadataPatch/Entry, GlossarySyncPlan, GlossaryFrontmatterSchema, GlossarySyncManifestSchema, normalizeGlossaryKey match code. Manifest 66/47/19/0, 25 retired IDs, 42 shared metadata entries."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "F1 resolved. Comparator probe on revised fixture shows base+ID expected, default+ID/base no tiebreak/ID-only each differ. Ran all spec-listed suites: logic 8, scripts 18, db 19, ingest 40, web 11, types 6 = 102 tests passed."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Live read-only dry-run printed target, 47 upserts, 0 deletes, 66 decoded/raw, no writes. Live read-only verify passed 66/47/19/0/42. gh pr checks 589 at 865f5c18 all pass: Lint, Type Check, Unit Tests, E2E Tests, Set Catalog Drift, Success. Full local suite not independently rerun; CI covers."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "docs/INDEX Active spec row, Glossary/Refiner rows, Last updated 2026-12-25; CONTEXT ownership lines; core-concepts corrected; canonical MDX replace old files; legacy files absent; manifest committed; rollback documents restore-before-revert and deleted-doc backup; fresh final review recorded as next gate."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Diff origin/main..HEAD covers only glossary curation, read/filter/sort, seed/refiner reconciliation, types/DB queries, frontmatter parser, tests, docs, manifest/tooling, legacy generated-MDX removal. No new UI route, collection, dependency, auth, taxonomy, or BigQuery/raw_items change."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "No hidden open gap: review rounds 1-3 issues reflected; duplicated discipline vocabulary recorded low-severity follow-up; fresh final review-change report stated as future gate; sort fixture fidelity F1 resolved."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter title/status active/date 2026-12-25; docs/INDEX lists Active dated 2026-12-25; earlier reports unchanged; HEAD commit changes only logic test fixture."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "HEAD 865f5c18 is pushed and signed on PR #589; worktree clean except allowed report files.",
+      "impact": "Test evidence applies to reviewed HEAD.",
+      "validation": "git rev-parse/status/cat-file gpgsig and gh pr view headRefOid confirm."
+    },
+    {
+      "text": "Firestore write commands not executed live by read-only checker.",
+      "impact": "Residual risk limited to independent live write execution.",
+      "validation": "Scripts/tests inspected; live dry-run 47/0, live verify 66/47/19/0/42."
+    },
+    {
+      "text": "Full local lint/typecheck/test not independently rerun; 102 targeted tests passed and CI at exact HEAD passed all required checks.",
+      "impact": "Low residual risk for merge readiness.",
+      "validation": "Local vitest runs and gh pr checks 589."
+    },
+    {
+      "text": "Fresh final review-change report remains next required gate and is not a missing audit for spec challenge.",
+      "impact": "Spec passes while merge still requires fresh review.",
+      "validation": "Spec lines 107/119; docs/reports includes review rounds 1-3 and recorded round 4 revise."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified spec against active plan, PR metadata/checks at 865f5c18, prior reports, manifest, source/tests, 102 targeted tests, live dry-run/verify, comparator probe proving sort fixture discriminates base sensitivity/ID tiebreak/ID-only. Residual risks: live writes not executed by checker, full local checks not rerun (CI green), fresh final review remains next gate. What would raise confidence: isolated write-path execution, full local rerun, fresh review gate.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 6,
+    "challenge.confidence": 92,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}

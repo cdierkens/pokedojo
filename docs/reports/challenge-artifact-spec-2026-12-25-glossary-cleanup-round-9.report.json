@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-25-glossary-cleanup.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {"id": "spec-plan-fit", "status": "pass", "evidence": "Spec lines40/69/89 require filename-to-ID binding, TCG count38, built doc count47 matching plan88/90. glossary-seed.ts28-44,61-63,71-81,100-102 implements guards. No required scope dropped."},
+    {"id": "spec-design-decisions", "status": "pass", "evidence": "No new decision beyond plan: Lethal/Checkmate alias, card-verb/N retirement, curated-first, dry-run/apply, target guard, five-field restore, generated-MDX removal, shared parser. Empty/partial environment limit documented."},
+    {"id": "spec-touchpoints", "status": "pass", "evidence": "Verified at 5abdab51: loader verified; logic base+ID; core-concepts corrected; legacy files absent; new glossary-seed guards present."},
+    {"id": "spec-shapes", "status": "pass", "evidence": "Shapes match code: category literal, summary, query methods/metadata types, sync plan, frontmatter schema, manifest66/47/19/0,25 retired,42 shared entries; BuildSeedDocsOptions optional tcgEntries."},
+    {"id": "spec-tests", "status": "pass", "evidence": "All spec suites pass at 5abdab51: scripts24, logic8, ingest40, db19, web11, types6 =108 tests. New tests cover relabel to existing/new IDs, overwritten file, TCG count drift; built count guard asserted by 47-doc test."},
+    {"id": "spec-verification", "status": "pass", "evidence": "Read-only dry-run: 47 upserts/0 deletes/66 docs no writes. Live verify 66/47/19/0/42 passed. PR checks green at 5abdab51. Writes not executed."},
+    {"id": "spec-docs", "status": "pass", "evidence": "Spec lines14/109/119 cite review rounds1-6 plus challenge reports; plan Report lists1-6/fresh review; INDEX/CONTEXT/core-concepts updated; manifest/rollback present."},
+    {"id": "spec-scope", "status": "pass", "evidence": "Diff origin/main..HEAD touches glossary curation/read/sort/seed/refiner/types/DB/frontmatter/tests/docs/manifest/legacy removal only; no new surfaces/integrations."},
+    {"id": "spec-gaps", "status": "pass", "evidence": "No hidden gap: round8 F1/F2 fixed in 5abdab51; open gaps correctly records none for code/data, fresh review downstream, duplicated discipline vocabulary follow-up."},
+    {"id": "spec-status", "status": "pass", "evidence": "Spec frontmatter active/date2026-12-25 matches INDEX Active row. HEAD signed/matches PR; prior reports unchanged."}
+  ],
+  "findings": [],
+  "assumptions": [
+    {"text": "HEAD 5abdab51 pushed/signed/matches PR.", "impact": "high", "validation": "git rev-parse/cat-file gpgsig; gh headRefOid; clean tree."},
+    {"text": "Firestore writes not executed by read-only checker.", "impact": "medium", "validation": "dry-run47/0, verify66/47/19/0/42, code/tests inspected."},
+    {"text": "Full local checks not rerun; CI exact HEAD green.", "impact": "low", "validation": "108 targeted tests; gh checks."},
+    {"text": "Plan line39 scope bullet says rounds1-3 while Reports line119/spec cite1-6; low plan-only traceability nit.", "impact": "low", "validation": "grep plan39/119 vs spec14/109/119."},
+    {"text": "Fresh final review remains next gate, not missing audit.", "impact": "low", "validation": "spec lines109/119; review rounds1-6 prior."}
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Verified spec against plan, PR metadata/checks, review rounds1-6, manifest, source, 108 targeted tests, live read-only dry-run/verify, filename/ID/count guard code. Risks: writes not live, full local not rerun though CI green, fresh review downstream. What would raise confidence: isolated write execution and fresh review report.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {"required": false, "reasons": []},
+  "metrics": {"challenge.round": 9, "challenge.confidence": 93, "challenge.findings_total": 0, "challenge.risks_open": 0, "challenge.audits_missing": 0}
+}

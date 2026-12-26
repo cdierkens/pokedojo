@@ -57,8 +57,29 @@ describe("GlossaryFrontmatterSchema", () => {
     });
   });
 
+  it("should decode optional frequency and weight", () => {
+    const result = Schema.decodeUnknownSync(GlossaryFrontmatterSchema)({
+      frequency: 4,
+      id: "prize-mapping",
+      name: "Prize Mapping",
+      weight: 0.13,
+    });
+    expect(result.frequency).toBe(4);
+    expect(result.weight).toBe(0.13);
+  });
+
   it("should fail on missing required fields", () => {
     expect(() => Schema.decodeUnknownSync(GlossaryFrontmatterSchema)({})).toThrow();
+  });
+
+  it("should fail on an invalid display category", () => {
+    expect(() =>
+      Schema.decodeUnknownSync(GlossaryFrontmatterSchema)({
+        category: "Bogus Category",
+        id: "bad-category",
+        name: "Bad Category",
+      }),
+    ).toThrow();
   });
 
   it("should apply defaults for optional fields", () => {
@@ -106,7 +127,7 @@ Article body here.`;
 });
 
 describe("parseGlossaryFile", () => {
-  it("should parse glossary frontmatter and strip heading from definition", () => {
+  it("should parse glossary frontmatter and keep only the first paragraph as definition", () => {
     const mockFile = `---
 id: seq-1
 name: Sequencing
@@ -114,7 +135,15 @@ category: Strategy
 ---
 # Sequencing
 
-The order in which you perform actions during your turn.`;
+The order in which you perform actions during your turn.
+
+<LogicNode
+  variant="info"
+  title="Draw Sequence"
+/>
+
+## Dojo Discipline
+> Draw first.`;
 
     vi.mocked(fs.readFileSync).mockReturnValue(mockFile);
     const result = parseGlossaryFile("/fake/path.mdx");

@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#589 fix/glossary-cleanup @ 405f36c9ac0c49c08638aec0ee2fdfae7decafde",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 405f36c9ac0c49c08638aec0ee2fdfae7decafde on fix/glossary-cleanup matched PR #589 headRefOid at review time. Base was fd23127033d9466faef40f7e5a38c0b8dc75b528."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "git status --porcelain --untracked-files=all was clean except the exact allowed docs/reports/challenge-artifact-spec-2026-12-25-glossary-cleanup-round-4.report.json."
+    },
+    {
+      "id": "pr-checks",
+      "status": "pass",
+      "evidence": "All PR #589 checks at HEAD 405f36c9 passed: Lint, Type Check, Unit Tests, E2E Tests, Set Catalog Drift, Success; deploy checks skipped as expected."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh default lenses ran independently against 405f36c9: behavior-conformance (1 finding), architecture-maintainability (4), tests-edge-cases (4), security-data-safety (4). Raw lens findings: 13."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "A separate fresh judge verified claims against source, probes, and prior checker reports, deduplicated 13 raw findings into 11 accepted findings, rejected 2, and after clarification returned revise at confidence 88 because six required fix findings remained (F1, F2, F6, F7, F8, F10)."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected seed --apply missing named-target confirmation/delete cap as the explicitly documented plan/spec limitation deferred to follow-up; rejected unconditional --restore-metadata overwrite as the documented by-design rollback/recovery command with operator sequencing and target guard."
+    },
+    {
+      "id": "concern-behavior-conformance",
+      "status": "fail",
+      "evidence": "Accepted F1: PR #589 body was stale, claiming concepts.json was updated though deleted and reporting 22 extracted/22 deleted instead of 19 extracted/0 drafts/66 total with 42 metadata entries."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Accepted F2: metadata restore bypassed GlossaryQueries and duplicated collection/batch constants. F3-F5 recorded advisory: app-internal script imports, lowercased alias collision keys versus normalizeGlossaryKey, and duplicated category vocabulary."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted F6-F8: sort fixture did not distinguish name sort from ID-only; retired guard fixtures matched retired keys in multiple fields and aggregate slugify missed curly apostrophe; metadata verify tests covered only payload keys and frequency drift. F9 CLI orchestration coverage advisory."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Accepted F10 medium: readMdxFiles failed open when the glossary directory was missing or empty, dropping from 47 to 38 seed docs and planning 9 curated deletions under --apply. F11 concurrency race advisory. Two additional candidates rejected as documented limitations."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing required audits: plan challenge round 3 passed at 86 and spec challenge round 4 passed at 90 with no missing audits; CI was green at reviewed HEAD."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Disposition: fix. PR #589 body was stale: it claimed docs/knowledge-base/concepts.json was updated though the diff deletes it, and reported 22 hidden extracted terms and 22 deleted docs instead of 47 curated, 19 extracted, 0 drafts, 66 total, and 42 shared metadata entries. Update the PR description before merge.",
+      "evidence": "gh pr view 589 body compared with git diff fd231270...HEAD and docs/reports/glossary-cleanup-firestore-sync.json expectedCounts totals; live verify passed 66/47/19/0/42.",
+      "location": "PR #589 body; docs/reports/glossary-cleanup-firestore-sync.json"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Disposition: fix. Metadata restore wrote directly through FirestoreClient using a hardcoded glossary collection and local RESTORE_BATCH_LIMIT=500, bypassing GlossaryQueries error classification and duplicating DB constants. Add a typed GlossaryQueries.patchMetadataMany method and use it from the verify script with batch/failure tests.",
+      "evidence": "scripts/verify-glossary-firestore.mts:70-86 called db.collection('glossary') and local batch loop; packages/db/src/queries/glossary-firestore.ts had private COLLECTION and FIRESTORE_BATCH_LIMIT; glossary queries interfaces lacked a metadata patch method.",
+      "location": "scripts/verify-glossary-firestore.mts:70-86; packages/db/src/queries/glossary-firestore.ts:16,23"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Disposition: advisory. Scripts import ingest/web source via app-internal relative paths without declared workspace deps. Works at HEAD and matches existing script convention; centralize shared policy in a workspace package as follow-up.",
+      "evidence": "scripts/lib/glossary-seed.ts:8-10 and scripts/lib/glossary-firestore-verify.ts:7 relative imports; scripts/package.json lacks ingest/web/gray-matter deps; existing scripts use same pattern.",
+      "location": "scripts/lib/glossary-seed.ts:8-10; scripts/lib/glossary-firestore-verify.ts:7; scripts/package.json"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Disposition: advisory. Verifier/seed alias collision checks use lowercase keys while refiner resolution uses normalizeGlossaryKey, a latent punctuation/apostrophe divergence. Current 47 curated docs have zero collisions; centralize the key helper as follow-up.",
+      "evidence": "scripts/lib/glossary-firestore-verify.ts:163 and scripts/lib/glossary-seed.ts:161 use alias.toLowerCase(); publish.ts:161-179 uses normalizeGlossaryKey; runtime scan found zero current normalized/lowercase collisions.",
+      "location": "scripts/lib/glossary-firestore-verify.ts:160-170; scripts/lib/glossary-seed.ts:157-166; apps/ingest/src/transform/glossary-refiner/publish.ts:157-182"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Disposition: advisory. Category union literals are duplicated across shared types, curated context, refiner schema, and aggregator. No current mismatch; matches documented residual duplication follow-up.",
+      "evidence": "packages/types/src/glossary-doc.ts:3, apps/ingest/src/context/tcg-glossary.ts:19, apps/ingest/src/transform/glossary-refiner/schemas.ts:9, aggregate-terms.ts:10-11,33; plan already records follow-up.",
+      "location": "packages/types/src/glossary-doc.ts:3; apps/ingest/src/context/tcg-glossary.ts:19; apps/ingest/src/transform/glossary-refiner/schemas.ts:9; aggregate-terms.ts:10-11,33"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Disposition: fix. The sort fixture expected IDs were already in lexicographic ID order, so an ID-only comparator or removed sensitivity base could still pass. Add a fixture where name order differs from ID-only order and tied-pair input order differs from the ID tiebreak winner.",
+      "evidence": "packages/logic/src/glossary.test.ts:63-97,128-136; Node probe showed name sort and ID-only sort produced the same order.",
+      "location": "packages/logic/src/glossary.test.ts:63-97,128-136"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Disposition: fix. Retired-skip fixtures matched retired keys in id, name, and aliases simultaneously, so isolated name/id guard branches were untested; aggregate slugify stripped straight apostrophes only, leaving curly apostrophe Boss’d with slug boss-d instead of retired name key bossd. Isolate fixtures and strip curly apostrophes.",
+      "evidence": "apps/ingest/src/transform/glossary-refiner/__tests__/publish.test.ts:244-286 and aggregate-terms.ts:95-100; probe produced id boss-d with only name retired.",
+      "location": "apps/ingest/src/transform/glossary-refiner/__tests__/publish.test.ts:244-286; apps/ingest/src/transform/glossary-refiner/aggregate-terms.ts:95-100"
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "summary": "Disposition: fix. Verify metadata tests asserted only payload keys and frequency drift, leaving four of five preserved metadata field checks and verified-doc selection unpinned. Assert full payload equality and table-drive all five drift checks plus verified selection.",
+      "evidence": "scripts/lib/glossary-firestore-verify.test.ts:80-114; glossary-firestore-verify.ts:58-72,180-194 implements five field comparisons.",
+      "location": "scripts/lib/glossary-firestore-verify.test.ts:80-114"
+    },
+    {
+      "id": "F9",
+      "severity": "low",
+      "summary": "Disposition: advisory. Neither seed nor verify CLI entrypoint is imported by tests because orchestration runs at top level. Extract injectable orchestration and test dry-run/apply/restore ordering as follow-up.",
+      "evidence": "scripts/seed-glossary-firestore.mts:21-47; scripts/verify-glossary-firestore.mts:41-103; grep found no tests importing either entrypoint.",
+      "location": "scripts/seed-glossary-firestore.mts:21-47; scripts/verify-glossary-firestore.mts:41-103"
+    },
+    {
+      "id": "F10",
+      "severity": "medium",
+      "summary": "Disposition: fix. readMdxFiles returned [] when apps/web/app/content/glossary was missing or had no MDX files, so buildSeedDocs produced 38 TCG-only docs and planGlossarySync marked 9 live curated docs stale for deletion under --apply. Fail closed on missing or empty MDX directory.",
+      "evidence": "scripts/lib/glossary-seed.ts:169-171 probe gave 38 docs and 9 deletes; normal build has 47 docs and 11 MDX files; seed test expected 47 but did not guard fail-open path.",
+      "location": "scripts/lib/glossary-seed.ts:169-171,93-101; scripts/seed-glossary-firestore.mts:40-46"
+    },
+    {
+      "id": "F11",
+      "severity": "low",
+      "summary": "Disposition: advisory. Seed read-modify-write and refiner accumulation are non-transactional; low-likelihood concurrent manual run could overwrite newer metadata. Matches existing writer pattern; consider transaction/atomic increments follow-up.",
+      "evidence": "scripts/seed-glossary-firestore.mts:27-46; scripts/lib/glossary-seed.ts:106-119; packages/db/src/queries/glossary-firestore.ts:53-69 uses batch.set merge without transaction.",
+      "location": "scripts/lib/glossary-seed.ts:106-119; scripts/seed-glossary-firestore.mts:45; packages/db/src/queries/glossary-firestore.ts:53-69"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "PR #589 is the ticket because no linked issue exists.",
+      "impact": "low",
+      "validation": "gh pr view 589 metadata and branch fix/glossary-cleanup."
+    },
+    {
+      "text": "Firestore write paths were not executed live during adjudication; evidence came from source, tests, manifest, and read-only live dry-run/verify.",
+      "impact": "medium",
+      "validation": "scripts and tests inspected; live dry-run 47/0; live verify 66/47/19/0/42."
+    },
+    {
+      "text": "Round-3 escalation cap was explicitly authorized by the human for this round and next fix round.",
+      "impact": "medium",
+      "validation": "User approval to proceed past cap and fix findings plus run review round 5."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified HEAD 405f36c9, PR checks, four fresh lenses, judge probes, 13 raw findings into 11 accepted and 2 rejected, source/probe evidence for F1-F11, 86 targeted tests, live read-only verify 66/47/19/0/42, and live dry-run 47/0. Did not execute Firestore write paths live. Required fixes F1, F2, F6, F7, F8, F10 remained; confidence 88 was above threshold but routing to revise. What would raise confidence: implement required fixes, rerun full checks/CI, and run fresh review round 5.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Round 4 returns revise with required fixes F1, F2, F6, F7, F8, F10 remaining.",
+      "Round 4 follows round-3 fix-loop cap; human authorized fix round and fresh review round 5.",
+      "No block/escalate findings and no missing audits; confidence 88 above threshold."
+    ]
+  },
+  "metrics": {
+    "review.round": 4,
+    "review.lenses": 4,
+    "review.findings_reported": 13,
+    "review.findings_accepted": 11,
+    "review.findings_rejected": 2,
+    "review.confidence": 88,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

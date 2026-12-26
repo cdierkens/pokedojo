@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/plans/2026-12-25-glossary-cleanup.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {"id": "plan-ticket-fit", "status": "pass", "evidence": "gh pr view 589 at HEAD 9dfcc3fe: OPEN, CLEAN, headRefOid matches, PR body aligns with plan problem/outcome/done criteria; no criterion dropped."},
+    {"id": "plan-approach", "status": "pass", "evidence": "Matches code: loader verified; logic sort base+ID; seed dry-run default; verify target guard/five-field restore; publish curated-first; legacy removed; tradeoffs recorded."},
+    {"id": "plan-evidence", "status": "pass", "evidence": "Cited paths resolve except MDX identity-guard overclaim under plan-verification. Manifest 66/47/19/0, 42 shared entries, 25 retired IDs. Live verify and dry-run pass."},
+    {"id": "plan-decisions", "status": "pass", "evidence": "Decisions match code/spec: Lethal/Checkmate alias, bare N/card verbs retired, curated precedence, generated-MDX removed, dry-run with disclosed weaker safety, manifest restore, shared parser."},
+    {"id": "plan-human-decisions", "status": "pass", "evidence": "Plan line 69 records human approvals and SDLC follow-through; bare N rationale line 62; no contrary source."},
+    {"id": "plan-behavior-paths", "status": "pass", "evidence": "Failure/recovery paths covered: loader filter, sort, hidden drafts, undecodable raw visibility, raw-only seed ID abort, missing/empty MDX fail, apply gate, target mismatch, selective restore, all-error output, rollback backup caveat."},
+    {"id": "plan-slices", "status": "pass", "evidence": "Slice 1 includes frontmatter, seed/reconciliation, DB, manifest, verify, tests, reader outcome; Slice 2 depends on Slice 1 and covers refiner/legacy. Missing pieces map to Slice 1."},
+    {"id": "plan-verification", "status": "fail", "evidence": "101 targeted tests, live verify, dry-run, CI pass. But MDX guard validates filenames/duplicate IDs only, not per-file expected IDs: swap pivot/uptrade ids passes with 47 docs; relabel pivot id to gusting passes with 46 docs. Plan lines 88/90 overstate expected-MDX-file/ID validation."},
+    {"id": "plan-risk", "status": "pass", "evidence": "Risk controls match code: dry-run default/logging; verify project/database guard; restore-before-revert; deleted-doc export; weaker confirmation/cap disclosed; identity gap recorded R7-F1."},
+    {"id": "plan-docs", "status": "pass", "evidence": "docs/INDEX date/rows; CONTEXT ownership; core-concepts Check-Step KO corrected; legacy files and ignore entry absent; canonical MDX present."},
+    {"id": "plan-reuse", "status": "pass", "evidence": "Planning lenses trigger paths/reasons resolve; GlossaryDocumentSummary reused from db; missing pieces mapped to Slice 1."},
+    {"id": "plan-status", "status": "pass", "evidence": "Plan frontmatter title/status active/date 2026-12-25; HEAD signed/matches PR; working tree clean; no earlier record rewritten."}
+  ],
+  "findings": [
+    {
+      "id": "R7-F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. MDX guard validates expected filenames and duplicate IDs but not filename-to-frontmatter-ID binding. Trigger: swap pivot/uptrade ids or relabel pivot id to gusting/new id. Consequence: buildSeedDocs accepts, producing swapped/downgraded/missing docs and substituted --apply plans. Fix: assert each MDX id matches expected filename stem/ID map, validate curated TCG/count identity, add swap/relabel/TCG removal tests.",
+      "evidence": "Probes: pivot.mdx id=uptrade and uptrade.mdx id=pivot -> 47 docs accepted; pivot.mdx id=gusting -> 46 docs accepted. glossary-seed.ts:28-42,63-69,197-214; tests lines177-228 only cover missing+extra, unexpected, duplicate id.",
+      "location": "docs/plans/2026-12-25-glossary-cleanup.md:88,90; scripts/lib/glossary-seed.ts:28-42,63-69,197-214; scripts/lib/glossary-seed.test.ts:177-228"
+    }
+  ],
+  "assumptions": [
+    {"text": "PR #589 is ticket because no linked issue.", "impact": "low", "validation": "gh pr view metadata."},
+    {"text": "Firestore writes not executed live.", "impact": "medium", "validation": "live verify 66/47/19/0/42, dry-run47/0, CI green."},
+    {"text": "Full local checks not rerun by checker; CI exact HEAD green.", "impact": "low", "validation": "101 targeted tests passed; gh checks success."},
+    {"text": "HEAD signed/matches PR.", "impact": "medium", "validation": "rev-parse, gpgsig header, gh headRefOid."}
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified plan against PR, spec, reviews 1-6, manifest, code/tests, live verify/dry-run, CI. R7-F1 medium identity gap remains. Risks: writes not executed, full local not rerun, fresh review downstream. What would raise confidence: per-file ID binding with tests, CI, fresh review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {"required": false, "reasons": []},
+  "metrics": {"challenge.round": 7, "challenge.confidence": 85, "challenge.findings_total": 1, "challenge.risks_open": 1, "challenge.audits_missing": 0}
+}

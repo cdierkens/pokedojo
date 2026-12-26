@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-25-glossary-cleanup.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec sections trace to plan slices 1-2, done criteria, decisions, acceptance, verification, docs, rollback. Plan and spec include round-4 items: patchMetadataMany, fail-closed missing/empty MDX, curly-apostrophe slugging, target-guarded restore. No required scope dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Spec mirrors approved plan: keep Lethal/retire Checkmate, remove card verbs and bare N, resolve curated targets before retired checks, dry-run default with --apply, manifest target guard, metadata restore from manifest, drop generated-MDX path, shared frontmatter parser. No new product/scope decision."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited touchpoints exist at HEAD 78a8632e: loader requests verified; logic sort name with ID tiebreak; publish resolves curated targets first and accumulates by ID; hygiene includes retired n; aggregate-terms strips straight/curly apostrophes; DB exports metadata patch types and implements deleteMany/listSummaries/patchMetadataMany; seed/verify scripts and canonical MDX present; legacy files and ignore entry absent."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "GlossaryCategoryLiteral mechanic|format|slang; GlossaryDoc fields unchanged; GlossaryDocumentSummary, GlossaryQueries methods/return types, GlossaryMetadataPatch/Entry, GlossarySyncPlan, GlossaryFrontmatterSchema, GlossarySyncManifestSchema, normalizeGlossaryKey match code. Manifest 66/47/19/0, 25 retired IDs, 42 shared metadata entries."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Ran scripts 18, logic 8, db 19, ingest 40, web 11, types 6 tests; all 102 passed. However sort fixture does not support claimed ID tiebreaker and base-sensitivity assertions. See F1."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Live read-only verify passed 66/47/19/0/42; live dry-run reported 47 upserts, 0 deletes, 66 decoded/raw, no writes. Wrong-project/database probe exited 1 and printed both mismatch errors. 102 targeted tests passed; gh pr checks 589 at HEAD 78a8632 all pass. Full local lint/typecheck/test not rerun by checker; CI exact HEAD green."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "docs/INDEX adds Active Glossary Cleanup row, updates Glossary/Refiner rows and Last updated 2026-12-25; CONTEXT ownership lines updated; core-concepts Check-Step KO corrected; canonical MDX replace old files; legacy files absent; manifest committed; rollback documents restore-before-revert and deleted-doc backup limit; fresh final review report recorded as post-gate requirement."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Diff from origin/main matches scope: glossary curation, read/filter/sort, seed/refiner reconciliation, shared types/DB queries, frontmatter parsing, tests, docs, manifest/tooling, legacy generated-MDX removal. No new UI route, collection, dependency, auth, or BigQuery/raw_items change."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "No unstated product/data gap. Round-4 hardening reflected; residual duplicated discipline vocabulary recorded follow-up. F1 is test/claim fidelity gap under spec-tests, not hidden design decision."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter title/status active/date 2026-12-25; docs/INDEX lists Active Glossary Cleanup and Last updated date. Prior reports not rewritten; active spec amended in HEAD."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Spec line 80 claims the sort fixture exercises sensitivity base, ID tiebreak, and input order conflict, but current fixture does not. Trigger: remove sensitivity base or ID tiebreaker from packages/logic/src/glossary.ts:19-22 and rerun sort test; it still passes because tied names alpha term and Alpha Term input order already matches expected tiebreak, and default localeCompare also orders lowercase first. Fix: reorder sortConcepts so tied pair input order is reverse of ID tiebreak and choose casing/IDs so default case-sensitive ordering disagrees with base plus ID ordering, then assert removing sensitivity or tiebreak fails; or narrow claims.",
+      "evidence": "glossary.test.ts:63-97,128-136; probe: base+id, base no tiebreak, default+id, default alone all return [zeta-lower-id, zeta-term-id, alpha-upper-id]. glossary.ts:19-22 correct; defect is test fidelity/claim.",
+      "location": "docs/specs/2026-12-25-glossary-cleanup.md:80; packages/logic/src/glossary.test.ts:63-97,128-136"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "HEAD 78a8632e is pushed PR #589 headRefOid; worktree clean; commit signed.",
+      "impact": "Code/test evidence applies to reviewed HEAD.",
+      "validation": "git status empty; cat-file shows gpgsig; gh pr view headRefOid 78a8632e."
+    },
+    {
+      "text": "Live write commands not executed by read-only checker.",
+      "impact": "Residual risk limited to independent live write execution.",
+      "validation": "Source, tests, manifest, live dry-run/verify, restore selection tests."
+    },
+    {
+      "text": "Fresh final review-change report remains next SDLC gate after plan/spec acceptance.",
+      "impact": "No missing audit for spec challenge; merge still requires review gate.",
+      "validation": "docs/reports has review rounds 1-3 only; spec lines 107/119 record requirement."
+    },
+    {
+      "text": "Full local tests not rerun by checker; CI at HEAD green and caller reports full local suite passed.",
+      "impact": "Low residual risk; CI exact HEAD covers checks.",
+      "validation": "102 targeted tests passed; gh checks at 78a8632 all pass."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified spec against plan, PR #589 at HEAD 78a8632, review reports 1-3, manifest, source/tests, live read-only dry-run/verify, target mismatch probe, 102 targeted tests, CI checks. One low test-fidelity finding remains. Did not execute write paths live or rerun full local lint/typecheck/test. What would raise confidence: fix sort fixture and claim, execute apply/restore in isolated project, rerun local checks, complete fresh final review gate.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 5,
+    "challenge.confidence": 84,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 1,
+    "challenge.audits_missing": 0
+  }
+}

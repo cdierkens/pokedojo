@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/specs/2026-12-25-glossary-cleanup.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec sections trace to plan slices 1-2, done criteria, acceptance criteria, decisions, verification, docs, and rollback. No plan scope is dropped. Plan checker round 3 passed with confidence 86."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Spec mirrors the approved plan: keep Lethal and retire Checkmate, remove card verbs and bare N, resolve curated targets before retired checks, dry-run by default with --apply, guard verification target against manifest project/database, restore metadata from committed manifest, drop the generated-MDX path, and share the glossary frontmatter parser. The fresh-environment count limitation is documented rather than decided as new scope."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited touchpoints exist and match HEAD 405f36c9ac0c49c08638aec0ee2fdfae7decafde: loader requests verified, sort uses sensitivity base with ID tiebreak, refiner resolves curated targets and accumulates by ID, frontmatter schema includes optional frequency/weight, DB has deleteMany/listSummaries, seed/verify scripts and hygiene module are present, canonical MDX renames and all listed legacy deletions are present, packages/logic and packages/types exports match, and no code reads glossary-generated."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "GlossaryCategoryLiteral, GlossaryDoc, GlossaryDocumentSummary, GlossaryQueries deleteMany/listSummaries, GlossarySyncPlan, GlossaryFrontmatterSchema, GlossarySyncManifestSchema, and normalizeGlossaryKey match current code. Commit manifest has expected counts 66/47/19/0, 25 unique retired IDs, and 42 unique sharedCuratedMetadata entries with the six documented fields."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Ran the spec-listed suites plus types glossary-doc: scripts 12 passed, logic 8, db 15, ingest 34, web 11, types 6, total 86 tests passed. Assertions cover sort sensitivity and ID tiebreak, loader verified filter, frontmatter optional fields and invalid category, refiner retired/curated collisions and duplicate accumulation, category replacement, longer-definition retention and metadata accumulation, seed 47 docs and exact clean/deletion plans, DB filters/summaries/deleteMany batching and error mapping, and verify target/payload/selection/formatting helpers. Earlier test-fidelity findings remain fixed."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Live read-only seed dry-run printed 47 upserts, 0 deletes, 66 decoded docs, 66 raw docs and no writes. Live read-only verify passed with total=66 curated=47 extracted=19 drafts=0 sharedMetadataChecked=42. Target mismatch probe with wrong project/database exited 1 and printed both mismatch invariants. gh pr checks 589 shows Lint, Type Check, Unit Tests, E2E Tests, Set Catalog Drift, and Success all pass at HEAD 405f36c. In-memory empty-environment apply/restore simulation matched the spec: 47 upserts/0 deletes, 42 restorable docs, five-field payload, and after restore only the two documented count errors. Write commands were not executed live because this check is read-only."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "docs/INDEX.md adds the Active Glossary Cleanup row and updates Glossary/Refiner rows and Last updated; CONTEXT.md clarifies curated glossary sources seed Firestore and apps/web reads it; core-concepts.md has corrected Check-Step KO wording; check-step-ko.mdx and lethal.mdx replace the old files; legacy concepts.json, seed-glossary.js, terms modules, glossary types, and static links are removed. The committed manifest exists and verification no longer depends on ephemeral files. Spec lines 107 and 117 now correctly place a fresh final review-change report as the next required gate after plan/spec acceptance. Rollback documents metadata-only restoration and the deleted-doc backup limit."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Diff matches the stated scope: glossary curation, read filter/sort, seed and refiner reconciliation, shared types/DB queries, frontmatter parser, tests, docs, verification manifest/tooling, and legacy generated-MDX removal. No new UI, route, auth, collection, dependency, BigQuery/raw_items change, or product taxonomy was added."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Review round findings 1-3 are resolved in branch code or superseded by removing the generated-MDX path; the residual duplicated discipline vocabulary is explicitly recorded as a low-severity follow-up. Fresh-environment verification failure is now stated openly, and the fresh final review-change report is recorded as a future required gate rather than claimed as completed."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter has title, status active, and date 2026-12-25. docs/INDEX lists the spec as Active with Last updated 2026-12-25. Prior dated review and challenge reports were not rewritten; only the active spec was amended in commit 405f36c."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "HEAD 405f36c9ac0c49c08638aec0ee2fdfae7decafde is clean and pushed on PR #589; the only change from parent 2a63c0da is the spec amendment and round-3 challenge reports.",
+      "impact": "Code and test evidence at HEAD equals the already verified parent code plus documentation.",
+      "validation": "git status/rev-parse/log/show and gh pr view 589 metadata."
+    },
+    {
+      "text": "Firestore write commands seed --apply and verify --restore-metadata were not executed live because the challenge checker is read-only; their behavior was checked by source inspection, unit tests, live read-only dry-run/verify, and in-memory empty-environment simulation.",
+      "impact": "Residual risk is limited to independent execution of the write path against live Firestore.",
+      "validation": "scripts/seed-glossary-firestore.mts, scripts/verify-glossary-firestore.mts, glossary seed/verify tests, live dry-run and verify output, and in-memory restore simulation."
+    },
+    {
+      "text": "A fresh final review-change report is the next required SDLC gate after plan and spec acceptance, not an existing artifact required for this spec challenge.",
+      "impact": "No required audit is missing for spec acceptance; merge still requires that fresh review gate.",
+      "validation": "Spec lines 107 and 117, plan checker round-3 report, and docs/reports listing review rounds 1-3 only."
+    },
+    {
+      "text": "PR #589 body reflects an earlier branch state (22 extracted terms, 22 deletions, concepts.json update) and was not used as evidence for current counts.",
+      "impact": "Low; current counts and behavior were verified against the committed manifest, live read-only checks, and current code.",
+      "validation": "gh pr view 589 body compared with docs/reports/glossary-cleanup-firestore-sync.json and live verify output."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified the spec against the plan, PR metadata, review rounds 1-3, current code/tests, committed manifest, live read-only seed dry-run (47 upserts/0 deletes), live read-only verify (66/47/19/0/42 pass), target mismatch probe (exit 1 with both errors), 86 targeted tests, and gh checks at HEAD 405f36c. Empty-environment apply/restore simulation matched the documented behavior and expected count errors. Did not execute Firestore write paths live or rerun full local lint/typecheck/test; CI at the exact HEAD passed Lint, Type Check, Unit Tests, E2E Tests, Set Catalog Drift, and Success. Fresh final review-change remains required as the next gate, not a missing audit here. What would raise confidence: execute seed --apply and verify --restore-metadata in an isolated Firestore project and complete the fresh review gate.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 4,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}

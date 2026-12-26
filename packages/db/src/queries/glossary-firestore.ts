@@ -3,7 +3,7 @@ import type { GlossaryDoc } from "@pokedojo/types";
 import { GlossaryDocSchema } from "@pokedojo/types";
 import { Effect, Layer } from "effect";
 
-import type { GlossaryQueryError, ListOptions, SearchOptions } from "./glossary.js";
+import type { GlossaryMetadataPatchEntry, GlossaryQueryError, ListOptions, SearchOptions } from "./glossary.js";
 
 import { decodeFirestoreDocOrFail, decodeFirestoreDocs } from "../decode.js";
 import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
@@ -38,6 +38,18 @@ function classifyGlossaryError(operation: string, err: unknown): GlossaryQueryEr
   }
 }
 
+function parseConfidence(value: unknown): GlossaryDoc["confidence"] | undefined {
+  switch (value) {
+    case "curated":
+    case "draft":
+    case "extracted":
+    case "verified":
+      return value;
+    default:
+      return undefined;
+  }
+}
+
 export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQueries => ({
   batchUpsert: (terms: GlossaryDoc[]) =>
     Effect.tryPromise({
@@ -53,6 +65,23 @@ export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQu
           await batch.commit();
         }
         return terms.length;
+      },
+    }),
+
+  deleteMany: (ids: readonly string[]) =>
+    Effect.tryPromise({
+      catch: (err) => classifyGlossaryError("glossary.deleteMany", err),
+      try: async () => {
+        if (ids.length === 0) return 0;
+        for (let i = 0; i < ids.length; i += FIRESTORE_BATCH_LIMIT) {
+          const chunk = ids.slice(i, i + FIRESTORE_BATCH_LIMIT);
+          const batch = db.batch();
+          for (const id of chunk) {
+            batch.delete(db.collection(COLLECTION).doc(id));
+          }
+          await batch.commit();
+        }
+        return ids.length;
       },
     }),
 
@@ -105,6 +134,36 @@ export const makeGlossaryQueries = (db: FirebaseFirestore.Firestore): GlossaryQu
 
       return opts?.limit ? sorted.slice(0, opts.limit) : sorted;
     }).pipe(Effect.withSpan("db.glossary.list")),
+
+  listSummaries: () =>
+    Effect.gen(function* () {
+      const snapshot = yield* Effect.tryPromise({
+        catch: (err) => classifyGlossaryError("glossary.listSummaries", err),
+        try: () => db.collection(COLLECTION).get(),
+      });
+      return snapshot.docs.map((doc) => ({
+        confidence: parseConfidence(doc.get("confidence")),
+        id: doc.id,
+      }));
+    }).pipe(Effect.withSpan("db.glossary.listSummaries")),
+
+  patchMetadataMany: (entries: readonly GlossaryMetadataPatchEntry[]) =>
+    Effect.tryPromise({
+      catch: (err) => classifyGlossaryError("glossary.patchMetadataMany", err),
+      try: async () => {
+        if (entries.length === 0) return 0;
+        for (let i = 0; i < entries.length; i += FIRESTORE_BATCH_LIMIT) {
+          const chunk = entries.slice(i, i + FIRESTORE_BATCH_LIMIT);
+          const batch = db.batch();
+          for (const entry of chunk) {
+            const ref = db.collection(COLLECTION).doc(entry.id);
+            batch.set(ref, { ...entry.metadata }, { merge: true });
+          }
+          await batch.commit();
+        }
+        return entries.length;
+      },
+    }).pipe(Effect.withSpan("db.glossary.patchMetadataMany")),
 
   search: (queryText: string, opts?: SearchOptions) =>
     Effect.gen(function* () {

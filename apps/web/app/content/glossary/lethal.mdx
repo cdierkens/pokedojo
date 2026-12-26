@@ -1,0 +1,32 @@
+---
+id: lethal
+name: "Lethal"
+category: "Strategy"
+aliases: ["checkmate", "game"]
+related: ["prize_mapping", "uptrade"]
+---
+
+# Lethal
+
+A board state where the player can take their final prize cards this turn to win the game.
+
+<LogicNode 
+  variant="positive"
+  title="Final Turn Lethal"
+  conditions={[
+    "You can take all of your remaining Prize cards this turn",
+    "Your line can take one or more prizes as needed",
+    "Opponent cannot prevent the final Knock Out"
+  ]}
+  actions={[
+    "Play the search and draw cards needed for the line",
+    "Take the final Knock Out or multi-prize line",
+    "Win the game this turn"
+  ]}
+  metadata={[
+    { label: "State", value: "Winning" }
+  ]}
+/>
+
+## Dojo Discipline
+> A player has lethal when they can take all of their remaining Prize cards this turn, whether with one attack, a multi-prize Knock Out, a gust, or a multi-step line. Do not confuse lethal with checkmate: a locked board can also be checkmate, but lethal only requires a path to the final prizes.

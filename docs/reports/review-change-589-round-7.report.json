@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#589 fix/glossary-cleanup @ 8e08ae98887236f5ca7d298eb102e2fce2c41d49",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 8e08ae98887236f5ca7d298eb102e2fce2c41d49 on fix/glossary-cleanup matched PR #589 headRefOid; rebased onto origin/main 44b321a7; PR mergeable CLEAN."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "Working tree clean except allowed untracked docs/reports/*.report.json files."
+    },
+    {
+      "id": "pr-checks",
+      "status": "pass",
+      "evidence": "All PR #589 checks at HEAD 8e08ae98 passed including Success: Lint, Type Check, Unit Tests, E2E Tests, Set Catalog Drift, Success."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh default lenses ran against 8e08ae98: behavior-conformance (0 findings), architecture-maintainability (0), tests-edge-cases (1 low advisory), security-data-safety (0). Raw findings: 1."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge verified source/tests, grep for untested branches, and ran verify test 13/13. It accepted one low test-fidelity advisory (T1), rejected 0, and returned pass at confidence 88 with no block/escalate and no missing audits."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No findings rejected. Prior documented advisories remain follow-ups, not blockers."
+    },
+    {
+      "id": "concern-behavior-conformance",
+      "status": "pass",
+      "evidence": "Behavior lens verified loader/sort, targeted tests scripts24/ingest40/web11/db19/logic8, seed 47 docs/exact 11 MDX filenames/per-file ID binding/TCG38/doc47/raw-only guard, dry-run/apply, metadata prune/preserve, refiner curated-first/duplicates/retired/curly, verify target/five fields/counts/related/aliases/retired/error output, live verify 66/47/19/0/42, dry-run 47/0, legacy removal, PR/docs, CI green."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "No new concrete architecture/maintainability defects; exact MDX filename/ID/count validation localized in seed builder with direct tests; boundaries match existing scripts/DB/Effect patterns; prior advisories remain documented follow-ups."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "All targeted suites scripts24/logic8/db19/ingest40/web11/types6 pass; round-6 fixes pinned with tests for filename-to-ID mismatches to existing/new IDs, TCG count drift, missing/extra/substitution, raw-only seed ID, sort discrimination, retired guards, metadata restore selection/payloads, alias collisions. One low advisory: verify count/length/retiredIds branches lack direct negative tests."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "No new security/data-safety defects; fail-closed guards bind filenames/IDs/TCG38/doc47/raw-only; restore limited to existing curated/verified shared docs five fields; target validated; no secrets in diff/manifest; loader excludes drafts/extracted. Prior limitations unchanged."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits: plan challenge round 9 pass 94, spec challenge round 9 pass 93, CI green at exact HEAD including Success, live read-only verify 66/47/19/0/42 and dry-run 47/0 passed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Disposition: advisory. verifyGlossaryState count comparisons (curated/extracted/drafts/total), decoded-vs-raw length guard, and manifest.retiredIds branch lack direct negative tests. Add focused tests for each drift and a protected curated/verified summary whose id is in manifest.retiredIds. Guards are currently implemented correctly and exercised by live verify passing 66/47/19/0/42; low impact advisory does not block merge.",
+      "evidence": "scripts/lib/glossary-firestore-verify.test.ts:68-172 covers metadata drift, missing related, normalized retired variant, alias collision, restore selection, target guard, formatting, but grep finds no test asserting Curated/Extracted/Draft/Total count drift, Decoded docs mismatch, or Retired id present. verify.ts:115-129,144-152 implements branches; probe protected curated checkmate in retiredIds yields Retired id present solely from branch; 13 tests pass.",
+      "location": "scripts/lib/glossary-firestore-verify.test.ts:68-172; scripts/lib/glossary-firestore-verify.ts:115-129,144-152"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "PR #589 is the ticket because no linked issue exists.",
+      "impact": "low",
+      "validation": "gh pr view 589 metadata; labels []."
+    },
+    {
+      "text": "Firestore write commands were not executed live during review; writes are covered by code/tests and read-only live dry-run/verify.",
+      "impact": "medium",
+      "validation": "Live dry-run 47/0, live verify 66/47/19/0/42, scripts/tests inspected, CI Unit/E2E green."
+    },
+    {
+      "text": "Main may advance again after this review; merge should rerun checks if rebase is needed.",
+      "impact": "low",
+      "validation": "Reviewed on origin/main 44b321a7 with mergeable CLEAN at review time."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Verified HEAD 8e08ae98, clean rebase onto origin/main 44b321a7, PR checks all green including Success, four fresh lenses, judge source/grep/tests, 108 targeted tests from prior checkers, live read-only verify 66/47/19/0/42, dry-run 47/0. One low advisory test-fidelity gap remains (does not block). Risks: Firestore writes not executed live; main may advance. What would raise confidence: add negative verify tests and isolated write-path execution.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 7,
+    "review.lenses": 4,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.confidence": 88,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

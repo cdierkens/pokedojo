@@ -6,7 +6,7 @@ import { Schema } from "effect";
 
 export const GlossaryExtractedTermSchema = Schema.Struct({
   aliases: Schema.Array(Schema.String),
-  category: Schema.Literal("mechanic", "card-verb", "format", "slang"),
+  category: Schema.Literal("mechanic", "format", "slang"),
   definition: Schema.String,
   term: Schema.String,
   usageContext: Schema.String,
