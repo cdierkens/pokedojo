@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "subject": "docs/specs/2026-12-25-deck-builder-layout.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-25-deck-builder-layout.md is active and approved by Chris 2026-12-25; ticket #595 Worktree and Planning sections match branch feat/deck-builder-layout and path .worktrees/feat-deck-builder-layout. No blocking open questions."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan challenge round 1 revise 82, round 2 pass/proceed 90 with 0 findings and no missing audits. Reports: docs/reports/challenge-artifact-plan-2026-12-25-deck-builder-layout-round-{1,2}.report.json."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Read current BuilderDecklist, route, PasteDecklistDialog, CopyListButton, UI primitives, component/route tests, E2E spec, docs/INDEX.md, and baseline. Targeted builder/route tests pass 53/53; plan constraints match repo."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec names exact files and edits: BuilderDecklistProps onPaste, always-mounted Panel/header, disabled Copy at zero, Paste button, embedded EmptyState copy, route lg:grid-cols-2 with decklist first and preserved !mobileDeckOpen guard, desktop/mobile onPaste callbacks, standalone Paste removal, data-testids for layout tests."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Six numbered test cases cover empty and non-empty BuilderDecklist header, route order/sticky/asymmetric removal, mobile single mounted instance and paste dialog transition, hoisted two fixture, heading duplicate handling, disabled Copy at 390px, and E2E 1280/1024/390 layout geometry."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec lists targeted Web tests, root lint/typecheck/test, emulator Workshop Playwright command, and exact manual dev browser smoke at 1440/1024/390 widths."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "All behavior derives from approved plan and human design decisions; agent routine choices (mobile dialog close order, wrapping, empty copy, test hooks) recorded in plan. No scope expansion or new API/storage/primitive."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S1-F1",
+      "severity": "medium",
+      "summary": "Mobile dialog test used ambiguous heading name.",
+      "status": "fixed",
+      "evidence": "Spec now uses getAllByRole heading length 2 and notes pre-existing Dialog title plus BuilderDecklist h2 duplicate is untouched."
+    },
+    {
+      "id": "S1-F2",
+      "severity": "medium",
+      "summary": "Mobile E2E asked both buttons to be clickable although Copy is disabled at zero cards.",
+      "status": "fixed",
+      "evidence": "Spec now requires both buttons fully inside viewport/unclipped, Copy disabled, only Paste enabled and clickable."
+    },
+    {
+      "id": "S1-F3",
+      "severity": "medium",
+      "summary": "No test protected the !mobileDeckOpen unmount guard while the mobile dialog was open.",
+      "status": "fixed",
+      "evidence": "Test 4 now asserts builder-decklist-column is absent and exactly one Paste button exists while the Decklist dialog is open."
+    },
+    {
+      "id": "S1-F4",
+      "severity": "low",
+      "summary": "Spec referenced local two fixture as module-level.",
+      "status": "fixed",
+      "evidence": "Test 2 now explicitly requires hoisting the two fixture to module scope (and updating the existing test) or inlining it."
+    },
+    {
+      "id": "S1-F5",
+      "severity": "low",
+      "summary": "Sticky/positioning classes were not protected by tests.",
+      "status": "fixed",
+      "evidence": "Test 3 asserts sticky/top/z/max-height/self-start classes; test 5 checks computed sticky or classes in E2E."
+    },
+    {
+      "id": "S1-F6",
+      "severity": "low",
+      "summary": "Plan asked for spec/plan links in docs/INDEX.md but spec only added spec link.",
+      "status": "fixed",
+      "evidence": "Spec and plan now state docs/INDEX.md indexes specs only; plan remains linked from ticket #595 and spec Source."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Playwright geometry assertions at 1024/1280/390 can rely on stable column testids and existing dialog accessible names.",
+      "impact": "low",
+      "validation": "Implementation runs Workshop Playwright and browser smoke; stop if header clips or columns overflow."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Plan active and approved; spec challenge round 2 passed at confidence 90 with no findings or missing audits after fixing six round-1 findings. Targeted baseline Web tests 53/53 pass. Full implementation verification, browser geometry, and E2E remain pending.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Spec approval gate: spec remains draft until explicit human approval"
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 6,
+    "spec.touchpoints": 5,
+    "spec.confidence": 90,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

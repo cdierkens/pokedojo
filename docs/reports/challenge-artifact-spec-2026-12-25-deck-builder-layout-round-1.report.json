@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "6f0273624f67cfb40752b8fc406bb49c982dacd0",
+  "subject": "docs/specs/2026-12-25-deck-builder-layout.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 15-22, 26-66, 77-105 trace the active plan docs/plans/2026-12-25-deck-builder-layout.md and ticket #595 (via gh issue view 595): decklist left/search right with lg:grid-cols-2, sticky first column, search second, standalone Paste row removed, !mobileDeckOpen guard preserved, BuilderDecklist always renders Panel/header with Copy disabled at zero and Paste enabled, required onPaste callback, wrapping header/action rows, embedded empty state with exact plan copy, mobile close-before-open Paste, component/route/E2E tests, docs update, rollback, and stop points. Plan approval trail in ticket Planning matches plan status active and round-2 pass/proceed confidence 90. The docs plan-link omission is recorded as S1-F6 under spec-docs; core behavior and interface scope trace to the plan."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision is introduced. Layout sides, 50/50 split at lg, always-visible Panel header with Copy disabled at zero and Paste enabled, single mobile Paste entry inside the Decklist dialog, close-before-open behavior, and empty-state copy all match plan Decisions lines 82-90 and ticket #595 design decisions. The `data-testid` hooks are test selectors on the two route column wrappers (spec line 75), not product behavior; wrapping classes, onPaste signature, and test-only concerns are mechanical composition of existing primitives."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited production and test touchpoints exist and match HEAD fd231270: BuilderDecklist.tsx has BuilderDecklistProps lines 19-23, early EmptyState lines 54-56, Panel/header lines 58-72, copy error Callout lines 73-77, and section mapping lines 78-141; toolbelt.workshop.$deckId._index.tsx has pasteOpen/mobileDeckOpen lines 316-317, grid at line 692 with lg:grid-cols-[minmax(0,1fr)_27rem], search column lines 693-715 including standalone Paste row lines 710-714, guarded desktop wrapper lines 716-724 with exact classes copied at spec line 47, and mobile Dialog BuilderDecklist lines 734-750; BuilderDecklist is rendered only at builder-components.test.tsx:192,214,247,278,301 and route lines 718,745 (grep over apps/packages); workshop-deck-route-component.test.tsx has route harness lines 65-79 and tests 237-251; workshop.spec.ts has existing paste/mobile tests; PasteDecklistDialog mounts at route lines 903-908 and has title Paste TCG Live list; Button remains imported and used at route lines 729,736,831,851,928-940. Test fixture locality is recorded as S1-F4 under spec-tests rather than a missing file."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "BuilderDecklistProps gains exactly one required callback `readonly onPaste: () => void;` (spec lines 28-29, 71-72), matching the plan. `isEmpty` is a local boolean over existing decklist.sections equivalent to the current early-return predicate. No API, loader, action, Firestore, BigQuery, analytics, or storage change is claimed. Existing Decklist, DeckReference, paste dialog, and clipboard interfaces stay unchanged; all 5 existing BuilderDecklist test renders and 2 route call sites are named for the required prop update. Empty state title/description and button copy strings are pinned exactly and match plan lines 59 and 130."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Five test-case defects remain (S1-F1..S1-F5): test 4's single-heading assertion conflicts with the two Decklist headings rendered inside the mobile dialog; test 6's visible/clickable wording contradicts disabled Copy list at zero cards; no test fails if the !mobileDeckOpen guard is dropped while the mobile dialog is open; test 2 references a non-module-scoped `two` fixture from builder-components.test.tsx:201-208; and no test protects the sticky/visibility classes required by plan acceptance line 127. Tests 1, 2, 3, 5, and 6 otherwise have real failing-before behavior and exact assertions for empty header/copy disabled, Paste callback, grid class/order, column geometry, and mobile transition. Existing tests needing onPaste are listed at spec line 56 and route/E2E paste tests remain valid with the single header Paste button."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands match repo scripts and paths: root package.json has lint/typecheck/test (turbo), apps/web package.json has test (vitest run), test:e2e (playwright test), and dev (vite), scripts/with-firebase-emulators.sh exists, and apps/web/playwright.config.ts defines the workshop project with tests/e2e/workshop.spec.ts. Re-ran `pnpm --filter web test -- app/features/workshop/builder/builder-components.test.tsx app/features/workshop/workshop-deck-route-component.test.tsx` on fd231270: 2 files, 53/53 passing. Manual smoke instructions cover 1440px, 1024px, and 390px mobile. Full root lint/typecheck/test and Workshop Playwright were not run during this spec check and remain implementation-time audits."
+    },
+    {
+      "id": "spec-docs",
+      "status": "fail",
+      "evidence": "Rollback and stop points (spec lines 102-105) match the plan, and the docs update correctly targets docs/INDEX.md Deck Workshop row line 62 and Lab Technical Specs table rows 153-154 with status Implemented. However plan line 134 requires adding the new spec/plan links to docs/INDEX.md when implemented, while spec line 99 only mentions the layout spec link and omits the plan link (S1-F6). No generated files, migrations, ADR, glossary, or Storybook changes are required, consistent with the plan."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays within the single plan slice: two production files, two component/route test files, Workshop E2E, and docs/INDEX.md. No new primitives, APIs, storage, analytics, or design tokens; no changes to PasteDecklistDialog, CopyListButton, paste validation, dirty replacement confirmation, save, or fallback paste editor (spec lines 50-52, 70-75). New test ids are limited to the two route column wrappers. Mechanical scope is clear enough to implement apart from the test-case fixes recorded in S1-F1..S1-F5."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None (spec line 107). No hidden product or planning gap remains: all settled decisions trace to ticket #595 and the approved plan, and the remaining defects are mechanical test-selector/assertion and docs-link corrections routable as a focused spec revision, not a return to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec is a new untracked file at docs/specs/2026-12-25-deck-builder-layout.md with frontmatter title, status: draft, date: 2026-12-25; plan status remains active. Worktree feat/deck-builder-layout is clean at fd231270 (same as origin/main) with only untracked plan/spec/report files. Existing spec challenge report path for key 2026-12-25-deck-builder-layout-round-1 was absent before writing, so round 1 is correct and no earlier dated record was rewritten."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S1-F1",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-25-deck-builder-layout.md:82 (Test cases 4)",
+      "evidence": "Spec line 82 requires `within(dialog)` to have heading `Decklist`. apps/web/app/routes/toolbelt.workshop.$deckId._index.tsx:734-749 sets Dialog title=\"Decklist\" and renders BuilderDecklist inside it; packages/ui/src/components/Dialog.tsx:48-50 renders that title as `Heading slot=\"title\"`; BuilderDecklist.tsx:59-61 also renders `<h2 ...>Decklist</h2>` inside the dialog. Prior review-change-584 report L2-F3 records the duplicate headings.",
+      "summary": "Location: spec line 82 (Test case 4). Trigger: implementing the literal assertion `within(dialog).getByRole(\"heading\", { name: \"Decklist\" })` throws 'Found multiple elements' because the open mobile Decklist dialog contains two headings named Decklist (Dialog title and BuilderDecklist panel h2). Consequence if accepted: the new mobile Paste test fails even after a correct implementation, causing rework or an unintended UI change to remove a heading. Fix direction: pin an exact selector that matches the existing DOM, for example assert both headings via `getAllByRole` (or target `level: 2` / the BuilderDecklist panel heading), or drop the heading assertion and rely on `Copy list` and `Paste TCG Live list`; state that the pre-existing duplicate heading is untouched."
+    },
+    {
+      "id": "S1-F2",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-25-deck-builder-layout.md:84 (Test cases 6)",
+      "evidence": "Spec line 84 first asserts Copy list is disabled on the empty deck and later requires both Copy list and Paste TCG Live list to be 'visible/clickable'. packages/ui/src/components/Button.tsx:18 includes `disabled:pointer-events-none disabled:opacity-50` and line 53 sets `disabled={disabled || isLoading}`. Plan line 129 uses similar 'clickable' wording for Copy list.",
+      "summary": "Location: spec line 84 (Test case 6). Trigger: implementing 'clickable' as a Playwright click or enabled assertion on both buttons fails for Copy list, which is disabled by design at zero cards and has pointer-events-none. Consequence if accepted: the E2E test cannot pass with the specified empty-deck behavior, or the implementer weakens the disabled Copy requirement to make it clickable. Fix direction: require both buttons to have bounding boxes fully inside the 390px viewport and remain visible/unclipped, assert Copy list is disabled, and assert only Paste TCG Live list is enabled and clickable; state that the test proves the wrapped header does not clip or hide either action rather than making both actionable."
+    },
+    {
+      "id": "S1-F3",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-25-deck-builder-layout.md:81-82 (Test cases 3 and 4)",
+      "evidence": "Plan acceptance line 131 requires the `!mobileDeckOpen` guard keep one mounted BuilderDecklist at a time. Route lines 716-724 currently unmount the desktop instance while mobileDeckOpen is true. Spec test 3 asserts one Paste button only while the mobile dialog is closed; spec test 4 asserts one Paste button only after Paste closes the Decklist dialog. In both states only one BuilderDecklist is mounted even if the guard is removed. In jsdom the hidden desktop wrapper's button remains role-queryable; on a real 390px viewport it is CSS-hidden, so 'accessible' after transition is ambiguous.",
+      "summary": "Location: spec lines 81-82 (Test cases 3 and 4). Trigger: removing `{!mobileDeckOpen ? ... : null}` while reordering grid children leaves the hidden desktop BuilderDecklist mounted while the mobile Decklist dialog is open; both specified Paste-button count assertions still pass because they run only when the dialog is closed. Consequence if accepted: the plan acceptance criterion that only one BuilderDecklist is mounted at a time is unprotected and duplicate hidden controls/wiring can regress. Fix direction: in test 4 while the Decklist dialog is open, assert `queryByTestId(\"builder-decklist-column\")` is null or total `getAllByRole(\"button\", { name: \"Paste TCG Live list\" })` length is 1, and rephrase the post-transition assertion around the paste dialog textbox and absence of the Decklist dialog."
+    },
+    {
+      "id": "S1-F4",
+      "severity": "low",
+      "location": "docs/specs/2026-12-25-deck-builder-layout.md:80 (Test cases 2)",
+      "evidence": "Spec line 80 says to render with 'the existing non-empty `two` fixture'. apps/web/app/features/workshop/builder/builder-components.test.tsx:201-208 declares `const two: Decklist` inside the existing `it(\"emits plus, minus, and remove payloads and copies the list\")` block; it is not module-scoped. The module-level fixture is `fullUltraBall` at lines 75-82.",
+      "summary": "Location: spec line 80 (Test case 2). Trigger: implementing the new test by referencing `two` as an existing fixture fails because `two` is local to the existing test. Consequence if accepted: small rework or a duplicated fixture. Fix direction: state in the test case/touchpoint that `two` is promoted to a module-level fixture (and the existing test updated to use it), or inline the two-card fixture in the new test."
+    },
+    {
+      "id": "S1-F5",
+      "severity": "low",
+      "location": "docs/specs/2026-12-25-deck-builder-layout.md:81,83 (Test cases 3 and 5)",
+      "evidence": "Plan done criteria line 19 and acceptance line 127 require the desktop decklist column first with sticky decklist classes; spec touchpoint line 47 names `hidden overflow-y-auto rounded-lg bg-background lg:sticky lg:top-20 lg:z-10 lg:block lg:max-h-[calc(100vh-6rem)] lg:self-start`. Spec test 3 asserts only the grid class `lg:grid-cols-2`; test 5 asserts x order, equal widths, viewport fit, and no overflow; test 6 checks the column is hidden at 390px. No assertion covers `lg:sticky`, `lg:top-20`, `lg:self-start`, or the max-height class.",
+      "summary": "Location: spec lines 81 and 83 (Test cases 3 and 5). Trigger: removing `lg:sticky lg:top-20 lg:self-start` or `lg:max-h-[calc(100vh-6rem)]` from the route wrapper passes every specified test. Consequence if accepted: the 'sticky on the left' done criterion can silently regress. Fix direction: in route test 3 or E2E test 5 assert the decklist wrapper carries the sticky/positioning classes (for example `lg:sticky`, `lg:top-20`, `lg:self-start`) or assert computed `position: sticky` in E2E."
+    },
+    {
+      "id": "S1-F6",
+      "severity": "low",
+      "location": "docs/specs/2026-12-25-deck-builder-layout.md:99 (Docs and generated updates)",
+      "evidence": "Plan line 134 requires adding 'the new spec/plan links to docs/INDEX.md when implemented'. Spec line 99 says to append the new layout spec link to the Deck Workshop feature row and add `[Deck Builder Layout](specs/2026-12-25-deck-builder-layout.md)` to the Lab specs table, with no mention of a plan link. docs/INDEX.md line 62 and Technical Specs lines 153-154 currently link specs only; no docs/plans entries exist in INDEX.",
+      "summary": "Location: spec line 99 (Docs and generated updates). Trigger: implementing the spec docs update drops the plan link named by plan line 134. Consequence if accepted: plan traceability from INDEX is ambiguous or missing relative to the plan. Fix direction: either specify where the `docs/plans/2026-12-25-deck-builder-layout.md` link goes in docs/INDEX.md or state explicitly that INDEX indexes specs only and the plan remains linked from ticket #595."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Ticket #595 Planning section plus the active plan approved by Chris 2026-12-25 is the approval trail; no separate discovery artifact exists for this direct ticket.",
+      "impact": "low",
+      "validation": "Confirm the spec gate accepts ticket #595 and the recorded design decisions as the source of truth."
+    },
+    {
+      "text": "The spec does not change the pre-existing duplicate Decklist headings inside the mobile dialog (Dialog title plus BuilderDecklist panel h2); this check treats it as existing UI to accommodate in test selectors rather than new scope.",
+      "impact": "medium",
+      "validation": "Confirm with the plan owner whether the duplicate heading stays untouched or should be addressed separately; S1-F1 only fixes the test selector."
+    },
+    {
+      "text": "50/50 column geometry at 1024px/1280px, sticky behavior, and the 390px wrapped header are reasoned from Tailwind classes (max-w-6xl, px-6, gap-6, lg:grid-cols-2, Panel p-4, Dialog overlay p-4) rather than a browser render during this spec check.",
+      "impact": "low",
+      "validation": "Run the new Workshop E2E layout/mobile tests and the manual 1440px/1024px/390px smoke during implementation; stop per spec lines 105 if overflow or clipping occurs."
+    },
+    {
+      "text": "Targeted Web tests were re-run and passed 53/53 on fd231270; full root lint, typecheck, root test, and Workshop Playwright were not run during this spec check and remain implementation-time verification.",
+      "impact": "low",
+      "validation": "Run the spec's full verification commands after implementation."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-1 check read the full spec, active plan, ticket #595 via gh, ticket worktree status, git status/head, BuilderDecklist.tsx, toolbelt.workshop.$deckId._index.tsx (relevant lines 280-979), builder-components.test.tsx, workshop-deck-route-component.test.tsx, workshop.spec.ts, PasteDecklistDialog.tsx, CopyListButton.tsx, UI primitives Button/EmptyState/Panel/Dialog, docs/INDEX.md, playwright.config.ts, package scripts, and prior challenge reports. Re-ran targeted Web tests: 2 files, 53/53 passed. Found 3 medium and 3 low findings, all in test-case clarity/gaps and one docs link omission; production touchpoints, interface shapes, scope, design decisions, rollback, and verification commands are sound. No missing audits for a spec-stage challenge; browser geometry, full lint/typecheck/test, and Workshop Playwright remain implementation-time audits. What would raise confidence: fix S1-F1 through S1-F6 and request a fresh round-2 check before spec approval.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "All 10 spec checklist checks were evaluated; 3 medium and 3 low findings remain, confidence 80 is at the default 80 threshold, no audit is missing, no check is not_run, no high or critical finding exists, no open question is unresolved, and this is round 1 (not a third consecutive revise).",
+      "After fixing S1-F1 through S1-F6, a fresh challenge round should re-check the revised spec before human spec approval and implementation."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 80,
+    "challenge.findings_total": 6,
+    "challenge.risks_open": 6,
+    "challenge.audits_missing": 0
+  }
+}
