@@ -108,6 +108,15 @@ while :; do
   fi
   check_failures=0
 
+  if [[ "$CI_RUN_STATE" == "in_progress" ]]; then
+    if [[ "$WAIT" -eq 1 ]]; then
+      sleep "$POLL_SECONDS"
+      continue
+    fi
+    echo "CI workflow for $SHA is still running; wait for it to complete before checking $CHECK_NAME" >&2
+    exit 1
+  fi
+
   if [[ "$conclusion" == "success" ]]; then
     echo "Check $CHECK_NAME succeeded for $SHA"
     exit 0
@@ -125,12 +134,8 @@ while :; do
   fi
 
   if [[ -n "$conclusion" ]]; then
-    if [[ "$WAIT" -eq 1 && "$CI_RUN_STATE" == "in_progress" ]]; then
-      : # a CI rerun for this commit is still running
-    else
-      echo "Required check $CHECK_NAME did not succeed for $SHA (latest conclusion: $conclusion, CI run state: $CI_RUN_STATE)" >&2
-      exit 1
-    fi
+    echo "Required check $CHECK_NAME did not succeed for $SHA (latest conclusion: $conclusion, CI run state: $CI_RUN_STATE)" >&2
+    exit 1
   else
     if [[ "$WAIT" -eq 0 ]]; then
       echo "Required check $CHECK_NAME has not completed for $SHA (CI run state: $CI_RUN_STATE)" >&2

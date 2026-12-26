@@ -4,6 +4,7 @@ set -euo pipefail
 # Usage: pnpm release [patch|minor|major] or pnpm release v1.2.3
 # Defaults to patch if no argument given.
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUMP="${1:-patch}"
 
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
@@ -24,12 +25,18 @@ if [[ "$(git rev-parse HEAD)" != "$MAIN_TIP" ]]; then
 fi
 git fetch --quiet --tags origin
 
-# If already a vX.Y.Z tag, use it directly
-if [[ "$BUMP" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+# If already a vX.Y.Z tag, use it directly; otherwise bump the highest semver tag reachable from HEAD.
+if [[ "$BUMP" == v* ]]; then
   TAG="$BUMP"
 else
-  # Get latest tag, default to v0.0.0 if none
-  LATEST=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+  LATEST=""
+  while IFS= read -r candidate; do
+    if bash "$SCRIPT_DIR/release-tag-check.sh" "$candidate" >/dev/null 2>&1; then
+      LATEST="$candidate"
+      break
+    fi
+  done < <(git tag --list 'v*' --merged HEAD --sort=-v:refname)
+  LATEST="${LATEST:-v0.0.0}"
   IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
 
   case "$BUMP" in
@@ -42,16 +49,28 @@ else
   TAG="v${MAJOR}.${MINOR}.${PATCH}"
 fi
 
-if git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; then
-  echo "Refusing to release: tag $TAG already exists on origin." >&2
+if ! bash "$SCRIPT_DIR/release-tag-check.sh" "$TAG"; then
   exit 1
 fi
+
+remote_tag_absent() {
+  local out
+  if ! out=$(git ls-remote --tags origin "refs/tags/$TAG"); then
+    echo "Refusing to release: could not query origin tags." >&2
+    return 1
+  fi
+  if [[ -n "$out" ]]; then
+    echo "Refusing to release: tag $TAG already exists on origin." >&2
+    return 1
+  fi
+}
+
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
   echo "Refusing to release: local tag $TAG already exists." >&2
   exit 1
 fi
+remote_tag_absent
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHA=$(git rev-parse HEAD)
 echo "⏳ Waiting for CI check Success on $SHA..."
 if ! bash "$SCRIPT_DIR/ci-success-check.sh" --wait "$SHA"; then
@@ -64,10 +83,16 @@ if [[ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]]; then
   echo "Refusing to release: origin/main moved while waiting for CI. Pull and retry." >&2
   exit 1
 fi
+if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+  echo "Refusing to release: local tag $TAG appeared while waiting for CI." >&2
+  exit 1
+fi
+remote_tag_absent
 
+TAG_CREATED=0
 TAG_PUSHED=0
 cleanup_tag() {
-  if [[ "$TAG_PUSHED" -ne 1 ]]; then
+  if [[ "$TAG_CREATED" -eq 1 && "$TAG_PUSHED" -ne 1 ]]; then
     git tag -d "$TAG" >/dev/null 2>&1 || true
   fi
 }
@@ -77,8 +102,15 @@ trap 'exit 143' TERM
 
 echo "🏷️  Tagging $TAG and pushing..."
 git tag "$TAG"
-if ! git push origin "$TAG"; then
+TAG_CREATED=1
+push_output=""
+if ! push_output=$(git push origin "$TAG" 2>&1); then
+  echo "$push_output" >&2
   echo "Tag push failed; deleting local tag $TAG." >&2
+  exit 1
+fi
+if grep -q 'Everything up-to-date' <<<"$push_output"; then
+  echo "Refusing to treat an up-to-date push as a release: tag $TAG already existed on origin." >&2
   exit 1
 fi
 TAG_PUSHED=1

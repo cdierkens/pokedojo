@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#602 ci/reduce-actions-minutes @ 4a5e2ad8f0de3cac01fb035805c4d2344fc81b5a",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 4a5e2ad8f0de3cac01fb035805c4d2344fc81b5a matched PR #602 headRefOid; base ce722520a8f4bd368d415b09f82f770b1373ba62; tree clean at review start."
+    },
+    {
+      "id": "diff-scope",
+      "status": "pass",
+      "evidence": "Diff adds build-web-image, build-ingest-image, setup-node-modules actions, ci-success-check.sh, release-tag-check.sh, set-catalog-drift.yml; edits ci.yml, release.yml, deploy-infra.yml, release.sh, release docs, and prior reports."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "All five lenses evaluated; 16 raw findings merged into 12 unique findings."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge returned verdict revise at confidence 88 with four medium findings and eight low findings."
+    },
+    {
+      "id": "live-head-ci",
+      "status": "pass",
+      "evidence": "GitHub Actions run 51904247062 for CI at head 4a5e2ad8 completed with conclusion success."
+    },
+    {
+      "id": "actionlint",
+      "status": "pass",
+      "evidence": "actionlint on all workflow files exited 0 with no errors."
+    },
+    {
+      "id": "stale-success-order",
+      "status": "pass",
+      "evidence": "Verified jq sort_by(.started_at) places a null-started queued check first and last returns the prior success conclusion while ci-success-check.sh exited on success before checking CI_RUN_STATE."
+    },
+    {
+      "id": "release-path-unexercised",
+      "status": "fail",
+      "evidence": "Recent Release (Production) runs use old workflow jobs; no release.yml run exists for the new Verify Tag workflow at head 4a5e2ad8."
+    },
+    {
+      "id": "process-artifacts",
+      "status": "fail",
+      "evidence": "PR #602 has no closing issue reference and no plan or spec artifact for the CI and release changes."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Set Catalog Drift push filter omits workspace dependencies and Node version (packages/types/src, packages/ingest-framework/src, packages/email/src, packages/config, .nvmrc). scripts/cli.ts eagerly imports every command and those packages. Add the paths or derive the filter from workspace dependencies.",
+      "evidence": "set-catalog-drift.yml:8-21; scripts/cli.ts imports commands using @pokedojo/types, @pokedojo/ingest-framework, @pokedojo/email; scripts/tsconfig.json extends @pokedojo/config.",
+      "location": ".github/workflows/set-catalog-drift.yml:8-21"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Release cleanup trap deletes a local tag it did not create. The EXIT trap is installed before git tag runs and deletes TAG whenever TAG_PUSHED is not 1, so a failed git tag due to a pre-existing tag removes that tag. Track TAG_CREATED separately and delete only when TAG_CREATED is 1 and TAG_PUSHED is 0.",
+      "evidence": "scripts/release.sh:68-85 trap before git tag; cleanup ignores creation state.",
+      "location": "scripts/release.sh:68-85"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Runner image pinning and validation are inconsistent across jobs: six ci.yml jobs use ubuntu-24.04 while detect-changes, deploy-web, deploy-ingest, success, and both release jobs use ubuntu-latest. Pin all workflow jobs to the same runner image or centralize the runner image choice and validate consistently.",
+      "evidence": "ci.yml:159,240,282,316; release.yml:15,48; setup-node-modules validates ubuntu-24.04 only where invoked.",
+      "location": ".github/workflows/ci.yml:159-316"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Release tag format regex is duplicated between scripts/release.sh and release.yml. Move the check into one shared helper invoked by both paths.",
+      "evidence": "scripts/release.sh:28 and release.yml:28 hardcode ^v[0-9]+\\.[0-9]+\\.[0-9]+$.",
+      "location": "scripts/release.sh:28"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Sibling image-build actions duplicate the build contract: both compute Artifact Registry reference, set up buildx, call build-push-action; build-web-image exposes cache-to while build-ingest-image hardcodes cache-to and cache inputs are inconsistent. Use one parameterized action or align cache inputs and centralize the image reference template.",
+      "evidence": "build-web-image/action.yml:19-53; build-ingest-image/action.yml:17-37.",
+      "location": ".github/actions/build-web-image/action.yml:19-53"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "setup-node-modules probe mode description omits that it installs dependencies on a cache miss. Update the mode description to state that probe checks the cache and installs plus saves only on a miss.",
+      "evidence": "action.yml:6,67-70; install step runs whenever cache-hit != true regardless of mode.",
+      "location": ".github/actions/setup-node-modules/action.yml:6-70"
+    },
+    {
+      "id": "F7",
+      "severity": "medium",
+      "summary": "Docker build inputs are missing from deploy path filters: web filter omits .dockerignore, pnpm-workspace.yaml, turbo.json; ingest filter omits .dockerignore, pnpm-workspace.yaml, root package.json. Both Dockerfiles COPY . . and run pnpm install; web uses turbo. Add them to the filters.",
+      "evidence": "ci.yml:174-185; Dockerfile COPY/install/turbo; historical commit 63d94d57 edited only .dockerignore.",
+      "location": ".github/workflows/ci.yml:174-185"
+    },
+    {
+      "id": "F8",
+      "severity": "medium",
+      "summary": "Remote tag preflight fails open and is not rechecked after CI wait. ls-remote pipeline treats remote errors as tag absent; remote tag created during wait is not caught; up-to-date push can exit 0 and set TAG_PUSHED. Fail closed on nonzero ls-remote status, repeat check after wait before tagging, treat up-to-date push as failure.",
+      "evidence": "scripts/release.sh:45-48,62-83.",
+      "location": "scripts/release.sh:45-83"
+    },
+    {
+      "id": "F9",
+      "severity": "medium",
+      "summary": "Success check accepts a stale pass while a rerun is queued or running. Loop exits on conclusion == success before checking CI_RUN_STATE in_progress; queued rerun check has null started_at, sorts first, leaving older passing Success last. Do not accept success while a matching CI run is queued/in_progress in wait mode, bind to latest attempt, fail closed non-wait when in progress.",
+      "evidence": "scripts/ci-success-check.sh:38-45,57-59,111-143; jq ordering verified with queued null-started check and old success.",
+      "location": "scripts/ci-success-check.sh:111-143"
+    },
+    {
+      "id": "F10",
+      "severity": "medium",
+      "summary": "Next release version derives from nearest tag instead of highest semver. git describe selects topologically nearest tag; a higher version on an older main commit leads to a lower next version and preflight only checks existence. Select the highest valid semver tag reachable from HEAD, e.g. git tag --list v* --merged HEAD --sort=-v:refname filtered to vX.Y.Z.",
+      "evidence": "scripts/release.sh:31-42,45-52; git describe --tags --abbrev=0.",
+      "location": "scripts/release.sh:31-52"
+    },
+    {
+      "id": "F11",
+      "severity": "low",
+      "summary": "Release docs promise v* tags while Verify Tag requires vX.Y.Z. Document the required vX.Y.Z format in the paragraph and table, or widen validation consistently.",
+      "evidence": "docs/agents/release.md:10-16,31-34; release.yml:24-31 rejects v1.2 and v1.2.3-rc.1.",
+      "location": "docs/agents/release.md:10-34"
+    },
+    {
+      "id": "F12",
+      "severity": "low",
+      "summary": "node_modules cache key and validation ignore runner architecture. Validation compares runner-image only against ubuntu-VERSION_ID; ARM runner ubuntu-24.04-arm passes and shares key with x64. Include uname -m or runner arch in validation and cache key.",
+      "evidence": "action.yml:9-12,27-33,44-46.",
+      "location": ".github/actions/setup-node-modules/action.yml:9-46"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "No ticket, plan, or spec artifact exists for this CI and release change; PR #602 has no linked issue.",
+      "impact": "low",
+      "validation": "Link an issue or add a brief plan if process tracking is expected."
+    },
+    {
+      "text": "The new Release (Production) Verify Tag and tagged build path has never been exercised on a real tag run; the latest release run still uses the old workflow on ce722520.",
+      "impact": "medium",
+      "validation": "Exercise one tag release after fixes."
+    },
+    {
+      "text": "No least-privilege IAM review documents what FIRESTORE_SERVICE_ACCOUNT_KEY_B64 can access or which workflows receive it.",
+      "impact": "medium",
+      "validation": "Document service account roles and secret recipients."
+    }
+  ],
+  "openQuestions": [
+    "Should the release workflow be exercised against a real tag before merge, or is PR-run coverage enough?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Judge verified worktree head/base, full workflows/actions/scripts/docs/Dockerfiles/manifests/dependencies, confirmed drift filter imports via grep, jq ordering selecting stale passing Success ahead of queued rerun, actionlint exit 0, live head CI run 51904247062 success, and no Release run for the new workflow. Confidence 88, capped by three missing audits: no ticket/plan/spec, new release path never exercised on real tag, and no least-privilege IAM review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Medium findings F7, F8, F9, F10 require revision",
+      "No ticket, plan, or spec artifact exists",
+      "New release workflow never exercised on a real tag run",
+      "No least-privilege IAM review for FIRESTORE_SERVICE_ACCOUNT_KEY_B64"
+    ]
+  },
+  "metrics": {
+    "review.round": 6,
+    "review.lenses": 5,
+    "review.findings_reported": 16,
+    "review.findings_accepted": 12,
+    "review.findings_rejected": 0,
+    "review.confidence": 88,
+    "review.audits_missing": 3,
+    "review.escalations": 0
+  }
+}

@@ -8,7 +8,12 @@ on:
     paths:
       - 'packages/logic/src/**'
       - 'packages/db/src/**'
+      - 'packages/types/src/**'
+      - 'packages/ingest-framework/src/**'
+      - 'packages/email/src/**'
+      - 'packages/config/**'
       - 'apps/ingest/src/**'
+      - '.nvmrc'
       - 'scripts/commands/**'
       - 'scripts/lib/**'
       - 'scripts/cli.ts'

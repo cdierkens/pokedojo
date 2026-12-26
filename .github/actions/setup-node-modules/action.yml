@@ -3,7 +3,7 @@ description: Install pnpm and Node, then restore or install the locked workspace
 
 inputs:
   mode:
-    description: 'probe looks up the cache without downloading and saves on miss; restore restores and installs on miss without saving; save restores, installs on miss, and saves.'
+    description: 'probe checks the cache without downloading and, on a miss, installs dependencies and saves the cache; restore restores and installs on miss without saving; save restores, installs on miss, and saves.'
     required: false
     default: restore
   runner-image:
@@ -19,6 +19,7 @@ runs:
       env:
         MODE: ${{ inputs.mode }}
         RUNNER_IMAGE: ${{ inputs.runner-image }}
+        RUNNER_ARCH: ${{ runner.arch }}
       run: |
         if [[ "$MODE" != "probe" && "$MODE" != "restore" && "$MODE" != "save" ]]; then
           echo "::error::mode must be probe, restore, or save, got '$MODE'"
@@ -26,10 +27,18 @@ runs:
         fi
         if [[ -r /etc/os-release ]]; then
           os_version=$( . /etc/os-release; echo "${VERSION_ID:-}" )
-          if [[ -n "$os_version" && "$RUNNER_IMAGE" != "ubuntu-$os_version" ]]; then
+          if [[ -n "$os_version" && "$RUNNER_IMAGE" != "ubuntu-$os_version"* ]]; then
             echo "::error::runner-image '$RUNNER_IMAGE' does not match runner ubuntu-$os_version"
             exit 1
           fi
+        fi
+        if [[ "$RUNNER_ARCH" == "ARM64" && "$RUNNER_IMAGE" != *-arm* ]]; then
+          echo "::error::runner-image '$RUNNER_IMAGE' must include -arm on ARM64 runners"
+          exit 1
+        fi
+        if [[ "$RUNNER_ARCH" != "ARM64" && "$RUNNER_IMAGE" == *-arm* ]]; then
+          echo "::error::runner-image '$RUNNER_IMAGE' must not include -arm on $RUNNER_ARCH runners"
+          exit 1
         fi
     - name: Set up pnpm
       uses: pnpm/action-setup@v4
@@ -42,8 +51,9 @@ runs:
       shell: bash
       env:
         RUNNER_IMAGE: ${{ inputs.runner-image }}
+        RUNNER_ARCH: ${{ runner.arch }}
       run: |
-        echo "key=node-modules-v1-${RUNNER_IMAGE}-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'infra/package.json', 'scripts/package.json') }}" >> "$GITHUB_OUTPUT"
+        echo "key=node-modules-v1-${RUNNER_IMAGE}-${RUNNER_ARCH}-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'infra/package.json', 'scripts/package.json') }}" >> "$GITHUB_OUTPUT"
     - name: Compute node_modules cache paths
       id: cache-paths
       shell: bash

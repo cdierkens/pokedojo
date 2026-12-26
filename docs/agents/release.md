@@ -7,24 +7,25 @@ workflows (`.github/workflows/ci.yml`, `release.yml`, `deploy-infra.yml`,
 
 ## How this repo releases
 
-There are three paths. A merge to `main` deploys services; a `v*` tag cuts the
-production web release.
+There are three paths. A merge to `main` deploys services; a `vX.Y.Z` tag cuts the
+production web release (the workflow triggers on `v*`, but Verify Tag rejects
+any tag that is not `vX.Y.Z`).
 
 | Change | Path | Workflow | Target |
 |---|---|---|---|
 | Any merged PR | Push to `main` | CI (`ci.yml`) with change detection | `pokedojo-web-dev`, `pokedojo-ingest`, Pulumi infra when touched |
-| Production web | Push `v*` tag on a `main` commit | Release (Production) (`release.yml`) | `pokedojo-web-prod` |
+| Production web | Push a `vX.Y.Z` tag on a `main` commit | Release (Production) (`release.yml`) | `pokedojo-web-prod` |
 | Infrastructure | Manual dispatch | Deploy Infrastructure (Manual) (`deploy-infra.yml`) | Pulumi stack `dev` in `infra/` |
 
 - CI on `main` runs typecheck, lint, unit tests, E2E, then change-detected
   deploy jobs: `Deploy Web` (`pokedojo-web-dev`), `Deploy Ingest`
   (`pokedojo-ingest`), `Deploy Infra` (`pulumi up --stack dev`). Deploy jobs
   only run on `main` pushes or a forced `deploy_target` dispatch.
-- The Release workflow first runs `Verify Tag`: it fails unless the tagged
-  commit is an ancestor of `origin/main` and the required `Success` check for
-  that commit concluded success. Only then does it build the web image tagged
-  with the tag name and update `pokedojo-web-prod`. It does not deploy ingest
-  or infra.
+- The Release workflow first runs `Verify Tag`: it fails unless the tag is
+  `vX.Y.Z`, the tagged commit is an ancestor of `origin/main`, the required
+  `Success` check for that commit concluded success, and no CI run for it is
+  still in progress. Only then does it build the web image tagged with the tag
+  name and update `pokedojo-web-prod`. It does not deploy ingest or infra.
 - `pnpm release` refuses unless you are on `main` with a clean tree at
   `origin/main`, then waits for the `Success` check on that commit before
   tagging. Cut tags by hand only from a `main` commit whose `Success` check

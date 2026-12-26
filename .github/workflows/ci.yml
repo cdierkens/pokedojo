@@ -156,7 +156,7 @@ jobs:
   # ─── Change Detection (only on main/dispatch) ─────────────────────────
   detect-changes:
     name: Detect Changes
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     outputs:
       infra: ${{ steps.filter.outputs.infra }}
@@ -175,13 +175,19 @@ jobs:
               - 'apps/web/**'
               - 'packages/**'
               - 'Dockerfile'
+              - '.dockerignore'
               - 'package.json'
               - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'turbo.json'
               - '.github/actions/build-web-image/**'
             ingest:
               - 'apps/ingest/**'
               - 'packages/**'
               - 'pnpm-lock.yaml'
+              - 'package.json'
+              - 'pnpm-workspace.yaml'
+              - '.dockerignore'
               - '.github/actions/build-ingest-image/**'
 
   # ─── Deploy Infrastructure (Pulumi) ───────────────────────────────────
@@ -237,7 +243,7 @@ jobs:
       (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') &&
       (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
       (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
@@ -279,7 +285,7 @@ jobs:
       (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') &&
       (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
       (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
@@ -313,7 +319,7 @@ jobs:
     name: Success
     needs: [typecheck, lint, unit-test, e2e-test, detect-changes, deploy-infra, deploy-web, deploy-ingest]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check required jobs
         run: |
