@@ -36,7 +36,7 @@ In scope:
 - Shared glossary MDX frontmatter schema and first-paragraph definition parsing.
 - DB glossary query additions for raw summaries and delete batching.
 - Removal of the legacy generated-MDX seed path, obsolete extract/generate/merge code, and obsolete legacy glossary types.
-- Review reports for rounds 1-3 and SDLC challenge evidence.
+- Review reports for rounds 1-6 and SDLC challenge evidence.
 
 Non-goals:
 
@@ -110,6 +110,7 @@ Human approval recorded from the 2026-12-25 session: the human approved the audi
 - **Risk:** losing pipeline metadata on reseed or rollback. **Control:** preserve `createdAt`, `lastRefinedAt`, `frequency`, `sourceRefs`, `usageContexts`; manifest records the 42 shared curated values; `verify-glossary-firestore.mts --restore-metadata` restores only those five fields for existing curated/verified docs and only after target check. Run metadata restore before reverting the slice (script/manifest are removed by revert); do not run the older seed checkout after restoring because it writes unconditionally and resets those fields; if older seed runs, restore again afterward. Deleted docs are not recovered by the metadata manifest and require a Firestore export/backup.
 - **Risk:** hiding live curated docs behind retired-key matching. **Control:** resolve curated targets first; regression tests for all five collisions.
 - **Risk:** removing legacy path breaks a manual workflow. **Control:** path was gitignored and absent from HEAD; obsolete CLI/services and types are removed intentionally; only historical docs/plans mention old command names.
+- **Risk:** branch drift or merge conflicts with `origin/main`. **Control:** fetch and rebase onto latest `origin/main` before validation; resolve `docs/INDEX.md` by keeping both the new main spec row (`Deck Builder Layout`) and the Glossary Cleanup row; rerun full checks, live read-only verification, and CI on the rebased signed HEAD before merge.
 - **Risk:** residual duplicated discipline vocabulary (review F8 advisory). **Control:** current values align and tests cover category compatibility; future centralization can be a follow-up.
 
 ## System state and docs

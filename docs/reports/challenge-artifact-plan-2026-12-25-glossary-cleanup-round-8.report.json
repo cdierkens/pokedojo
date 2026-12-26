@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/plans/2026-12-25-glossary-cleanup.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {"id": "plan-ticket-fit", "status": "pass", "evidence": "PR #589 OPEN on fix/glossary-cleanup at head 5abdab51, matching plan problem/outcome/done criteria; PR body reports 47/19/0/66/42 matching manifest. Branch drift under plan-risk."},
+    {"id": "plan-approach", "status": "pass", "evidence": "Matches code: loader verified; sort base+ID; seed dry-run default with apply; verify target guard/five-field restore; publish curated-first/accumulation; generated-MDX absent."},
+    {"id": "plan-evidence", "status": "pass", "evidence": "Cited paths resolve; manifest 66/47/19/0,25 retired IDs,42 shared entries. R7-F1 closed by expected MDX filenames, filename-to-ID binding, TCG count38, doc count47, relabel/TCG tests. Live verify 66/47/19/0/42 and dry-run47/0."},
+    {"id": "plan-decisions", "status": "pass", "evidence": "Matches code/spec: Lethal/Checkmate alias, card verbs/N retired, curated precedence, generated-MDX removed, dry-run with disclosed weaker safety, manifest restore, shared parser."},
+    {"id": "plan-human-decisions", "status": "pass", "evidence": "Plan line69 records human approvals and SDLC follow-through; bare N rationale line62; no silently assumed branch."},
+    {"id": "plan-behavior-paths", "status": "pass", "evidence": "Verified filter, case-insensitive sort/ID tiebreak, undecodable display/raw visibility, missing/empty/unexpected MDX and ID mismatch fail, apply gate, target guard, five-field restore, all-error output, rollback backup caveat."},
+    {"id": "plan-slices", "status": "pass", "evidence": "Slice1 delivers cleaned reader view plus seed/reconciliation/manifest/verify/frontmatter/DB/tests/docs; Slice2 depends on Slice1 and covers refiner/legacy removal; missing pieces map to Slice1."},
+    {"id": "plan-verification", "status": "pass", "evidence": "Targeted suites scripts24, logic8, db19, types6, ingest40, web11 =108 passed; live verify 66/47/19/0/42; dry-run47/0; PR checks green at 5abdab51. Writes not executed."},
+    {"id": "plan-risk", "status": "fail", "evidence": "Plan omits base-sync/merge-conflict risk. PR is CONFLICTING/DIRTY against origin/main 44b321a7; merge-tree conflict docs/INDEX.md line155 where branch adds Glossary Cleanup row and main adds Deck Builder Layout row. AGENTS requires synced main. Plan lacks required rebase/conflict resolution/post-rebase checks."},
+    {"id": "plan-docs", "status": "pass", "evidence": "CONTEXT, INDEX, core-concepts, plan/spec review rounds1-6, manifest/reports present; legacy files absent; INDEX conflict under plan-risk."},
+    {"id": "plan-reuse", "status": "pass", "evidence": "Planning lenses triggers resolve; reused pieces resolve; missing pieces map Slice1; no new UI/store."},
+    {"id": "plan-status", "status": "pass", "evidence": "Plan frontmatter active/date2026-12-25; working tree clean; HEAD matches PR; verified=true despite local allowedSigners error; prior reports not rewritten."}
+  ],
+  "findings": [
+    {
+      "id": "R8-F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Plan omits current PR base-drift/merge-conflict path. Trigger rebase/merge HEAD onto origin/main 44b321a7; docs/INDEX conflict at line155 because both add spec rows. Consequence PR CONFLICTING/DIRTY, cannot merge; plan lacks rebase/conflict/post-rebase checks. Fix rebase/merge origin/main keeping both rows, rerun tests/live verify/CI, update plan risk/evidence, trigger fresh review.",
+      "evidence": "origin/main 44b321a7; merge-base fd231270; git merge-tree conflict docs/INDEX.md line155; gh api pulls/589 mergeable=false state dirty; plan lines11,26,110-119 lack base-sync control; AGENTS requires synced main.",
+      "location": "docs/plans/2026-12-25-glossary-cleanup.md:11,26,110-119; docs/INDEX.md:155"
+    }
+  ],
+  "assumptions": [
+    {"text": "PR #589 is ticket; no linked issue/labels.", "impact": "low", "validation": "gh pr view metadata."},
+    {"text": "Firestore writes not executed by read-only checker.", "impact": "medium", "validation": "dry-run47/0, verify66/47/19/0/42, source/tests inspected."},
+    {"text": "Full local checks not rerun; targeted108 tests and CI exact HEAD pass.", "impact": "low", "validation": "local vitests; gh checks green."},
+    {"text": "Conflict caused by concurrent main commits after HEAD.", "impact": "medium", "validation": "main commits #596/#597 after HEAD; origin/main44b321a7; GitHub dirty."}
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified plan/PR/spec/reviews1-6/manifest/source/targeted tests/live read-only verify-dry-run/CI. R7-F1 fixed. R8-F1 base conflict remains. Risks: writes not live re-executed; main may advance. What would raise confidence: rebase keeping both INDEX rows, rerun checks/verify, push signed, fresh review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {"required": false, "reasons": []},
+  "metrics": {"challenge.round": 8, "challenge.confidence": 82, "challenge.findings_total": 1, "challenge.risks_open": 1, "challenge.audits_missing": 0}
+}
