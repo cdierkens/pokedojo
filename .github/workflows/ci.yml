@@ -182,6 +182,7 @@ jobs:
               - 'apps/ingest/**'
               - 'packages/**'
               - 'pnpm-lock.yaml'
+              - '.github/actions/build-ingest-image/**'
 
   # ─── Deploy Infrastructure (Pulumi) ───────────────────────────────────
   deploy-infra:
@@ -198,6 +199,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup-node-modules
+        with:
+          mode: save
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
@@ -247,24 +250,25 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
-      - name: Compute image reference
-        id: image
-        env:
-          GCP_REGION: ${{ vars.GCP_REGION }}
-          GCP_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
-        run: echo "ref=${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT}/pokedojo/web:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
-      - uses: ./.github/actions/build-web-image
+      - name: Build and push web image
+        id: build
+        uses: ./.github/actions/build-web-image
         with:
-          tags: ${{ steps.image.outputs.ref }}
+          region: ${{ vars.GCP_REGION }}
+          project: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          tag: ${{ github.sha }}
           firebase-api-key: ${{ vars.VITE_FIREBASE_API_KEY }}
           firebase-app-id: ${{ vars.VITE_FIREBASE_APP_ID }}
           firebase-auth-domain: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
           firebase-project-id: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
       - name: Update Cloud Run service image
+        env:
+          IMAGE: ${{ steps.build.outputs.image-ref }}
+          REGION: ${{ vars.GCP_REGION }}
         run: |
           gcloud run services update pokedojo-web-dev \
-            --image "${{ steps.image.outputs.ref }}" \
-            --region ${{ vars.GCP_REGION }}
+            --image "$IMAGE" \
+            --region "$REGION"
 
   # ─── Deploy Ingest ────────────────────────────────────────────────────
   deploy-ingest:
@@ -288,26 +292,26 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
-      - uses: docker/setup-buildx-action@v3
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v6
+      - name: Build and push ingest image
+        id: build
+        uses: ./.github/actions/build-ingest-image
         with:
-          context: .
-          file: apps/ingest/Dockerfile
-          push: true
-          tags: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/ingest:${{ github.sha }}
-          cache-from: type=gha,scope=pokedojo-ingest
-          cache-to: type=gha,mode=max,scope=pokedojo-ingest
+          region: ${{ vars.GCP_REGION }}
+          project: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          tag: ${{ github.sha }}
       - name: Update Cloud Run service image
+        env:
+          IMAGE: ${{ steps.build.outputs.image-ref }}
+          REGION: ${{ vars.GCP_REGION }}
         run: |
           gcloud run services update pokedojo-ingest \
-            --image "${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/ingest:${{ github.sha }}" \
-            --region ${{ vars.GCP_REGION }}
+            --image "$IMAGE" \
+            --region "$REGION"
 
   # ─── Success Gate (branch protection target) ──────────────────────────
   success:
     name: Success
-    needs: [typecheck, lint, unit-test, e2e-test, deploy-infra, deploy-web, deploy-ingest]
+    needs: [typecheck, lint, unit-test, e2e-test, detect-changes, deploy-infra, deploy-web, deploy-ingest]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -318,6 +322,11 @@ jobs:
              [[ "${{ needs.unit-test.result }}" != "success" ]] || \
              [[ "${{ needs.e2e-test.result }}" != "success" ]]; then
             echo "❌ Required checks failed"
+            exit 1
+          fi
+          if [[ "${{ needs.detect-changes.result }}" == "failure" ]] || \
+             [[ "${{ needs.detect-changes.result }}" == "cancelled" ]]; then
+            echo "❌ Detect Changes failed"
             exit 1
           fi
           # Deploy jobs are optional — only fail if they ran and failed

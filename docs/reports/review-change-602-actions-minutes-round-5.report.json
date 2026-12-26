@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#602 ci/reduce-actions-minutes @ 8f030d56debe10e1dfe744cac94391132518916a",
+  "outcome": "blocked",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 8f030d56debe10e1dfe744cac94391132518916a equals PR #602 headRefOid; base ce722520a8f4bd368d415b09f82f770b1373ba62; tree clean at review start."
+    },
+    {
+      "id": "diff-scope",
+      "status": "pass",
+      "evidence": "Diff adds build-web-image and setup-node-modules actions, scripts/ci-success-check.sh, set-catalog-drift.yml, edits ci.yml/release.yml/deploy-infra.yml, release.sh, docs, and prior review reports."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "All five lenses evaluated; 18 raw findings merged into F1-F14."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge returned verdict blocked at confidence 87 due to F10 tag-name shell injection (high/block)."
+    },
+    {
+      "id": "live-head-ci",
+      "status": "pass",
+      "evidence": "PR #602 run 51902157176 at head 8f030d56 concluded success; Setup 17s, Success pass, deploy jobs skipped."
+    },
+    {
+      "id": "repro-wait-loop",
+      "status": "pass",
+      "evidence": "Stub gh returning failure for check-runs and HTTP 503 for workflow-runs: MAX_WAIT_SECONDS=6 POLL_SECONDS=1 still running after 12s, killed manually."
+    },
+    {
+      "id": "cancelled-run-evidence",
+      "status": "pass",
+      "evidence": "Runs 36974312504 (8cf247b0) and 36974292251 (9fc3d46b) are cancelled with jobs:[] and no check-runs; both SHAs are ancestors of main."
+    },
+    {
+      "id": "tag-injection-path",
+      "status": "pass",
+      "evidence": "git check-ref-format 'refs/tags/v1$(id>/tmp/pwn)' exits 0; release.yml:57 wrote literal tag via env, release.yml:69 interpolated step output into bash inside double quotes."
+    },
+    {
+      "id": "actionlint",
+      "status": "pass",
+      "evidence": "actionlint on all workflows exited 0 with no errors."
+    },
+    {
+      "id": "release-path-unexercised",
+      "status": "fail",
+      "evidence": "Latest Release (Production) run 51896612334 at ce722520 has old jobs; no release.yml run exists at head 8f030d56."
+    },
+    {
+      "id": "process-artifacts",
+      "status": "fail",
+      "evidence": "PR #602 is open with no linked issue and no plan or spec artifact for this CI and release change."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Wait loop can run forever when check-runs succeeds and workflow-runs errors persist. fetch_conclusion resets api_failures=0 every pass; ci_in_progress failure increments only to 1 and continues before deadline check. Use separate retry counters per endpoint, reset only when that endpoint succeeds, and check deadline at top of every iteration.",
+      "evidence": "scripts/ci-success-check.sh:65-121; stub gh repro with MAX_WAIT_SECONDS=6 still running after 12s.",
+      "location": "scripts/ci-success-check.sh:65-121"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Deploy Ingest still duplicates its image reference between build tags and gcloud run update. Compute the ingest image reference once and reuse it, preferably inside a shared action.",
+      "evidence": ".github/workflows/ci.yml:292-305 repeated registry/tag expression.",
+      "location": ".github/workflows/ci.yml:292-305"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Node version is defined in three places and CI ignores .nvmrc. Point setup-node at .nvmrc via node-version-file and hash .nvmrc into the cache key while keeping Dockerfiles aligned.",
+      "evidence": "action.yml:9-12,48-51 default 24; .nvmrc 24; Dockerfile node:24-slim.",
+      "location": ".github/actions/setup-node-modules/action.yml:9-51"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Default restore mode never saves a cache miss for standalone callers (set-catalog-drift and deploy-infra). Add a restore-and-save mode for single-job callers while keeping Setup probe lookup-only.",
+      "evidence": "action.yml:4-8,76-81 save step only when mode == probe; set-catalog-drift.yml:37 and deploy-infra.yml:19 use default restore.",
+      "location": ".github/actions/setup-node-modules/action.yml:4-81"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "ci-success-check.sh is not executable (mode 100644) while sibling scripts are 100755. chmod +x and commit mode 100755 or remove shebang.",
+      "evidence": "scripts/ci-success-check.sh git mode 100644; scripts/release.sh mode 100755.",
+      "location": "scripts/ci-success-check.sh"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "build-web-image accepts opaque tags while registry and tag templates stay duplicated across workflows. Let the action own or return the full image reference and reuse that for gcloud run update.",
+      "evidence": "build-web-image/action.yml:4-7, ci.yml:250-255, release.yml:52-64.",
+      "location": ".github/actions/build-web-image/action.yml:4-7"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Cancelled run with no Success check-run waits the full 40 minute timeout. When conclusion is empty in wait mode, query ci.yml runs for the SHA and fail fast when completed runs exist with no passing Success check, with short grace for run creation.",
+      "evidence": "scripts/ci-success-check.sh:86-121; runs 36974312504 (8cf247b0) and 36974292251 (9fc3d46b) cancelled with jobs:[] and no check-runs.",
+      "location": "scripts/ci-success-check.sh:86-121"
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "summary": "Ingest change filter omits the new ingest build steps and workflow path. Move the ingest build into a shared composite action included in the ingest filter, or include the path carrying the ingest build definition.",
+      "evidence": ".github/workflows/ci.yml:181-184,291-300 ingest filter only apps/ingest/**, packages/**, pnpm-lock.yaml.",
+      "location": ".github/workflows/ci.yml:181-184"
+    },
+    {
+      "id": "F9",
+      "severity": "low",
+      "summary": "workflow_dispatch on a non-main ref is a silent green no-op because the only job is skipped. Add an early explicit failure step for non-main refs or document and remove dispatch.",
+      "evidence": "set-catalog-drift.yml:20,30-32 job if github.ref == refs/heads/main.",
+      "location": ".github/workflows/set-catalog-drift.yml:20-32"
+    },
+    {
+      "id": "F10",
+      "severity": "high",
+      "summary": "Tag name reaches bash through step-output interpolation in the privileged release deploy-web job. Validate GITHUB_REF_NAME against ^v[0-9]+\\.[0-9]+\\.[0-9]+$ in Verify Tag and pass the image reference through env: IMAGE quoted in the run script instead of interpolating outputs into run scripts.",
+      "evidence": "release.yml:30-34,52-57,66-70; git check-ref-format accepts v1$(id>/tmp/pwn); base had equivalent ref_name interpolation.",
+      "location": ".github/workflows/release.yml:66-70"
+    },
+    {
+      "id": "F11",
+      "severity": "medium",
+      "summary": "Success check lookup trusts any check-run named Success regardless of app or workflow suite. Resolve the ci.yml workflow run for the full SHA, match check_run.check_suite.id and app to that run, and fail on zero or ambiguous matches in both verify-tag and wait paths.",
+      "evidence": "scripts/ci-success-check.sh:36-47 selects first check run named Success; release.yml:30-34.",
+      "location": "scripts/ci-success-check.sh:36-47"
+    },
+    {
+      "id": "F12",
+      "severity": "medium",
+      "summary": "Success gate does not depend on Detect Changes, so a failure there still yields a green gate. Add detect-changes to Success needs and fail when its result is failure or cancelled, allowing skipped only for pull requests.",
+      "evidence": "ci.yml:308-330 success needs excludes detect-changes; deploy jobs skip on empty outputs; Success only checks deploy failures.",
+      "location": ".github/workflows/ci.yml:308-330"
+    },
+    {
+      "id": "F13",
+      "severity": "low",
+      "summary": "release.sh leaves the local tag behind when tag push is interrupted. Install an EXIT/INT/TERM trap after git tag that deletes the local tag unless a pushed flag is set after success.",
+      "evidence": "scripts/release.sh:69-74 cleanup only in non-zero exit branch, no trap.",
+      "location": "scripts/release.sh:69-74"
+    },
+    {
+      "id": "F14",
+      "severity": "low",
+      "summary": "Set Catalog Drift path filter omits scripts/package.json despite docs naming scripts paths. Add scripts/package.json and other scripts config that affects the ops CLI.",
+      "evidence": "set-catalog-drift.yml:8-19; docs/agents/release.md:35-37.",
+      "location": ".github/workflows/set-catalog-drift.yml:8-19"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "No ticket, plan, or spec artifact exists for this CI and release change; PR #602 has no linked issue or acceptance contract.",
+      "impact": "low",
+      "validation": "Link an issue or add a brief plan if process tracking is expected."
+    },
+    {
+      "text": "The new release.yml Verify Tag gate and tag build path have never been exercised on a real tag run.",
+      "impact": "medium",
+      "validation": "Exercise one tag release after fixes."
+    },
+    {
+      "text": "No least-privilege IAM review documents what FIRESTORE_SERVICE_ACCOUNT_KEY_B64 can access or which workflows may receive it.",
+      "impact": "medium",
+      "validation": "Document service account roles and secret recipients."
+    }
+  ],
+  "openQuestions": [
+    "Should the release workflow be exercised against a real tag before merge, or is PR-run coverage enough?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Judge verified worktree head/base, full workflows/actions/scripts/docs, reproduced infinite wait loop with stub gh, confirmed cancelled-run evidence, tag ref-format acceptance, output-to-shell sink, actionlint cleanliness, and live head CI pass. Confidence 87, capped by three missing audits: no ticket/plan/spec, new release path never exercised on real tag, and no least-privilege IAM review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "F10 tag-name shell injection blocks the review",
+      "Findings F1-F14 require revision",
+      "No ticket, plan, or spec artifacts exist",
+      "New release workflow never exercised on a real tag run",
+      "No least-privilege IAM review for FIRESTORE_SERVICE_ACCOUNT_KEY_B64"
+    ]
+  },
+  "metrics": {
+    "review.round": 5,
+    "review.lenses": 5,
+    "review.findings_reported": 18,
+    "review.findings_accepted": 14,
+    "review.findings_rejected": 0,
+    "review.confidence": 87,
+    "review.audits_missing": 3,
+    "review.escalations": 1
+  }
+}

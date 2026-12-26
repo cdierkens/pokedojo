@@ -2,8 +2,11 @@ name: Build and push web image
 description: Build and push the pokedojo web image with shared build args and GHA build cache.
 
 inputs:
-  tags:
-    description: Image tag reference to push.
+  region:
+    required: true
+  project:
+    required: true
+  tag:
     required: true
   firebase-api-key:
     required: true
@@ -18,16 +21,29 @@ inputs:
     required: false
     default: type=gha,mode=max,scope=pokedojo-web
 
+outputs:
+  image-ref:
+    description: Full Artifact Registry image reference built and pushed.
+    value: ${{ steps.image.outputs.ref }}
+
 runs:
   using: composite
   steps:
+    - name: Compute image reference
+      id: image
+      shell: bash
+      env:
+        REGION: ${{ inputs.region }}
+        PROJECT: ${{ inputs.project }}
+        TAG: ${{ inputs.tag }}
+      run: echo "ref=${REGION}-docker.pkg.dev/${PROJECT}/pokedojo/web:${TAG}" >> "$GITHUB_OUTPUT"
     - uses: docker/setup-buildx-action@v3
     - name: Build and push Docker image
       uses: docker/build-push-action@v6
       with:
         context: .
         push: true
-        tags: ${{ inputs.tags }}
+        tags: ${{ steps.image.outputs.ref }}
         build-args: |
           VITE_FIREBASE_API_KEY=${{ inputs.firebase-api-key }}
           VITE_FIREBASE_APP_ID=${{ inputs.firebase-app-id }}

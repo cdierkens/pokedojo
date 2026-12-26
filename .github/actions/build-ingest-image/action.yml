@@ -1,0 +1,37 @@
+name: Build and push ingest image
+description: Build and push the pokedojo ingest image with GHA build cache.
+
+inputs:
+  region:
+    required: true
+  project:
+    required: true
+  tag:
+    required: true
+
+outputs:
+  image-ref:
+    description: Full Artifact Registry image reference built and pushed.
+    value: ${{ steps.image.outputs.ref }}
+
+runs:
+  using: composite
+  steps:
+    - name: Compute image reference
+      id: image
+      shell: bash
+      env:
+        REGION: ${{ inputs.region }}
+        PROJECT: ${{ inputs.project }}
+        TAG: ${{ inputs.tag }}
+      run: echo "ref=${REGION}-docker.pkg.dev/${PROJECT}/pokedojo/ingest:${TAG}" >> "$GITHUB_OUTPUT"
+    - uses: docker/setup-buildx-action@v3
+    - name: Build and push Docker image
+      uses: docker/build-push-action@v6
+      with:
+        context: .
+        file: apps/ingest/Dockerfile
+        push: true
+        tags: ${{ steps.image.outputs.ref }}
+        cache-from: type=gha,scope=pokedojo-ingest
+        cache-to: type=gha,mode=max,scope=pokedojo-ingest

@@ -65,13 +65,24 @@ if [[ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]]; then
   exit 1
 fi
 
+TAG_PUSHED=0
+cleanup_tag() {
+  if [[ "$TAG_PUSHED" -ne 1 ]]; then
+    git tag -d "$TAG" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup_tag EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 echo "🏷️  Tagging $TAG and pushing..."
 git tag "$TAG"
 if ! git push origin "$TAG"; then
   echo "Tag push failed; deleting local tag $TAG." >&2
-  git tag -d "$TAG" >/dev/null || true
   exit 1
 fi
+TAG_PUSHED=1
+trap - EXIT INT TERM
 
 echo "🚀 Release $TAG pushed — production deploy will start shortly."
 echo "   Track: https://github.com/cdierkens/pokedojo/actions"

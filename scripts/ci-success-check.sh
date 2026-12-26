@@ -23,21 +23,42 @@ if [[ -z "$REPO" ]]; then
 fi
 
 MAX_WAIT_SECONDS="${MAX_WAIT_SECONDS:-2400}"
+NO_RUN_GRACE_SECONDS="${NO_RUN_GRACE_SECONDS:-120}"
 POLL_SECONDS="${POLL_SECONDS:-20}"
 MAX_API_RETRIES=3
 LAST_ERROR=""
 conclusion=""
+CI_SUITE_IDS="[]"
+CI_RUN_STATE="none"
 
 api_error_is_fatal() {
   local msg="$1"
   [[ "$msg" =~ (HTTP[[:space:]]+(401|403|404)|Not Found|Forbidden|Requires authentication|Resource not accessible) ]]
 }
 
-fetch_conclusion() {
-  local err
+fetch_ci_runs() {
+  local err raw
   err=$(mktemp)
-  if conclusion=$(gh api "/repos/$REPO/commits/$SHA/check-runs?check_name=$CHECK_NAME&filter=latest&per_page=10" \
-    --jq "[.check_runs[] | select(.name == \"$CHECK_NAME\")][0].conclusion // empty" 2>"$err"); then
+  if ! raw=$(gh api "/repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&per_page=50" 2>"$err"); then
+    LAST_ERROR=$(cat "$err")
+    rm -f "$err"
+    return 1
+  fi
+  rm -f "$err"
+  CI_SUITE_IDS=$(jq -c '[.workflow_runs[].check_suite_id] | map(select(. != null)) | unique' <<<"$raw")
+  CI_RUN_STATE=$(jq -r '
+    if (.workflow_runs | length) == 0 then "none"
+    elif ([.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length) > 0 then "in_progress"
+    else ([.workflow_runs[] | select(.status == "completed")] | sort_by(.created_at) | last | "completed:" + (.conclusion // "unknown"))
+    end' <<<"$raw")
+}
+
+fetch_conclusion() {
+  local err jq_filter
+  err=$(mktemp)
+  jq_filter="[.check_runs[] | select(.name == \"$CHECK_NAME\" and (.check_suite.id as \$sid | $CI_SUITE_IDS | index(\$sid) != null))] | sort_by(.started_at) | last | .conclusion // empty"
+  if conclusion=$(gh api "/repos/$REPO/commits/$SHA/check-runs?check_name=$CHECK_NAME&filter=all&per_page=100" \
+    --jq "$jq_filter" 2>"$err"); then
     rm -f "$err"
     return 0
   fi
@@ -46,77 +67,80 @@ fetch_conclusion() {
   return 1
 }
 
-ci_in_progress() {
-  local err count
-  err=$(mktemp)
-  if ! count=$(gh api "/repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=20" \
-    --jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length' 2>"$err"); then
-    LAST_ERROR=$(cat "$err")
-    rm -f "$err"
-    return 2
-  fi
-  rm -f "$err"
-  [[ "$count" -gt 0 ]]
-}
-
 deadline=$(( $(date +%s) + MAX_WAIT_SECONDS ))
-api_failures=0
+no_run_since=""
+runs_failures=0
+check_failures=0
 
 while :; do
-  if ! fetch_conclusion; then
+  if [[ "$WAIT" -eq 1 && "$(date +%s)" -ge "$deadline" ]]; then
+    echo "Timed out waiting for check $CHECK_NAME on $SHA (CI run state: $CI_RUN_STATE, latest conclusion: ${conclusion:-missing})" >&2
+    exit 1
+  fi
+
+  if ! fetch_ci_runs; then
     if [[ "$WAIT" -eq 0 ]] || api_error_is_fatal "$LAST_ERROR"; then
-      echo "Failed to read check runs for $SHA: $LAST_ERROR" >&2
+      echo "Failed to read CI runs for $SHA: $LAST_ERROR" >&2
       exit 1
     fi
-    api_failures=$((api_failures + 1))
-    if [[ "$api_failures" -ge "$MAX_API_RETRIES" ]]; then
-      echo "Failed to read check runs for $SHA after $api_failures attempts: $LAST_ERROR" >&2
+    runs_failures=$((runs_failures + 1))
+    if [[ "$runs_failures" -ge "$MAX_API_RETRIES" ]]; then
+      echo "Failed to read CI runs for $SHA after $runs_failures attempts: $LAST_ERROR" >&2
       exit 1
     fi
     sleep 5
     continue
   fi
-  api_failures=0
+  runs_failures=0
+
+  if ! fetch_conclusion; then
+    if [[ "$WAIT" -eq 0 ]] || api_error_is_fatal "$LAST_ERROR"; then
+      echo "Failed to read check runs for $SHA: $LAST_ERROR" >&2
+      exit 1
+    fi
+    check_failures=$((check_failures + 1))
+    if [[ "$check_failures" -ge "$MAX_API_RETRIES" ]]; then
+      echo "Failed to read check runs for $SHA after $check_failures attempts: $LAST_ERROR" >&2
+      exit 1
+    fi
+    sleep 5
+    continue
+  fi
+  check_failures=0
 
   if [[ "$conclusion" == "success" ]]; then
     echo "Check $CHECK_NAME succeeded for $SHA"
     exit 0
   fi
 
+  if [[ "$CI_RUN_STATE" == "none" && -z "$conclusion" ]]; then
+    if [[ -z "$no_run_since" ]]; then
+      no_run_since=$(date +%s)
+    elif [[ $(( $(date +%s) - no_run_since )) -ge "$NO_RUN_GRACE_SECONDS" ]]; then
+      echo "No CI workflow run found for $SHA after ${NO_RUN_GRACE_SECONDS}s" >&2
+      exit 1
+    fi
+  else
+    no_run_since=""
+  fi
+
   if [[ -n "$conclusion" ]]; then
-    if [[ "$WAIT" -eq 1 ]]; then
-      rc=0
-      ci_in_progress || rc=$?
-      if [[ "$rc" -eq 2 ]]; then
-        if api_error_is_fatal "$LAST_ERROR"; then
-          echo "Failed to read CI runs for $SHA: $LAST_ERROR" >&2
-          exit 1
-        fi
-        api_failures=$((api_failures + 1))
-        if [[ "$api_failures" -ge "$MAX_API_RETRIES" ]]; then
-          echo "Failed to read CI runs for $SHA after $api_failures attempts: $LAST_ERROR" >&2
-          exit 1
-        fi
-        sleep 5
-        continue
-      elif [[ "$rc" -eq 1 ]]; then
-        echo "Required check $CHECK_NAME did not succeed for $SHA (latest conclusion: $conclusion)" >&2
-        exit 1
-      fi
+    if [[ "$WAIT" -eq 1 && "$CI_RUN_STATE" == "in_progress" ]]; then
+      : # a CI rerun for this commit is still running
     else
-      echo "Required check $CHECK_NAME did not succeed for $SHA (latest conclusion: $conclusion)" >&2
+      echo "Required check $CHECK_NAME did not succeed for $SHA (latest conclusion: $conclusion, CI run state: $CI_RUN_STATE)" >&2
+      exit 1
+    fi
+  else
+    if [[ "$WAIT" -eq 0 ]]; then
+      echo "Required check $CHECK_NAME has not completed for $SHA (CI run state: $CI_RUN_STATE)" >&2
+      exit 1
+    fi
+    if [[ "$CI_RUN_STATE" == completed:* ]]; then
+      echo "CI workflow for $SHA concluded ${CI_RUN_STATE#completed:} without a passing $CHECK_NAME check" >&2
       exit 1
     fi
   fi
 
-  if [[ "$WAIT" -eq 0 ]]; then
-    echo "Required check $CHECK_NAME has not completed for $SHA (latest conclusion: ${conclusion:-missing})" >&2
-    exit 1
-  fi
-
-  if [[ "$(date +%s)" -ge "$deadline" ]]; then
-    echo "Timed out waiting for check $CHECK_NAME on $SHA${conclusion:+ (latest conclusion: $conclusion)}" >&2
-    exit 1
-  fi
   sleep "$POLL_SECONDS"
 done
