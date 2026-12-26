@@ -174,18 +174,57 @@ describe("planGlossarySync", () => {
     fs.rmSync(emptyDir, { force: true, recursive: true });
   });
 
-  it("fails closed when only part of the glossary MDX set is present", () => {
+  it("fails closed when a required glossary MDX file is missing even with 11 files and 47 docs", () => {
     const partialDir = fs.mkdtempSync(path.join(os.tmpdir(), "glossary-partial-"));
     const mdxFiles = fs.readdirSync(WEB_GLOSSARY_DIR).filter((file) => file.endsWith(".mdx"));
     for (const file of mdxFiles) {
       if (file === "liability.mdx") continue;
       fs.copyFileSync(path.join(WEB_GLOSSARY_DIR, file), path.join(partialDir, file));
     }
+    fs.copyFileSync(
+      path.join(WEB_GLOSSARY_DIR, "liability.mdx"),
+      path.join(partialDir, "extra-term.mdx"),
+    );
 
+    expect(fs.readdirSync(partialDir)).toHaveLength(11);
     expect(() =>
       buildSeedDocs({ glossaryDir: partialDir, now: "2026-12-25T00:00:00.000Z" }),
-    ).toThrow(/Expected at least 11 glossary MDX files/);
+    ).toThrow(/Missing glossary MDX files .*liability\.mdx/);
     fs.rmSync(partialDir, { force: true, recursive: true });
+  });
+
+  it("fails closed on unexpected glossary MDX files", () => {
+    const extraDir = fs.mkdtempSync(path.join(os.tmpdir(), "glossary-extra-"));
+    const mdxFiles = fs.readdirSync(WEB_GLOSSARY_DIR).filter((file) => file.endsWith(".mdx"));
+    for (const file of mdxFiles) {
+      fs.copyFileSync(path.join(WEB_GLOSSARY_DIR, file), path.join(extraDir, file));
+    }
+    fs.copyFileSync(
+      path.join(WEB_GLOSSARY_DIR, "liability.mdx"),
+      path.join(extraDir, "extra-term.mdx"),
+    );
+
+    expect(() =>
+      buildSeedDocs({ glossaryDir: extraDir, now: "2026-12-25T00:00:00.000Z" }),
+    ).toThrow(/Unexpected glossary MDX files .*extra-term\.mdx/);
+    fs.rmSync(extraDir, { force: true, recursive: true });
+  });
+
+  it("fails closed on duplicate glossary MDX ids", () => {
+    const duplicateDir = fs.mkdtempSync(path.join(os.tmpdir(), "glossary-duplicate-"));
+    const mdxFiles = fs.readdirSync(WEB_GLOSSARY_DIR).filter((file) => file.endsWith(".mdx"));
+    for (const file of mdxFiles) {
+      fs.copyFileSync(path.join(WEB_GLOSSARY_DIR, file), path.join(duplicateDir, file));
+    }
+    fs.copyFileSync(
+      path.join(WEB_GLOSSARY_DIR, "liability.mdx"),
+      path.join(duplicateDir, "pivot.mdx"),
+    );
+
+    expect(() =>
+      buildSeedDocs({ glossaryDir: duplicateDir, now: "2026-12-25T00:00:00.000Z" }),
+    ).toThrow(/Duplicate glossary MDX id: liability/);
+    fs.rmSync(duplicateDir, { force: true, recursive: true });
   });
 
   it("fails closed when a curated seed id exists only as an undecodable raw summary", () => {

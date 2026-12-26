@@ -25,8 +25,21 @@ const DISCIPLINE_TO_CATEGORY: Record<Discipline, GlossaryCategory> = {
   "Strategy": "slang",
 };
 
-const REQUIRED_GLOSSARY_MDX_FILES = 11;
-const EXPECTED_CURATED_DOC_COUNT = 47;
+const EXPECTED_GLOSSARY_MDX_FILES = [
+  "board_state.mdx",
+  "check-step-ko.mdx",
+  "fail_search.mdx",
+  "lethal.mdx",
+  "liability.mdx",
+  "pivot.mdx",
+  "prize_mapping.mdx",
+  "sequencing.mdx",
+  "slot_conflict.mdx",
+  "thinning.mdx",
+  "uptrade.mdx",
+] as const;
+
+const EXPECTED_GLOSSARY_MDX_FILE_SET: ReadonlySet<string> = new Set(EXPECTED_GLOSSARY_MDX_FILES);
 
 export interface BuildSeedDocsOptions {
   readonly glossaryDir?: string;
@@ -47,8 +60,13 @@ export function buildSeedDocs(options: BuildSeedDocsOptions = {}): GlossaryDoc[]
     docs.set(entry.id, tcgEntryToDoc(entry, now));
   }
 
+  const mdxIds = new Set<string>();
   for (const filePath of readMdxFiles(glossaryDir)) {
     const { doc, frontmatter } = mdxFileToDoc(filePath, now);
+    if (mdxIds.has(doc.id)) {
+      assert.fail(`Duplicate glossary MDX id: ${doc.id}`);
+    }
+    mdxIds.add(doc.id);
     const existing = docs.get(doc.id);
     if (existing) {
       docs.set(doc.id, {
@@ -65,10 +83,6 @@ export function buildSeedDocs(options: BuildSeedDocsOptions = {}): GlossaryDoc[]
     } else {
       docs.set(doc.id, doc);
     }
-  }
-
-  if (docs.size !== EXPECTED_CURATED_DOC_COUNT) {
-    assert.fail(`Expected ${EXPECTED_CURATED_DOC_COUNT} curated seed docs, built ${docs.size}`);
   }
 
   return [...docs.values()];
@@ -188,12 +202,15 @@ function readMdxFiles(dir: string): string[] {
   if (files.length === 0) {
     assert.fail(`No glossary MDX files found in: ${dir}`);
   }
-  if (files.length < REQUIRED_GLOSSARY_MDX_FILES) {
-    assert.fail(
-      `Expected at least ${REQUIRED_GLOSSARY_MDX_FILES} glossary MDX files in ${dir}, found ${files.length}`,
-    );
+  const missing = EXPECTED_GLOSSARY_MDX_FILES.filter((file) => !files.includes(file));
+  if (missing.length > 0) {
+    assert.fail(`Missing glossary MDX files in ${dir}: ${missing.join(", ")}`);
   }
-  return files.map((file) => path.join(dir, file));
+  const unexpected = files.filter((file) => !EXPECTED_GLOSSARY_MDX_FILE_SET.has(file)).sort();
+  if (unexpected.length > 0) {
+    assert.fail(`Unexpected glossary MDX files in ${dir}: ${unexpected.join(", ")}`);
+  }
+  return EXPECTED_GLOSSARY_MDX_FILES.map((file) => path.join(dir, file));
 }
 
 function tcgEntryToDoc(entry: (typeof TCG_GLOSSARY)[number], now: string): GlossaryDoc {

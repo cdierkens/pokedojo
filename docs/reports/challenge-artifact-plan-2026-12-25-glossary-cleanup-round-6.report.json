@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/plans/2026-12-25-glossary-cleanup.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "gh pr view 589 at HEAD b7e0b863: OPEN, mergeStateStatus CLEAN, headRefOid matches, title/body align with plan problem/outcome/done criteria. Fail-closed MDX and undecodable seed-ID guards reflected. No criterion dropped/broadened."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Matches code: loader minConfidence verified; logic name sensitivity base + ID tiebreak; glossary-seed fails closed on missing/empty/under-11 MDX, built count !=47, raw-summary-only seed IDs; verify target-guards before restore and restores five fields; publish resolves curated before retired guards. Generated-MDX removal tradeoff recorded."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Cited paths resolve. Manifest has counts 66/47/19/0, 42 unique shared metadata entries, 25 retired IDs. Fresh read-only verify 66/47/19/0/42 passed; seed dry-run 47 upserts/0 deletes/66 decoded/raw no writes. New guards and tests match spec."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Align with code/spec: Lethal kept with Checkmate alias; card verbs and bare N retired; normalized retired keys after curated precedence; generated-MDX removed; dry-run default with disclosed weaker safety than prune-retired-sets; manifest restore; shared frontmatter parser."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Plan line 69 records human approval of audit fixes, round-2 authorization, Option 2 to drop generated-MDX, and SDLC follow-through. Bare N rationale line 62. No contrary source."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Failure/recovery paths covered: loader filter; alphabetical sort with ID tiebreak; hidden drafts/extracted; missing/empty/partial MDX and built-count fail closed; raw-summary-only seed ID aborts; writes only with --apply; target mismatch failure before restore/verify; selective five-field restore; all-error output; restore-before-revert rollback with deleted-doc export caveat."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Slice 1 includes frontmatter extension, seed/reconciliation fail-closed guards, DB additions, manifest, verify tooling, tests, reader-visible outcome. Slice 2 depends on Slice 1 and covers refiner hardening plus legacy removal. Shared missing pieces map to Slice 1."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Plan claims verified: scripts lib tests 21/21 (seed 8, verify 13 incl partial MDX, raw-only seed ID, alias collision, extracted restore exclusion); logic 8/8; ingest glossary 10/10; web 11/11; db 19/19. Total 69 targeted tests passed; live verify and dry-run passed; PR checks all green at HEAD."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risk controls match code: dry-run default and target logging; verify compares project/database to manifest before restore/verify and explicit override only; rollback restore before revert; deleted docs need export; weaker confirmation/cap safety disclosed."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "docs/INDEX date/rows, Glossary 47 curated, refiner row, Active spec row; CONTEXT ownership; core-concepts Check-Step KO; legacy concepts.json, seed-glossary.js, generated-MDX ignore entry, terms modules, types glossary absent."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Planning lenses trigger paths/reasons resolve. Reused pieces include GlossaryDocumentSummary from @pokedojo/db and GlossaryMetadataPatch used by metadataRestorePayload. Missing shared pieces map to Slice 1."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter title/status active/date 2026-12-25. Working tree clean. No earlier dated plan record rewritten."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "PR #589 is the ticket because no linked issue exists.",
+      "impact": "low",
+      "validation": "gh pr view 589 metadata and plan line 11."
+    },
+    {
+      "text": "Firestore write paths not executed by read-only check.",
+      "impact": "medium",
+      "validation": "Scripts read, live verify 66/47/19/0/42, dry-run 47/0, targeted tests cover restore/batches/failure; CI green at HEAD."
+    },
+    {
+      "text": "Full local checks not rerun in fresh context; targeted suites rerun.",
+      "impact": "low",
+      "validation": "69 targeted tests passed; CI checks at HEAD success."
+    },
+    {
+      "text": "Fresh review-change round on HEAD remains next gate, not plan audit.",
+      "impact": "low",
+      "validation": "Latest review round 5 required partial-MDX/undecodable fixes now present; spec states fresh review next."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Verified plan update against current diff, fail-closed guards/tests, DB/verify test strengthening, targeted 69/69 tests, live read-only verify 66/47/19/0/42, dry-run 47/0, clean HEAD matching PR, CI success. Risks: write paths not executed, full local checks not rerun. What would raise confidence: isolated emulator writes plus fresh review report.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 6,
+    "challenge.confidence": 92,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}

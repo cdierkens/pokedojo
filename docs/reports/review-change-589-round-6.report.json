@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#589 fix/glossary-cleanup @ b7e0b8631fd8815e46181d6b67cf6623113a3966",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD b7e0b8631fd8815e46181d6b67cf6623113a3966 on fix/glossary-cleanup matched PR #589 headRefOid; base fd23127033d9466faef40f7e5a38c0b8dc75b5258."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "Working tree clean except allowed untracked docs/reports/*.report.json files."
+    },
+    {
+      "id": "pr-checks",
+      "status": "pass",
+      "evidence": "All PR #589 checks at HEAD b7e0b863 passed: Lint, Type Check, Unit Tests, E2E Tests, Set Catalog Drift, Success."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh default lenses ran against b7e0b863: behavior-conformance (0 findings), architecture-maintainability (1), tests-edge-cases (2), security-data-safety (2). Raw findings: 5."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge verified source, targeted tests, live read-only verify/dry-run, and probes; merged A1/T1/S1 into F1; accepted F1 medium fix and F2/F3 low advisories; rejected 0; returned revise at confidence 92 because F1 required identity-level fail-closed MDX validation before merge."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No findings rejected. F2 batch test ref-pairing and F3 latent refiner raw-only overwrite were accepted as low advisories, not required fixes."
+    },
+    {
+      "id": "concern-behavior-conformance",
+      "status": "pass",
+      "evidence": "Behavior lens found no supported defects at b7e0b863: loader/sort, live verify 66/47/19/0/42, dry-run 47/0, fail-closed guards, refiner semantics, legacy removal, PR/docs claims conform; 105 targeted tests pass; CI green."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Accepted F1: hardcoded count-based MDX guards (11 files, 47 docs) fail to validate identity; count-neutral substitution or duplicate overlay can pass and cause deletion or downgrade under --apply. Other prior architecture advisories remain documented."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted F1 (count-only guard bypass); F2 advisory: DB batch tests reuse one mockDocRef so ref-to-payload/delete association is unpinned. Required prior tests pin behavior and 105 targeted tests pass."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Accepted F1 medium: probes show removing liability while adding extra-term yields 11 files/47 docs and plans deletes ['liability']; replacing check-step-ko with lethal copy yields 11/47 and downgrades check-step-ko to plain TCG. F3 advisory latent refiner raw-only overwrite. Target guard/restore/manifest privacy sound."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits: plan challenge round 6 pass 92, spec challenge round 7 pass 92, CI green at HEAD, live read-only verify/dry-run passed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Count-only MDX guards pass count-neutral corruption: 11 files/47 docs can omit liability and add an extra MDX, or replace check-step-ko with a duplicate lethal overlay/duplicate ID. Plan then deletes liability under --apply or downgrades check-step-ko to plain TCG content. Validate an explicit expected MDX filename/ID set, reject missing/unexpected/duplicate MDX IDs, and test substitution/duplication.",
+      "evidence": "glossary-seed.ts:28-29,41-75,183-197 only checks files.length >=11 and docs.size===47, overlays duplicate IDs without detection. Probes: liability removed + extra-term added => deletes ['liability']; check-step-ko removed + lethal copy => contentMode plain, related []. All 21 scripts tests pass.",
+      "location": "scripts/lib/glossary-seed.ts:28-29,41-75,183-197; scripts/lib/glossary-seed.test.ts:177-189"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Disposition: advisory. buildMockDb returns one mockDocRef for every ID, so DB tests do not assert batch.set/delete first argument ref-to-payload association even though production loops currently pair them correctly. Use distinct refs keyed by ID and assert call[0] along with payloads in both chunks.",
+      "evidence": "packages/db/src/queries/glossary-firestore.test.ts:40-46,175-202,236-301; production glossary-firestore.ts:58-65,76-83,155-163 correct; 19 db tests pass.",
+      "location": "packages/db/src/queries/glossary-firestore.test.ts:40-46,175-202,236-301"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Disposition: advisory. If a live curated/draft doc fails GlossaryDoc decoding, glossary.list drops it while raw doc remains; refiner publish sees missing existingDoc and writes an extracted merge upsert that can overwrite protected content/metadata. Raw data decodes cleanly today; add raw-only target guard as hardening.",
+      "evidence": "publish.ts:83-145 builds existingMap only from decoded list and treats missing ID as new; glossary-firestore.ts:126-130 drops undecodable docs while listSummaries returns raw ids; lines 54-69 merge writes. Live verify 66 decoded/66 raw.",
+      "location": "apps/ingest/src/transform/glossary-refiner/publish.ts:83-145; packages/db/src/queries/glossary-firestore.ts:54-69,126-130,138-148"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "PR #589 is the ticket because no linked issue exists.",
+      "impact": "low",
+      "validation": "gh pr view 589 metadata."
+    },
+    {
+      "text": "Round-5 required fixes are present at b7e0b863 and targeted tests pass.",
+      "impact": "high",
+      "validation": "105 targeted tests passed; judge reran scripts 21, db 19, ingest publish 19; live read-only verify/dry-run passed; CI green."
+    },
+    {
+      "text": "Firestore writes were not executed live.",
+      "impact": "medium",
+      "validation": "Probes establish deletion/downgrade plans; live verify 66/47/19/0/42 and dry-run 47/0 are read-only."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified HEAD b7e0b863, PR checks, plan6/spec7 pass reports, four fresh lenses, judge probes, 105 targeted tests, live read-only verify/dry-run, source for F1-F3. Did not execute Firestore writes live. F1 medium required identity-based guard remains; F2/F3 low advisories. Confidence 92 above threshold but revise due F1. What would raise confidence: expected MDX identity validation plus duplicate-ID tests, commit/CI, fresh review round 7.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "F1 medium requires identity-based fail-closed MDX validation before merge.",
+      "Round 6 follows rounds 4-5 revise history; fresh human authorization needed for another fix cycle and review round 7 under fix-loop cap.",
+      "No block/escalate and no missing audits; confidence 92."
+    ]
+  },
+  "metrics": {
+    "review.round": 6,
+    "review.lenses": 4,
+    "review.findings_reported": 5,
+    "review.findings_accepted": 3,
+    "review.findings_rejected": 0,
+    "review.confidence": 92,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
