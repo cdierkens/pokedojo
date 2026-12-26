@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "skill": "production-follow-up",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#594 fix/zero-output-sources",
+  "outcome": "partial",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "release-evidence",
+      "status": "pass",
+      "evidence": "release-change-594.report.json outcome pass/proceed confidence 94; PR #596 merged as 549c6d123429eca0ad5d13d569166153539236d5; main CI run 51880070991 success; pokedojo-ingest image matches merge SHA; Pulumi paused twitter scheduler; follow-up window up to 7 days from 2026-12-26T02:02:42Z."
+    },
+    {
+      "id": "post-release-checks",
+      "status": "pass",
+      "evidence": "Immediate post-deploy QA executed. RSS dispatch run rss-feeds-1798250596003 discovered1/dispatched1/failed0; logs show six new podcast items blocked off-topic (matched blocklist term pocket); latest RSS identities unchanged at 559 (celios-network 23, metapod 305, uncommon-energy 231), no old re-ingest. Limitless dispatch run limitless-decklists-1798250636917 discovered0/dispatched0/failed0; BQ official rows unchanged at 3,325 overall / 2,541 across 578-587; live audit of 9 official tournament pages found 2,372 unique deck IDs with 0 missing from BQ official identities. Scheduled follow-up run and next weekly newsletter edition are still in future window."
+    },
+    {
+      "id": "success-signals",
+      "status": "pass",
+      "evidence": "Main CI run 51880070991 success; pokedojo-ingest-00310-89n and pokedojo-web-dev-00251-qbq serve image tag 549c6d12...; Cloud Scheduler pokedojo-twitter-daily state PAUSED; ops status 16 sources without twitter."
+    },
+    {
+      "id": "health-signals",
+      "status": "fail",
+      "evidence": "pnpm ops status --json reports 16 healthy sources but zeroOutput count 1: limitless-decklists remains zero-output (consecutiveZeroRuns 4, lastOutputAt 2026-12-22T08:30:26.987Z) because no new official decklist identities exist and its policy is still DAILY_REQUIRED. Linked production issue #598 opened to align health policy. pokegym-articles is quiet, limitless-tournaments healthy, rss-feeds healthy."
+    },
+    {
+      "id": "rollout",
+      "status": "pass",
+      "evidence": "All-at-once main CI deploy finished; ingest and web-dev images match merge commit; Pulumi dev applied paused Twitter job; no feature flags changed."
+    },
+    {
+      "id": "flag-cleanup",
+      "status": "pass",
+      "evidence": "No feature flags introduced or changed; no flag cleanup required."
+    },
+    {
+      "id": "linked-issues",
+      "status": "pass",
+      "evidence": "Linked production follow-up issue #598 created: https://github.com/cdierkens/pokedojo/issues/598 (fix(ingest): align limitless-decklists output health policy)."
+    },
+    {
+      "id": "ticket-closed",
+      "status": "fail",
+      "evidence": "Ticket #594 remains OPEN pending the follow-up window (next scheduled source run and next weekly newsletter edition, up to 7 days) and linked issue #598. Closure requires human decision or issue resolution."
+    }
+  ],
+  "findings": [
+    {
+      "id": "PF1",
+      "severity": "medium",
+      "summary": "limitless-decklists remains zero-output under DAILY_REQUIRED after release; the 346-decklist backfill target was a per-tournament metadata comparison error, and live identity audit found 0 missing of 2,372 unique deck IDs. Linked issue #598 covers policy alignment and documentation.",
+      "evidence": "run limitless-decklists-1798250636917 discovered0/dispatched0/failed0; BQ official rows 3,325 total / 2,541 in 578-587 unchanged; live current official pages have 2,372 unique deck IDs all present in BQ; live 584/587 cross-link existing decks from other events (e.g. deck 30165 is Louisville 581).",
+      "location": "ticket #594 post-deploy QA; packages/types/src/ingest-status.ts limitless-decklists DAILY_REQUIRED; issue #598"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Follow-up window continues until next scheduled source runs and next weekly newsletter edition (up to 7 days), per docs/agents/release.md.",
+      "impact": "medium",
+      "validation": "Observe next scheduled runs and newsletter; leave ticket #594 open until then."
+    }
+  ],
+  "openQuestions": [
+    "Should issue #598 be implemented now to move limitless-decklists to a weekly/quiet health policy, or should #594 close only after the 7-day follow-up window?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Immediate release and production checks passed; follow-up window not elapsed and one production policy issue remains linked (#598). No missing audits; production manual QA for the corrected Limitless backfill interpretation confirms 0 missing identities.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Open follow-up window and linked production issue #598 block ticket closure"
+    ]
+  },
+  "metrics": {
+    "followup.window_hours": 168,
+    "followup.signals_checked": 8,
+    "followup.linked_issues": 1,
+    "followup.flags_cleaned": 0,
+    "followup.confidence": 86,
+    "followup.audits_missing": 0
+  }
+}

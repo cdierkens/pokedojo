@@ -40,7 +40,7 @@ const WEEKLY_REQUIRED: IngestSourceHealthConfig = {
 };
 
 export const INGEST_SOURCE_HEALTH_CONFIG: Readonly<Record<string, IngestSourceHealthConfig>> = {
-  "limitless-decklists": DAILY_REQUIRED,
+  "limitless-decklists": DAILY_WEEKLY_OUTPUT,
   "limitless-matchups": DAILY_REQUIRED,
   "limitless-meta": WEEKLY_REQUIRED,
   "limitless-play-decklists": DAILY_REQUIRED,

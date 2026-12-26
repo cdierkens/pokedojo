@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "unknown",
+  "subject": "Release plan in ticket #598 (fix/limitless-decklist-policy, round 1)",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Release plan matches docs/agents/release.md and .github/workflows/ci.yml: PR #599 squash merges to main; packages/** changes trigger Deploy Web and Deploy Ingest; no infra/** paths change so Deploy Infra is skipped; no production v* tag is planned for this ingest health-policy change; rollback reverts the merge or restores the previous ingest image; follow-up runs after deploy success until the next scheduled source run and weekly newsletter edition, up to 7 days."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Plan and spec are active at docs/plans/2026-12-25-limitless-decklist-policy.md and docs/specs/2026-12-25-limitless-decklist-policy.md. Review report is pass/proceed confidence 95 with one resolved low finding; verification report is pass/proceed confidence 95 with 0 findings and no manual QA required. Code commit 73bc625c matches the branch history and docs commits add only docs/**. PR #599 head f7412485 is MERGEABLE but BLOCKED while CI run 51883582186 was in progress; prior run 51882677403 passed at 412f5344. Plan step 1 gates merge on checks passing. Explicit human release approval is not yet recorded and remains the human gate."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "Diff origin/main..HEAD changes only packages/types/src/ingest-status.ts, packages/ingest-framework/src/status.test.ts, and docs. No schema, raw item, watermark, BigQuery, or data migration exists. Live audit recorded 0 missing official Limitless decklist identities. Rollback restores the prior DAILY_REQUIRED classification without data loss."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "No environment variables, secrets, IAM, Pulumi, scheduler, or feature flag changes. The only runtime change is a static health config mapping in packages/types. Deploy Infra is correctly skipped."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "All-at-once main CI deploy is correct for this internal health classification change and matches the contract rollout model. No feature flag default changes. Disable path is the documented revert or immediate ingest image rollback."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Rollback reverts the squash merge on main and lets CI redeploy affected services, or points pokedojo-ingest back to ingest:549c6d123429eca0ad5d13d569166153539236d5, confirmed as the current pokedojo-ingest image before release. No data or schema changes mean rollback loses no data. Live pokedojo-web-dev is revision pokedojo-web-dev-00252-q5w on web:44b321a79c3370895c716e12762a56f7c4a5ff82 from PR #597; revert path still covers web-dev redeploy."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Plan defines main CI success, Cloud Run image readbacks on pokedojo-ingest and pokedojo-web-dev, pnpm ops status --json checks, and next scheduled source runs under the weekly window. Read-only local pnpm ops status --json with the working-tree config against production Firestore returned 16 healthy sources, zeroOutput 0, no twitter, and limitless-decklists output healthy with 4 consecutive zero runs and lastOutputAt 2026-12-22T08:30:26.987Z."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "The release contract requires no changelog or user-facing release notes for internal ingest policy changes. Plan and verification record the audit correction about the 346-row comparison, and step 5 records the release report and ticket update."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Commands match the contract and repo CI: wait for PR checks, gcloud readback commands verified against current Cloud Run services, pnpm ops status --json output shape verified. Step 1 push is now a no-op because docs commits are already on PR #599; CI at f7412485 is in progress and merge remains gated on required Success check. Step 2 squash merge title follows conventional commits. Step 3 main CI watch targets Deploy Ingest, Deploy Web, and Success. Step 4 readbacks match live command behavior. Step 5 records report, ticket update, follow-up handoff, and closure after checks."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Follow-up starts when the main deploy run succeeds, observes the next scheduled source runs and next weekly newsletter edition up to 7 days, matches docs/agents/release.md, and closes #598 only after follow-up checks pass while #594 follow-up remains open for the same window."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "CI run 51883582186 at PR head f7412485 was expected to finish successfully before merge, as required by plan step 1. After the challenge returned, the five test checks passed but the Success job failed because GitHub Actions reported an account payment or spending-limit problem; the required check must be rerun green or the billing issue resolved before merge.",
+      "impact": "high",
+      "validation": "Resolve the GitHub Actions billing issue and rerun CI on f7412485; confirm required checks pass and gh pr merge is unblocked."
+    },
+    {
+      "text": "Docs-only commits 412f5344, a73e5b34, and f7412485 do not alter runtime behavior compared with reviewed code commit 73bc625c.",
+      "impact": "low",
+      "validation": "Diff shows only docs paths after 73bc625c."
+    },
+    {
+      "text": "Post-deploy pnpm ops status --json will continue to show limitless-decklists healthy and lastOutputAt 2026-12-22T08:30:26.987Z unless a new official event publishes new decklists before readback.",
+      "impact": "low",
+      "validation": "Read-only local run against production Firestore confirmed current status; post-deploy check should accept a newer lastOutputAt if new decklists land while still requiring healthy state."
+    }
+  ],
+  "openQuestions": [
+    "The GitHub Actions Success check on PR #599 failed because of a GitHub billing/spending-limit error after all five test checks passed. How should the account billing issue be resolved before merge?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified release contract, ci.yml change detection, active plan and spec, review and verification reports, code diff, PR head and CI state, current Cloud Run images, and local pnpm ops status --json against production Firestore. Release readiness itself is sound, but the required CI Success check now fails due to GitHub Actions billing rather than code, and explicit human release approval is not yet recorded.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit human release approval for merge and deploy is not yet recorded on issue #598.",
+      "GitHub Actions Success check failed due account payment/spending-limit error; resolve billing and rerun checks on f7412485 before merge."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 95,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

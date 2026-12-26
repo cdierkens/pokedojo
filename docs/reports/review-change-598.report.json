@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#598 fix/limitless-decklist-policy @ 73bc625c523a69687096575ecfa7d180650767be",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "merge-base HEAD origin/main is 44b321a7. Code commit 73bc625c has parent 44b321a7 and changes only packages/types/src/ingest-status.ts and packages/ingest-framework/src/status.test.ts, matching verify-change-598.report.json. Later docs commits add plan, spec, and reports only."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "Working tree was clean before writing this report; only this report file was added after review."
+    },
+    {
+      "id": "diff-scope",
+      "status": "pass",
+      "evidence": "origin/main..reviewed-head touches only the two code files plus plan, spec, and docs/reports artifacts listed in the plan scope. No source discovery, work, watermark, BigQuery, infra, catalog, or app-path changes. New JSON reports parse cleanly."
+    },
+    {
+      "id": "correctness",
+      "status": "pass",
+      "evidence": "packages/types/src/ingest-status.ts:43 maps limitless-decklists to DAILY_WEEKLY_OUTPUT (cadence daily, outputCadence weekly, outputPolicy required), matching limitless-tournaments at line 47. packages/logic/src/ingest-health.ts gives a 14-run threshold (ceil(14d/1d)) and 14-day stale window. Both classifySourceHealth and reportZeroOutputForSource read getSourceHealthConfig, so status and zero-output log alerts stay aligned. Given lastOutputAt 2026-12-22 and 4 zero runs on 2026-12-26, limitless-decklists reports healthy as intended."
+    },
+    {
+      "id": "tests",
+      "status": "pass",
+      "evidence": "packages/ingest-framework/src/status.test.ts loops over limitless-tournaments and limitless-decklists, asserting 3 zero runs healthy with consecutiveZeroRuns 3 and 14 zero runs zero-output with consecutiveZeroRuns 14. Before the fix DAILY_REQUIRED has threshold 3, so the test fails on limitless-decklists at the 3-run assertion. Reviewer reran pnpm --filter @pokedojo/ingest-framework test: 10 files, 78 tests passed; status.test.ts has 13 tests. PR #599 CI checks Lint, Type Check, Unit Tests, E2E Tests, and Set Catalog Drift all succeeded on run 51882677403, which includes code commit 73bc625c."
+    },
+    {
+      "id": "regressions",
+      "status": "pass",
+      "evidence": "Only the limitless-decklists mapping changed; the other 15 entries are untouched. Existing tests for 16 tracked sources, no twitter, quiet sources, weekly cadence staleness, failure precedence, rss-feeds weekly output, and youtube-vods weekly threshold remain green. infra/ingest-monitoring.ts alert text already documents daily 3-day and weekly 14-day windows."
+    },
+    {
+      "id": "docs-truthful",
+      "status": "pass",
+      "evidence": "verify-change-598.report.json commit and test counts match inspected commits and rerun results. Plan and spec line references and 16-source claim match current source. Live audit figures (3,325 official rows, 2,372 unique deck IDs, 0 missing, 346-row comparison error) match issue #598 body and the #594 reports, though not independently re-queried during this review."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "The #598 plan and spec commit a73e5b34 was local only during review and not yet on PR #599 head 412f5344. Fixed after review by pushing a73e5b34 to origin/fix/limitless-decklist-policy before this report was written.",
+      "evidence": "Review subagent observed branch ahead 1 of origin and PR head 412f5344; after review the branch was pushed to a73e5b34. Code diff is unchanged between 73bc625c and HEAD, so CI coverage of the code is unaffected and the docs are now on the PR branch.",
+      "location": "commit a73e5b34; PR #599"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The live production BigQuery identity audit was not independently rerun during the fresh code review; issue #598 body corroborates the audit numbers and the classifier math confirms limitless-decklists becomes healthy with lastOutputAt 2026-12-22 and 4 zero runs.",
+      "impact": "low",
+      "validation": "Post-deploy pnpm ops status --json should report zeroOutput 0 and limitless-decklists healthy."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context review verified code, config, classifier behavior, tests, docs, and CI state directly. Only low finding F1 was resolved by pushing the docs commit. Root pnpm lint, typecheck, and test passed before review, and main CI will run them again on PR #599 after the docs commit. No missing audits.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 1,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.confidence": 95,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

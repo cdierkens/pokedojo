@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#598 fix/limitless-decklist-policy",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Code commit 73bc625c523a69687096575ecfa7d180650767be on branch fix/limitless-decklist-policy based on origin/main 44b321a7 changes only packages/types/src/ingest-status.ts and packages/ingest-framework/src/status.test.ts. This report is committed after that verified code head."
+    },
+    {
+      "id": "command-framework",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ingest-framework test => exit 0; 10 test files / 78 tests passed. status.test.ts 13/13 includes weekly-window assertions for limitless-decklists (3 zero runs healthy, 14 zero runs zero-output) and limitless-tournaments."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "pnpm lint => exit 0; 9/9 tasks successful."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "pnpm typecheck => exit 0; 11/11 tasks successful."
+    },
+    {
+      "id": "command-test",
+      "status": "pass",
+      "evidence": "pnpm test => exit 0; 11/11 tasks successful. Includes types 15 files / 121 tests, logic 92 / 687, ingest-framework 10 / 78, email 5 / 12, web 90 / 774."
+    },
+    {
+      "id": "criterion-health-config",
+      "status": "pass",
+      "evidence": "INGEST_SOURCE_HEALTH_CONFIG now maps limitless-decklists to DAILY_WEEKLY_OUTPUT (daily run cadence, weekly output cadence, required policy), matching limitless-tournaments and other event-driven sources."
+    },
+    {
+      "id": "criterion-health-test",
+      "status": "pass",
+      "evidence": "packages/ingest-framework/src/status.test.ts pins both limitless-tournaments and limitless-decklists to the weekly output window: 3 consecutive zero daily runs stay healthy; 14 consecutive zero daily runs report zero-output with consecutiveZeroRuns 14."
+    },
+    {
+      "id": "criterion-identity-audit",
+      "status": "pass",
+      "evidence": "Live audit performed 2026-12-26: BigQuery official limitless/deck_list latest rows 3,325; all current official limitlesstcg.com tournament pages in the 3-month window (tournaments 574, 587, 586, 584, 583, 582, 581, 580, 585; 3,448 standings rows) contain 2,372 unique /decks/list/<id> links, and 0 are missing from BigQuery official identities. The earlier 346-row gap compared live page links to per-tournament metadata counts; live pages cross-link existing deck IDs stored under another event (for example deck 30165 appears on tournament 584 but its page says Louisville 581)."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Production status will show limitless-decklists healthy after merge/deploy because its last output (2026-12-22) is within the 14-day weekly window and consecutive zero runs are below 14.",
+      "impact": "low",
+      "validation": "Run `pnpm ops status --json` after main CI deploy and confirm zeroOutput count reaches 0."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All local required commands and acceptance criteria pass at code commit 73bc625c523a69687096575ecfa7d180650767be; live identity audit found 0 missing official decklist identities. Remaining step is production deploy/readback after human approval.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Change follows the human-selected fix for #598: set limitless-decklists to weekly output policy and add the health test."
+    ]
+  },
+  "metrics": {
+    "verify.checks_run": 8,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 3,
+    "verify.criteria_verified": 3,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 95,
+    "verify.audits_missing": 0
+  }
+}
