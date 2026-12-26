@@ -3,8 +3,8 @@ import { expect, type Page, test } from "@playwright/test";
 const SEARCH_PLACEHOLDER = "Search concepts, aliases, or strategic rules...";
 
 /**
- * Typing before hydration silently drops the change event, so the loader
- * navigation never fires. Retry the fill until the URL actually reflects it.
+ * Typing before hydration can drop the change event, so the submitted search
+ * never fires. Retry the fill and Enter submit until the URL reflects it.
  */
 async function search(page: Page, query: string, expectedUrl: RegExp) {
   const input = page.getByPlaceholder(SEARCH_PLACEHOLDER);
@@ -13,7 +13,10 @@ async function search(page: Page, query: string, expectedUrl: RegExp) {
     // retry after a dropped (pre-hydration) fill would be a no-op.
     await input.fill("");
     await input.fill(query);
+    await expect(input).toBeFocused();
+    await input.press("Enter");
     await page.waitForURL(expectedUrl, { timeout: 2000 });
+    await expect(input).toBeFocused();
   }).toPass({ timeout: 20_000 });
 }
 
