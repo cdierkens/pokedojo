@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#598 fix/limitless-decklist-policy",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md. PR #599 squash merged to main; main CI change detection saw packages/** changes and ran Deploy Web and Deploy Ingest, skipped Deploy Infra (no infra/** changes), and succeeded through all required jobs. No production v* tag was included. Rollback is revert on main or restoring the previous ingest image, and follow-up observes the next scheduled source runs and weekly newsletter up to 7 days."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "Active plan docs/plans/2026-12-25-limitless-decklist-policy.md and active spec docs/specs/2026-12-25-limitless-decklist-policy.md; review report docs/reports/review-change-598.report.json pass/proceed confidence 95 with one resolved low finding; verification report docs/reports/verify-change-598.report.json pass/proceed confidence 95; no manual QA required."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Release readiness challenge round 1 pass/proceed confidence 95 with 0 findings in docs/reports/challenge-artifact-release-2026-12-25-limitless-decklist-policy-round-1.report.json. Initial PR run 51883582186 passed Lint, Type Check, Unit Tests, E2E Tests, and Set Catalog Drift but the local Success job failed due a GitHub Actions account payment/spending-limit message. Human resolved billing and rerun 51885840773 passed all required checks including Success."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Explicit human approval recorded 2026-12-25 after billing resolution: push readiness report commit, rerun checks, squash merge PR #599, deploy pokedojo-ingest and pokedojo-web-dev, verify readback, and close #598 after checks. Recorded on issue #598."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Pushed readiness report commit 21ec42a1, confirmed PR #599 checks run 51885840773 passed, merged with `gh pr merge 599 --repo cdierkens/pokedojo --squash --delete-branch` at 2026-12-26T02:53:01Z as squash commit d9f01492fb86e302d48a391ad197cc15b4171c58. Main CI run 51886663464 started 2026-12-26T02:53:03Z; E2E Tests, Set Catalog Drift, Unit Tests, Type Check, Lint, Detect Changes, Deploy Ingest, Deploy Web, and Success all completed successfully; Deploy Infra was skipped. The run's final conclusion flipped to cancelled at 2026-12-26T03:05:58Z when PR #589 merged to main during completion and GitHub's main concurrency group cancelled it; no job failed."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Readback at 2026-12-26T03:05Z: pokedojo-ingest revision pokedojo-ingest-00311-9hw image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/ingest:d9f01492fb86e302d48a391ad197cc15b4171c58; pokedojo-web-dev revision pokedojo-web-dev-00253-p58 image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web:d9f01492fb86e302d48a391ad197cc15b4171c58; authenticated ingest /health 200; web / 200; Twitter scheduler PAUSED; `pnpm ops status --json` 16 healthy sources, no twitter, zeroOutput 0, limitless-decklists output healthy with 4 consecutive zero runs and last output 2026-12-22T08:30:26.987Z."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "low",
+      "summary": "Initial PR #599 checks run 51883582186 passed all five test jobs but the local Success gate failed with a GitHub Actions account payment or spending-limit message, blocking merge until billing was resolved. Resolved by the human; rerun 51885840773 passed all required checks.",
+      "evidence": "GitHub Actions run 51883582186 Success job annotation; human answer 2026-12-25 confirming billing fixed and approving release; run 51885840773 all checks pass.",
+      "location": "PR #599 checks; GitHub Actions billing"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Docs-only commits after reviewed code commit 73bc625c (412f5344, a73e5b34, f7412485, 21ec42a1) do not change runtime behavior.",
+      "impact": "low",
+      "validation": "PR #599 CI checks ran on head 21ec42a1 and passed; deployed image tag is merge commit d9f01492."
+    },
+    {
+      "text": "The main CI run conclusion is cancelled due to a concurrent merge to main after all required deploy jobs and Success had already completed.",
+      "impact": "low",
+      "validation": "Run 51886663464 job list shows Deploy Ingest, Deploy Web, and Success all conclusion success; Cloud Run readback shows the merge commit image live."
+    },
+    {
+      "text": "Rollback can restore the prior daily-required classification without data changes; previous ingest image 549c6d12 remains available.",
+      "impact": "low",
+      "validation": "Revert squash merge commit or update pokedojo-ingest image back to ingest:549c6d123429eca0ad5d13d569166153539236d5."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Release action, deploy jobs, readbacks, health status, and issue closure all verified. The only incident was the external GitHub Actions billing failure, resolved before rerun. Follow-up window for the broader #594 change remains open and tracked separately.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit human release approval recorded 2026-12-25 after billing resolution."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 95,
+    "release.audits_missing": 0,
+    "release.actions": 6,
+    "release.flags_enabled": 0,
+    "release.success": true
+  }
+}
