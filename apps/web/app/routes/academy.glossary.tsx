@@ -5,13 +5,14 @@ import { GlossaryQueries, GlossaryQueriesLive } from "@pokedojo/db";
 import { GlossaryConceptWithFrequency, searchGlossary } from "@pokedojo/logic";
 import {
   Button, EmptyState, H1, H2,
-  H4, Input, P
+  H4, P
 } from "@pokedojo/ui";
 import { Effect } from "effect";
 import { ArrowRight, BookOpen, Hash, Search } from "lucide-react";
-import { data, Link, useLoaderData, useSearchParams } from "react-router";
+import { data, Link, useLoaderData, useNavigation, useSearchParams } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { GlossarySearchForm } from "~/features/glossary/GlossarySearchForm";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
@@ -81,6 +82,18 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export default function Glossary() {
   const { concepts, query } = useLoaderData<typeof loader>();
   const [, setSearchParams] = useSearchParams();
+  const navigation = useNavigation();
+  const isSearching =
+    navigation.state === "loading" && navigation.location?.pathname === "/academy/glossary";
+
+  const submitSearch = (nextQuery: string) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (nextQuery) next.set("q", nextQuery);
+      else next.delete("q");
+      return next;
+    }, { replace: true });
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-brand/30">
@@ -96,24 +109,7 @@ export default function Glossary() {
             Translating competitive TCG slang into actionable game logic. Map the state, execute the sequence, secure the checkmate.
           </P>
 
-          <div className="relative mt-4 max-w-2xl">
-            <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-content-subtle" />
-            <Input
-              className="h-14 pl-12 text-lg"
-              defaultValue={query}
-              key={query}
-              onChange={(e) => {
-                const q = e.target.value;
-                setSearchParams((prev) => {
-                  if (q) prev.set("q", q);
-                  else prev.delete("q");
-                  return prev;
-                }, { replace: true });
-              }}
-              placeholder="Search concepts, aliases, or strategic rules..."
-              type="text"
-            />
-          </div>
+          <GlossarySearchForm isSearching={isSearching} onSubmit={submitSearch} query={query} />
         </div>
 
         {/* Glossary Grid */}
