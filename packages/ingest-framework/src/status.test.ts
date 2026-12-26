@@ -307,49 +307,51 @@ describe("getStatusSummary", () => {
     expect(pokegym?.output.consecutiveZeroRuns).toBe(3);
   });
 
-  it("gives limitless-tournaments a weekly output window", async () => {
+  it("gives limitless-tournaments and limitless-decklists weekly output windows", async () => {
     const now = Date.now();
-    const makeZeroRuns = (count: number) =>
-      Array.from({ length: count }, (_, i) =>
-        makeRun({
-          completedAt: new Date(now - (i + 1) * 24 * 60 * 60 * 1000),
-          itemsProcessed: 0,
-          source: "limitless-tournaments",
-          startedAt: new Date(now - (i + 1) * 24 * 60 * 60 * 1000 - 60_000),
-        }),
+    for (const source of ["limitless-tournaments", "limitless-decklists"]) {
+      const makeZeroRuns = (count: number) =>
+        Array.from({ length: count }, (_, i) =>
+          makeRun({
+            completedAt: new Date(now - (i + 1) * 24 * 60 * 60 * 1000),
+            itemsProcessed: 0,
+            source,
+            startedAt: new Date(now - (i + 1) * 24 * 60 * 60 * 1000 - 60_000),
+          }),
+        );
+
+      const threeRuns = makeZeroRuns(3);
+      const summaryThree = await Effect.runPromise(
+        getStatusSummary.pipe(
+          Effect.provide(
+            makeLayers({
+              activeRun: null,
+              lastRun: threeRuns[0] ?? null,
+              recentRunsBySource: { [source]: threeRuns },
+            }),
+          ),
+        ),
       );
+      const sourceThree = summaryThree.sources.find((s) => s.source === source);
+      expect(sourceThree?.output.state).toBe("healthy");
+      expect(sourceThree?.output.consecutiveZeroRuns).toBe(3);
 
-    const threeRuns = makeZeroRuns(3);
-    const summaryThree = await Effect.runPromise(
-      getStatusSummary.pipe(
-        Effect.provide(
-          makeLayers({
-            activeRun: null,
-            lastRun: threeRuns[0] ?? null,
-            recentRunsBySource: { "limitless-tournaments": threeRuns },
-          }),
+      const fourteenRuns = makeZeroRuns(14);
+      const summaryFourteen = await Effect.runPromise(
+        getStatusSummary.pipe(
+          Effect.provide(
+            makeLayers({
+              activeRun: null,
+              lastRun: fourteenRuns[0] ?? null,
+              recentRunsBySource: { [source]: fourteenRuns },
+            }),
+          ),
         ),
-      ),
-    );
-    const tournamentsThree = summaryThree.sources.find((s) => s.source === "limitless-tournaments");
-    expect(tournamentsThree?.output.state).toBe("healthy");
-    expect(tournamentsThree?.output.consecutiveZeroRuns).toBe(3);
-
-    const fourteenRuns = makeZeroRuns(14);
-    const summaryFourteen = await Effect.runPromise(
-      getStatusSummary.pipe(
-        Effect.provide(
-          makeLayers({
-            activeRun: null,
-            lastRun: fourteenRuns[0] ?? null,
-            recentRunsBySource: { "limitless-tournaments": fourteenRuns },
-          }),
-        ),
-      ),
-    );
-    const tournamentsFourteen = summaryFourteen.sources.find((s) => s.source === "limitless-tournaments");
-    expect(tournamentsFourteen?.output.state).toBe("zero-output");
-    expect(tournamentsFourteen?.output.consecutiveZeroRuns).toBe(14);
+      );
+      const sourceFourteen = summaryFourteen.sources.find((s) => s.source === source);
+      expect(sourceFourteen?.output.state).toBe("zero-output");
+      expect(sourceFourteen?.output.consecutiveZeroRuns).toBe(14);
+    }
   });
 
   it("tracks every scheduled source, including the four previously missing ids", async () => {
