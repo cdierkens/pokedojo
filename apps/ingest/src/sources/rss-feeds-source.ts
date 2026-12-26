@@ -7,7 +7,8 @@
  * Destination: BQ (source='rss', category/content_type per feed config)
  * Scheduler:   pokedojo-rss-feeds-daily
  * Discovery:   Plain HTTP fetch of each feed URL → cheerio (xmlMode) parse;
- *              filters items already present in BigQuery before batching.
+ *              filters items already present in BigQuery by content type before
+ *              batching, with unit ids keyed by (content type, item id).
  * Work:        Extract body text from RSS-provided HTML → BQ
  */
 import type {
@@ -73,6 +74,15 @@ export type RssFeedContentType = (typeof RSS_ITEM_IDENTITY.contentTypes)[number]
  */
 function hashUnitId(id: string): string {
   return createHash("sha256").update(id).digest("hex");
+}
+
+function rssUnitIdentityKey(
+  item: Record<string, unknown>,
+  feeds: RssFeedConfig["feeds"],
+): string {
+  const feedKey = typeof item.feedKey === "string" ? item.feedKey : "";
+  const contentType = feeds.find((feed) => feed.feedKey === feedKey)?.contentType ?? "";
+  return JSON.stringify([contentType, String(item.itemId)]);
 }
 
 // --- Factory ---
@@ -189,7 +199,7 @@ export const makeRssFeedsSource = (deps: {
         for (let i = 0; i < newCandidates.length; i += RSS_BATCH_SIZE) {
           const items = newCandidates.slice(i, i + RSS_BATCH_SIZE);
           allUnits.push({
-            id: hashUnitId(items.map((it) => String(it.itemId)).join("|")),
+            id: hashUnitId(items.map((item) => rssUnitIdentityKey(item, deps.config.feeds)).join("|")),
             metadata: { items },
           });
         }

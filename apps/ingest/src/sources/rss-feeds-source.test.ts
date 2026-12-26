@@ -1,4 +1,5 @@
 import type { BigQuery } from "@google-cloud/bigquery";
+import type { IngestRun } from "@pokedojo/ingest-framework";
 
 import { DiscoverError } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";
@@ -88,6 +89,9 @@ const makeSource = (
 const hashUnitId = (id: string) =>
   createHash("sha256").update(id).digest("hex");
 
+const chunkId = (contentType: string, itemIds: readonly string[]) =>
+  hashUnitId(itemIds.map((id) => JSON.stringify([contentType, id])).join("|"));
+
 const SINGLE_FEED_CONFIG = {
   feeds: [
     {
@@ -96,6 +100,18 @@ const SINGLE_FEED_CONFIG = {
       feedKey: "celios-network",
       feedName: "Celio's Network",
       url: "https://celiosnetwork.substack.com/feed",
+    },
+  ],
+};
+
+const PODCAST_FEED_CONFIG = {
+  feeds: [
+    {
+      category: "meta-analysis" as const,
+      contentType: "podcast" as const,
+      feedKey: "metapod",
+      feedName: "Meta Pod",
+      url: "https://anchor.fm/s/238c39d0/podcast/rss",
     },
   ],
 };
@@ -173,7 +189,7 @@ describe("rss-feeds-source", () => {
       const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
 
       expect(units).toHaveLength(1);
-      expect(units[0].id).toBe(hashUnitId("item-new"));
+      expect(units[0].id).toBe(chunkId("article", ["item-new"]));
       expect(units[0].metadata).toMatchObject({
         items: [expect.objectContaining({ itemId: "item-new" })],
       });
@@ -192,7 +208,7 @@ describe("rss-feeds-source", () => {
       const units25 = await Effect.runPromise(source25.discover({ lastRun: null, params: {} }));
 
       expect(units25).toHaveLength(1);
-      expect(units25[0].id).toBe(hashUnitId(new25.join("|")));
+      expect(units25[0].id).toBe(chunkId("article", new25));
       expect(units25[0].metadata).toMatchObject({
         items: new25.map((itemId) => expect.objectContaining({ itemId })),
       });
@@ -216,8 +232,8 @@ describe("rss-feeds-source", () => {
           : [];
         return Array.isArray(items) ? items.length : 0;
       })).toEqual([25, 1]);
-      expect(units26[0].id).toBe(hashUnitId(new26.slice(0, 25).join("|")));
-      expect(units26[1].id).toBe(hashUnitId(new26[25] ?? ""));
+      expect(units26[0].id).toBe(chunkId("article", new26.slice(0, 25)));
+      expect(units26[1].id).toBe(chunkId("article", [new26[25] ?? ""]));
     });
 
     it("fails closed when existing item lookup fails", async () => {
@@ -392,16 +408,21 @@ describe("rss-feeds-source", () => {
     });
 
     it("discovers an item already stored under a different content type", async () => {
-      const podcastConfig = {
-        feeds: [
-          {
-            category: "meta-analysis" as const,
-            contentType: "podcast" as const,
-            feedKey: "metapod",
-            feedName: "Meta Pod",
-            url: "https://anchor.fm/s/238c39d0/podcast/rss",
-          },
-        ],
+      const lastRun: IngestRun = {
+        completedAt: new Date(),
+        errors: [],
+        id: "prev-run",
+        itemsFailed: 0,
+        itemsProcessed: 2,
+        source: "rss-feeds",
+        startedAt: new Date(),
+        status: "completed",
+        watermark: {
+          processedIds: [
+            hashUnitId("shared-item"),
+            chunkId("article", ["shared-item"]),
+          ],
+        },
       };
       vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
         ok: true,
@@ -409,7 +430,7 @@ describe("rss-feeds-source", () => {
       }));
 
       const source = makeSource({
-        config: podcastConfig,
+        config: PODCAST_FEED_CONFIG,
         existingItemIds: () =>
           loadExistingRssItemIds(
             clientQuerying(
@@ -417,12 +438,40 @@ describe("rss-feeds-source", () => {
             ),
           ),
       });
+      const units = await Effect.runPromise(source.discover({ lastRun, params: {} }));
+
+      expect(units).toHaveLength(1);
+      const podcastUnitId = chunkId("podcast", ["shared-item"]);
+      expect(units[0].id).toBe(podcastUnitId);
+      expect(units[0].id).not.toBe(hashUnitId("shared-item"));
+      expect(units[0].id).not.toBe(chunkId("article", ["shared-item"]));
+      expect(units[0].metadata).toMatchObject({
+        items: [expect.objectContaining({ itemId: "shared-item" })],
+      });
+      const metadata = units[0].metadata;
+      const items = metadata != null && typeof metadata === "object" && "items" in metadata && Array.isArray(metadata.items)
+        ? metadata.items
+        : [];
+      const item: unknown = items[0];
+      expect(item != null && typeof item === "object" && "contentType" in item).toBe(false);
+    });
+
+    it("skips an item already stored as a podcast", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(feedXml(["item-old", "item-new"])),
+      }));
+
+      const source = makeSource({
+        config: PODCAST_FEED_CONFIG,
+        existingItemIds: existingItemIdsFor([["podcast", ["item-old"]]]),
+      });
       const units = await Effect.runPromise(source.discover({ lastRun: null, params: {} }));
 
       expect(units).toHaveLength(1);
-      expect(units[0].id).toBe(hashUnitId("shared-item"));
+      expect(units[0].id).toBe(chunkId("podcast", ["item-new"]));
       expect(units[0].metadata).toMatchObject({
-        items: [expect.objectContaining({ itemId: "shared-item" })],
+        items: [expect.objectContaining({ itemId: "item-new" })],
       });
     });
   });
