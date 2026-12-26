@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "skill": "production-follow-up",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#598 fix/limitless-decklist-policy",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-evidence",
+      "status": "pass",
+      "evidence": "release-change-598.report.json pass/proceed confidence 95; PR #599 merged squash as d9f01492fb86e302d48a391ad197cc15b4171c58 at 2026-12-26T02:53:01Z; main CI run 51886663464 completed all required jobs including Deploy Ingest, Deploy Web, and Success successfully. The run later showed conclusion cancelled after PR #589 merged to main and the concurrency group cancelled it; no job failed."
+    },
+    {
+      "id": "post-release-checks",
+      "status": "pass",
+      "evidence": "Cloud Run readback shows pokedojo-ingest-00311-9hw image ingest:d9f01492 and pokedojo-web-dev-00253-p58 image web:d9f01492. Authenticated ingest /health returned 200, web / returned 200, Twitter scheduler is PAUSED, and pnpm ops status --json returns 16 healthy sources, no twitter, zeroOutput 0, limitless-decklists healthy with 4 consecutive zero runs and last output 2026-12-22T08:30:26.987Z. Live identity audit: 3,325 official Limitless decklist identities in BigQuery; 2,372 unique current official deck IDs; 0 missing."
+    },
+    {
+      "id": "success-signals",
+      "status": "pass",
+      "evidence": "Deploy Ingest and Deploy Web jobs succeeded, images match merge commit d9f01492, both services respond, scheduler remains PAUSED, and the health status zero-output count dropped from 1 to 0."
+    },
+    {
+      "id": "health-signals",
+      "status": "pass",
+      "evidence": "pnpm ops status --json summary: 16 healthy, 0 failing, 0 running, 0 stale, zeroOutput 0. limitless-decklists output state healthy (weekly output policy), limitless-tournaments healthy, pokegym-articles quiet, rss-feeds healthy. No twitter tracked."
+    },
+    {
+      "id": "rollout",
+      "status": "pass",
+      "evidence": "All-at-once main CI deploy completed; packages/** changes deployed ingest and web-dev; Deploy Infra skipped as expected; no feature flags changed."
+    },
+    {
+      "id": "flag-cleanup",
+      "status": "pass",
+      "evidence": "No feature flags were introduced or changed; no cleanup needed."
+    },
+    {
+      "id": "linked-issues",
+      "status": "pass",
+      "evidence": "#598 closed completed after readback and documented verification; no new production issue opened. #594 remains open only for the release-contract follow-up window."
+    },
+    {
+      "id": "ticket-closed",
+      "status": "pass",
+      "evidence": "#598 closed completed 2026-12-26 after readback per explicit human approval. Next scheduled source runs and the next weekly newsletter edition remain tracked under #594 follow-up window until up to 7 days from 2026-12-26T02:02:42Z."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The next scheduled source runs and weekly newsletter edition are still in the future and tracked under #594.",
+      "impact": "low",
+      "validation": "Observe scheduled runs and newsletter under #594 follow-up window."
+    },
+    {
+      "text": "Health readback is point-in-time; new official Limitless events may update lastOutputAt while still remaining healthy under the weekly window.",
+      "impact": "low",
+      "validation": "Continue inspecting pnpm ops status --json during #594 follow-up."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Deployment readback, service responses, ops status, and identity audit all passed. Only the broader 7-day follow-up window for #594 remains open by design.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "followup.window_hours": 168,
+    "followup.signals_checked": 8,
+    "followup.linked_issues": 0,
+    "followup.flags_cleaned": 0,
+    "followup.confidence": 95,
+    "followup.audits_missing": 0
+  }
+}
