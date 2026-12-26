@@ -21,19 +21,21 @@ production web release.
   (`pokedojo-ingest`), `Deploy Infra` (`pulumi up --stack dev`). Deploy jobs
   only run on `main` pushes or a forced `deploy_target` dispatch.
 - The Release workflow first runs `Verify Tag`: it fails unless the tagged
-  commit is an ancestor of `origin/main` and has a successful completed CI
-  push run (`ci.yml`) for that commit. Only then does it build the web image
-  tagged with the tag name and update `pokedojo-web-prod`. It does not deploy
-  ingest or infra.
-- `pnpm release` refuses to tag unless you are on `main` with a clean working
-  tree. Tags are lightweight semver-ish tags on `main` commits, cut by a
-  human: patch bumps for fixes, minor bumps for feature sets. Example:
-  `v0.19.3` on `a7e41f01`. Never retag or move a pushed tag; cut a new one
-  instead.
+  commit is an ancestor of `origin/main` and the required `Success` check for
+  that commit concluded success. Only then does it build the web image tagged
+  with the tag name and update `pokedojo-web-prod`. It does not deploy ingest
+  or infra.
+- `pnpm release` refuses unless you are on `main` with a clean tree at
+  `origin/main`, then waits for the `Success` check on that commit before
+  tagging. Cut tags by hand only from a `main` commit whose `Success` check
+  passed, for example to re-run a previous release for rollback. Tags are
+  lightweight semver-ish tags on `main` commits, cut by a human: patch bumps
+  for fixes, minor bumps for feature sets. Example: `v0.19.3` on `a7e41f01`.
+  Never retag or move a pushed tag; cut a new one instead.
 - Set Catalog Drift (`set-catalog-drift.yml`) runs daily at 09:17 UTC, on
-  pushes to `main` and PRs that touch catalog or upstream ingest/db/logic
-  paths, and on manual dispatch. It reports drift and does not deploy or gate
-  merges.
+  pushes to `main` that touch catalog or upstream ingest/db/logic/scripts
+  paths, and on manual dispatch from `main`. It reports drift and does not
+  deploy, gate merges, or run on pull requests.
 
 ## Commands
 

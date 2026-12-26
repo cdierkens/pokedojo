@@ -26,106 +26,39 @@ jobs:
   # ─── Setup (install once, share node_modules) ─────────────────────────
   setup:
     name: Setup
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/setup-node-modules
         with:
-          node-version: 24
-          cache: 'pnpm'
-      - name: Restore node_modules
-        id: node-modules
-        uses: actions/cache@v4
-        with:
-          path: |
-            node_modules
-            apps/*/node_modules
-            packages/*/node_modules
-            infra/node_modules
-            scripts/node_modules
-          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
-      - name: Install dependencies
-        if: steps.node-modules.outputs.cache-hit != 'true'
-        run: pnpm install --frozen-lockfile
+          mode: probe
 
   # ─── Checks (separate jobs, shared setup) ─────────────────────────────
   typecheck:
     name: Type Check
     needs: setup
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - name: Restore node_modules
-        id: node-modules
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            node_modules
-            apps/*/node_modules
-            packages/*/node_modules
-            infra/node_modules
-            scripts/node_modules
-          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
-      - name: Install dependencies (cache miss)
-        if: steps.node-modules.outputs.cache-hit != 'true'
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-node-modules
       - run: pnpm typecheck
 
   lint:
     name: Lint
     needs: setup
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - name: Restore node_modules
-        id: node-modules
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            node_modules
-            apps/*/node_modules
-            packages/*/node_modules
-            infra/node_modules
-            scripts/node_modules
-          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
-      - name: Install dependencies (cache miss)
-        if: steps.node-modules.outputs.cache-hit != 'true'
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-node-modules
       - run: pnpm lint
 
   unit-test:
     name: Unit Tests
     needs: setup
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - name: Restore node_modules
-        id: node-modules
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            node_modules
-            apps/*/node_modules
-            packages/*/node_modules
-            infra/node_modules
-            scripts/node_modules
-          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
-      - name: Install dependencies (cache miss)
-        if: steps.node-modules.outputs.cache-hit != 'true'
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-node-modules
       # Web runs once with route coverage; keep it out of the Turbo test pass.
       - run: pnpm test -- --filter='!web'
       - name: Web tests and route coverage
@@ -142,24 +75,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - name: Restore node_modules
-        id: node-modules
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            node_modules
-            apps/*/node_modules
-            packages/*/node_modules
-            infra/node_modules
-            scripts/node_modules
-          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
-      - name: Install dependencies (cache miss)
-        if: steps.node-modules.outputs.cache-hit != 'true'
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-node-modules
       - name: Set up Firestore credentials
         run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
         env:
@@ -171,27 +87,46 @@ jobs:
           GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
           FIRESTORE_DATABASE_ID: "(default)"
           POKEDOJO_ENV: dev
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
+      - name: Restore Playwright browsers
+        id: playwright-cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             playwright-${{ runner.os }}-
       - name: Install Playwright browsers
+        id: playwright-install
         run: pnpm --filter web exec playwright install chromium --with-deps
+      - name: Save Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true' && steps.playwright-install.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Set up Java (required by Firebase emulators)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Cache Firebase emulators
-        uses: actions/cache@v4
+      - name: Restore Firebase emulators
+        id: firebase-cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             firebase-emulators-${{ runner.os }}-
+      - name: Pre-download Firebase emulators
+        id: firebase-prefetch
+        if: steps.firebase-cache.outputs.cache-hit != 'true'
+        run: pnpm exec firebase setup:emulators:firestore
+      - name: Save Firebase emulators
+        if: steps.firebase-cache.outputs.cache-hit != 'true' && steps.firebase-prefetch.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Run Firestore decode-policy integration tests
         run: bash scripts/with-firebase-emulators.sh pnpm --filter @pokedojo/db test:integration
       - name: Run web emulator tests (auth session, rules)

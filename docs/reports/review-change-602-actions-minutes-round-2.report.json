@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#602 ci/reduce-actions-minutes @ 2aad1a9e0b3807c3b2345bb60abc161ea5fbb4ee",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD was 2aad1a9e0b3807c3b2345bb60abc161ea5fbb4ee with base ce722520a8f4bd368d415b09f82f770b1373ba62 matching PR #602; tree clean at review start."
+    },
+    {
+      "id": "diff-scope",
+      "status": "pass",
+      "evidence": "Diff touches .github/workflows/ci.yml, release.yml, new set-catalog-drift.yml, scripts/release.sh, docs/agents/image-cdn.md, docs/agents/release.md, and the round-1 report."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh-context lenses ran: behavior and plan conformance, architecture and maintainability, tests and edge cases, security and data safety, and CI/CD pipeline semantics."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge merged 13 raw findings into F1-F8, rejected two, and returned verdict revise at confidence 89."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected: external contributor exfiltrating the service account key via same-repo PR (fork PRs get no secrets and repo has one writer; underlying exposure kept as medium F1) and claim that native binaries are already broken across Ubuntu 26.04/24.04 (live run 51897230244 restored cache into 24.04 E2E and passed; key contract risk kept as F4)."
+    },
+    {
+      "id": "live-pr-evidence",
+      "status": "pass",
+      "evidence": "PR run 51897230244 at 2aad1a9e: Setup, Type Check, Lint, Unit Tests, E2E Tests, and Success all passed; Setup saved cache before consumers; E2E restored cache and skipped install. Set Catalog Drift run 51897230312 passed."
+    },
+    {
+      "id": "main-cancellation-evidence",
+      "status": "pass",
+      "evidence": "gh run view 51844403558: v0.21.0 commit 61130dbb main push run concluded cancelled though every job incl Success concluded success; 5 of last 30 main runs cancelled; main CI averages about 10.5 minutes. Old release run 51846995945 succeeded, so the round-2 Verify Tag query would reject a previously valid release."
+    },
+    {
+      "id": "cache-and-quota-evidence",
+      "status": "pass",
+      "evidence": "Actions caches API reports 5,257,100,037 bytes total. node_modules cache key exists under refs/pull/602/merge; Setup downloaded it on hit while consumers restored it again."
+    },
+    {
+      "id": "tag-run-exercised",
+      "status": "fail",
+      "evidence": "No run of the new release.yml Verify Tag gate or tag build cache exists; only old-workflow release runs at v0.21.2 and earlier."
+    },
+    {
+      "id": "process-artifacts",
+      "status": "fail",
+      "evidence": "No ticket, plan, or spec is linked; PR body still describes the earlier single Checks-job design and firebase.json emulator key."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Firestore service account key is supplied to pull_request and arbitrary-ref code in set-catalog-drift.yml and to PR-triggered E2E in ci.yml. Same-repo PR writers can run modified package scripts with the decoded key. Restrict credentialed checks to main/schedule/protected environments, remove secret from PR E2E or use an emulator-only path, and scope the service account to least privilege.",
+      "evidence": "set-catalog-drift.yml:19-30,53-62 accepts pull_request paths covering scripts/commands/**, scripts/lib/**, scripts/cli.ts, package.json and runs pnpm ops set-catalog --check after decoding FIRESTORE_SERVICE_ACCOUNT_KEY_B64. ci.yml:163-173,205-211 runs E2E with the same secret on PRs. Run 51897230312 confirms the job ran with the secret. Fork PRs get no secrets and repo has one write collaborator.",
+      "location": ".github/workflows/set-catalog-drift.yml:19-62"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Verify Tag rejects valid tags when main CI is running or was cancelled by concurrency. It queries ci.yml push workflow runs for conclusion success, but cancelled run 51844403558 had every job including Success pass. Check required job or check-run conclusions for the commit and wait or poll for in-progress runs, or stop cancelling main runs.",
+      "evidence": "release.yml:30-40 queries /actions/workflows/ci.yml/runs event=push conclusion=success. Commit 61130dbb (tag v0.21.0) run 51844403558 concluded cancelled though all jobs succeeded; 5 of 30 main runs cancelled; old release run 51846995945 succeeded. Main CI takes about 10.5 minutes; release.sh tags immediately.",
+      "location": ".github/workflows/release.yml:30-40"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Release guard does not require local main to match origin/main. Local main behind origin/main tags an old commit that Verify Tag allows as an ancestor, deploying stale code under a new tag; ahead pushes a tag for unpushed work and fails after tag exists. Fetch origin main in release.sh and require HEAD == origin/main, and decide explicitly whether historical tags are allowed.",
+      "evidence": "scripts/release.sh:27-39 checks only branch name and dirty tree. release.yml:23-29 uses merge-base --is-ancestor and accepts any prior successful CI push run; docs/agents/release.md:28-31,41 document manual git tag command with same loophole.",
+      "location": "scripts/release.sh:27-39"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "node_modules cache key omits package.json manifests, Node/pnpm versions, and runner image; Setup runs on ubuntu-latest (26.04) while E2E runs ubuntu-24.04. A package.json edit without lockfile change hits cache and skips pnpm install --frozen-lockfile, so checks can pass with an out-of-sync lockfile and fail later at Docker build. Pin one runner image, include manifests, toolchain, image, and contract version in key, and define key once.",
+      "evidence": "ci.yml:29,47,73,99,125,139,159 uses key node-modules-${{ runner.os }}-hash(pnpm-lock.yaml,pnpm-workspace.yaml); run 51897230244 restored cache into 24.04 E2E and passed.",
+      "location": ".github/workflows/ci.yml:29-162"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Setup downloads the node_modules cache on hits and then does nothing; consumers wait on Setup and download the same archive again. Use a lookup-only probe in Setup, install and save only on miss, and leave restore to consumers.",
+      "evidence": "ci.yml:37-50 actions/cache@v4 restores archive and skips install on hit; consumer jobs restore same key after needs: setup.",
+      "location": ".github/workflows/ci.yml:37-50"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Cache setup contract is copied across five jobs (paths, key expression, install fallback, Node version), so changes need five synced edits. Extract a local composite action used by all jobs.",
+      "evidence": "ci.yml:37-50,63-76,89-102,115-128,149-162 repeat identical path list, key expression, install fallback, and node-version.",
+      "location": ".github/workflows/ci.yml:37-162"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Release workflow writes an unreusable tag-scoped Docker cache. Tag-scoped caches cannot be restored by other tags or main, so each release uploads large cache that only reruns of the same tag reuse and competes for the 10GB cache limit. Remove cache-to from release.yml and keep cache-from.",
+      "evidence": "release.yml:70-71 cache-to: type=gha,mode=max,scope=pokedojo-web on tag-triggered run; actions caches total about 5.26GB.",
+      "location": ".github/workflows/release.yml:70-71"
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "summary": "Failed cold E2E runs never save Playwright or emulator caches because actions/cache post-save runs only on success. Use actions/cache/restore with explicit actions/cache/save steps guarded by successful install or download so caches persist even when tests fail.",
+      "evidence": "ci.yml:174-194 inline actions/cache@v4 in e2e-test with no explicit save steps; Playwright ~271MB and emulator ~87MB downloads repeated on reruns after failures.",
+      "location": ".github/workflows/ci.yml:174-194"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "No ticket, plan, or spec artifacts exist for this CI-only change; acceptance criteria are not recorded and the PR body is stale relative to head.",
+      "impact": "low",
+      "validation": "Update the PR body to match the final design."
+    },
+    {
+      "text": "The new release Verify Tag gate and tag-scoped build cache have not been exercised against a real tag run; only PR runs 51897230244 and 51897230312 were observed.",
+      "impact": "medium",
+      "validation": "Exercise one tag release after the fixes or verify the check-run API against historical commits."
+    },
+    {
+      "text": "No least-privilege IAM review documents what FIRESTORE_SERVICE_ACCOUNT_KEY_B64 can access or which pull_request and workflow_dispatch workflows may receive it.",
+      "impact": "medium",
+      "validation": "Document the service account roles and remove it from PR-triggered jobs."
+    }
+  ],
+  "openQuestions": [
+    "Should historical main commits keep supporting manual tag releases for rollback, or should Verify Tag require the current origin/main tip?",
+    "Should PR-triggered E2E keep using the Firestore service account key, or move to an emulator-only path?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Judge directly verified worktree head/base, workflow files, scripts/release.sh, docs, historical run 51844403558, live PR runs 51897230244 and 51897230312, cache quota (~5.26GB), and base ci.yml secret exposure. Confidence 89 because no real tag run has exercised the new release flow, no ticket/plan/spec exists, and the PR body is stale. Three audits are missing: process artifacts, tag-run exercise, and least-privilege IAM review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Findings F1-F8 require revision before pass",
+      "No ticket, plan, or spec artifacts exist for this CI-only change",
+      "New release workflow has not been exercised against a real tag run",
+      "No least-privilege IAM review for FIRESTORE_SERVICE_ACCOUNT_KEY_B64"
+    ]
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 5,
+    "review.findings_reported": 13,
+    "review.findings_accepted": 8,
+    "review.findings_rejected": 2,
+    "review.confidence": 89,
+    "review.audits_missing": 3,
+    "review.escalations": 0
+  }
+}

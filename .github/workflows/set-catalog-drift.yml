@@ -16,18 +16,6 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - '.github/workflows/set-catalog-drift.yml'
-  pull_request:
-    paths:
-      - 'packages/logic/src/**'
-      - 'packages/db/src/**'
-      - 'apps/ingest/src/**'
-      - 'scripts/commands/**'
-      - 'scripts/lib/**'
-      - 'scripts/cli.ts'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/set-catalog-drift.yml'
   workflow_dispatch:
 
 concurrency:
@@ -40,6 +28,7 @@ permissions:
 jobs:
   set-catalog-check:
     name: Set Catalog Drift
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
