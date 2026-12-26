@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#602 ci/reduce-actions-minutes @ 947a9f62a2c8dcd7dd6f0a26348340e31501c1af",
+  "outcome": "blocked",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 947a9f62a2c8dcd7dd6f0a26348340e31501c1af equaled PR #602 headRefOid; base ce722520a8f4bd368d415b09f82f770b1373ba62; tree clean at review start."
+    },
+    {
+      "id": "diff-scope",
+      "status": "pass",
+      "evidence": "Diff adds composite actions, set-catalog-drift.yml, ci-success-check.sh, release-tag-check.sh, edits ci.yml, release.yml, deploy-infra.yml, release.sh, release and image CDN docs, and prior review reports."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "All five lenses evaluated; 15 raw findings merged into F1-F11 with one rejected as a non-defect style preference."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge returned verdict blocked at confidence 87 due to F10 and F11 (high/block)."
+    },
+    {
+      "id": "live-head-ci",
+      "status": "pass",
+      "evidence": "GitHub Actions run 51909265237 for PR #602 CI at head 947a9f62 completed success."
+    },
+    {
+      "id": "actionlint-shellcheck",
+      "status": "pass",
+      "evidence": "actionlint on all workflows and shellcheck on scripts exited 0."
+    },
+    {
+      "id": "stale-success-order",
+      "status": "pass",
+      "evidence": "jq sort_by(.started_at) placed a null-started check before old passing Success and last returned success; ci-success-check.sh exits 0 before checking CI_RUN_STATE."
+    },
+    {
+      "id": "leading-zero-repro",
+      "status": "pass",
+      "evidence": "release-tag-check.sh accepted v1.08.0 and v01.2.3; bash minor bump from v1.08.0 failed with 08 value too great for base."
+    },
+    {
+      "id": "security-controls",
+      "status": "fail",
+      "evidence": "Repository rulesets list empty, branch protection covers main only, environments list contains only unprotected copilot, WIF attributeCondition checks only attribute.repository, tag refs unprotected."
+    },
+    {
+      "id": "release-path-unexercised",
+      "status": "fail",
+      "evidence": "Latest Release run 51896612334 at ce722520 uses old workflow; no Release run exists for head 947a9f62."
+    },
+    {
+      "id": "process-artifacts",
+      "status": "fail",
+      "evidence": "PR #602 has no linked issue and no ticket, plan, or spec artifact for this change."
+    },
+    {
+      "id": "least-privilege-iam-review",
+      "status": "fail",
+      "evidence": "No review documents Firestore key service account roles or allowed secret recipients."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Success gate accepts stale passing check after newer cancelled CI attempt. fetch_conclusion collects Success checks from every CI suite for SHA, sorts by started_at with nulls first, takes last; old passing Success can win while newer attempt cancelled or queued, and loop exits success before checking CI_RUN_STATE. Resolve latest ci.yml workflow run and attempt for SHA, require Success check to belong to that attempt and start no earlier than run_started_at, fail closed when latest attempt lacks passing Success or concluded cancelled/failed.",
+      "evidence": "scripts/ci-success-check.sh:48-60,111-123; live runs e095e173 and d9f014 show cancelled workflow conclusions with passing Success check; stub jq ordering reproduced.",
+      "location": "scripts/ci-success-check.sh:48-60"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Deploy path filters omit inputs consumed by deploy jobs: infra filter lacks firestore.rules (read by infra/auth.ts) and scripts/cloud-run-images.sh; all deploy filters omit .github/workflows/ci.yml carrying inline Cloud Run update commands. Workflow-only or rules-only changes on main skip deploys while Success stays green. Add firestore.rules and scripts/cloud-run-images.sh to infra and include ci.yml in relevant deploy filters or move deploy definitions into covered paths.",
+      "evidence": "ci.yml:170-193; infra/auth.ts:99-107; scripts/cloud-run-images.sh:1-7; commit 608476a8 changed firestore.rules without infra/.",
+      "location": ".github/workflows/ci.yml:170-193"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Set Catalog Drift trigger hand-enumerates paths and misses workspace manifests packages/*/package.json and apps/ingest/package.json; manifest-only changes skip push trigger until daily schedule. Cover workspace manifests or derive the trigger from the dependency closure.",
+      "evidence": "set-catalog-drift.yml:8-26.",
+      "location": ".github/workflows/set-catalog-drift.yml:8-26"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Deploy Infra job duplicated across ci.yml and deploy-infra.yml with divergent concurrency: CI cancels in-progress runs, manual dispatch group cancel false, so runs can overlap pulumi up. Extract one reusable workflow or composite action and use a single job-level concurrency group pulumi-up-dev with cancel-in-progress false.",
+      "evidence": "ci.yml:194-235; deploy-infra.yml:10-47.",
+      "location": ".github/workflows/ci.yml:194-235"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Local release helpers require jq without prerequisite check or docs; missing jq gives misleading repeated failure. Check command -v jq at script start with actionable error or use gh --jq, document jq and gh prerequisites.",
+      "evidence": "scripts/ci-success-check.sh:48-61; scripts/release.sh:76; docs/agents/release.md:41-51.",
+      "location": "scripts/ci-success-check.sh:48-61"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Release tag regex accepts leading-zero components that break bash arithmetic (v1.08.0, v01.2.3 pass; minor bump from v1.08.0 fails 08 value too great for base; Verify Tag also accepts). Require semver components without leading zeros and use base-10 arithmetic.",
+      "evidence": "scripts/release-tag-check.sh:7; scripts/release.sh:40-49; reproduced with v1.08.0.",
+      "location": "scripts/release-tag-check.sh:7"
+    },
+    {
+      "id": "F7",
+      "severity": "medium",
+      "summary": "Release version selection includes stale local tags and can jump versions. git fetch --tags does not prune local tags; stale unpushed v9.0.0 selects v9.0.1 even when origin is v0.21.2 and preflight only checks computed new tag. Derive candidates from git ls-remote --tags origin or fetch --prune --prune-tags and verify selected base tag exists on origin.",
+      "evidence": "scripts/release.sh:26-52,56-72.",
+      "location": "scripts/release.sh:26-52"
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "summary": "CI wait aborts on transient API errors and misclassifies rate-limit 403: api_error_is_fatal matches all HTTP 403; transient 5xx/429 get only three attempts with fixed 5s sleeps independent of 40m deadline. Inspect status/message/headers so only auth/permission/not-found are fatal; retry rate-limit 403, 429, 5xx with backoff until deadline.",
+      "evidence": "scripts/ci-success-check.sh:34-37,81-109; stub gh rate-limit 403 exited after 1s.",
+      "location": "scripts/ci-success-check.sh:34-37"
+    },
+    {
+      "id": "F9",
+      "severity": "medium",
+      "summary": "Post-wait recheck can tag a different commit than the one CI verified. Script verifies SHA A, then fetches origin main and compares only local HEAD with FETCH_HEAD; if another terminal fast-forwards local main to B and origin moves to B during wait, both equal B and script tags B. Require both local HEAD and fresh FETCH_HEAD to equal captured $SHA immediately before tagging.",
+      "evidence": "scripts/release.sh:74-90.",
+      "location": "scripts/release.sh:74-90"
+    },
+    {
+      "id": "F10",
+      "severity": "high",
+      "summary": "Verify Tag trusts tag-controlled workflow and scripts before proving tag ancestry and CI. A tag push runs release.yml from the tag ref and checkout defaults to tagged commit; Verify Tag executes release-tag-check.sh and ci-success-check.sh from that commit before trust, so a tag on a non-main commit can edit those scripts or workflow to fake git/GITHUB_PATH and pass ancestry/CI, then deploy-web authenticates via WIF. Repo has no rulesets, no protected environments, only main branch protection, WIF condition checks only attribute.repository. Restrict tag creation with ruleset and protected environment tag/branch policies plus required reviewers for deploy-web; run verification and deployment from a main-defined workflow that checks out a verified SHA; do not execute tag-controlled scripts as the trust decision.",
+      "evidence": "release.yml:3-6,13-39,41-76; scripts/release-tag-check.sh; scripts/ci-success-check.sh; security-controls check fail.",
+      "location": ".github/workflows/release.yml:13-76"
+    },
+    {
+      "id": "F11",
+      "severity": "high",
+      "summary": "Firestore service account key reaches branch-controlled code through workflow_dispatch and PR E2E. New set-catalog-drift workflow is dispatchable on any ref and receives FIRESTORE_SERVICE_ACCOUNT_KEY_B64; workflow_dispatch loads workflow from selected ref, so a repo writer can push a branch removing the Require main ref step and exfiltrate key or mutate Firestore; guard runs after ref loaded and is not a security boundary. Base ci.yml already exposed same key to workflow_dispatch and PR E2E; PR removes PR trigger from new drift workflow but keeps PR E2E secret while editing that job for caches. Remove workflow_dispatch from credentialed drift workflow or move secret to protected environment with main-only branch policy and environment secret; remove key from pull_request E2E, keep PR E2E emulator-only, run real-dev content E2E main-only or protected environment; scope service account least privilege.",
+      "evidence": "set-catalog-drift.yml:27-56; ci.yml:3-7,67-97,148-154; base ci.yml also exposed key on workflow_dispatch and PR E2E; no IAM review.",
+      "location": ".github/workflows/set-catalog-drift.yml:27-56"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "No ticket, plan, or spec artifact for #602; closingIssuesReferences empty, PR body has no acceptance contract.",
+      "impact": "low",
+      "validation": "Link an issue or add a brief plan if process tracking is expected."
+    },
+    {
+      "text": "The new release verification and tagged build path has never been exercised on a real tag run; latest Release run 51896612334 at v0.21.2 (ce722520) used old workflow.",
+      "impact": "medium",
+      "validation": "Exercise one tag release after changes."
+    },
+    {
+      "text": "No least-privilege IAM review documents the roles or data scope of FIRESTORE_SERVICE_ACCOUNT_KEY_B64 or which workflows may receive it.",
+      "impact": "medium",
+      "validation": "Document service account roles and secret recipients."
+    }
+  ],
+  "openQuestions": [
+    "Should tag trust be moved to a main-defined release workflow and protected environment, and should the Firestore key be removed from PR E2E and arbitrary-ref dispatch?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Judge verified worktree head/base, read all modified workflows/actions/scripts/docs/Dockerfiles/manifests/infra/auth.ts, live PR CI run 51909265237 succeeded, actionlint and shellcheck exit 0, jq null-ordering and leading-zero arithmetic reproduced, API checks found no rulesets/protected environments/WIF repo-only condition/no new Release run. Confidence 87, capped by three missing audits and unverified Firestore key IAM scope. Two high trust-model findings block pass.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "F10 high: tag-controlled release workflow and scripts are trusted before tag ancestry/CI is proven",
+      "F11 high: Firestore service account key reaches branch-controlled code via workflow_dispatch and PR E2E",
+      "Findings F1, F2, F4, F6, F7, F8, F9 require revision",
+      "No ticket, plan, or spec artifacts exist",
+      "New release workflow never exercised on a real tag run",
+      "No least-privilege IAM review for FIRESTORE_SERVICE_ACCOUNT_KEY_B64"
+    ]
+  },
+  "metrics": {
+    "review.round": 7,
+    "review.lenses": 5,
+    "review.findings_reported": 15,
+    "review.findings_accepted": 11,
+    "review.findings_rejected": 1,
+    "review.confidence": 87,
+    "review.audits_missing": 3,
+    "review.escalations": 2
+  }
+}
