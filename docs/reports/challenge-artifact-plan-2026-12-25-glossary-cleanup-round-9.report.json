@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/plans/2026-12-25-glossary-cleanup.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {"id": "plan-ticket-fit", "status": "pass", "evidence": "PR #589 OPEN, HEAD 8e08ae98 matches, mergeable CLEAN, no labels/linked issues. PR body aligns with plan problem/outcome/8 done criteria; no criterion dropped. Diff origin/main..HEAD limited to glossary curation/read/sort/refiner/seed/verify/frontmatter/DB/tests/docs/reports/legacy removal."},
+    {"id": "plan-approach", "status": "pass", "evidence": "Matches code: loader verified; logic sort base+ID; seed dry-run default/apply; verify target guard/five-field restore; publish curated-first/accumulates by ID; legacy removed; weaker safety vs prune-retired-sets recorded."},
+    {"id": "plan-evidence", "status": "pass", "evidence": "Paths resolve. Manifest 66/47/19/0,25 retired,42 shared. Live verify 66/47/19/0/42, dry-run47/0. glossary-seed.ts checks 11 MDX filenames, per-file filename-to-ID, TCG count38, built count47, raw-only seed ID; tests cover all."},
+    {"id": "plan-decisions", "status": "pass", "evidence": "Matches code/spec: Lethal/Checkmate alias, card verbs/N retired, curated precedence, generated-MDX removed, dry-run disclosed weaker safety, manifest restore, shared parser. Plan scope line39 review rounds1-6 consistent."},
+    {"id": "plan-human-decisions", "status": "pass", "evidence": "Plan line69 records human approvals/follow-through; bare N rationale line62; no silently assumed branch; no contrary source."},
+    {"id": "plan-behavior-paths", "status": "pass", "evidence": "Verified filter, sort/ID tiebreak, undecodable display/raw visibility, raw-only seed abort, missing/empty/unexpected MDX/ID mismatch/TCG/doc count drift fail closed, apply gate, target mismatch, selective restore, all-error output, rollback backup caveat, rebase conflict path documented."},
+    {"id": "plan-slices", "status": "pass", "evidence": "Slice1 observable curated 47-term glossary plus frontmatter/seed/reconciliation/DB/manifest/verify/tests/docs; Slice2 depends on Slice1 and covers refiner/legacy removal; missing shared pieces map Slice1."},
+    {"id": "plan-verification", "status": "pass", "evidence": "Fresh targeted suites scripts24, logic8, ingest40, db19, web11, types6 =108 passed. Live verify 66/47/19/0/42; dry-run47/0. GitHub check-runs at HEAD: Lint, Type Check, Unit Tests, E2E Tests, Set Catalog Drift, Success all success. Writes not executed."},
+    {"id": "plan-risk", "status": "pass", "evidence": "R8-F1 resolved: HEAD parent on origin/main44b321a7, merge-base origin/main, PR mergeable CLEAN; INDEX retains Deck Builder Layout + Glossary Cleanup rows; plan line113 records rebase/conflict resolution/rerun checks/CI on signed HEAD. Other risk controls disclosed."},
+    {"id": "plan-docs", "status": "pass", "evidence": "CONTEXT ownership, INDEX date/rows, core-concepts corrected; legacy files/ignore absent; review rounds1-6, manifest, challenge reports present; fresh final review reported as next gate."},
+    {"id": "plan-reuse", "status": "pass", "evidence": "Planning lenses trigger paths/reasons resolve; reused pieces including GlossaryDocumentSummary from db imported without duplicate; missing shared pieces map Slice1; no new UI/store/collection/dep."},
+    {"id": "plan-status", "status": "pass", "evidence": "Plan frontmatter active/date2026-12-25; clean tree; HEAD matches origin/PR and signed; prior reports unchanged."}
+  ],
+  "findings": [],
+  "assumptions": [
+    {"text": "PR #589 is ticket; no linked issue/labels.", "impact": "low", "validation": "gh pr view metadata; plan line11."},
+    {"text": "Firestore writes not executed by read-only checker.", "impact": "medium", "validation": "live verify66/47/19/0/42, dry-run47/0, scripts/tests inspected."},
+    {"text": "Full local checks not rerun by checker; targeted108 tests and CI exact HEAD verified.", "impact": "low", "validation": "fresh targeted vitests; check-runs API all success."},
+    {"text": "Fresh final review report is next gate, not missing plan audit.", "impact": "low", "validation": "docs/reports review rounds1-6; spec lines109/119."}
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Verified plan against PR metadata/body/check-runs at HEAD, spec, reviews1-6, manifest, code/tests/docs, clean rebased tree, 108 targeted tests, live verify66/47/19/0/42, dry-run47/0. R7-F1/R8-F1 closed. Risks: writes not re-executed, main may advance, fresh review downstream. What would raise confidence: isolated write execution and fresh review report.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {"required": false, "reasons": []},
+  "metrics": {"challenge.round": 9, "challenge.confidence": 94, "challenge.findings_total": 0, "challenge.risks_open": 0, "challenge.audits_missing": 0}
+}
