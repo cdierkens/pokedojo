@@ -25,6 +25,9 @@ const DISCIPLINE_TO_CATEGORY: Record<Discipline, GlossaryCategory> = {
   "Strategy": "slang",
 };
 
+const REQUIRED_GLOSSARY_MDX_FILES = 11;
+const EXPECTED_CURATED_DOC_COUNT = 47;
+
 export interface BuildSeedDocsOptions {
   readonly glossaryDir?: string;
   readonly now?: string;
@@ -64,6 +67,10 @@ export function buildSeedDocs(options: BuildSeedDocsOptions = {}): GlossaryDoc[]
     }
   }
 
+  if (docs.size !== EXPECTED_CURATED_DOC_COUNT) {
+    assert.fail(`Expected ${EXPECTED_CURATED_DOC_COUNT} curated seed docs, built ${docs.size}`);
+  }
+
   return [...docs.values()];
 }
 
@@ -81,6 +88,12 @@ export function planGlossarySync(
 ): GlossarySyncPlan {
   const seedIds = new Set(seedDocs.map((doc) => doc.id));
   const existingById = new Map(existingDocs.map((doc) => [doc.id, doc]));
+  const summaryIds = new Set(existingSummaries.map((summary) => summary.id));
+  for (const id of summaryIds) {
+    if (seedIds.has(id) && !existingById.has(id)) {
+      assert.fail(`Cannot reconcile undecodable glossary document: ${id}`);
+    }
+  }
   const deletes = new Set<string>();
   const summaries = new Map<string, GlossaryDoc["confidence"] | undefined>();
 
@@ -174,6 +187,11 @@ function readMdxFiles(dir: string): string[] {
   const files = fs.readdirSync(dir).filter((file) => file.endsWith(".mdx"));
   if (files.length === 0) {
     assert.fail(`No glossary MDX files found in: ${dir}`);
+  }
+  if (files.length < REQUIRED_GLOSSARY_MDX_FILES) {
+    assert.fail(
+      `Expected at least ${REQUIRED_GLOSSARY_MDX_FILES} glossary MDX files in ${dir}, found ${files.length}`,
+    );
   }
   return files.map((file) => path.join(dir, file));
 }

@@ -236,51 +236,67 @@ describe("makeGlossaryQueries", () => {
   it("patchMetadataMany merges only metadata fields for each entry", async () => {
     const db = buildMockDb([]);
     const queries = makeGlossaryQueries(db);
-    const metadata = {
+    const firstMetadata = {
       createdAt: "2026-06-03T00:00:00.000Z",
       frequency: 2,
       lastRefinedAt: "2026-06-03T00:00:00.000Z",
       sourceRefs: [],
-      usageContexts: ["ctx"],
+      usageContexts: ["ctx-one"],
+    };
+    const secondMetadata = {
+      createdAt: "2026-06-04T00:00:00.000Z",
+      frequency: 7,
+      lastRefinedAt: "2026-06-04T00:00:00.000Z",
+      sourceRefs: [],
+      usageContexts: ["ctx-two"],
     };
 
     const count = await Effect.runPromise(
-      queries.patchMetadataMany([{ id: "gusting", metadata }]),
+      queries.patchMetadataMany([
+        { id: "gusting", metadata: firstMetadata },
+        { id: "second-doc", metadata: secondMetadata },
+      ]),
     );
 
     const collection = (db.collection as any).mock.results[0].value;
     const batch = (db.batch as any).mock.results[0].value;
-    expect(count).toBe(1);
+    expect(count).toBe(2);
     expect(collection.doc).toHaveBeenCalledWith("gusting");
-    expect(batch.set).toHaveBeenCalledTimes(1);
-    expect(batch.set.mock.calls[0][1]).toEqual(metadata);
+    expect(collection.doc).toHaveBeenCalledWith("second-doc");
+    expect(batch.set).toHaveBeenCalledTimes(2);
+    expect(batch.set.mock.calls[0][1]).toEqual(firstMetadata);
+    expect(batch.set.mock.calls[1][1]).toEqual(secondMetadata);
     expect(batch.set.mock.calls[0][2]).toEqual({ merge: true });
+    expect(batch.set.mock.calls[1][2]).toEqual({ merge: true });
     expect(batch.commit).toHaveBeenCalledTimes(1);
   });
 
   it("patchMetadataMany splits more than 500 entries into two batches", async () => {
     const db = buildMockDb([]);
     const queries = makeGlossaryQueries(db);
-    const metadata = {
-      createdAt: "2026-06-03T00:00:00.000Z",
-      frequency: 1,
-      lastRefinedAt: "2026-06-03T00:00:00.000Z",
-      sourceRefs: [],
-      usageContexts: [],
-    };
     const entries = Array.from({ length: 501 }, (_, index) => ({
       id: `term-${index}`,
-      metadata,
+      metadata: {
+        createdAt: "2026-06-03T00:00:00.000Z",
+        frequency: index,
+        lastRefinedAt: "2026-06-03T00:00:00.000Z",
+        sourceRefs: [],
+        usageContexts: [`ctx-${index}`],
+      },
     }));
 
     const count = await Effect.runPromise(queries.patchMetadataMany(entries));
 
     expect(count).toBe(501);
     expect(db.batch).toHaveBeenCalledTimes(2);
+    const collection = (db.collection as any).mock.results[0].value;
     const firstBatch = (db.batch as any).mock.results[0].value;
     const secondBatch = (db.batch as any).mock.results[1].value;
+    expect(collection.doc).toHaveBeenCalledWith("term-0");
+    expect(collection.doc).toHaveBeenCalledWith("term-500");
     expect(firstBatch.set).toHaveBeenCalledTimes(500);
     expect(secondBatch.set).toHaveBeenCalledTimes(1);
+    expect(secondBatch.set.mock.calls[0][1]).toEqual(entries[500].metadata);
     expect(firstBatch.commit).toHaveBeenCalledTimes(1);
     expect(secondBatch.commit).toHaveBeenCalledTimes(1);
   });

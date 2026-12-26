@@ -1,0 +1,177 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#589 fix/glossary-cleanup @ 865f5c1871bbd219f35bb8ab57a1a2768d472bc9",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 865f5c1871bbd219f35bb8ab57a1a2768d472bc9 on fix/glossary-cleanup matched PR #589 headRefOid. Base fd23127033d9466faef40f7e5a38c0b8dc75b528."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "Clean working tree except exact allowed untracked docs/reports/*.report.json files."
+    },
+    {
+      "id": "pr-checks",
+      "status": "pass",
+      "evidence": "All PR #589 checks at HEAD 865f5c18 passed: Lint, Type Check, Unit Tests, E2E Tests, Set Catalog Drift, Success."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh default lenses ran against 865f5c18: behavior-conformance (0 findings), architecture-maintainability (5 advisories), tests-edge-cases (3 low test-gap candidates), security-data-safety (2 findings). Raw findings: 10."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge verified HEAD/PR body, plan/spec checker passes, source, live read-only dry-run and verify, targeted suites (96 rerun by judge), and probes. It accepted 10 findings, rejected 0, and returned revise at confidence 91 because F1 medium partial-MDX deletion risk requires a fix before merge."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No lens findings rejected; previous documented limitations (named-target/cap, unconditional restore, concurrency, app-internal imports, alias key normalization, category duplication, CLI orchestration tests) remain advisories rather than new required fixes."
+    },
+    {
+      "id": "concern-behavior-conformance",
+      "status": "pass",
+      "evidence": "Behavior lens found no supported defects at 865f5c18: loader filtering/sorting, seed invariants, metadata preservation/restore, dry-run default, refiner semantics, legacy removal, manifest, PR/docs all matched. 102 tests passed; live verify 66/47/19/0/42; dry-run 47/0; target mismatch guard failed as expected."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "No required architecture fixes. Five advisories recorded: shared batch helper, central protected-confidence predicate/order, dead card-verb branch on decoded docs, manual metadata schema/payload duplication, and assert.fail as untyped Effect defect. Round-4 F2 typed patchMetadataMany resolved."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "Required round-4 test fixes pin target behavior (sort fixture discriminates base+ID vs default/no-tiebreak/ID-only; retired guards isolated plus curly slugify; metadata drifts and verified selection covered). Three low test-fidelity advisories remain: multi-entry patchMetadataMany targets/payloads, extracted selection exclusion, alias-collision failure fixture."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Accepted F1 medium: partial MDX source set (some but not all 11 files) passes missing/empty guard and plans deletion or downgrade of live curated docs under --apply. Accepted F2 advisory latent malformed seed-ID metadata reset. No secrets/permissions/injection/public draft leak."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits: plan challenge round 5 passed at 90, spec challenge round 6 passed at 92, CI green at HEAD, live read-only dry-run/verify passed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Partial glossary MDX source is not fail-closed: readMdxFiles accepts any non-empty set, so removing one MDX file yields 46 docs and plans the missing curated term for deletion under --apply, or downgrades check-step-ko/lethal to plain TCG entries. Validate expected MDX file list/count or curated ID set before planning deletes, with a test removing one MDX file.",
+      "evidence": "Probe copying all MDX except liability.mdx produced full=47, partial=46, deletes=['liability'], upserts=46; glossary-seed.ts:94-103,170-179; current tests cover only missing and empty dirs.",
+      "location": "scripts/lib/glossary-seed.ts:94-103,170-179; scripts/seed-glossary-firestore.mts:27-46"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Disposition: advisory. Existing seed-ID docs that fail schema decoding are dropped from glossary.list while listSummaries still reports their ID; planning then writes fresh metadata and resets createdAt/lastRefinedAt/frequency/sourceRefs/usageContexts. Detect raw-only seed IDs and fail closed or preserve raw metadata; latent today.",
+      "evidence": "Probe: card-verb doc decodes to []; summary-only lethal plans fresh frequency=0/empty refs/timestamps; current live verify has 66 decoded/66 raw.",
+      "location": "scripts/lib/glossary-seed.ts:106-121; scripts/seed-glossary-firestore.mts:27-30; packages/db/src/queries/glossary-firestore.ts:126-147"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Disposition: advisory. batchUpsert, deleteMany, and patchMetadataMany duplicate the 500-write chunk/commit loop. Extract shared commitInBatches helper; no current behavior defect.",
+      "evidence": "packages/db/src/queries/glossary-firestore.ts:54-86,150-167 repeat FIRESTORE_BATCH_LIMIT slicing, batch creation, commit, and count return.",
+      "location": "packages/db/src/queries/glossary-firestore.ts:54-86,150-167"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Disposition: advisory. Protected-confidence predicate and confidence order are inlined across refiner, seed, verifier, and DB query layer. Centralize order and isProtectedConfidence; current values align.",
+      "evidence": "publish.ts:48,92,160; glossary-seed.ts:97-99; glossary-firestore-verify.ts:81,109,141,154; glossary-firestore.ts:18.",
+      "location": "apps/ingest/src/transform/glossary-refiner/publish.ts:48,92,160; scripts/lib/glossary-seed.ts:97-99; scripts/lib/glossary-firestore-verify.ts:81,109,141,154; packages/db/src/queries/glossary-firestore.ts:18"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Disposition: advisory. The decoded-doc card-verb category check is unreachable because schema decoding rejects and drops card-verb docs; count parity catches drift indirectly. Surface raw categories or remove branch and document schema/count control.",
+      "evidence": "glossary-firestore-verify.ts:137-140 checks String(category) === 'card-verb'; glossary-doc.ts:3 excludes card-verb; decode probe drops card-verb doc.",
+      "location": "scripts/lib/glossary-firestore-verify.ts:137-140; packages/types/src/glossary-doc.ts:3"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Disposition: advisory. Manifest metadata schema and metadataRestorePayload hand-redeclare the five fields modeled by GlossaryMetadataPatch. Type payload as GlossaryMetadataPatch and derive manifest schema from shared field schemas; shapes currently match.",
+      "evidence": "glossary-firestore-verify.ts:9-34,58-72; packages/db/src/queries/glossary.ts:20-23.",
+      "location": "scripts/lib/glossary-firestore-verify.ts:9-34,58-72; packages/db/src/queries/glossary.ts:20-23"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Disposition: advisory. buildSeedDocs uses assert.fail inside Effect.gen, surfacing missing/empty MDX as an untyped defect instead of typed failure. Use typed Effect/result or catch at CLI boundary; CLI exits nonzero today.",
+      "evidence": "glossary-seed.ts:170-178; seed-glossary-firestore.mts:26-31,50-61; spec explicitly allows throwing directory check.",
+      "location": "scripts/lib/glossary-seed.ts:170-178; scripts/seed-glossary-firestore.mts:26-31,50-61"
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "summary": "Disposition: advisory. Single-entry patchMetadataMany merge test and identical-metadata split test do not pin distinct doc targets/payloads or second-chunk target term-500. Strengthen fixtures; implementation currently correct.",
+      "evidence": "packages/db/src/queries/glossary-firestore.test.ts:236-286.",
+      "location": "packages/db/src/queries/glossary-firestore.test.ts:236-286"
+    },
+    {
+      "id": "F9",
+      "severity": "low",
+      "summary": "Disposition: advisory. Restore selection test lacks an existing extracted document that must be excluded. Add extracted doc and matching manifest entry; code currently excludes it.",
+      "evidence": "scripts/lib/glossary-firestore-verify.test.ts:169-191 fixture covers curated/verified/draft/missing only.",
+      "location": "scripts/lib/glossary-firestore-verify.test.ts:169-191"
+    },
+    {
+      "id": "F10",
+      "severity": "low",
+      "summary": "Disposition: advisory. No fixture pins cross-document alias collision detection in verifyGlossaryState. Add two curated docs sharing alias and assert collision error; code and live data currently satisfy invariant.",
+      "evidence": "scripts/lib/glossary-firestore-verify.test.ts:68-156 lacks alias collision; glossary-firestore-verify.ts:160-170 implements check.",
+      "location": "scripts/lib/glossary-firestore-verify.test.ts:68-156; scripts/lib/glossary-firestore-verify.ts:160-170"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "PR #589 is the ticket because no linked issue exists.",
+      "impact": "low",
+      "validation": "gh pr view 589 metadata."
+    },
+    {
+      "text": "Round-4 required fixes are present at 865f5c18 and all targeted suites pass.",
+      "impact": "high",
+      "validation": "102 targeted tests passed in lens/checker runs; judge independently reran 96 tests; CI green at HEAD."
+    },
+    {
+      "text": "Firestore write paths were not executed live; read-only dry-run/verify and source/tests were used.",
+      "impact": "medium",
+      "validation": "Live dry-run 47/0; live verify 66/47/19/0/42; probes for partial MDX and malformed seed ID."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified HEAD 865f5c18, PR checks, plan/spec pass reports, four fresh lenses, judge probes, 102 targeted tests, live read-only verify (66/47/19/0/42), dry-run (47/0), and source evidence for F1-F10. Did not execute Firestore writes live. F1 medium required fix remains; advisories documented. Confidence 91 above threshold but verdict revise due F1. What would raise confidence: fail-closed partial MDX guard with test, optionally advisory hardening/tests, fresh commit/CI/review round 6.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "F1 medium requires a partial-MDX fail-closed fix before merge.",
+      "Round 5 follows round-4 revise; another fix round and review round 6 require fresh human authorization under fix-loop cap.",
+      "No block/escalate findings and no missing audits; confidence 91 above threshold."
+    ]
+  },
+  "metrics": {
+    "review.round": 5,
+    "review.lenses": 4,
+    "review.findings_reported": 10,
+    "review.findings_accepted": 10,
+    "review.findings_rejected": 0,
+    "review.confidence": 91,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

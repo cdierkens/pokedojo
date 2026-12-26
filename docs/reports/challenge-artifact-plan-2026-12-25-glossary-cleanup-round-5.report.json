@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "docs/plans/2026-12-25-glossary-cleanup.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "gh pr view 589 at HEAD 865f5c18: state OPEN, mergeStateStatus CLEAN, title/body match plan problem, outcome, done criteria. No criterion dropped or broadened."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Behavior model matches code: loader requests verified; logic sorts empty query by name sensitivity base with ID tiebreak; seed script dry-runs unless --apply; verify target-guards before restore and restores only five fields; refiner resolves curated before retired guards. Generated-MDX rejection recorded."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Cited paths exist and match claims. Manifest has 66/47/19/0 counts, 42 unique shared metadata entries, 25 retired IDs. Targeted 66 tests passed; live read-only verify 66/47/19/0/42; dry-run 47 upserts/0 deletes/66 docs."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Decisions align with code/spec: Lethal kept with Checkmate alias; card verbs and bare N retired; normalized keys after curated resolution; generated-MDX removed; dry-run default with disclosed weaker safety than prune-retired-sets; manifest restore; shared frontmatter parser."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Plan line 69 records human approval of audit fixes, round-2 authorization, Option 2 to drop generated-MDX, and SDLC follow-through. Bare N rationale line 62. No contrary source."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Loader filter, alphabetical sort with ID tiebreak, hidden drafts/extracted, undecodable docs visible to raw reconciliation, seed missing/empty MDX fail-closed, --apply-only writes, target mismatch failure, selective five-field restore, all-error output, and restore-before-revert rollback with deleted-doc caveat covered."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Slice 1 includes frontmatter extension, seed/reconciliation, DB additions, manifest, verify tooling, tests/commands; Slice 2 depends on Slice 1 and covers refiner hardening plus legacy removal. Shared missing pieces map to Slice 1."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "R4-F1 resolved. Revised fixture expects [aaa-upper-id, zzz-lower-id, mmm-zeta-id]; comparator probes show default+ID, base without tiebreak, accent/case/variant+ID, and ID-only each differ, so removing sensitivity base, ID tiebreak, or using ID-only fails the assertion. Fresh logic test 8/8 passes. CI all required checks SUCCESS at 865f5c18."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Seed dry-run default and target logging; verify compares project/database to manifest with explicit override; rollback restore ordering executable before revert; deleted docs need export; weaker confirmation/cap safety disclosed."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan unchanged since round 4 (commit changes only logic test). docs/INDEX date/rows, CONTEXT ownership lines, core-concepts Check-Step KO, legacy removal and absent generated-MDX ignore entry remain verified."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Planning lenses lines 73-81 give resolved trigger paths/reasons. Reused pieces resolve, including GlossaryDocumentSummary imported from @pokedojo/db in seed/verify and exported by db; missing shared pieces map to Slice 1."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter title/status active/date 2026-12-25; no earlier dated plan rewritten. Only untracked report files exist."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "PR #589 is the ticket because no linked issue exists.",
+      "impact": "low",
+      "validation": "gh pr view 589 metadata and plan line 11."
+    },
+    {
+      "text": "Live Firestore write paths were not executed by this read-only check.",
+      "impact": "medium",
+      "validation": "Scripts read, targeted tests 66/66 passed, live verify 66/47/19/0/42, dry-run 47/0, CI green at 865f5c18."
+    },
+    {
+      "text": "Full local lint/typecheck/test not rerun in fresh context; only sort test fixture changed since prior full pass.",
+      "impact": "low",
+      "validation": "Diff 78a8632e..865f5c18 touches only logic test; CI checks success at 865f5c18."
+    },
+    {
+      "text": "Fresh final review-change report remains next SDLC gate after plan/spec acceptance.",
+      "impact": "low",
+      "validation": "docs/reports has review rounds 1-3 plus recorded round 4 revise; fresh review next."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Verified R4-F1 fix by comparator probe and fresh logic test; reran targeted Slice 1 tests (66/66), live verify 66/47/19/0/42, dry-run 47/0; CI green at HEAD 865f5c18. Did not run full local checks or Firestore write commands. What would raise confidence: independent full local checks and isolated write-path restore.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 5,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}

@@ -1,4 +1,4 @@
-import type { GlossaryDocumentSummary } from "@pokedojo/db";
+import type { GlossaryDocumentSummary, GlossaryMetadataPatch } from "@pokedojo/db";
 import type { GlossaryDoc } from "@pokedojo/types";
 
 import { GlossarySourceRefSchema } from "@pokedojo/types";
@@ -55,13 +55,7 @@ export function formatVerificationErrors(errors: readonly string[]): string {
   return errors.map((error) => `- ${error}`).join("\n");
 }
 
-export function metadataRestorePayload(entry: GlossarySharedCuratedMetadata): {
-  readonly createdAt: string;
-  readonly frequency: number;
-  readonly lastRefinedAt: string;
-  readonly sourceRefs: GlossarySharedCuratedMetadata["sourceRefs"];
-  readonly usageContexts: GlossarySharedCuratedMetadata["usageContexts"];
-} {
+export function metadataRestorePayload(entry: GlossarySharedCuratedMetadata): GlossaryMetadataPatch {
   return {
     createdAt: entry.createdAt,
     frequency: entry.frequency,

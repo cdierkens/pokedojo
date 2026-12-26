@@ -101,6 +101,22 @@ describe("verifyGlossaryState", () => {
     );
   });
 
+  it("reports cross-document alias collisions", () => {
+    const result = verifyGlossaryState({
+      docs: [
+        makeDoc({ aliases: ["Shared Alias"], id: "a", name: "Alpha" }),
+        makeDoc({ aliases: ["shared alias"], id: "b", name: "Beta" }),
+      ],
+      manifest,
+      summaries: [
+        { confidence: "curated", id: "a" },
+        { confidence: "curated", id: "b" },
+      ],
+    });
+
+    expect(result.errors).toContain("Alias collision for shared alias: a and b");
+  });
+
   const driftCases: readonly {
     readonly expected: string;
     readonly field: string;
@@ -169,10 +185,11 @@ describe("metadata restore helpers", () => {
   it("selects only existing curated or verified shared docs for restore", () => {
     const manifestWithExtra = {
       ...manifest,
-      expectedCounts: { curated: 3, drafts: 0, extracted: 0, total: 3 },
+      expectedCounts: { curated: 3, drafts: 0, extracted: 1, total: 4 },
       sharedCuratedMetadata: [
         sharedEntry,
         { ...sharedEntry, id: "verified-doc" },
+        { ...sharedEntry, id: "extracted-doc" },
         { ...sharedEntry, id: "draft-doc" },
         { ...sharedEntry, id: "missing-doc" },
       ],
@@ -182,6 +199,7 @@ describe("metadata restore helpers", () => {
       [
         makeDoc(),
         makeDoc({ confidence: "verified", id: "verified-doc" }),
+        makeDoc({ confidence: "extracted", id: "extracted-doc" }),
         makeDoc({ confidence: "draft", id: "draft-doc" }),
       ],
       manifestWithExtra,

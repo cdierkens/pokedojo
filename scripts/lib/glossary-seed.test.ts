@@ -5,7 +5,7 @@ import os from "os";
 import path from "path";
 import { describe, expect, it } from "vitest";
 
-import { buildSeedDocs, planGlossarySync } from "./glossary-seed.js";
+import { buildSeedDocs, planGlossarySync, WEB_GLOSSARY_DIR } from "./glossary-seed.js";
 
 function makeDoc(overrides: Partial<GlossaryDoc> & Pick<GlossaryDoc, "id" | "name">): GlossaryDoc {
   return {
@@ -172,5 +172,27 @@ describe("planGlossarySync", () => {
       buildSeedDocs({ glossaryDir: emptyDir, now: "2026-12-25T00:00:00.000Z" }),
     ).toThrow(/No glossary MDX files found/);
     fs.rmSync(emptyDir, { force: true, recursive: true });
+  });
+
+  it("fails closed when only part of the glossary MDX set is present", () => {
+    const partialDir = fs.mkdtempSync(path.join(os.tmpdir(), "glossary-partial-"));
+    const mdxFiles = fs.readdirSync(WEB_GLOSSARY_DIR).filter((file) => file.endsWith(".mdx"));
+    for (const file of mdxFiles) {
+      if (file === "liability.mdx") continue;
+      fs.copyFileSync(path.join(WEB_GLOSSARY_DIR, file), path.join(partialDir, file));
+    }
+
+    expect(() =>
+      buildSeedDocs({ glossaryDir: partialDir, now: "2026-12-25T00:00:00.000Z" }),
+    ).toThrow(/Expected at least 11 glossary MDX files/);
+    fs.rmSync(partialDir, { force: true, recursive: true });
+  });
+
+  it("fails closed when a curated seed id exists only as an undecodable raw summary", () => {
+    const seedDocs = buildSeedDocs({ now: "2026-12-25T00:00:00.000Z" });
+
+    expect(() =>
+      planGlossarySync([], seedDocs, [{ confidence: "curated", id: "gusting" }]),
+    ).toThrow(/Cannot reconcile undecodable glossary document: gusting/);
   });
 });
