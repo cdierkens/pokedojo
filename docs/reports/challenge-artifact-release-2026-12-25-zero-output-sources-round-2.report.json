@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "466eb24e4a91ae1607d2b31fdbf01fd6bbb11a7ad8593fa71432f9de0fde224d",
+  "subject": "Release plan in ticket #594 (fix/zero-output-sources, round 2)",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md in full and ticket #594 Release plan and Manual QA sections. The revised plan follows the repo contract: PR from fix/zero-output-sources to main, squash merge, main ci.yml change-detected deploy for pokedojo-ingest and Pulumi stack dev, no production v* tag, production web deferred to the next human-cut tag, and follow-up until next scheduled source run and next weekly newsletter edition (up to 7 days). Verified .github/workflows/ci.yml, release.yml, deploy-infra.yml, infra/ingest.ts, infra/web.ts, infra/deployed-image.ts, infra/Pulumi.yaml, infra/Pulumi.dev.yaml, and the production read-only describe commands."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Review round 4 is pass/proceed confidence 88 with 0 findings at 67759e912cd46208d9911d8bf0c1e7e39e70147d. Validation report is pass/proceed confidence 90 after the human accepted deferring post-deploy QA on 2026-12-25; ticket carries the Manual QA checklist. Active plan docs/plans/2026-12-25-zero-output-sources-review-1.md (status active) and active spec docs/specs/2026-12-25-zero-output-sources-review-3.md (status active) match ticket gates; earlier plan/spec are superseded. HEAD is bf7f77c02d2eaee674e9b662235ec18dc596d0e4 on fix/zero-output-sources; git diff 67759e91..bf7f77c0 contains only docs/reports/review-change-594-round-4.report.json and docs/reports/verify-change-594.report.json; origin/main and merge-base are fd23127033d9466faef40f7e5a38c0b8dc75b528; tracked files are clean, with only the prior-round untracked docs/reports/challenge-artifact-release-2026-12-25-zero-output-sources-round-1.report.json present in the worktree."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "Diff fd231270..HEAD has no schema, Firestore, or BigQuery DDL migrations. Limitless and RSS changes only add read-side existing-identity lookups via readLatestRawItems and keep append-only raw_items writes through appendItems; ticket records no watermark reset. Read-only production BigQuery checks confirmed current baselines: rss latest rows are 23 article + 536 podcast (559), and latest official limitless/deck_list rows total 3,325 across 13 tournament ids (2,541 in tournaments 578-587, including 587=368 and 584=177). Post-deploy QA includes a final zero-dispatch idempotence check; rollback keeps appended rows and relies on read dedupe/compaction with no data restore."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "git diff fd231270..HEAD -- infra/ingest.ts changes only the description and paused: true on the existing pokedojo-twitter-daily Cloud Scheduler job; no env vars, secrets, IAM bindings, feature flags, or new resources. packages/types/src/ingest-status.ts updates health policy only (limitless-tournaments weekly output, pokegym-articles quiet, twitter removed, 16 tracked sources). infra/Pulumi.dev.yaml project pokemon-496719 and infra/index.ts region us-central1 match the plan readback flags; Pulumi dev stack is the target in ci.yml and deploy-infra.yml. Live IAM policy already grants roles/run.invoker to chris@dierkens.dev, ingest-worker SA, and github-deploy SA, so the manual QA bearer-token command needs no IAM change."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "ci.yml detect-changes filters mark infra (infra/ingest.ts), web (apps/web and packages changes), and ingest (apps/ingest and packages changes) true for this diff. deploy-infra runs pulumi up --yes --stack dev after typecheck/lint/unit-test; deploy-web and deploy-ingest wait on deploy-infra and the required checks; Success gates the run. No feature flags and no all-at-once production web deploy (production web stays untagged). Squash merge action matches the repo contract."
+    },
+    {
+      "id": "release-rollback",
+      "status": "fail",
+      "evidence": "The core rollback path is sound and non-destructive: revert the squash merge commit and CI redeploys, or immediately point pokedojo-ingest back to image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/ingest:fd23127033d9466faef40f7e5a38c0b8dc75b528. Production read-only checks confirmed that image is currently live on pokedojo-ingest-00309-qg8 and the tag exists in Artifact Registry, and the plan now correctly discloses that old image re-ingests RSS feeds on shifted chunks. Two rollback instructions remain inaccurate and are recorded as F1 and F2: clearing the RSS watermark does not avoid that re-ingest, and 'revert infra commit' refers to a pre-squash branch commit that does not exist on main."
+    },
+    {
+      "id": "release-observability",
+      "status": "fail",
+      "evidence": "Signals cover CI, revision/image readback, scheduler state, ops status, RSS re-ingest, Limitless backfill plus second zero dispatch, and follow-up health. Read-only verification: gcloud run services describe works for pokedojo-ingest and pokedojo-web-dev, scheduler describe returns ENABLED before deploy (expect PAUSED after), and running the new health code locally via pnpm ops status --json reports 16 sources with no twitter, pokegym-articles quiet, limitless-tournaments healthy, rss-feeds healthy, and only limitless-decklists zero-output pending backfill. However, the post-deploy count expectations in Manual QA and Release plan are incomplete or wrong for Limitless and brittle for RSS, recorded as F3."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "Docs in diff update current-state references: docs/agents/data-sources.md and agent-patterns/ingest-architecture.md mark twitter PAUSED; apps/web showcase SOURCE_CATALOG sets twitter tracked false and CLI note updates to 16 health-tracked sources (2 untracked), with matching tests; source header and infra scheduler description updated. docs/agents/release.md requires no CHANGELOG or tag notes, and production web release is deferred to a later human-cut tag. PR body template requires summary and verification evidence."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Steps 1-5 match ci.yml job names (Deploy Infra, Deploy Web, Deploy Ingest, Success) and the contract commands; verified gh run watch --exit-status --interval, gh pr checks --watch --interval, and gh run list --branch main --json fields exist in the installed gh. Step 6 readback commands work read-only for pokedojo-ingest and pokedojo-web-dev and use the correct image path pattern from ci.yml; scheduler describe works against pokedojo-twitter-daily. Manual QA authenticated dispatch commands match the /dispatch handler schema {source, params} and response fields discovered/dispatched/failed/runId/source in apps/ingest/src/handlers/dispatch.ts; gcloud auth print-identity-token returns a token and IAM grants run.invoker. Dispatch endpoints were not invoked this round because they write production runs."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Plan starts follow-up when the main deploy run succeeds and runs until the next scheduled source run and next weekly newsletter edition, up to 7 days, matching docs/agents/release.md for ingest and infra changes. Ticket Manual QA checklist supplies the post-deploy checks, and close-ticket-after-pass plus linked-ticket-for-failures rules match the contract."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Rollback mitigation says to patch or clear the RSS watermark to avoid re-ingest with the old image, but clearing the watermark forces the re-ingest instead. Trigger: deploy new code, execute the plan's immediate rollback to fd231270, and follow the guidance to clear pokedojo-rss-feeds-daily's watermark before restoring the old image. Consequence: an empty watermark makes old fd231270 RSS discovery emit every chunk for every feed (it has no existing-identity lookup and hashes item ids only), so the next old-image run writes duplicate rows rather than avoiding re-ingest. Fix direction: state that pausing the scheduler avoids re-ingest, that rewriting the watermark with legacy item-id-only chunk hashes also avoids it, and that clearing the watermark causes a one-time full re-ingest.",
+      "evidence": "Ticket #594 Release plan rollback paragraph says 'pause pokedojo-rss-feeds-daily through Pulumi or patch/clear its watermark before restoring the old image'; git show fd231270:apps/ingest/src/sources/rss-feeds-source.ts hashes only itemIds and has no existingItemIds filter; packages/ingest-framework/src/watermarked-source.ts filters units against prev processedIds and merges processedIds across runs; clearing that list removes all suppression for old-image chunks.",
+      "location": "Ticket #594 ## Release plan, Rollback paragraph"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Rollback says to revert the infra commit to unpause the scheduler, but after the planned squash merge there is no separate infra commit on main; the infra change lives inside the squash commit. Trigger: operator rolls back and searches main history for an infra commit named or scoped to infra, or tries to revert branch commit cee020e2 which is not in main's squash history. Consequence: operator confusion or an unintended partial revert during recovery. Fix direction: say reverting the squash merge commit already reverts the infra change and unpauses the scheduler, and dispatch deploy-infra.yml only if CI did not rerun Pulumi, as the same paragraph already suggests.",
+      "evidence": "Ticket #594 Release plan rollback paragraph; plan step 4 uses gh pr merge --squash, so branch commit cee020e2 fix(ingest): pause twitter and align source health policies does not appear on main; ci.yml deploy-infra runs on infra/** change detection after a main push including a revert commit.",
+      "location": "Ticket #594 ## Release plan, Rollback paragraph"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Post-deploy count checks give no BigQuery query and use inaccurate or brittle expected values. Trigger: follow-up operator verifies Limitless backfill against 'around 3.5k official rows across tournaments 578-587' or requires RSS to remain exactly 23 article + 536 podcast. Consequence: latest official Limitless rows in tournaments 578-587 are 2,541 before backfill (3,325 across all 13 official tournament ids), so an operator expecting about 3.5k in 578-587 sees a false shortfall; similarly, any RSS item published between triage and QA legitimately raises the RSS count, so an exact-559 equality check can fail even though no existing identity was re-ingested. Fix direction: include the latest-identity BigQuery query (or ops command) in the checklist, correct the Limitless baseline parenthetical, and phrase the RSS check as no previously stored identity re-ingested with growth allowed only for newly published items, matching the release-observability signal used in follow-up.",
+      "evidence": "Ticket #594 Manual QA Limitless and RSS bullets and Release plan observability paragraph; read-only BigQuery query of latest rows per (source_item_id, source, content_type) returned article=23, podcast=536 and official limitless/deck_list per tournament: 587=368, 586=328, 585=54, 584=177, 583=272, 582=275, 581=382, 580=131, 579=443, 578=111 (sum 2,541); total across all 13 ids is 3,325. Spec challenge round 2 assumption already noted counts may shift before QA; docs/specs/2026-12-25-zero-output-sources.md Post-deploy QA uses 559 as point-in-time count.",
+      "location": "Ticket #594 ## Manual QA and ## Release plan, Observability and post-release checks"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Production post-deploy QA and the Limitless backfill are intentionally deferred and accepted by the human, with the ticket Manual QA checklist as the follow-up contract.",
+      "impact": "medium",
+      "validation": "Execute the ticket Manual QA checks after main deploy succeeds and CI is green."
+    },
+    {
+      "text": "The previous ingest image fd23127033d9466faef40f7e5a38c0b8dc75b528 exists for immediate rollback. Verified read-only: it is the currently live pokedojo-ingest image and the Artifact Registry tag exists.",
+      "impact": "low",
+      "validation": "Already validated by gcloud run services describe and gcloud artifacts docker tags list this round."
+    },
+    {
+      "text": "Root lint, typecheck, and test suites were not rerun by this release challenge; the plan relies on the validation report at 67759e91 and the review-4 judge reruns at HEAD, and bf7f77c0 changes only docs/reports artifacts.",
+      "impact": "low",
+      "validation": "Main CI runs full lint, typecheck, unit tests, and E2E on the PR merge commit before deploy jobs."
+    },
+    {
+      "text": "The prod RSS and Limitless counts and scheduler state were read-only point-in-time observations; a new RSS item or new official Limitless decklist before QA changes the expected counts legitimately.",
+      "impact": "low",
+      "validation": "Use no-pre-existing-identity-reingested framing and approximate increase thresholds in follow-up."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Ticket release plan and Manual QA, release contract, workflows, Pulumi config, infra diff, full code/docs diff, plan/spec status, review/validation reports, and live read-only production checks were inspected. Read-only checks confirmed current image fd231270 is live and tagged, scheduler is currently ENABLED, IAM permits the operator identity token to invoke ingest, ops status with new health code shows 16 sources with expected states, and BQ baselines are 559 RSS rows and 3,325 total official Limitless rows. Residual risks: post-deploy QA and Limitless backfill are unrun, rollback to old image was not executed, and live counts can shift before QA. No named missing audits. What would raise confidence: correct the rollback watermark and infra-commit wording, correct and query-anchor the post-deploy counts, then execute the full post-deploy QA after deploy.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 87,
+    "challenge.findings_total": 3,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

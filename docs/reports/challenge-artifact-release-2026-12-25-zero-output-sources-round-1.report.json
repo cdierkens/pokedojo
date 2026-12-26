@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "466eb24e4a91ae1607d2b31fdbf01fd6bbb11a7ad8593fa71432f9de0fde224d",
+  "subject": "Release plan in ticket #594 (fix/zero-output-sources, round 1)",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md in full. Release plan uses the repo contract path: squash merge PR to main, main ci.yml change-detected deploy for pokedojo-ingest and Pulumi stack dev, no production v* tag, and explicit note that production web waits for the next human-cut tag. Ticket #594 Release plan text matches the contract commands and follow-up window. Verified .github/workflows/ci.yml, release.yml, deploy-infra.yml, and infra/ingest.ts."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Review round 4 report is pass/proceed confidence 88 with 0 findings at 67759e912cd46208d9911d8bf0c1e7e39e70147d. Validation report is pass/proceed confidence 90 after human accepted deferring post-deploy QA; ticket carries the Manual QA checklist. Active plan docs/plans/2026-12-25-zero-output-sources-review-1.md and active spec docs/specs/2026-12-25-zero-output-sources-review-3.md match ticket gates. Worktree clean at bf7f77c02d2eaee674e9b662235ec18dc596d0e4; git diff 67759e91..bf7f77c0 contains only docs/reports/review-change-594-round-4.report.json and docs/reports/verify-change-594.report.json; origin/main and merge-base are fd23127033d9466faef40f7e5a38c0b8dc75b528."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "Diff fd231270..HEAD has no schema or Firestore/BQ migrations. Production Limitless backfill is additive append-only raw_items writes via existing appendItems path; identity lookup makes repeated triggers idempotent. No destructive rollback needed and existing rows are not rewritten. Post-deploy QA checks per-tournament counts and a second trigger returning discovered/dispatched/failed zero."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "git diff fd231270..HEAD -- infra/ingest.ts shows only description text and paused: true on existing gcp.cloudscheduler.Job twitter-daily (name pokedojo-twitter-daily). No env vars, secrets, IAM, feature flags, or new resources. infra/Pulumi.dev.yaml sets gcp:project pokemon-496719; infra/index.ts defaults region to us-central1, matching plan readback flags. Health config removes twitter from tracked sources (16 tracked) and updates limitless-tournaments to weekly output and pokegym-articles to quiet."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "PR from fix/zero-output-sources to main with squash merge. ci.yml detect-changes filters see infra/ingest.ts (infra true), apps/ingest and packages (ingest true), and apps/web (web true); deploy-infra runs pulumi up --stack dev before deploy-ingest and deploy-web, and deploy jobs only run after typecheck/lint/unit tests. No feature flags and no all-at-once production web deploy; production web is not tagged."
+    },
+    {
+      "id": "release-rollback",
+      "status": "fail",
+      "evidence": "Release plan rollback claims 'old/new watermark ids are inert with identity lookup preventing reingest' for reverting to previous ingest image fd23127033d9466faef40f7e5a38c0b8dc75b528. git show fd231270:apps/ingest/src/sources/rss-feeds-source.ts shows that image has no existing-identity lookup and hashes only item ids into chunk unit ids, while new code writes content-type-keyed unit ids into the merged watermark (packages/ingest-framework/src/watermarked-source.ts computeWatermark merges prev processedIds and succeededIds up to maxWatermarkIds). After deploy, any new RSS item shifts the old chunk boundaries, so rolling back to fd231270 re-emits and re-ingests full RSS feeds (the original defect) rather than relying on identity lookup, which does not exist in that image. Rollback is still non-destructive, but the no-reingest safety claim is wrong."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Plan names concrete success and health signals for each changed surface: main CI run green, pokedojo-ingest revision/image matches merge SHA, ops status reports 16 tracked sources without twitter, pokegym quiet, limitless-tournaments weekly healthy, limitless-decklists healthy after backfill, Cloud Scheduler pokedojo-twitter-daily state PAUSED, rss-feeds trigger returns discovered/dispatched/failed 0 with RSS latest rows unchanged at 23 article + 536 podcast, and Limitless backfill count check plus second zero trigger. These match docs/agents/release.md observability signals and existing ingest-monitoring zero-output/dispatch alerts."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "Product docs updated in diff: docs/agents/data-sources.md and agent-patterns/ingest-architecture.md mark twitter PAUSED; showcase catalog source list and CLI note update tracked count 16; plan requires PR body with summary and verification. docs/agents/release.md requires no CHANGELOG or tag notes, and production web release is deferred to the next human-cut tag."
+    },
+    {
+      "id": "release-actions",
+      "status": "fail",
+      "evidence": "Steps 1-5 match .github/workflows/ci.yml job names and contract commands; step 6 ingest readback command matches infra naming. However step 6's web readback command runs 'gcloud run services describe web --region=us-central1 --project=pokemon-496719', but infra/web.ts creates pokedojo-web-dev and pokedojo-web-prod, not 'web'. Post-deploy checks also omit exact authenticated trigger commands: apps/ingest/src/server.ts exposes POST /dispatch with no public invoker member in infra/ingest.ts, and scripts/commands/trigger.ts obtains an identity token but logs only HTTP status, not the discovered/dispatched/failed response counts the plan requires."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Plan states follow-up starts when the main deploy run succeeds and runs until the next scheduled source run and next weekly newsletter edition, up to 7 days, matching docs/agents/release.md Follow-up window for ingest and infra changes. Ticket Manual QA checklist supplies the checks, and close-ticket/open-linked-ticket rules match contract."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Rollback to the previous ingest image fd231270 would re-ingest RSS feeds, contradicting the release plan's safety claim. Trigger: deploy new code, any feed gains a new item so new content-type-keyed unit ids enter the watermark, then execute the plan's immediate rollback to fd231270. Consequence: that image has no existing-identity lookup and hashes item ids only, so shifted chunk ids miss the watermark and the old code re-ingests full article and podcast feeds as duplicate append-only rows, re-exposing the original RSS bug. Fix direction: correct the rollback notes to say the old image lacks identity lookup and will re-ingest on shifted chunks, or add an explicit watermark reset/acceptance step for rollback plus verification of old-image behavior.",
+      "evidence": "Ticket #594 Release plan rollback paragraph; git show fd23127033d9466faef40f7e5a38c0b8dc75b528:apps/ingest/src/sources/rss-feeds-source.ts discovery hashes raw item ids and has no existingItemIds filter; apps/ingest/src/sources/rss-feeds-source.ts at HEAD adds existingItemIds and content-type unit ids; packages/ingest-framework/src/watermarked-source.ts computeWatermark merges previous processedIds with succeededIds.",
+      "location": "Ticket #594 ## Release plan, Rollback paragraph"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Step 6 web-dev readback command names a non-existent Cloud Run service 'web', so it fails if used. Fix direction: change the service name to pokedojo-web-dev.",
+      "evidence": "infra/web.ts createCloudRunService creates pokedojo-web-dev and pokedojo-web-prod; infra/ingest.ts uses pokedojo-ingest; .github/workflows/ci.yml deploy-web updates pokedojo-web-dev.",
+      "location": "Ticket #594 ## Release plan, exact action 6"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Post-release trigger checks do not give an exact command that returns the discovered/dispatched/failed counts the plan uses as success signals. Trigger: follow-up operator runs the repo's 'pnpm ops trigger rss-feeds' or a bare POST to /dispatch. Consequence: bare POST needs an identity token because /dispatch has no public invoker IAM binding, and pnpm ops trigger logs only the HTTP status, hiding the required counts, causing rework during follow-up. Fix direction: record the authenticated curl or equivalent command that prints the JSON response body, or extend the documented trigger step to show counts.",
+      "evidence": "Ticket #594 Manual QA and Release plan observe discovered/dispatched/failed 0; apps/ingest/src/server.ts POST /dispatch; infra/ingest.ts only grants run.invoker to deploy SA and ingest worker SA; scripts/commands/trigger.ts outputs only status icon and HTTP status.",
+      "location": "Ticket #594 ## Release plan, Observability and post-release checks"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The previous ingest image tag fd23127033d9466faef40f7e5a38c0b8dc75b528 still exists in Artifact Registry for immediate rollback.",
+      "impact": "medium",
+      "validation": "Confirm Artifact Registry tag exists before relying on gcloud rollback; otherwise roll back by merge revert and CI redeploy."
+    },
+    {
+      "text": "Production post-deploy QA is intentionally deferred and accepted by the human, with the ticket Manual QA checklist treated as the follow-up contract.",
+      "impact": "medium",
+      "validation": "Execute production-follow-up checks after the main deploy run succeeds."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Release plan, contract, workflows, Pulumi stack, diff, and review/validation reports were read directly. Residual risks: post-deploy QA and Limitless backfill are not yet run; rollback behavior was inferred from git source at fd231270 rather than executed; availability of the previous ingest image tag was not queried. No named missing audits. What would raise confidence: fixing the rollback claim and web-dev command, adding exact authenticated trigger commands, confirming the prior image tag exists, then post-deploy QA.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 3,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}
