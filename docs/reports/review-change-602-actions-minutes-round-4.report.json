@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#602 ci/reduce-actions-minutes @ 9a5e1011d3b65d5075623fccd8bd03ac07c12b52",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD and PR #602 headRefOid were both 9a5e1011d3b65d5075623fccd8bd03ac07c12b52; PR baseRefOid ce722520a8f4bd368d415b09f82f770b1373ba62; tree clean at review start."
+    },
+    {
+      "id": "diff-scope",
+      "status": "pass",
+      "evidence": "Diff adds build-web-image and setup-node-modules actions and scripts/ci-success-check.sh, edits ci.yml/release.yml/deploy-infra.yml, adds set-catalog-drift.yml, updates release/image docs and release.sh, adds prior review reports."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "All five lenses evaluated: behavior, architecture, tests/edge cases, security (no findings), and CI/CD. Judge merged 12 raw findings into F1-F9 and rejected three weak sub-claims."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge returned verdict revise at confidence 90."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected: early-refusal direction of the check-suite bug (Renovate is suite[0] queued on every tested commit, so current behavior is wait/timeout), claim that stale-tag collision makes next release fail with tag exists (temp repro shows version skip instead), and current runner-image mismatch corrupting node_modules (all callers use ubuntu-24.04 default; kept as low advisory)."
+    },
+    {
+      "id": "live-head-ci",
+      "status": "pass",
+      "evidence": "Check runs on 9a5e1011 show Setup, Type Check, Lint, Unit Tests, E2E Tests, and Success completed success; deploy jobs and Detect Changes skipped."
+    },
+    {
+      "id": "check-suite-evidence",
+      "status": "pass",
+      "evidence": "check-suites for 14cd3882, 61130dbb, e095e173, 2aad1a9e, 35f6b116, and 9a5e1011 list renovate queued first, vercel queued second, github-actions last; per_page=1 on 14cd3882 returns renovate queued."
+    },
+    {
+      "id": "stale-tag-repro",
+      "status": "pass",
+      "evidence": "Temp-repo repro: after another clone pushed tag v0.1.1 at the same tip, git fetch origin main left local tags unchanged, git tag v0.1.1 succeeded, and git push origin v0.1.1 printed Everything up-to-date with exit 0; collision on a different commit was rejected."
+    },
+    {
+      "id": "release-path-unexercised",
+      "status": "fail",
+      "evidence": "Latest Release (Production) run 51896612334 on ce722520 has old jobs Unit Tests, Type Check, Lint, Deploy Web (prod) and no Verify Tag; new release workflow has not run."
+    },
+    {
+      "id": "process-artifacts",
+      "status": "fail",
+      "evidence": "PR #602 has no linked issue or tracking ticket, and no plan or spec artifact exists."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "ci_in_progress always true because check-suites index 0 is Renovate queued. With --wait in release.sh, a failed or cancelled Success check is misclassified as a rerun still in progress and polls about 29m40s before timing out instead of failing promptly. Filter to the CI workflow or github-actions suite and surface suite API errors.",
+      "evidence": "scripts/ci-success-check.sh:37-40 reads only .check_suites[0].status; live check-suites?per_page=1 returns renovate queued on six sampled commits while github-actions suite comes last (completed failure/cancelled/success). Verify Tag non-wait mode still exits 1 immediately.",
+      "location": "scripts/ci-success-check.sh:37-40"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Wait mode aborts on first transient check-runs API error and hides suite API errors. fetch_conclusion returns 1 on any error and the loop exits; ci_in_progress uses 2>/dev/null || true so suite errors look like not-in-progress. Capture status and stderr for both requests, retry transient errors with backoff, fail fast on 401/403/404, surface suite errors.",
+      "evidence": "scripts/ci-success-check.sh:25-35,48-51.",
+      "location": "scripts/ci-success-check.sh:25-51"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "detect-changes web filter omits shared build-web-image action and infra filter omits setup-node-modules action. A main push editing only the shared action skips Deploy Web/Deploy Infra, so the new build config is never exercised or deployed until a later change or prod tag. Add .github/actions/build-web-image/** to web and .github/actions/setup-node-modules/** to infra.",
+      "evidence": "ci.yml:173-178 web paths list only apps/web/**, packages/**, Dockerfile, package.json, pnpm-lock.yaml while deploy-web uses ./.github/actions/build-web-image; deploy-infra uses setup-node-modules.",
+      "location": ".github/workflows/ci.yml:173-178"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "release.sh computes TAG from stale local tags before fetching and does not reject an existing remote tag. A remote tag pushed on the same tip is not auto-followed by fetching main, so local describe picks the previous version and computes an existing TAG; git push prints Everything up-to-date and exits 0, falsely reporting release pushed. Fetch remote tags before deriving TAG and reject TAG when ls-remote finds it.",
+      "evidence": "scripts/release.sh:14-41,57-59; temp-repo repro with tag v0.1.1 pushed by another clone.",
+      "location": "scripts/release.sh:14-59"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Failed tag push leaves local tag behind. A rejected or interrupted push leaves a local tag at HEAD; the next bump derives from it and skips an unpublished version or retry fails because tag exists. Add cleanup trap or delete local tag on push failure and preflight remote tag existence.",
+      "evidence": "scripts/release.sh:57-59 git tag then git push with no cleanup handler.",
+      "location": "scripts/release.sh:57-59"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Wait budget ~29m40s is shorter than slow valid CI runs. E2E alone has timeout-minutes 30 and Success waits on Setup, E2E, and on main pushes deploy jobs. Raise or make wait budget configurable, e.g. 40 minutes.",
+      "evidence": "scripts/ci-success-check.sh:43-46,64-68 ATTEMPTS=90 with 20s sleeps gives 1780s; ci.yml:67-75 E2E timeout-minutes 30.",
+      "location": "scripts/ci-success-check.sh:43-68"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "runner-image cache-key input is caller-supplied and unvalidated. All seven callers run ubuntu-24.04 with the default, but a future caller on another runner would silently restore a cache built for a different image. Derive image label from runner environment or validate the input against it.",
+      "evidence": "action.yml:9-16,39-43 runner-image defaults to ubuntu-24.04 and is baked into cache key without verification.",
+      "location": ".github/actions/setup-node-modules/action.yml:9-43"
+    },
+    {
+      "id": "F8",
+      "severity": "low",
+      "summary": "node_modules cache path list duplicated between restore and save steps. Adding a workspace node_modules path to only one side makes the cache silently miss or omit that workspace. Define path list once and reuse in both steps.",
+      "evidence": "action.yml:48-53,64-69 same five-path block in restore and save.",
+      "location": ".github/actions/setup-node-modules/action.yml:48-69"
+    },
+    {
+      "id": "F9",
+      "severity": "low",
+      "summary": "Web image reference built twice per deploy job (build-web-image tags input and gcloud run update --image). A future edit to one tag scheme could point Cloud Run at an image not just built. Have action own or return the image reference, or compute it once in a job output.",
+      "evidence": "ci.yml:248-259 and release.yml:52-63 repeat the image ref expression.",
+      "location": ".github/workflows/ci.yml:248-259"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "No ticket, plan, or spec artifacts exist for this CI/release change.",
+      "impact": "low",
+      "validation": "Link an issue or add a brief plan if process tracking is expected."
+    },
+    {
+      "text": "The new release.yml Verify Tag gate and tag build path have never been exercised on a real tag run; Release runs shown are the old workflow at earlier tags.",
+      "impact": "medium",
+      "validation": "Exercise one tag release after fixes."
+    },
+    {
+      "text": "No least-privilege IAM review documents what FIRESTORE_SERVICE_ACCOUNT_KEY_B64 can access or which workflows may receive it.",
+      "impact": "medium",
+      "validation": "Document service account roles and secret recipients."
+    }
+  ],
+  "openQuestions": [
+    "Should the new release workflow be exercised on a real tag before merge, or is PR-run coverage enough?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Judge verified worktree HEAD 9a5e1011 matches PR #602 head and base ce722520, read full action/workflow/script/docs files, confirmed live check-suite ordering (Renovate queued at index 0) on six sampled commits, confirmed head check-runs all success, confirmed Release runs still use old workflow, and reproduced the stale-tag no-op push in throwaway temp repos. Confidence 90, capped by three missing audits: no ticket/plan/spec, new release path never exercised on a real tag run, and no least-privilege IAM review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Findings F1-F6 require revision before pass",
+      "No ticket, plan, or spec artifacts exist for this CI/release change",
+      "New release workflow has never been exercised on a real tag run",
+      "No least-privilege IAM review for FIRESTORE_SERVICE_ACCOUNT_KEY_B64"
+    ]
+  },
+  "metrics": {
+    "review.round": 4,
+    "review.lenses": 5,
+    "review.findings_reported": 12,
+    "review.findings_accepted": 9,
+    "review.findings_rejected": 3,
+    "review.confidence": 90,
+    "review.audits_missing": 3,
+    "review.escalations": 0
+  }
+}

@@ -11,7 +11,7 @@ inputs:
     required: false
     default: '24'
   runner-image:
-    description: Runner image label baked into the cache key. Callers must run on this image.
+    description: Runner image label baked into the cache key. Validated against the runner OS release.
     required: false
     default: ubuntu-24.04
 
@@ -22,10 +22,18 @@ runs:
       shell: bash
       env:
         MODE: ${{ inputs.mode }}
+        RUNNER_IMAGE: ${{ inputs.runner-image }}
       run: |
         if [[ "$MODE" != "probe" && "$MODE" != "restore" ]]; then
           echo "::error::mode must be probe or restore, got '$MODE'"
           exit 1
+        fi
+        if [[ -r /etc/os-release ]]; then
+          os_version=$( . /etc/os-release; echo "${VERSION_ID:-}" )
+          if [[ -n "$os_version" && "$RUNNER_IMAGE" != "ubuntu-$os_version" ]]; then
+            echo "::error::runner-image '$RUNNER_IMAGE' does not match runner ubuntu-$os_version"
+            exit 1
+          fi
         fi
     - name: Set up pnpm
       uses: pnpm/action-setup@v4
@@ -41,16 +49,24 @@ runs:
         RUNNER_IMAGE: ${{ inputs.runner-image }}
       run: |
         echo "key=node-modules-v1-${RUNNER_IMAGE}-node${NODE_VERSION}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'infra/package.json', 'scripts/package.json') }}" >> "$GITHUB_OUTPUT"
+    - name: Compute node_modules cache paths
+      id: cache-paths
+      shell: bash
+      run: |
+        {
+          echo 'paths<<EOF'
+          echo 'node_modules'
+          echo 'apps/*/node_modules'
+          echo 'packages/*/node_modules'
+          echo 'infra/node_modules'
+          echo 'scripts/node_modules'
+          echo 'EOF'
+        } >> "$GITHUB_OUTPUT"
     - name: Restore node_modules
       id: restore
       uses: actions/cache/restore@v4
       with:
-        path: |
-          node_modules
-          apps/*/node_modules
-          packages/*/node_modules
-          infra/node_modules
-          scripts/node_modules
+        path: ${{ steps.cache-paths.outputs.paths }}
         key: ${{ steps.cache-key.outputs.key }}
         lookup-only: ${{ inputs.mode == 'probe' }}
     - name: Install dependencies
@@ -61,10 +77,5 @@ runs:
       if: inputs.mode == 'probe' && steps.restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@v4
       with:
-        path: |
-          node_modules
-          apps/*/node_modules
-          packages/*/node_modules
-          infra/node_modules
-          scripts/node_modules
+        path: ${{ steps.cache-paths.outputs.paths }}
         key: ${{ steps.cache-key.outputs.key }}

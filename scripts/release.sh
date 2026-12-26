@@ -6,6 +6,24 @@ set -euo pipefail
 
 BUMP="${1:-patch}"
 
+CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+if [[ "$CURRENT_BRANCH" != "main" ]]; then
+  echo "Refusing to release from $CURRENT_BRANCH: switch to main first." >&2
+  exit 1
+fi
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Refusing to release with a dirty working tree." >&2
+  exit 1
+fi
+
+git fetch --quiet origin main
+MAIN_TIP=$(git rev-parse FETCH_HEAD)
+if [[ "$(git rev-parse HEAD)" != "$MAIN_TIP" ]]; then
+  echo "Refusing to release: local main is not at origin/main. Pull or push first." >&2
+  exit 1
+fi
+git fetch --quiet --tags origin
+
 # If already a vX.Y.Z tag, use it directly
 if [[ "$BUMP" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   TAG="$BUMP"
@@ -24,19 +42,12 @@ else
   TAG="v${MAJOR}.${MINOR}.${PATCH}"
 fi
 
-CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-if [[ "$CURRENT_BRANCH" != "main" ]]; then
-  echo "Refusing to release from $CURRENT_BRANCH: switch to main first." >&2
+if git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; then
+  echo "Refusing to release: tag $TAG already exists on origin." >&2
   exit 1
 fi
-if [[ -n "$(git status --porcelain)" ]]; then
-  echo "Refusing to release with a dirty working tree." >&2
-  exit 1
-fi
-
-git fetch --quiet origin main
-if [[ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]]; then
-  echo "Refusing to release: local main is not at origin/main. Pull or push first." >&2
+if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+  echo "Refusing to release: local tag $TAG already exists." >&2
   exit 1
 fi
 
@@ -56,7 +67,11 @@ fi
 
 echo "🏷️  Tagging $TAG and pushing..."
 git tag "$TAG"
-git push origin "$TAG"
+if ! git push origin "$TAG"; then
+  echo "Tag push failed; deleting local tag $TAG." >&2
+  git tag -d "$TAG" >/dev/null || true
+  exit 1
+fi
 
 echo "🚀 Release $TAG pushed — production deploy will start shortly."
 echo "   Track: https://github.com/cdierkens/pokedojo/actions"

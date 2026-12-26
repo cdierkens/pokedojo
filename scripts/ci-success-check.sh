@@ -22,48 +22,101 @@ if [[ -z "$REPO" ]]; then
   REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 fi
 
+MAX_WAIT_SECONDS="${MAX_WAIT_SECONDS:-2400}"
+POLL_SECONDS="${POLL_SECONDS:-20}"
+MAX_API_RETRIES=3
+LAST_ERROR=""
+conclusion=""
+
+api_error_is_fatal() {
+  local msg="$1"
+  [[ "$msg" =~ (HTTP[[:space:]]+(401|403|404)|Not Found|Forbidden|Requires authentication|Resource not accessible) ]]
+}
+
 fetch_conclusion() {
   local err
   err=$(mktemp)
-  if ! conclusion=$(gh api "/repos/$REPO/commits/$SHA/check-runs?check_name=$CHECK_NAME&filter=latest&per_page=10" \
+  if conclusion=$(gh api "/repos/$REPO/commits/$SHA/check-runs?check_name=$CHECK_NAME&filter=latest&per_page=10" \
     --jq "[.check_runs[] | select(.name == \"$CHECK_NAME\")][0].conclusion // empty" 2>"$err"); then
-    echo "Failed to read check runs for $SHA: $(cat "$err")" >&2
     rm -f "$err"
-    return 1
+    return 0
   fi
+  LAST_ERROR=$(cat "$err")
   rm -f "$err"
+  return 1
 }
 
 ci_in_progress() {
-  local status
-  status=$(gh api "/repos/$REPO/commits/$SHA/check-suites?per_page=1" --jq '.check_suites[0].status // empty' 2>/dev/null || true)
-  [[ "$status" == "queued" || "$status" == "in_progress" ]]
+  local err count
+  err=$(mktemp)
+  if ! count=$(gh api "/repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=20" \
+    --jq '[.workflow_runs[] | select(.status == "queued" or .status == "in_progress")] | length' 2>"$err"); then
+    LAST_ERROR=$(cat "$err")
+    rm -f "$err"
+    return 2
+  fi
+  rm -f "$err"
+  [[ "$count" -gt 0 ]]
 }
 
-ATTEMPTS=1
-if [[ "$WAIT" -eq 1 ]]; then
-  ATTEMPTS=90
-fi
+deadline=$(( $(date +%s) + MAX_WAIT_SECONDS ))
+api_failures=0
 
-for ((attempt = 1; attempt <= ATTEMPTS; attempt++)); do
+while :; do
   if ! fetch_conclusion; then
-    exit 1
+    if [[ "$WAIT" -eq 0 ]] || api_error_is_fatal "$LAST_ERROR"; then
+      echo "Failed to read check runs for $SHA: $LAST_ERROR" >&2
+      exit 1
+    fi
+    api_failures=$((api_failures + 1))
+    if [[ "$api_failures" -ge "$MAX_API_RETRIES" ]]; then
+      echo "Failed to read check runs for $SHA after $api_failures attempts: $LAST_ERROR" >&2
+      exit 1
+    fi
+    sleep 5
+    continue
   fi
+  api_failures=0
+
   if [[ "$conclusion" == "success" ]]; then
     echo "Check $CHECK_NAME succeeded for $SHA"
     exit 0
   fi
+
   if [[ -n "$conclusion" ]]; then
-    if [[ "$WAIT" -eq 1 ]] && ci_in_progress; then
-      : # a rerun for the same commit is still running; keep waiting
+    if [[ "$WAIT" -eq 1 ]]; then
+      rc=0
+      ci_in_progress || rc=$?
+      if [[ "$rc" -eq 2 ]]; then
+        if api_error_is_fatal "$LAST_ERROR"; then
+          echo "Failed to read CI runs for $SHA: $LAST_ERROR" >&2
+          exit 1
+        fi
+        api_failures=$((api_failures + 1))
+        if [[ "$api_failures" -ge "$MAX_API_RETRIES" ]]; then
+          echo "Failed to read CI runs for $SHA after $api_failures attempts: $LAST_ERROR" >&2
+          exit 1
+        fi
+        sleep 5
+        continue
+      elif [[ "$rc" -eq 1 ]]; then
+        echo "Required check $CHECK_NAME did not succeed for $SHA (latest conclusion: $conclusion)" >&2
+        exit 1
+      fi
     else
       echo "Required check $CHECK_NAME did not succeed for $SHA (latest conclusion: $conclusion)" >&2
       exit 1
     fi
   fi
-  if [[ "$attempt" -eq "$ATTEMPTS" ]]; then
+
+  if [[ "$WAIT" -eq 0 ]]; then
+    echo "Required check $CHECK_NAME has not completed for $SHA (latest conclusion: ${conclusion:-missing})" >&2
+    exit 1
+  fi
+
+  if [[ "$(date +%s)" -ge "$deadline" ]]; then
     echo "Timed out waiting for check $CHECK_NAME on $SHA${conclusion:+ (latest conclusion: $conclusion)}" >&2
     exit 1
   fi
-  sleep 20
+  sleep "$POLL_SECONDS"
 done
