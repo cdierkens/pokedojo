@@ -159,6 +159,52 @@ describe("deck route component harness", () => {
     expect(JSON.stringify(payloads)).not.toContain("Ultra Ball");
   });
 
+  it("puts the decklist before search in a two-column sticky grid and opens paste from the header", async () => {
+    const user = userEvent.setup();
+    renderRoute();
+    const decklistHeading = await screen.findByRole("heading", { name: "Decklist" });
+    const searchInput = screen.getByLabelText("Search cards by name, set, or number");
+    expect(
+      decklistHeading.compareDocumentPosition(searchInput) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const decklistColumn = screen.getByTestId("builder-decklist-column");
+    const grid = decklistColumn.closest(".grid");
+    expect(grid).not.toBeNull();
+    expect(grid).toHaveClass("grid", "gap-6", "lg:grid-cols-2");
+    expect(grid).not.toHaveClass("lg:grid-cols-[minmax(0,1fr)_27rem]");
+    expect(decklistColumn).toHaveClass(
+      "hidden",
+      "overflow-y-auto",
+      "lg:sticky",
+      "lg:top-20",
+      "lg:z-10",
+      "lg:block",
+      "lg:max-h-[calc(100vh-6rem)]",
+      "lg:self-start",
+    );
+    expect(screen.getByTestId("builder-search-column")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Paste TCG Live list" })).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Paste TCG Live list" }));
+    expect(await screen.findByLabelText("Decklist")).toBeInTheDocument();
+  });
+
+  it("closes the mobile decklist dialog before opening paste with one mounted decklist", async () => {
+    const user = userEvent.setup();
+    renderRoute();
+    expect(await screen.findByLabelText("Deck name")).toHaveValue("Route Harness");
+    await user.click(screen.getByRole("button", { name: "View deck" }));
+    const dialog = await screen.findByRole("dialog", { name: "Decklist" });
+    expect(within(dialog).getAllByRole("heading", { name: "Decklist" })).toHaveLength(2);
+    expect(within(dialog).getByRole("button", { name: "Copy list" })).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: "Paste TCG Live list" })).toBeEnabled();
+    expect(screen.queryByTestId("builder-decklist-column")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Paste TCG Live list" })).toHaveLength(1);
+    await user.click(within(dialog).getByRole("button", { name: "Paste TCG Live list" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Decklist" })).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Decklist")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use this list" })).toBeInTheDocument();
+  });
+
   it("renders the saved deck builder and preserves edits when search is disabled", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       json: () => Promise.resolve({ error: { code: "disabled", message: "off" }, ok: false }),
@@ -242,6 +288,7 @@ describe("deck route component harness", () => {
     const dialog = await screen.findByRole("dialog", { name: "Decklist" });
     expect(within(dialog).getByText("Slowking")).toBeInTheDocument();
     expect(within(dialog).getByText("SCR 58")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Paste TCG Live list" })).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Add one Slowking" }));
     expect((await screen.findAllByText(/2\/60 cards/)).length).toBeGreaterThan(0);
     expect(within(dialog).getByText("2")).toBeInTheDocument();
