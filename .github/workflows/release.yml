@@ -31,12 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: |
-          conclusion=$(gh api "/repos/$REPO/commits/$GITHUB_SHA/check-runs?check_name=Success&filter=latest&per_page=10" --jq '[.check_runs[] | select(.name == "Success")][0].conclusion // empty')
-          if [ "$conclusion" != "success" ]; then
-            echo "::error::Required check Success has not passed for $GITHUB_SHA (latest conclusion: ${conclusion:-missing}). Wait for CI on main to finish before releasing."
-            exit 1
-          fi
+        run: bash scripts/ci-success-check.sh "$GITHUB_SHA"
 
   deploy-web:
     name: Deploy Web (prod)
@@ -54,19 +49,14 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
-      - uses: docker/setup-buildx-action@v3
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v6
+      - uses: ./.github/actions/build-web-image
         with:
-          context: .
-          push: true
           tags: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/web:${{ github.ref_name }}
-          build-args: |
-            VITE_FIREBASE_API_KEY=${{ vars.VITE_FIREBASE_API_KEY }}
-            VITE_FIREBASE_APP_ID=${{ vars.VITE_FIREBASE_APP_ID }}
-            VITE_FIREBASE_AUTH_DOMAIN=${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
-            VITE_FIREBASE_PROJECT_ID=${{ vars.VITE_FIREBASE_PROJECT_ID }}
-          cache-from: type=gha,scope=pokedojo-web
+          firebase-api-key: ${{ vars.VITE_FIREBASE_API_KEY }}
+          firebase-app-id: ${{ vars.VITE_FIREBASE_APP_ID }}
+          firebase-auth-domain: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          firebase-project-id: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          cache-to: ''
       - name: Update Cloud Run service image
         run: |
           gcloud run services update pokedojo-web-prod \

@@ -40,7 +40,12 @@ production web release.
 ## Commands
 
 - Merge: `gh pr merge <number> --repo cdierkens/pokedojo --squash` after checks pass.
-- Production web release: `git tag vX.Y.Z <main-sha> && git push origin vX.Y.Z`.
+- Production web release: `pnpm release patch` (or `minor`/`major`) from a clean
+  `main` at `origin/main`. It waits for the `Success` check, re-checks that
+  `origin/main` has not moved, then tags and pushes.
+- Manual rollback or historical release: `git tag vX.Y.Z <main-sha> && git push origin vX.Y.Z`
+  only for a `main` commit whose `Success` check already passed, then re-run
+  that tag's Release workflow if needed. Never tag while CI is still running.
 - Infra: `gh workflow run deploy-infra.yml --repo cdierkens/pokedojo`.
 - Inspect: `gh pr checks <number>`, `gh run list --branch main`, `gh run watch <run-id>`.
 

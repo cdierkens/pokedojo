@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#602 ci/reduce-actions-minutes @ 35f6b116b8de1b9dfb7c17edee0e86871a01290d",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD and PR #602 headRefOid are both 35f6b116b8de1b9dfb7c17edee0e86871a01290d; PR base is main and worktree was clean at review start."
+    },
+    {
+      "id": "diff-scope",
+      "status": "pass",
+      "evidence": "Diff touches the composite action, ci.yml, release.yml, new set-catalog-drift.yml, scripts/release.sh, two docs files, and prior review report JSON files."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "All five lenses evaluated: behavior and security returned no findings; architecture, tests, and ci-cd produced findings, adjudicated into F1-F10."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge merged 11 raw lens findings into F1-F10, rejected two passages/framings, and returned verdict revise at confidence 88."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected: historical example f5e6eefb for stale failed Success check (only one Success check run exists for that commit; underlying race kept using verified failing commits 14cd3882 and 93bd19ff), and framing that a Success check rename can ship a broken release (both paths fail closed; kept as low impact duplication)."
+    },
+    {
+      "id": "live-pr-evidence",
+      "status": "pass",
+      "evidence": "PR run 51899233376 at head 35f6b116 concluded success; Setup, Type Check, Lint, Unit Tests, E2E Tests, and Success check runs are success."
+    },
+    {
+      "id": "check-run-evidence",
+      "status": "pass",
+      "evidence": "Cancelled main CI commits 61130dbb and e095e173 each return a Success check run with conclusion success; failing commits 14cd3882 and 93bd19ff return Success failure."
+    },
+    {
+      "id": "release-path-unexercised",
+      "status": "fail",
+      "evidence": "Release run list shows only prior tag runs (latest v0.21.2 run 51896612334, old workflow without Verify Tag); no run of the new release.yml exists."
+    },
+    {
+      "id": "process-artifacts",
+      "status": "fail",
+      "evidence": "PR #602 body is current but has no linked issues or labels; no ticket, plan, or spec artifact exists."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Composite action key hardcodes Node and runner image separately from setup-node. Every current caller is pinned to ubuntu-24.04, but a caller on another runner or a Node version bump alone would silently reuse a cache keyed for a different toolchain. Define the Node version once and use it in both setup-node and the key, derive or validate the runner image, and bump an explicit contract version when either changes.",
+      "evidence": "action.yml:15-23 sets node-version: 24 and the literal key prefix node-modules-v1-ubuntu-24.04-node24 separately.",
+      "location": ".github/actions/setup-node-modules/action.yml:15-23"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Dependency setup is still duplicated inline in Set Catalog Drift, Deploy Infra in ci.yml, and deploy-infra.yml instead of using the composite action. They keep a separate pnpm store cache and can drift from the pinned Node 24 toolchain. Use the composite action in dependency-installing jobs on the same pinned runner or document why not.",
+      "evidence": "set-catalog-drift.yml:36-41, ci.yml:190-195, deploy-infra.yml:19-24 repeat pnpm/action-setup, setup-node with cache: pnpm, and pnpm install.",
+      "location": ".github/workflows/set-catalog-drift.yml:36-41"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Success check lookup and wait logic are duplicated between Verify Tag and release.sh, each hardcoding the check name, API query, and conclusion handling with different semantics. A check rename breaks both, though both fail closed. Extract one script that owns the check name, query, and conclusion classification and invoke it from both.",
+      "evidence": "release.yml:34-39 and release.sh:45-60 contain the same check-runs API query and jq filter selecting .name == Success.",
+      "location": ".github/workflows/release.yml:34-39"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Web production image build configuration (four VITE_FIREBASE_* build args, context, pokedojo-web cache scope) is duplicated between dev deploy in ci.yml and prod release in release.yml. Adding a new VITE_* build arg in one job only would make dev and prod images diverge. Share the web image build config through a local composite action or reusable workflow used by both.",
+      "evidence": "ci.yml:246-258 and release.yml:58-69 list the same build args, context, and cache scope.",
+      "location": ".github/workflows/ci.yml:246-258"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "E2E cache keys and path lists are repeated between restore and save steps for Playwright and Firebase emulators. A one-sided key edit can make the cache silently never hit or never save. Compute each cache key once in an earlier step output and reuse it plus a single path definition in both.",
+      "evidence": "ci.yml:90-129 repeats key expressions and paths at lines 95/106 and 117/129.",
+      "location": ".github/workflows/ci.yml:90-129"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Composite action mode input accepts free-form typos that silently disable saving. mode is compared only against literal probe, so a typo like Probe makes lookup-only false and the save condition false, leaving a green run with lost savings. Validate mode against probe and restore with early failure or use a boolean input.",
+      "evidence": "action.yml:4-8,35,41 only compares inputs.mode == 'probe' and never validates the allowed values.",
+      "location": ".github/actions/setup-node-modules/action.yml:4-41"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Release docs still list manual git tag as the production release command, bypassing pnpm release's branch, clean-tree, origin/main sync, and Success wait checks. List pnpm release as production command and label manual git tag as rollback or historical path requiring an already-passed Success check.",
+      "evidence": "docs/agents/release.md:41-44 lists git tag vX.Y.Z <main-sha> && git push origin vX.Y.Z as the only release command.",
+      "location": "docs/agents/release.md:41-44"
+    },
+    {
+      "id": "F8",
+      "severity": "medium",
+      "summary": "release.sh hides check-runs API failures and treats unhandled terminal conclusions as pending. The API call ends with 2>/dev/null || true, so 403/404, rate limit, or network errors produce an empty conclusion and 30 minutes of misleading polling. Only failure, cancelled, timed_out, and action_required are terminal; neutral, skipped, and stale also poll until timeout. Capture exit status and stderr, fail fast on non-transient errors, retry transient ones, print the API error, and treat any non-empty conclusion other than success as terminal.",
+      "evidence": "scripts/release.sh:47-59 check-runs call with 2>/dev/null || true and a four-value terminal list.",
+      "location": "scripts/release.sh:47-59"
+    },
+    {
+      "id": "F9",
+      "severity": "low",
+      "summary": "release.sh aborts on a stale failed Success check while a CI rerun is in progress. filter=latest can return an old failed Success check for the SHA until the rerun's Success job creates a new check run. Before accepting a non-success terminal conclusion, confirm there is no newer queued or in-progress CI run or check suite for the SHA.",
+      "evidence": "scripts/release.sh:46-54 reads only the latest check-run conclusion; failing commits 14cd3882 and 93bd19ff have failed Success check runs; rerun race plausible though not directly observed mid-rerun.",
+      "location": "scripts/release.sh:46-54"
+    },
+    {
+      "id": "F10",
+      "severity": "medium",
+      "summary": "release.sh can tag a commit that is no longer origin/main after the CI wait. The origin/main equality check runs once before the wait loop (about 10.5 minutes on main CI). If another merge lands during the wait, the script still tags the old SHA and Verify Tag accepts it as an ancestor with a passed Success check. Re-fetch origin/main after the wait and refuse unless HEAD still equals origin/main.",
+      "evidence": "scripts/release.sh:37-64 sync check before wait loop; tag/push use earlier SHA without re-checking origin/main; Verify Tag allows any ancestor.",
+      "location": "scripts/release.sh:37-64"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "No ticket, plan, or spec artifacts are linked for this CI-only change; PR body is current but no issue references or acceptance contract exist.",
+      "impact": "low",
+      "validation": "Link an issue or add a brief plan when CI process tracking is expected."
+    },
+    {
+      "text": "The new release.yml Verify Tag gate and tag-build cache have not been exercised by a real tag run; all listed Release runs predate this workflow and no Verify Tag job appears in run 51896612334.",
+      "impact": "medium",
+      "validation": "Exercise one tag release after fixes."
+    },
+    {
+      "text": "No least-privilege IAM review documents what FIRESTORE_SERVICE_ACCOUNT_KEY_B64 can access or which workflows may receive it.",
+      "impact": "medium",
+      "validation": "Document the service account roles and confirm which workflows may receive the secret."
+    }
+  ],
+  "openQuestions": [
+    "Should a real tag release be exercised before merge, or is PR-run evidence enough for this CI-only change?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Judge directly verified worktree head/base, full workflow/action/script/docs files, clean tree, PR run 51899233376 at head, cancelled main commits 61130dbb and e095e173 returning Success check-run success, failing commits 14cd3882 and 93bd19ff returning Success failure, and release run list showing no run of new release.yml. Confidence 88 because no real tag run exercises the new release flow, no ticket/plan/spec exists, and no least-privilege IAM review documents the Firestore key.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Findings F1-F8 and F10 require revision before pass",
+      "No ticket, plan, or spec artifacts exist for this CI-only change",
+      "New release workflow has not been exercised against a real tag run",
+      "No least-privilege IAM review for FIRESTORE_SERVICE_ACCOUNT_KEY_B64"
+    ]
+  },
+  "metrics": {
+    "review.round": 3,
+    "review.lenses": 5,
+    "review.findings_reported": 11,
+    "review.findings_accepted": 10,
+    "review.findings_rejected": 2,
+    "review.confidence": 88,
+    "review.audits_missing": 3,
+    "review.escalations": 0
+  }
+}

@@ -40,24 +40,19 @@ if [[ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]]; then
   exit 1
 fi
 
-REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHA=$(git rev-parse HEAD)
 echo "⏳ Waiting for CI check Success on $SHA..."
-for attempt in $(seq 1 90); do
-  conclusion=$(gh api "/repos/$REPO/commits/$SHA/check-runs?check_name=Success&filter=latest&per_page=10" --jq '[.check_runs[] | select(.name == "Success")][0].conclusion // empty' 2>/dev/null || true)
-  if [[ "$conclusion" == "success" ]]; then
-    break
-  fi
-  if [[ "$conclusion" == "failure" || "$conclusion" == "cancelled" || "$conclusion" == "timed_out" || "$conclusion" == "action_required" ]]; then
-    echo "Refusing to release: CI check Success concluded $conclusion for $SHA." >&2
-    exit 1
-  fi
-  if [[ "$attempt" -eq 90 ]]; then
-    echo "Refusing to release: timed out waiting for CI check Success on $SHA." >&2
-    exit 1
-  fi
-  sleep 20
-done
+if ! bash "$SCRIPT_DIR/ci-success-check.sh" --wait "$SHA"; then
+  echo "Refusing to release: CI check Success has not passed for $SHA." >&2
+  exit 1
+fi
+
+git fetch --quiet origin main
+if [[ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]]; then
+  echo "Refusing to release: origin/main moved while waiting for CI. Pull and retry." >&2
+  exit 1
+fi
 
 echo "🏷️  Tagging $TAG and pushing..."
 git tag "$TAG"

@@ -3,24 +3,44 @@ description: Install pnpm and Node, then restore or install the locked workspace
 
 inputs:
   mode:
-    description: 'probe: look up the cache without downloading, install on miss, and save it. restore: restore the cache and install on miss.'
+    description: 'probe looks up the cache without downloading, installs on miss, and saves it; restore restores the cache and installs on miss.'
     required: false
     default: restore
+  node-version:
+    description: Node major version used by both setup-node and the cache key.
+    required: false
+    default: '24'
+  runner-image:
+    description: Runner image label baked into the cache key. Callers must run on this image.
+    required: false
+    default: ubuntu-24.04
 
 runs:
   using: composite
   steps:
+    - name: Validate inputs
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+      run: |
+        if [[ "$MODE" != "probe" && "$MODE" != "restore" ]]; then
+          echo "::error::mode must be probe or restore, got '$MODE'"
+          exit 1
+        fi
     - name: Set up pnpm
       uses: pnpm/action-setup@v4
     - name: Set up Node
       uses: actions/setup-node@v6
       with:
-        node-version: 24
+        node-version: ${{ inputs.node-version }}
     - name: Compute node_modules cache key
       id: cache-key
       shell: bash
+      env:
+        NODE_VERSION: ${{ inputs.node-version }}
+        RUNNER_IMAGE: ${{ inputs.runner-image }}
       run: |
-        echo "key=node-modules-v1-ubuntu-24.04-node24-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'infra/package.json', 'scripts/package.json') }}" >> "$GITHUB_OUTPUT"
+        echo "key=node-modules-v1-${RUNNER_IMAGE}-node${NODE_VERSION}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'infra/package.json', 'scripts/package.json') }}" >> "$GITHUB_OUTPUT"
     - name: Restore node_modules
       id: restore
       uses: actions/cache/restore@v4

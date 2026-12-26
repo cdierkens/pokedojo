@@ -73,9 +73,17 @@ jobs:
     # Playwright browser download can take 12+ minutes on a cold runner; the
     # suite itself is ~4 minutes. 15 was cancelling successful runs.
     timeout-minutes: 30
+    env:
+      PLAYWRIGHT_CACHE_PATH: ~/.cache/ms-playwright
+      FIREBASE_EMULATOR_CACHE_PATH: ~/.cache/firebase/emulators
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup-node-modules
+      - name: Compute E2E cache keys
+        id: cache-keys
+        run: |
+          echo "playwright-key=playwright-${RUNNER_OS}-${{ hashFiles('pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
+          echo "firebase-key=firebase-emulators-${RUNNER_OS}-${{ hashFiles('pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
       - name: Set up Firestore credentials
         run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
         env:
@@ -91,8 +99,8 @@ jobs:
         id: playwright-cache
         uses: actions/cache/restore@v4
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          path: ${{ env.PLAYWRIGHT_CACHE_PATH }}
+          key: ${{ steps.cache-keys.outputs.playwright-key }}
           restore-keys: |
             playwright-${{ runner.os }}-
       - name: Install Playwright browsers
@@ -102,8 +110,8 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true' && steps.playwright-install.outcome == 'success'
         uses: actions/cache/save@v4
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          path: ${{ env.PLAYWRIGHT_CACHE_PATH }}
+          key: ${{ steps.cache-keys.outputs.playwright-key }}
       - name: Set up Java (required by Firebase emulators)
         uses: actions/setup-java@v4
         with:
@@ -113,8 +121,8 @@ jobs:
         id: firebase-cache
         uses: actions/cache/restore@v4
         with:
-          path: ~/.cache/firebase/emulators
-          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          path: ${{ env.FIREBASE_EMULATOR_CACHE_PATH }}
+          key: ${{ steps.cache-keys.outputs.firebase-key }}
           restore-keys: |
             firebase-emulators-${{ runner.os }}-
       - name: Pre-download Firebase emulators
@@ -125,8 +133,8 @@ jobs:
         if: steps.firebase-cache.outputs.cache-hit != 'true' && steps.firebase-prefetch.outcome == 'success'
         uses: actions/cache/save@v4
         with:
-          path: ~/.cache/firebase/emulators
-          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          path: ${{ env.FIREBASE_EMULATOR_CACHE_PATH }}
+          key: ${{ steps.cache-keys.outputs.firebase-key }}
       - name: Run Firestore decode-policy integration tests
         run: bash scripts/with-firebase-emulators.sh pnpm --filter @pokedojo/db test:integration
       - name: Run web emulator tests (auth session, rules)
@@ -181,18 +189,13 @@ jobs:
       needs.detect-changes.outputs.infra == 'true' ||
       github.event.inputs.deploy_target == 'infra' ||
       github.event.inputs.deploy_target == 'all'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-node-modules
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
@@ -242,20 +245,13 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
-      - uses: docker/setup-buildx-action@v3
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v6
+      - uses: ./.github/actions/build-web-image
         with:
-          context: .
-          push: true
           tags: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/web:${{ github.sha }}
-          build-args: |
-            VITE_FIREBASE_API_KEY=${{ vars.VITE_FIREBASE_API_KEY }}
-            VITE_FIREBASE_APP_ID=${{ vars.VITE_FIREBASE_APP_ID }}
-            VITE_FIREBASE_AUTH_DOMAIN=${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
-            VITE_FIREBASE_PROJECT_ID=${{ vars.VITE_FIREBASE_PROJECT_ID }}
-          cache-from: type=gha,scope=pokedojo-web
-          cache-to: type=gha,mode=max,scope=pokedojo-web
+          firebase-api-key: ${{ vars.VITE_FIREBASE_API_KEY }}
+          firebase-app-id: ${{ vars.VITE_FIREBASE_APP_ID }}
+          firebase-auth-domain: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          firebase-project-id: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
       - name: Update Cloud Run service image
         run: |
           gcloud run services update pokedojo-web-dev \
