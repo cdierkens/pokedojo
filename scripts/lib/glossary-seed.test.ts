@@ -5,6 +5,7 @@ import os from "os";
 import path from "path";
 import { describe, expect, it } from "vitest";
 
+import { TCG_GLOSSARY } from "../../apps/ingest/src/context/tcg-glossary.js";
 import { buildSeedDocs, planGlossarySync, WEB_GLOSSARY_DIR } from "./glossary-seed.js";
 
 function makeDoc(overrides: Partial<GlossaryDoc> & Pick<GlossaryDoc, "id" | "name">): GlossaryDoc {
@@ -210,7 +211,7 @@ describe("planGlossarySync", () => {
     fs.rmSync(extraDir, { force: true, recursive: true });
   });
 
-  it("fails closed on duplicate glossary MDX ids", () => {
+  it("fails closed when a required MDX file is overwritten with a different id", () => {
     const duplicateDir = fs.mkdtempSync(path.join(os.tmpdir(), "glossary-duplicate-"));
     const mdxFiles = fs.readdirSync(WEB_GLOSSARY_DIR).filter((file) => file.endsWith(".mdx"));
     for (const file of mdxFiles) {
@@ -223,8 +224,42 @@ describe("planGlossarySync", () => {
 
     expect(() =>
       buildSeedDocs({ glossaryDir: duplicateDir, now: "2026-12-25T00:00:00.000Z" }),
-    ).toThrow(/Duplicate glossary MDX id: liability/);
+    ).toThrow(/Glossary MDX id mismatch for pivot\.mdx/);
     fs.rmSync(duplicateDir, { force: true, recursive: true });
+  });
+
+  it("fails closed when an MDX file id does not match its filename or a TCG entry is missing", () => {
+    const existingIdDir = fs.mkdtempSync(path.join(os.tmpdir(), "glossary-id-existing-"));
+    const newIdDir = fs.mkdtempSync(path.join(os.tmpdir(), "glossary-id-new-"));
+    const mdxFiles = fs.readdirSync(WEB_GLOSSARY_DIR).filter((file) => file.endsWith(".mdx"));
+    for (const file of mdxFiles) {
+      fs.copyFileSync(path.join(WEB_GLOSSARY_DIR, file), path.join(existingIdDir, file));
+      fs.copyFileSync(path.join(WEB_GLOSSARY_DIR, file), path.join(newIdDir, file));
+    }
+    const source = fs.readFileSync(path.join(WEB_GLOSSARY_DIR, "check-step-ko.mdx"), "utf8");
+    fs.writeFileSync(
+      path.join(existingIdDir, "check-step-ko.mdx"),
+      source.replace(/^id: check-step-ko$/m, "id: gusting"),
+    );
+    fs.writeFileSync(
+      path.join(newIdDir, "check-step-ko.mdx"),
+      source.replace(/^id: check-step-ko$/m, "id: brand-new-term"),
+    );
+
+    expect(() =>
+      buildSeedDocs({ glossaryDir: existingIdDir, now: "2026-12-25T00:00:00.000Z" }),
+    ).toThrow(/Glossary MDX id mismatch for check-step-ko\.mdx: expected check-step-ko, got gusting/);
+    expect(() =>
+      buildSeedDocs({ glossaryDir: newIdDir, now: "2026-12-25T00:00:00.000Z" }),
+    ).toThrow(/Glossary MDX id mismatch for check-step-ko\.mdx: expected check-step-ko, got brand-new-term/);
+    expect(() =>
+      buildSeedDocs({
+        now: "2026-12-25T00:00:00.000Z",
+        tcgEntries: TCG_GLOSSARY.slice(0, -1),
+      }),
+    ).toThrow(/Expected 38 TCG glossary entries, got 37/);
+    fs.rmSync(existingIdDir, { force: true, recursive: true });
+    fs.rmSync(newIdDir, { force: true, recursive: true });
   });
 
   it("fails closed when a curated seed id exists only as an undecodable raw summary", () => {

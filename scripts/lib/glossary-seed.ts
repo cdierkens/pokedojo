@@ -40,10 +40,13 @@ const EXPECTED_GLOSSARY_MDX_FILES = [
 ] as const;
 
 const EXPECTED_GLOSSARY_MDX_FILE_SET: ReadonlySet<string> = new Set(EXPECTED_GLOSSARY_MDX_FILES);
+const EXPECTED_TCG_GLOSSARY_COUNT = 38;
+const EXPECTED_CURATED_DOC_COUNT = 47;
 
 export interface BuildSeedDocsOptions {
   readonly glossaryDir?: string;
   readonly now?: string;
+  readonly tcgEntries?: readonly (typeof TCG_GLOSSARY)[number][];
 }
 
 export interface GlossarySyncPlan {
@@ -54,15 +57,24 @@ export interface GlossarySyncPlan {
 export function buildSeedDocs(options: BuildSeedDocsOptions = {}): GlossaryDoc[] {
   const now = options.now ?? new Date().toISOString();
   const glossaryDir = options.glossaryDir ?? WEB_GLOSSARY_DIR;
+  const tcgEntries = options.tcgEntries ?? TCG_GLOSSARY;
+  if (tcgEntries.length !== EXPECTED_TCG_GLOSSARY_COUNT) {
+    assert.fail(`Expected ${EXPECTED_TCG_GLOSSARY_COUNT} TCG glossary entries, got ${tcgEntries.length}`);
+  }
   const docs = new Map<string, GlossaryDoc>();
 
-  for (const entry of TCG_GLOSSARY) {
+  for (const entry of tcgEntries) {
     docs.set(entry.id, tcgEntryToDoc(entry, now));
   }
 
   const mdxIds = new Set<string>();
   for (const filePath of readMdxFiles(glossaryDir)) {
+    const fileName = path.basename(filePath);
+    const expectedId = fileName.slice(0, -".mdx".length);
     const { doc, frontmatter } = mdxFileToDoc(filePath, now);
+    if (doc.id !== expectedId) {
+      assert.fail(`Glossary MDX id mismatch for ${fileName}: expected ${expectedId}, got ${doc.id}`);
+    }
     if (mdxIds.has(doc.id)) {
       assert.fail(`Duplicate glossary MDX id: ${doc.id}`);
     }
@@ -83,6 +95,10 @@ export function buildSeedDocs(options: BuildSeedDocsOptions = {}): GlossaryDoc[]
     } else {
       docs.set(doc.id, doc);
     }
+  }
+
+  if (docs.size !== EXPECTED_CURATED_DOC_COUNT) {
+    assert.fail(`Expected ${EXPECTED_CURATED_DOC_COUNT} curated seed docs, built ${docs.size}`);
   }
 
   return [...docs.values()];
