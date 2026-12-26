@@ -1,6 +1,6 @@
 ---
 title: Resolve remaining zero-output ingest sources
-status: active
+status: superseded
 date: 2026-12-25
 ---
 

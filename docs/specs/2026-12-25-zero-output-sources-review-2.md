@@ -1,6 +1,6 @@
 ---
 title: Resolve remaining zero-output ingest sources (review 2)
-status: active
+status: superseded
 date: 2026-12-25
 Supersedes: docs/specs/2026-12-25-zero-output-sources-review-1.md
 ---

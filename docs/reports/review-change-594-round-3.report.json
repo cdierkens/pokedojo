@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "46765fe3ea95f5c157d6395ca11adf0493f1a2b76b82350c5919749c251e3431",
+  "subject": "cdierkens/pokedojo#594 fix/zero-output-sources round-3 @ 5b9e5b732f0084006162fdaa73286e52c2effdce",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 5b9e5b732f0084006162fdaa73286e52c2effdce on branch fix/zero-output-sources matches the supplied head and ticket #594 Worktree branch/path (.worktrees/fix-zero-output-sources, status active). Working tree clean before writing this report. Diff base fd23127033d9466faef40f7e5a38c0b8dc75b528 is an ancestor and equals origin/main. Lineage after round 2: 6c575b91 review-2 spec docs, 155e6ae9 RSS content-type identity keying, 5b9e5b73 review-2 implementation report (docs only)."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "git status --porcelain --untracked-files=all returned empty output before writing this report; only this report file was created by the review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four required fresh-context lenses ran against fd231270..5b9e5b73 with ticket #594, active plan, active review-2 spec, round-1 and round-2 review reports, and checker reports: behavior and plan conformance (0 findings), architecture and maintainability (F1), tests and edge cases (F1 duplicate, F2), security and data safety (F1 duplicate)."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge independently verified HEAD, branch, clean tree, full diff, ticket Worktree record, plan, active review-2 spec, round-2 review report, ADR 0011 raw-item identity, rss-feeds-source.ts lookup/filter/unit-id/work writer, watermarked-source.ts watermark and dedupeUnits filtering, main.ts feed config (1 article feed and 2 podcast feeds), and rss-feeds-source.test.ts. Merged three lens reports of the same root cause into F1 (low/fix) and accepted F2 (low/fix); rejected none. Judge reran targeted RSS and Limitless source suites: 2 files / 34 tests passed; pnpm --filter @pokedojo/ingest typecheck passed. Judge confidence 87, impact of F1 low and latent."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected findings: none. The architecture, tests, and security F1 reports were merged into one F1 rather than rejected because all three trace to the same unit-id derivation ignoring content type. Round-2 F1 is confirmed partially fixed: existing-identity lookup and discovery filter now key on (content_type, source_item_id), but the emitted unit id still hashes only item ids, so watermark and dedupe filtering still collapse cross-content-type items. Round-1 F1/F2 remain resolved and are not reopened."
+    },
+    {
+      "id": "concern-behavior",
+      "status": "pass",
+      "evidence": "Behavior lens found no missing acceptance criteria or scope drift. Round-2 F1 lookup/filter fix is present: loadExistingRssItemIds returns ExistingRssItemIds keyed by content_type, discovery resolves feed.contentType by feedKey, work writes feed.contentType and RSS_ITEM_IDENTITY.source, metadata/chunking/rows/row_id are unchanged, Limitless behavior and health/Twitter updates are unchanged from prior rounds. Targeted ingest source tests 34/34 and ingest typecheck pass at HEAD."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Accepted F1 (low/fix): review-2 F1 fixed only the BigQuery existing-identity lookup/filter; RSS unit ids still hash item ids without content_type (rss-feeds-source.ts:192), while the unit id is the watermark key and the dedupe key applied by createWatermarkedSource (watermarked-source.ts:153-156). A same source_item_id item or same chunk id set under another content type is silently suppressed. Fix requires including per-item feed content type or full feed identity in the unit-id hash input, and the active review-2 spec currently freezes unit ids, so spec/plan must be updated first."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted F1 test gap: the cross-content-type regression test at rss-feeds-source.test.ts:394-427 uses lastRun null, so it never exercises watermark suppression, and no test asserts a watermarked article unit id still allows a podcast unit for the same item id. Accepted F2: no discovery skip test covers a podcast feed with existing podcast identities; every skip test uses SINGLE_FEED_CONFIG plus existingItemIdsFor([[\"article\", [\"item-old\"]]]), so a regression that only skips article content types leaves the 13 existing RSS tests green. Judge reran rss-feeds-source.test.ts and limitless-decklist-source.test.ts: 34/34 passed."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Accepted F1 data-loss path (low, latent): under ADR 0011 identity (source_item_id, source, content_type), if an item previously succeeded as article (watermark processedIds contains hashUnitId of its chunk id set) and later appears as podcast or the feed is reclassified, discovery keeps the candidate after the content-type lookup filter, computes the same unit id, and createWatermarkedSource drops it before work. Within one batch, dedupeUnits also collapses units with the same id. The row is never written under the missing content type on any run. Current main.ts feeds (1 article, 2 podcast) have distinct publisher id namespaces with no known cross-content collision, so impact is low and latent."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits. Plan challenge round 3 passed at confidence 88 with 0 findings; review-2 spec challenge round 2 passed at confidence 90 with 0 findings; implementation review-2 report records lint 9/9, typecheck 11/11, test 11/11 (3336 tests) at 155e6ae9, and HEAD 5b9e5b73 only adds the implementation report docs. Post-deploy production QA (paused pokedojo-twitter-daily, 16 tracked sources, rss-feeds zero re-ingest, Limitless backfill and second dispatch zero) remains a release-stage step."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Disposition: fix. RSS unit ids still ignore content type, so the watermark and dedupe filter collapse the same item or chunk id set across article and podcast. Discovery now keeps a candidate when the target (source_item_id, source, content_type) identity is missing, but line 192 computes the unit id only from item ids joined by '|'. createWatermarkedSource drops units whose id is in the previous watermark processedIds (watermarked-source.ts:153-156), and dedupeUnits also collapses duplicate unit ids within a batch. Trigger: item X succeeds as article, so its unit id (for example hashUnitId('X')) is watermarked; later X appears in a podcast feed or the feed is reclassified article to podcast, or a chunk id list repeats under another content type. The content-type filter keeps the candidate, but the recomputed unit id matches the watermark, so the unit never reaches work and is never written under the missing content type on any future run. Fix direction: include per-item feed content type (or full feed identity) in the unit-id hash input so units differing only by content type get distinct ids, while leaving metadata, chunking, row fields, and row_id unchanged; add a regression test where lastRun watermark contains hashUnitId('shared-item') and a podcast feed with 'shared-item' still emits a unit with a distinct id. Because active review-2 spec case 2 and Data shapes say to leave unit ids unchanged, update the spec (and plan if needed) before implementation. Old watermark ids stay inert and existing BigQuery identities still prevent re-ingest. Impact is low and latent because current production feeds have no known shared item ids across content types.",
+      "evidence": "apps/ingest/src/sources/rss-feeds-source.ts:180-187 content-type lookup filter; line 192 unit id is hashUnitId(items.map(itemId).join('|')) with no content type or feed; lines 249-262 work writes content_type feed.contentType, source RSS_ITEM_IDENTITY.source, source_item_id; packages/ingest-framework/src/watermarked-source.ts:153-156 drops units in processedIds; lines 83-92 dedupeUnits collapses duplicate ids. apps/ingest/src/sources/rss-feeds-source.test.ts:394-427 cross-content regression uses lastRun null at line 420, so it never exercises watermark dedupe. ADR 0011 defines identity as (source_item_id, source, content_type). Current feeds in apps/ingest/src/main.ts:120-142 are one article feed and two podcast feeds with distinct publisher namespaces. Verified in round-2 architecture finding F1 root cause, round-3 architecture F1, tests F1, and security F1; judge confidence 88, impact low, disposition fix.",
+      "location": "apps/ingest/src/sources/rss-feeds-source.ts:180-194,249-262; packages/ingest-framework/src/watermarked-source.ts:148-156; apps/ingest/src/sources/rss-feeds-source.test.ts:394-427; docs/specs/2026-12-25-zero-output-sources-review-2.md:41-65"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Disposition: fix. No discovery test exercises the skip filter for a podcast feed with existing podcast identities. Every existing RSS skip test uses SINGLE_FEED_CONFIG (article) with existingItemIdsFor([[\"article\", [\"item-old\"]]]); the only podcast discovery test with non-empty existing identities is the cross-content-type test that expects the item to be kept when it exists only under article. A regression where discovery stops skipping podcast content types (for example only filters article) leaves all 13 existing RSS tests green. Production has one article feed and two podcast feeds (2 of 3 feeds), so such a regression would re-ingest every existing podcast item every run. Fix direction: add a discovery test with a podcast feed whose XML contains old and new item ids and existingItemIdsFor([[\"podcast\", [\"item-old\"]]]), asserting only the new item is emitted with hashUnitId('item-new'); optionally add the reverse cross-type guard (existing podcast id, article feed keeps the item).",
+      "evidence": "apps/ingest/src/sources/rss-feeds-source.test.ts:163-221 skip and 25/26 chunk tests use SINGLE_FEED_CONFIG plus article existing map; lines 394-427 cross-content podcast test expects keep when only article exists; no test expects a podcast feed item to be skipped by an existing podcast identity. apps/ingest/src/main.ts:120-142 configures Celio's Network as article and Uncommon Energy and Meta Pod as podcast. Ingestion implementation report review-2 notes 13 RSS tests pass. Found by tests and edge cases lens (confidence 62); judge confidence 80, impact low, disposition fix.",
+      "location": "apps/ingest/src/sources/rss-feeds-source.test.ts:163-221,394-427; apps/ingest/src/main.ts:120-142"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Post-deploy production QA for ticket #594 (paused pokedojo-twitter-daily, pnpm ops status showing 16 sources without twitter, rss-feeds zero re-ingest, Limitless official decklist backfill and second trigger zero) was not run in this review and remains a release-stage step.",
+      "impact": "medium",
+      "validation": "Run the original spec post-deploy QA commands after merge/deploy and confirm live-vs-stored deck counts for tournaments 578 to 587."
+    },
+    {
+      "text": "Current production RSS feeds use one article feed and two podcast feeds with distinct publisher item id namespaces, so F1 is a latent identity gap rather than active production data loss.",
+      "impact": "low",
+      "validation": "Including feed content type or full feed identity in the unit-id hash input closes the gap; no production data repair is known to be needed."
+    },
+    {
+      "text": "The judge did not rerun root pnpm lint, pnpm typecheck, or pnpm test; those rest on the review-2 implementation report at 155e6ae9 (lint 9/9, typecheck 11/11, test 11/11, 3336 tests), and HEAD 5b9e5b73 only adds docs/reports/implement-ticket-594-review-2.report.json. Judge reran targeted RSS and Limitless source tests 34/34 and ingest typecheck at HEAD.",
+      "impact": "low",
+      "validation": "Run pnpm lint && pnpm typecheck && pnpm test after applying any F1/F2 fix and before release."
+    },
+    {
+      "text": "The active review-2 spec explicitly freezes RSS unit ids ('Leave chunking, unit ids, work(), metadata, row_id, and row fields unchanged'), so fixing F1 changes the approved spec contract for unit ids and requires a spec revision before implementation.",
+      "impact": "medium",
+      "validation": "Update docs/specs/2026-12-25-zero-output-sources-review-2.md (or a review-3 spec) and its regression test cases before code changes; old watermark ids remain inert and BigQuery identities prevent reprocessing."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses and a separate judge verified the full diff fd231270..5b9e5b73, plan, active review-2 spec, round-1 and round-2 review reports, ADR 0011, RSS lookup/filter/unit-id/work code, watermark and dedupe filtering, production feed config, and tests. Judge reran targeted ingest source tests 34/34 and ingest typecheck at HEAD. Residual risks: accepted F1 low/fix latent cross-content-type unit-id collision (requires spec update because unit ids are frozen by active spec); accepted F2 low/fix missing podcast skip regression test; full root suite not rerun by judge at HEAD; post-deploy production QA pending; intentional 14-day weekly-output alert residual accepted by the human. What would raise confidence: spec revision defining the unit-id content-type/feed component, implementation with watermark and podcast skip regression tests, CI green on the PR merge commit, and post-deploy QA.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "fix-loop-cap: review round 3 has accepted findings requiring fixes (F1 low/fix, F2 low/fix) after round-1 and round-2 both ended partial/revise with accepted fix findings. Per the review-change fix-and-check cap, this third failed round is escalated to the human instead of starting a fourth automated review loop.",
+      "F1 changes RSS unit-id derivation, which the active review-2 spec explicitly freezes; a human decision is needed on revising the spec/plan and on how to proceed after the fix cap.",
+      "Post-deploy production QA for ticket #594 remains pending release-stage work."
+    ]
+  },
+  "metrics": {
+    "review.round": 3,
+    "review.lenses": 4,
+    "review.findings_reported": 4,
+    "review.findings_accepted": 2,
+    "review.findings_rejected": 0,
+    "review.confidence": 87,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}
