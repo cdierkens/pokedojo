@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "0263b05d37efd3a3edaa287b892593a7ce1026fcf4e4240eb118fe9880794c04",
+  "subject": "docs/specs/2026-12-25-zero-output-sources.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "The spec traces every approved active-plan slice and Done criterion in docs/plans/2026-12-25-zero-output-sources.md (Slices 1-3 lines 141-172, Done criteria lines 20-25, Scope lines 29-37, Decisions lines 95-109) and ticket #594: Limitless and RSS existing-identity lookup, filtering, fail-closed DiscoverError, unchanged batching, health config changes, Twitter pause/untrack, docs/tests, and production backfill. Round-1 F1 is resolved by spec lines 117-123, which add post-deploy QA for the paused pokedojo-twitter-daily scheduler, zero RSS re-ingest, Limitless backfill discovery/dispatch, second-dispatch zero output, 16 tracked sources without twitter, quiet pokegym, and healthy limitless-decklists."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The spec applies the plan's settled decisions without inventing product, scope, or behavior: injected existingDeckIds/existingItemIds lookups following loadExistingYouTubeVodIds (youtube-vod-source.ts:71-90), fail-closed DiscoverError before fetch, hashed Limitless batch ids with metadata tournament_id and legacy unit.id fallback, RSS filtering before 25-item chunking, DAILY_WEEKLY_OUTPUT for limitless-tournaments and DAILY_QUIET for pokegym-articles, removal of twitter from INGEST_SOURCE_HEALTH_CONFIG, Pulumi paused:true, catalog tracked:false, and current-state docs PAUSED. The plan's human-confirmed 14-day weekly-output residual (plan lines 70, 101, 181) is preserved by reusing existing constants in packages/types/src/ingest-status.ts:21-35; no new decision is taken and Open gaps is None."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified every cited touchpoint at HEAD fd231270: apps/ingest/src/sources/limitless-decklist-source.ts (makeLimitlessDecklistSource 71-296, readTournamentMetadata 358-381, row_id 264, one append 273-279); backfill-limitless-variants-local.ts:40 constructs { bqIngest }; apps/ingest/src/main.ts bqClient line 92, limitless-decklists line 100, rss-feeds block 111-138; rss-feeds-source.ts (factory 74-219, hashUnitId 57-59, RSS_BATCH_SIZE 64); ingest-status.ts (config 42-60, TRACKED_INGEST_SOURCES 67, defaults 69-72); infra/ingest.ts twitter-daily lines 874-895 with paused:false example at 736; docs/agents/data-sources.md:94 and agent-patterns/ingest-architecture.md:81 show twitter ENABLED. All production callers searched: only main.ts, backfill-limitless-variants-local.ts, and source tests call the factories. Round-1 F2, F3, and F5 are resolved: showcase-render.test.tsx:31-61 is listed at spec lines 64-65/101/112, old Limitless watermark test lines 221-249 is replaced by case 4a (spec line 89), and the twitter catalog entry citation is lines 111-117 (id 114, tracked 116)."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes match code. loadExistingLimitlessDeckIds/loadExistingRssItemIds return Effect.Effect<ReadonlySet<string>, DiscoverError>; factories gain required existingDeckIds/existingItemIds. apps/ingest/src/bigquery/reader.ts:15-53 supports slice contentTypes/sources, outer where, and limit, and raw-items.ts:25-37,118-127 restrict slices to identity columns and emit source IN UNNEST(@ri_sources)/content_type IN UNNEST(@ri_contentTypes), matching the official platform outer WHERE (JSON metadata column at infra/ingest.ts:395) and 100000 limit. Limitless unit id `${id}:${16-hex}` is Firestore-safe (colon already used in youtube-vod batch ids `pl1:0`), metadata adds tournament_id while readTournamentMetadata resolves it before unit.id fallback, and row shapes, row_id limitless:deck:<deck_id>, source_item_id, content_hash, and one-append batches stay unchanged. RSS metadata stays { items } with 64-char sha256 chunk ids. Health config has 16 keys after removal, limitless-tournaments resolves to daily/weekly/required, pokegym-articles to daily/daily/quiet, and classifySourceOutput thresholds are 3 zero runs for daily and 14 for weekly (ingest-health.ts:24-36,81-82)."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Test cases 1-16 are exact and their fail-before claims hold statically against current code. Cases 1-2 and 8-9 match reader SQL/params and error wrapping (BigQueryDecodeError includes 'Failed to decode rows'; SourceLiteral rejects 'not-a-source' at schema.ts:26-80). Case 3/4/4a/5/6 cover filtering, zero-new skip, inert legacy tournament-id watermarks versus matching hashed watermarks, pre-fetch fail-closed, and readTournamentMetadata preserving tournament_id. Case 7/13 keep work batching and stable identities. Round-1 F4 is resolved: case 11 (spec line 96) now mixes item-old into the 25-new and 26-new fixtures, so old code yields 25+1 (two units) or 25+2 and fails, while new code yields 25 or 25+1. Case 14 matches status.test.ts existing 17-count/pokegym fixtures and ingest-health thresholds; case 15 covers db/framework/logic/scripts fixtures; case 16 asserts 18 catalog entries, 16 tracked equal TRACKED_SOURCES, twitter tracked false, and render fixture replacement, matching showcase.tsx:225-244 badge condition."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Local commands at spec lines 107-113 match existing package names and scripts: @pokedojo/ingest, @pokedojo/ingest-framework, @pokedojo/db, @pokedojo/logic, @pokedojo/scripts, web, and root lint/typecheck/test. Post-deploy QA lines 119-123 is executable against repo facts: gcloud scheduler job name pokedojo-twitter-daily, project pokemon-496719, region us-central1 (infra/ingest.ts:875, infra/Pulumi.dev.yaml:3, infra/index.ts:13); Cloud Run service pokedojo-ingest (infra/ingest.ts:201-202); /dispatch POST accepts {source, params} and returns discovered/dispatched/failed/runId/source (apps/ingest/src/server.ts:44, handlers/dispatch.ts:10-13,68-77); bearer auth mirrors scripts/commands/trigger.ts:25-51; pnpm ops status --json exists at scripts/commands/status.ts:156-175 and includes sources/output/activeRun and summary totals; ci.yml deploy-infra runs pulumi up on infra changes. Expected counts (10 tournament units, 346 missing rows, 559 RSS identities) trace to plan triage lines 14 and 131."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs and generated updates cover every affected current-state record: docs/agents/data-sources.md:94 twitter ENABLED -> PAUSED; agent-patterns/ingest-architecture.md:81 twitter ENABLED -> PAUSED; apps/web/app/features/showcase/demo-artifacts.ts:111-117 tracked:false and line 197 note from 17 tracked/1 untracked to 16/2 (verified registry has 18 sources: 16 tracked and 2 untracked after removal); Limitless/RSS source header comments; twitter scheduler description at infra/ingest.ts:876. No other active current-state doc asserts 17 tracked or Twitter ENABLED (dated specs/discoveries are historical records). No glossary term, ADR, generated file, schema migration, or Firestore rewrite is needed because ADR 0011 governs raw_items identity."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Changes stay inside plan Slices 1-3: identity lookup helpers, factory dependencies, main.ts wiring, backfill script compatibility, discovery filtering/unit id/metadata, RSS chunking filter, three health config entries, Pulumi paused:true, catalog tracked:false/note, docs statuses, and test/doc updates. No new source registration, schema, migration, route, UI, external API, or row shape change; production backfill and QA are explicitly in plan Scope line 37 and Decisions line 99."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None (spec line 142). Every behavior and product decision is already settled in the active plan (including the human-confirmed 14-day weekly-output residual, Twitter code retention, and production backfill). No hidden planning gap is presented as a spec decision."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "docs/specs/2026-12-25-zero-output-sources.md is a new untracked dated spec with frontmatter title, status: draft, date: 2026-12-25 before human approval; plan docs/plans/2026-12-25-zero-output-sources.md remains status: active and unedited. Worktree is fix/zero-output-sources at HEAD fd231270 with only untracked plan/spec/report docs. Existing spec challenge report set has only round 1, so this round-2 report does not overwrite an earlier report."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Production triage values in plan lines 14 and 131 and ticket #594 (346 missing official decklists across tournaments 578-587, 559 latest RSS identities, scheduler/account state, and recorded human decisions) were not independently re-queried against production this round.",
+      "impact": "medium",
+      "validation": "Record pre-dispatch latest identity counts and run post-deploy QA immediately after deploy; if new RSS items or new Limitless decklists appear between triage and QA, interpret the gate as no pre-existing identity re-ingested rather than exact discovered:0/559 equality."
+    },
+    {
+      "text": "Limitless test case 3 (spec line 87) implies a single-tournament 550 listing fixture: with watermark processedIds ['550'] and existingDeckIds {'27431'}, one hashed unit beginning '550:' can only be emitted if the listing contains just tournament 550 (the shared TOURNAMENTS_HTML lists 550 and 548 and would emit two hashed units, while old code would emit tournament 548).",
+      "impact": "low",
+      "validation": "Construct test case 3 with a single-tournament 550 listing fixture (or assert both 550 and 548 hashed units with watermark ['550','548']); the implementation itself is unaffected."
+    },
+    {
+      "text": "Baseline spot checks were rerun this round and passed: ingest sources 20/20, db ingest-status 10/10, web demo-artifacts plus showcase-render 7/7 (5+2), ingest-framework status plus zero-output 15/15. Full ingest-framework 76/76, scripts 23/23, and logic suites were not rerun in full this round and rest on the round-1 baseline verification.",
+      "impact": "low",
+      "validation": "Run the full named verification suite after implementation."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round-2 challenge read the revised spec, round-1 report, approved active plan, ticket #594 via gh, and verified cited code/tests/docs at HEAD fd231270: limitless-decklist-source.ts and tests, rss-feeds-source.ts and tests, youtube-vod-source.ts helper pattern and tests, bigquery reader/raw-items/schema/client/errors, main.ts, backfill-limitless-variants-local.ts, watermarked-source.ts, ingest-status.ts, ingest-health.ts and tests, status.ts and framework/db/scripts tests, zero-output.ts, infra/ingest.ts and Pulumi config, demo-artifacts.ts and tests, showcase.tsx and showcase-render.test.tsx, docs/agents/data-sources.md, agent-patterns/ingest-architecture.md, CI workflows, ops status and trigger commands, and dispatch handler/orchestrator. All five round-1 findings are resolved. No required audits are missing for a spec challenge; implementation tests and live production backfill/QA remain downstream. What would raise confidence: implement the spec mechanically, run all named local suites, and execute post-deploy QA recording pre-dispatch identity sets.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

@@ -873,10 +873,11 @@ export function createIngestInfra(args: {
 
     new gcp.cloudscheduler.Job("twitter-daily", {
         name: "pokedojo-twitter-daily",
-        description: "Daily Twitter/X home feed — scrapes tweets via browser context",
+        description: "Paused daily Twitter/X home feed — X account banned; re-enable after a new account/context exists",
         schedule: "0 8 * * *", // 08:00 UTC daily
         timeZone: "Etc/UTC",
         region,
+        paused: true,
         httpTarget: {
             uri: pulumi.interpolate`${ingestService.uri}/dispatch`,
             httpMethod: "POST",

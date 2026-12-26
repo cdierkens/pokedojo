@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "2a26cc55eb2306170e64a2cd5aaaa6a301360c859617f775e59026af49aea052",
+  "subject": "docs/specs/2026-12-25-zero-output-sources-review-2.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "The review-2 spec traces only the accepted round-2 finding F1 (docs/reports/review-change-594-round-2.report.json: RSS lookup/filter keyed by source_item_id only, fix direction to key by full RSS identity including content_type and add a cross-content-type regression test) to active plan docs/plans/2026-12-25-zero-output-sources.md Slice 2 (lines 152-161), plan Behavior RSS discovery (lines 60-66), and ticket #594. Original and review-1 spec behavior, verification, and post-deploy production QA remain in force (spec lines 20, 79). No required plan scope is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision is made. The content-type keyed map follows the accepted F1 fix direction ('one set per configured content type'), matching ADR 0011 and apps/ingest/src/bigquery/raw-items.ts:11,91 identity (source_item_id, source, content_type). Filtering by (feed.contentType, itemId) before the existing chunking is the accepted F1 correction. Stop point line 91 routes any need to change row identity, row_id, feed config content types, or other sources back to planning."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Cited files, symbols, and current behavior exist at HEAD a55588585ca7871dea57e73b7d8a5c4e9efbed90: apps/ingest/src/sources/rss-feeds-source.ts has RSS_ITEM_IDENTITY at 60-64, loadExistingRssItemIds at 89-108, makeRssFeedsSource deps at 110-114, candidate push at 151-164, flat filter at 169-172, chunk metadata { items } at 174-179, and work row content_type/source at 237,243; rss-feeds-source.test.ts has default helper at 66, item-filter/chunk tests at 153-211, helper describe at 254-361; the only other caller is apps/ingest/src/main.ts:144 and it needs no edit because the callback return type is inferred. However the touchpoint instruction to include contentType: feed.contentType in candidate records (line 41) contradicts 'metadata ... unchanged' (lines 51, 64) and 'not written into ... output metadata' (line 62). Candidate records are emitted verbatim as WorkUnit.metadata.items by rss-feeds-source.ts:174-179, and no stripping step is specified. See F1."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "ExistingRssItemIds = ReadonlyMap<string, ReadonlySet<string>> is sound: the spec's Map<string, Set<string>> return and test Map literal assign to it (verified with a temporary strict tsc check outside the repo, exit 0), and the dependency callback type matches main.ts. But the candidate/output shape is contradictory: spec line 62 says contentType is used only for filtering and is not written into output metadata, while candidate records become unit metadata items (rss-feeds-source.ts:153-163,174-179). WorkUnit.metadata is Record<string, unknown> (packages/ingest-framework/src/types.ts:135-138), so adding contentType to candidates persists and dispatches the extra field unless it is stripped. Spec lines 51 and 64 also claim metadata and WorkUnit metadata { items } are unchanged. See F1."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "The core regression tests are exact and would fail before implementation: test 1 asserts content-type namespaces where current loadExistingRssItemIds returns Set<string> (rss-feeds-source.ts:89-108), and test 2 (article lookup row, podcast feed item) fails today because lines 169-172 skip by itemId only. Updates for default helper line 66 and Set(['item-old']) overrides at test lines 161,180,197 are consistent, and the existing helper assertion line 293 needs a map expectation. But the tie-test instruction at spec line 57 is not exact: it offers ('ids.get(row.content_type)?.size' or query params plus map shape), yet the existing tie test calls loadExistingRssItemIds with an empty query result at rss-feeds-source.test.ts:324, so the returned map has no keys and a size check cannot tie the written source_item_id into its namespace; the fallback also permits leaving the test unstrengthened. Line 55 references clientQuerying, which is describe-local at test line 275, without saying to hoist it or place the cross-content test in that describe. See F2."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands are existing repo scripts: apps/ingest/package.json defines typecheck as tsc --noEmit and vitest via workspace. Reran pnpm --filter @pokedojo/ingest exec vitest run src/sources/rss-feeds-source.test.ts (11/11 pass at HEAD a5558858) and pnpm --filter @pokedojo/ingest typecheck (exit 0). Root pnpm lint && pnpm typecheck && pnpm test expected counts (lint 9/9, typecheck 11/11, test 11/11) match ticket #594 implementation gates. Post-deploy production QA retained (spec line 79)."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec line 85 requires changing only frontmatter status of docs/specs/2026-12-25-zero-output-sources-review-1.md from active to superseded after this revision passes, without rewriting its body, and linking this revision from ticket #594. Review-1 is currently status: active (line 3) and the original spec docs/specs/2026-12-25-zero-output-sources.md is already status: superseded, matching the documented transition. No other docs or generated updates are required for an RSS identity-filter fix."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope is confined to rss-feeds-source.ts identity map/filter, the dependency type, its tests, the review-1 spec status transition, and the ticket link. No changes to Limitless, health, Twitter, rows, chunking, or other sources. The metadata contradiction is an internal accuracy defect recorded under F1, not intentional scope expansion."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None (spec line 95). The accepted round-2 F1 is routed mechanically; no hidden product, scope, or planning decision is taken. Stop points line 91 cover row identity, row_id, feed config content types, or other sources. The metadata contradiction in F1 is a mechanical spec correction, not a gap needing planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Review-2 spec is a new untracked dated file at HEAD a5558858 with frontmatter title, status: draft (appropriate before human approval), date: 2026-12-25, and Supersedes docs/specs/2026-12-25-zero-output-sources-review-1.md. The plan remains status: active and unedited; review-1 and original spec bodies are unchanged. No prior report exists for key 2026-12-25-zero-output-sources-review-2, so this round-1 report overwrites nothing."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Location: docs/specs/2026-12-25-zero-output-sources-review-2.md lines 41-51, 62, 64. Trigger: the spec tells discoverItems to push contentType: feed.contentType into each candidate and filter on candidate.contentType, but candidate objects are emitted verbatim as WorkUnit.metadata.items (rss-feeds-source.ts:153-180), while lines 51 and 64 state metadata is unchanged and line 62 states contentType is not written into output metadata; no step strips contentType before building unit items. Consequence: an implementer following the touchpoints changes the dispatched unit metadata payload for every RSS unit and contradicts the spec's own invariants, while existing toMatchObject assertions (rss-feeds-source.test.ts:145-150,167-169) do not catch the extra field; accepting the spec as written either ships an unintended metadata change or causes implementer and review rework. Fix direction: filter without storing contentType in emitted items (for example push a wrapper { contentType, item } or filter per feed before pushing, then emit only the existing item record), or explicitly allow and document contentType in metadata.items and remove the unchanged and not-written claims; the plan's unchanged { items } metadata favors stripping."
+      ,
+      "evidence": "docs/specs/2026-12-25-zero-output-sources-review-2.md:41-51,62,64; apps/ingest/src/sources/rss-feeds-source.ts:153-163 (candidate records pushed), 169-172 (filter), 174-179 (metadata: { items } uses the same candidate records), 193-247 (work reads explicit fields, rows unchanged); apps/ingest/src/sources/rss-feeds-source.test.ts:145-150,167-169 (toMatchObject accepts extra keys); packages/ingest-framework/src/types.ts:135-138 (WorkUnit.metadata is Record<string, unknown>); docs/plans/2026-12-25-zero-output-sources.md:64 (RSS metadata stays { items }).",
+      "location": "docs/specs/2026-12-25-zero-output-sources-review-2.md:41-51,62,64"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Location: docs/specs/2026-12-25-zero-output-sources-review-2.md lines 55, 57. Trigger: line 57 says to strengthen the lookup/write tie test with a choice of assertions ('ids.get(row.content_type)?.size' or query params plus map shape), while the existing tie test at rss-feeds-source.test.ts:322-360 runs loadExistingRssItemIds against an empty query result (line 324), so the returned map has no keys and a size check cannot prove the written row.source_item_id is stored under row.content_type; the fallback also allows leaving the tie unstrengthened. Line 55 requires wiring existingItemIds through loadExistingRssItemIds(clientQuerying(...)) but clientQuerying is local to the loadExistingRssItemIds describe block (line 275), and the cross-content-type test's placement or a helper hoist is not stated. Consequence: the tie test can be written with a vacuous assertion or the new test cannot reference clientQuerying where it is naturally placed, causing avoidable rework without adding coverage. Fix direction: give one exact tie assertion (supply lookup rows whose content_type and source_item_id match the written rows, capture the returned map, and assert ids.get(row.content_type)?.has(row.source_item_id) is true plus query contentTypes cover the configured feed types), and state that the cross-content-type test lives in the loadExistingRssItemIds describe or hoist clientQuerying to module scope."
+      ,
+      "evidence": "docs/specs/2026-12-25-zero-output-sources-review-2.md:55,57; apps/ingest/src/sources/rss-feeds-source.test.ts:254-361 (helper describe scope), 275-285 (local clientQuerying), 322-360 (tie test with Promise.resolve([]) query rows at line 324); apps/ingest/src/sources/rss-feeds-source.ts:89-108 (lookup result), 151-179 (candidate contentType and chunk metadata).",
+      "location": "docs/specs/2026-12-25-zero-output-sources-review-2.md:55,57"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Post-deploy production QA for ticket #594 (paused pokedojo-twitter-daily, 16 tracked sources without twitter, pokegym quiet, rss-feeds zero re-ingest, Limitless official decklist backfill and second trigger zero) remains a release-stage step and was not rerun this round.",
+      "impact": "medium",
+      "validation": "Execute the retained original and review-1 spec post-deploy QA after merge and deploy."
+    },
+    {
+      "text": "Only the targeted RSS source test file (11/11 pass) and ingest typecheck (exit 0) were rerun at HEAD a5558858 this round; root pnpm lint, pnpm typecheck, and pnpm test were not rerun and rest on the ticket #594 implementation gate and docs/reports/implement-ticket-594-review-1.report.json.",
+      "impact": "low",
+      "validation": "Run pnpm lint && pnpm typecheck && pnpm test after applying the F1/F2 spec corrections and implementation."
+    },
+    {
+      "text": "The proposed ExistingRssItemIds type and Map literals were checked with a temporary strict tsc file outside the repo, not by editing code, because this check must not modify code, spec, or tests.",
+      "impact": "low",
+      "validation": "Run pnpm --filter @pokedojo/ingest typecheck after implementation."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-1 challenge read the review-2 spec, active plan, round-2 review report, review-1 and original specs, ticket #594, ADR 0011, and verified cited source and test files at HEAD a5558858. Reran targeted RSS source tests (11/11 pass) and ingest typecheck (exit 0), and confirmed Map assignability with a temporary strict tsc check. F1 is a concrete contradiction between the candidate contentType touchpoint and the unchanged metadata claims. Residual risks: the unintended metadata field if F1 is implemented literally; tie-test ambiguity in F2; root lint/typecheck/test not rerun by this check; post-deploy production QA pending at release. What would raise confidence: revise the spec to keep metadata.items free of contentType (or document it accurately) and make the tie assertion exact, then rerun the challenge; run root checks after implementation and post-deploy QA.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No block, missing audits, not_run checks, round cap, high or critical findings, or unresolved questions; F1 is medium and F2 is low with confidence at the threshold, so the producer can apply the two mechanical spec corrections and request a fresh challenge round."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 80,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

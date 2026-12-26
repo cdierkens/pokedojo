@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "ea94b2ad03cc9678b76403ebc9b36090a04a2036",
+  "subject": "docs/plans/2026-12-25-zero-output-sources.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #594 problem, intended outcome, and done criteria map to the revised plan: Limitless decklist discovery filters live deck ids against existing BigQuery limitless/deck_list identities and fails closed with DiscoverError (plan lines 21, 52-58); RSS filters feed item ids against rss identities and batches only new items (lines 22, 62-66); limitless-tournaments uses DAILY_WEEKLY_OUTPUT and pokegym-articles uses DAILY_QUIET (lines 23, 70); Twitter is removed from tracked health sources (17 to 16) and paused in Pulumi while source code stays registered (lines 24, 70-74, 164-168); production backfill is included (lines 19, 37, 180). Plan branch fix/zero-output-sources and path .worktrees/fix-zero-output-sources match issue #594 Worktree section; current branch is fix/zero-output-sources. The rss-feeds defect is explicitly in #594. No requirement is dropped or broadened."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Chosen approach at plan lines 78-92 compares discovery candidates with latest BigQuery raw_items identities through injected lookups mirroring loadExistingYouTubeVodIds (youtube-vod-source.ts:71-90), keeps batched work paths, and fails closed. Tradeoffs are concrete (bounded BQ identity reads, changed Limitless unit ids, unchanged feed fetches, Twitter infra pause). Rejected alternatives cover per-decklist units, dashboard-only pause, per-item RSS units, and watermark rewriting. Code grounding verified in reader.ts, raw-items.ts, main.ts, watermarked-source.ts, and ingest-status.ts. The health-policy tradeoff (14-day residual threshold under DAILY_WEEKLY_OUTPUT) is missing and recorded under plan-risk R2-F1, not as an approach defect."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Round 1 material evidence gaps are fixed: plan lines 56, 58, 106, 113 and Slice 1 lines 142-144 now record and test metadata tournament_id and readTournamentMetadata fallback; line 114 and Slice 1 cover backfill-limitless-variants-local.ts:40; lines 72, 164, 166 cover demo-artifacts.test.ts; lines 73, 164, 166, 168 cover docs/agents/data-sources.md:94; lines 118 and 120 correct youtube-vod-source.ts:71-90 and raw-items.ts:25. Verified facts: 5 tests in rss-feeds-source.test.ts; 17 keys in INGEST_SOURCE_HEALTH_CONFIG; status.ts:53 KNOWN_SOURCES; infra/ingest.ts:874-895 twitter job with no paused field and paused: false at line 736; demo-artifacts.ts twitter tracked:true at lines 111-117; docs/agents/data-sources.md:94 twitter ENABLED; status.test.ts and ingest-status-firestore.test.ts assert 17 and use twitter/pokegym fixtures; zero-output.test.ts, ingest-health.test.ts and scripts/commands/status.test.ts reference twitter fixtures. Remaining low inaccuracies recorded as R2-F4: line 115 says 14 existing tests in limitless-decklist-source.test.ts but the file has 15 it() tests, and line 122 cites main.ts:94-141 for bqClient resolution where const bqClient = yield* BigQueryClient is at main.ts:92. Production triage counts at line 129 were not re-queried."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Human decisions at plan lines 98-101 (one PR, Twitter infra pause plus untrack, production backfill, weekly output and quiet health policies) are recorded and consistent with the ticket. Agent decisions at lines 105-109 now agree with current behavior: R1-F1 is resolved by carrying tournament_id in unit metadata and making readTournamentMetadata prefer it (line 106), and R1-F2 is resolved by the empty existing-deck-id set for the local variant backfill script (line 107). No decision contradicts a settled answer and no routine choice is hidden."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Product and scope decisions are attributed to the human at plan lines 98-101. Routine reversible choices are recorded as agent decisions at lines 105-109. Open questions is None (line 184). Ticket #594 and repo history contain no transcript of the human confirmations, so attribution remains an assumption. The 14-day residual behavior of the chosen weekly output policy is raised as an open question in this report (R2-F1) rather than treating the policy as silently changed."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Limitless behavior at plan lines 52-58 and Slice 1 lines 142-144 covers identity lookup, fail-closed DiscoverError before fetch, new-player filtering after dedupe, hashed unit ids, metadata tournament_id with unit.id fallback for legacy units, partial work failure followed by re-emit of missing deck ids, and unchanged row_id/batching. Verified against limitless-decklist-source.ts: work writes tournament_id from readTournamentMetadata (line 244) which now resolves metadata.tournament_id before unit.id; old tournament-id watermark entries are inert because createWatermarkedSource filters exact unit ids (watermarked-source.ts:128-143). RSS paths at lines 62-66 cover lookup before feed fetch, filter before chunking, 25-item batching, feed failure skip, legacy chunk units, and inert old chunk hashes. Health and Twitter paths at lines 70-74 cover 16 tracked sources, quiet classification for pokegym (ingest-health.ts:74-80), paused scheduler, untracked catalog entry, and manual-trigger fallback to DAILY_REQUIRED. Remaining doc/copy gaps are recorded under plan-docs R2-F3."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Three slices at plan lines 139-170 are vertical, independently revertible, and observably valuable: Slice 1 late Limitless decklists, Slice 2 RSS new-item filtering, Slice 3 health policy and Twitter pause. Ordering is valid with no dependencies. Round 1 slice omissions are fixed: Slice 1 includes metadata tournament_id, readTournamentMetadata fallback, backfill-limitless-variants-local.ts, and helper tests; Slice 3 includes demo-artifacts.test.ts and docs/agents/data-sources.md. Slice 3 still omits agent-patterns/ingest-architecture.md and the hardcoded demo-artifacts.ts:197 note, recorded under plan-docs R2-F3, and the 14-day threshold assertion detail under plan-risk R2-F1."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Each slice has concrete verification commands and edge/failure tests. Slice 1 lines 144-145 cover watermark plus existing identity filtering, unit id 550:<16 hex>, no-new-decks [], lookup failure with fetch not called, helper slice/where/limit/set/error assertions, hashed unit id through work() preserving row metadata.tournament_id 550, legacy fallback, and backfill script typecheck. Slice 2 lines 155-156 cover new+old item filtering, 25 and 26 item chunking, lookup failure with fetch not called, helper query assertions, and legacy work units. Slice 3 lines 166-167 cover 16 tracked sources, quiet classification, weekly threshold, paused infra, catalog 18/16, data-sources PAUSED, and valid package test filters (web, @pokedojo/scripts, @pokedojo/db, @pokedojo/ingest-framework, @pokedojo/ingest all exist). Verification commands were not executed in this check. Pinning the 14-day value belongs to R2-F1."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Risks at plan lines 174-180 cover BQ lookup limits, identity coverage, RSS first deploy, partial work failure, Twitter infra deploy verification, dashboard test fixtures, and backfill timing. They omit the concrete residual behavior of the selected DAILY_WEEKLY_OUTPUT policy: packages/logic/src/ingest-health.ts sets OUTPUT_STALE_AFTER_MS.weekly to 14 days and zeroOutputRunThreshold(daily, weekly) to 14 consecutive zero daily runs, so normal event gaps longer than 14 days still report zero-output and log the zero-output warning (packages/ingest-framework/src/zero-output.ts). Triage records output on 2026-12-22 after an event on 2026-12-03, a 19-day span. The plan says health policies match real cadence and that limitless-tournaments allows weekly output gaps without stating the 14-day threshold or recording the residual alert as accepted. Recorded as R2-F1."
+    },
+    {
+      "id": "plan-docs",
+      "status": "fail",
+      "evidence": "Slice 3 now updates docs/agents/data-sources.md:94 Twitter status to PAUSED (plan lines 73, 164, 168), fixing R1-F4. Two current-state references remain stale: agent-patterns/ingest-architecture.md:81 lists twitter with scheduler pokedojo-twitter-daily and State ENABLED; apps/web/app/features/showcase/demo-artifacts.ts:197 says the trigger-all dry-run covers the 17 health-tracked sources and that the full registry includes 1 untracked one, while after Slice 3 there are 16 tracked sources and 2 untracked catalog entries (pokemon-rules and twitter). Plan docs updates at lines 146, 157, 168 do not name the architecture doc or this showcase note. Recorded as R2-F3."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "fail",
+      "evidence": "Planning lenses at plan lines 133-135 selects the data lens with triggers, records Missing shared pieces None with a reason (per-source slices/where/limit; follow source-local loadExistingYouTubeVodIds pattern), and cites reused pieces. Most reused citations resolve: readLatestRawItems in reader.ts, createWatermarkedSource/dedupeUnits in watermarked-source.ts, hashUnitId in rss-feeds-source.ts, DAILY_WEEKLY_OUTPUT/DAILY_QUIET in ingest-status.ts, paused field pattern in infra/ingest.ts. However line 134 still says 'readLatestRawItems and RawItemsSlice in apps/ingest/src/bigquery/reader.ts'; RawItemsSlice is defined and exported in apps/ingest/src/bigquery/raw-items.ts:25-37 and only imported by reader.ts:7, contradicting plan line 120. R1-F5 is only partly fixed. Recorded as R2-F2."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "docs/plans/2026-12-25-zero-output-sources.md is a new untracked plan with frontmatter title, status: draft, and date 2026-12-25, matching write-plan's draft status before approval. git status --short shows only the new plan and the round 1 report untracked. No earlier dated plan or report was rewritten. Round 1 report exists for this artifact key, so this check writes round 2 to a new path."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R2-F1",
+      "severity": "medium",
+      "summary": "Location: plan lines 70, 82-85, 101, 165, 174-180 (Health mapping, Approach tradeoffs, Decisions, Slice 3 Behavior, Risks). Trigger: the plan says health policies match real cadence and that DAILY_WEEKLY_OUTPUT lets limitless-tournaments allow weekly output gaps, but packages/logic/src/ingest-health.ts sets weekly output staleness to 14 days and the zero-run threshold for daily cadence with weekly output to 14 consecutive zero daily runs; any last output older than 14 days also reports zero-output. Triage records the previous official event on 2026-12-03 and output on 2026-12-22, a 19-day span. Consequence: normal event gaps longer than 14 days still produce zero-output status and run-completion warnings, so the claim of matching real cadence is overstated and production QA may still see zero-output alerts. The plan never states the 14-day threshold or records that residual alert as accepted by the human. Fix direction: state the 14-day threshold and residual long-gap alert in Behavior and Risks (as the approved YouTube VOD plan does), add a logic test for limitless-tournaments asserting 13 zero runs stay healthy and 14 zero runs or output older than 14 days report zero-output, and confirm with the human whether residual gaps over 14 days are accepted or another policy is wanted.",
+      "evidence": "docs/plans/2026-12-25-zero-output-sources.md:15,70,82-85,101,165,174-180; packages/logic/src/ingest-health.ts:25-27,35-42,68-84; packages/logic/src/ingest-health.test.ts:150-180 (13 healthy, 14 zero-output); packages/ingest-framework/src/zero-output.ts:37-66; docs/plans/2026-12-25-youtube-vods-discovery.md:48,186-188.",
+      "location": "docs/plans/2026-12-25-zero-output-sources.md: Health mapping, Approach tradeoffs, Decisions, Slice 3, Risks"
+    },
+    {
+      "id": "R2-F2",
+      "severity": "low",
+      "summary": "Location: plan Planning lenses line 134. Trigger: Reused pieces still cites 'readLatestRawItems and RawItemsSlice in apps/ingest/src/bigquery/reader.ts', but RawItemsSlice is defined and exported in apps/ingest/src/bigquery/raw-items.ts:25-37 and only imported by reader.ts:7; plan line 120 already cites raw-items.ts:25, so the lens citation contradicts the Repo facts. Consequence: R1-F5 remains partly unfixed; spec and implementation readers following the lens path miss the RawItemsSlice definition and its pre-dedupe filter contract. Fix direction: cite apps/ingest/src/bigquery/raw-items.ts:25-37 for RawItemsSlice and apps/ingest/src/bigquery/reader.ts for readLatestRawItems in the Reused pieces line.",
+      "evidence": "docs/plans/2026-12-25-zero-output-sources.md:120,134; apps/ingest/src/bigquery/raw-items.ts:19-37; apps/ingest/src/bigquery/reader.ts:7,15-38.",
+      "location": "docs/plans/2026-12-25-zero-output-sources.md: Planning lenses line 134"
+    },
+    {
+      "id": "R2-F3",
+      "severity": "low",
+      "summary": "Location: plan lines 72-74 and 164-168 (Catalog, Current-state docs, Slice 3 Scope and Docs updates). Trigger: after Twitter is paused and untracked, agent-patterns/ingest-architecture.md:81 still lists twitter with scheduler pokedojo-twitter-daily and State ENABLED, and apps/web/app/features/showcase/demo-artifacts.ts:197 still says the trigger-all dry-run covers the 17 health-tracked sources and that the full registry includes 1 untracked one, although the new counts are 16 tracked sources and 2 untracked catalog entries (pokemon-rules and twitter). Slice 3 updates docs/agents/data-sources.md and demo-artifacts.test.ts but omits these two current-state references. Consequence: current-state docs and user-facing showcase copy contradict the deployed tracked set and paused scheduler, and the hardcoded note is not checked by the catalog test. Fix direction: add agent-patterns/ingest-architecture.md twitter state update to PAUSED and update the demo-artifacts.ts note to 16 health-tracked sources and 2 untracked entries, ideally deriving the count or adding a Slice 3 acceptance assertion.",
+      "evidence": "docs/plans/2026-12-25-zero-output-sources.md:72-74,164-168; agent-patterns/ingest-architecture.md:69-81; apps/web/app/features/showcase/demo-artifacts.ts:111-117,195-198; apps/web/app/features/showcase/demo-artifacts.test.ts:9-22.",
+      "location": "docs/plans/2026-12-25-zero-output-sources.md: Catalog, Current-state docs, Slice 3"
+    },
+    {
+      "id": "R2-F4",
+      "severity": "low",
+      "summary": "Location: plan Repo facts lines 115 and 122. Trigger: line 115 says limitless-decklist-source.test.ts has '14 existing tests', but the file contains 15 it() tests; line 122 cites main.ts:94-141 as where SourceRegistryLayer resolves bqClient from BigQueryClient, but const bqClient = yield* BigQueryClient is at main.ts:92 (the layer starts at line 90 and the two source constructors are at lines 100 and 111). Consequence: low traceability drift for spec and implementation readers; neither mismatch changes behavior conclusions. Fix direction: change the test count to 15 and cite main.ts:90-111 or main.ts:92-93 for bqClient alongside the constructor lines.",
+      "evidence": "docs/plans/2026-12-25-zero-output-sources.md:115,122; apps/ingest/src/sources/limitless-decklist-source.test.ts it() blocks at lines 111,118,180,221,251,263,305,326,346,370,385,409,420,436,478; apps/ingest/src/main.ts:90-111.",
+      "location": "docs/plans/2026-12-25-zero-output-sources.md: Repo facts lines 115 and 122"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The four human decisions recorded at plan lines 98-101 (one PR, Twitter pause and untrack, production backfill, health policy selections) were confirmed by the human; ticket #594 and repo history contain no transcript of them, and the 14-day residual threshold under the weekly policy may not have been discussed.",
+      "impact": "medium",
+      "validation": "Record the decisions, including acceptance or rejection of the 14-day residual alert threshold, on ticket #594 at the plan gate."
+    },
+    {
+      "text": "Production triage evidence at plan line 129 was not re-queried in this check: BQ latest rows limitless/deck_list 48,677 total with roughly 3,500 official across 13 tournament ids, rss 23 article + 536 podcast, twitter 1,377 rows with last ingest 2026-10-29, and live Limitless counts exceeding stored counts by 346 across tournaments 578 to 587.",
+      "impact": "low",
+      "validation": "Run the read-only BigQuery and ops checks before deploy and backfill if current counts matter."
+    },
+    {
+      "text": "Target vitest suites and full lint, typecheck, and test were not executed in this check; test files, assertions, package names, scripts, tsconfig includes, classifier behavior, and git history for the official platform field were verified statically.",
+      "impact": "low",
+      "validation": "Implementation must pass the Slice verification commands including full pnpm lint, pnpm typecheck, and pnpm test."
+    }
+  ],
+  "openQuestions": [
+    "Did the human accept that DAILY_WEEKLY_OUTPUT still marks limitless-tournaments zero-output after 14 consecutive zero daily runs or when last output is older than 14 days, given the 19-day span between the 2026-12-03 event and 2026-12-22 output?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round 2 check read the plan, ticket #594, round 1 report, prior YouTube VOD plan, and verified cited repo files directly: limitless-decklist-source.ts and its 15 tests, rss-feeds-source.ts and tests, youtube-vod-source.ts, bigquery reader/raw-items/schema, main.ts, backfill-limitless-variants-local.ts, ingest-status.ts, ingest-health.ts and tests, zero-output.ts and tests, status.ts and tests, ingest-status-firestore.ts and tests, scripts status tests, demo-artifacts.ts and test, showcase route, docs/agents/data-sources.md, agent-patterns/ingest-architecture.md, infra/ingest.ts, CI workflow, and git history for platform stamping. Risks left open: human decision attribution without a transcript, unqueried production triage counts, unexecuted lint/typecheck/test suite, and unresolved human acceptance of the 14-day weekly-output residual alert threshold. Missing audits: none material beyond those unqueried production counts and unexecuted suite. What would raise confidence: fix R2-F1 through R2-F4, confirm the 14-day policy with the human, run the Slice verification commands and read-only production checks, then run a fresh challenge round.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Verdict is revise with one medium finding (R2-F1: DAILY_WEEKLY_OUTPUT still flags limitless-tournaments zero-output after 14 zero daily runs or 14 days without output, a residual alert risk not recorded or confirmed) and three low findings (R2-F2 to R2-F4).",
+      "Confidence is below the 80 threshold and one open question asks whether the human accepted the 14-day residual alert threshold.",
+      "The producer needs to revise the plan and run a fresh challenge round before the plan approval gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 76,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

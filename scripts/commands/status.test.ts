@@ -30,14 +30,14 @@ describe("status table", () => {
             completedAt: new Date().toISOString(),
             durationMs: 1000,
             errors: [],
-            id: "twitter-1",
+            id: "reddit-posts-1",
             itemsFailed: 0,
             itemsProcessed: 5,
             startedAt: new Date(Date.now() - 1000).toISOString(),
             status: "completed",
           },
           output: { consecutiveZeroRuns: 3, lastOutputAt: null, state: "zero-output" },
-          source: "twitter",
+          source: "reddit-posts",
         },
       ],
       summary: { failing: 0, healthy: 2, running: 0, stale: 0, totalSources: 2, zeroOutput: 1 },
@@ -48,9 +48,9 @@ describe("status table", () => {
     expect(tcgdexRow).toContain("quiet");
     expect(tcgdexRow).toContain("5d ago");
 
-    const twitterRow = output.split("\n").find((line) => line.startsWith("twitter"));
-    expect(twitterRow).toBeDefined();
-    expect(twitterRow).toContain("zero-output");
-    expect(twitterRow).toContain("none recent");
+    const redditRow = output.split("\n").find((line) => line.startsWith("reddit-posts"));
+    expect(redditRow).toBeDefined();
+    expect(redditRow).toContain("zero-output");
+    expect(redditRow).toContain("none recent");
   });
 });

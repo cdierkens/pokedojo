@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "6f0273624f67cfb40752b8fc406bb49c982dacd0",
+  "subject": "docs/specs/2026-12-25-zero-output-sources-review-3.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec traces active plan docs/plans/2026-12-25-zero-output-sources-review-1.md (challenge round 1 pass/89) and review-change-594-round-3 F1/F2 into touchpoints, shapes, tests, verification, docs, and rollback. Plan Done criteria lines 17-21 and Slice 1 acceptance criteria lines 98-102 match the spec: content-type-aware JSON [contentType, itemId] unit id keys, legacy and article watermark cross-content regression, podcast-existing skip regression, unchanged metadata/rows/row_id/filter/work, review-3 superseding review-2, source comment update, and the same targeted/root verification commands. No required plan scope is dropped or broadened."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision beyond the approved plan. The helper rssUnitIdentityKey resolves feed content type from deps.config.feeds by feedKey with empty-string fallback (plan lines 41, 71-72), hashes JSON.stringify([contentType, String(item.itemId)]) joined by '|' (plan line 71), and leaves metadata/candidate/work shapes untouched (plan lines 34, 57). Stop point at spec line 82 routes any need to change work metadata, feed configs, or framework watermark contracts back to planning."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified at HEAD 5b9e5b732f0084006162fdaa73286e52c2effdce. apps/ingest/src/sources/rss-feeds-source.ts: hashUnitId at 74-76, RssFeedConfig at 40-48, content-type-aware filter at 180-187, chunk loop and current id formula at 188-195, work content_type/source/row_id at 249-262. Adding rssUnitIdentityKey near hashUnitId and replacing line 192 matches plan Repo facts lines 77-78. Only other caller makeRssFeedsSource is apps/ingest/src/main.ts:119-144 with 1 article and 2 podcast feeds; no caller change needed. apps/ingest/src/sources/rss-feeds-source.test.ts: hashUnitId helper at 88-89, config at 43-60, SINGLE_FEED_CONFIG at 91-101, existingItemIdsFor at 68-76, feedXml at 108-127, article expectations at 176/195/219-220, cross-content test at 394-427 inside loadExistingRssItemIds with clientQuerying in scope at 285-295, and work tests at 430-547. All cited test targets exist; no other unit-id expectation exists in the file."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Unit id stays a 64-hex SHA-256 hash from hashUnitId (rss-feeds-source.ts:74-76). The helper input type Record<string, unknown> matches candidate items from newCandidates (rss-feeds-source.ts:129,190-193) and RssFeedConfig['feeds'] matches deps.config.feeds. JSON.stringify([contentType, itemId]) joined by '|' matches the plan and test helper chunkId. Fallback '' for unknown/missing feedKey matches plan line 41 and keeps existing unknown-feed failure in work() at rss-feeds-source.ts:209-215. ExistingRssItemIds, candidate records, WorkUnit.metadata { items }, row_id rss:${sourceItemId}, source rss, and content_type feed.contentType remain unchanged (review-2 shapes lines 60-65; code lines 249-262). Legacy item-only watermark strings remain inert by construction."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Test cases are exact and map to plan Slice 1 acceptance lines 99-102: case 1 updates the three existing article-feed id expectations to chunkId('article', ...) including 26-item second chunk new26[25] ?? '' (test lines 176,195,219-220); case 2 updates the existing podcast cross-content test (lines 394-427) to watermark processedIds [hashUnitId('shared-item'), chunkId('article',['shared-item'])], expects chunkId('podcast',['shared-item']) distinct from both, and asserts metadata item has no contentType, failing before implementation because current id hashUnitId('shared-item') is filtered to zero units (source line 192; watermarked-source.ts:153-156); case 3 adds a podcast-existing skip regression with existingItemIdsFor([['podcast',['item-old']]]), feedXml(['item-old','item-new']), expecting only item-new with chunkId('podcast',['item-new']), explicitly labeled as passing before implementation because current filter already checks feed.contentType (source lines 184-186), matching review F2's regression-guard purpose; case 4 retains existing helper/query/error, tie, filter, chunk, fail-closed, work-row, and one-append tests. Case 2 in-test imports and helper access are in scope."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands use existing repo scripts and match plan line 103: pnpm --filter @pokedojo/ingest exec vitest run src/sources/rss-feeds-source.test.ts, pnpm --filter @pokedojo/ingest typecheck, and root pnpm lint && pnpm typecheck && pnpm test. Reran targeted RSS test at HEAD: 1 file / 13 tests passed. Reran ingest typecheck: exit 0. Expected lint 9/9, typecheck 11/11, test 11/11 matches review-2 implementation and review-3 reports at 155e6ae9/5b9e5b73. Spec line 70 retains original and prior specs' post-deploy production QA (paused Twitter, 16 tracked sources, RSS zero re-ingest, Limitless backfill and second dispatch zero)."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 74-77 require updating the RSS source header comment and, only after this revision passes its spec challenge, changing docs/specs/2026-12-25-zero-output-sources-review-2.md frontmatter status from active to superseded and linking this revision from ticket #594 without rewriting prior bodies. Verified review-2 is status: active (line 3), review-1 and original specs are already superseded, and grep found no other current-state docs describing the RSS unit-id formula. No generated files or migrations are involved (plan line 104 matches)."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope is confined to RSS unit-id derivation in rss-feeds-source.ts, RSS source tests, the source header comment, the review-2 status transition, and the ticket link. No smuggled changes to metadata, chunk size, lookup/filter, work rows, row_id, feed configs, health, Twitter, Limitless, framework watermark contracts, or data migration (plan non-goals lines 32-36; spec lines 40, 55, 81-82)."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None (spec line 86). Review F1 and F2 are routed mechanically through the touchpoints, shapes, and tests. Stop condition line 82 and rollback lines 80-81 cover framework/metadata/config expansion and clean revert without migration. No hidden behavior or product decision remains."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Review-3 spec is a new untracked dated file at HEAD 5b9e5b732f0084006162fdaa73286e52c2effdce with valid frontmatter title, status: draft (correct before human approval), date: 2026-12-25, and Supersedes: docs/specs/2026-12-25-zero-output-sources-review-2.md. Plan review-1 is status: active and was not edited by this check; prior spec bodies are unchanged. No earlier report exists for key 2026-12-25-zero-output-sources-review-3, so this is round 1 and overwrites nothing."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Post-deploy production QA retained from original and prior specs (paused pokedojo-twitter-daily, 16 tracked sources without twitter, rss-feeds zero re-ingest, Limitless official decklist backfill and second dispatch zero) was not run in this check and remains a release-stage step.",
+      "impact": "medium",
+      "validation": "Run the retained QA commands after merge and deploy, including verifying RSS dispatch reports discovered 0 / dispatched 0 and no new rss rows on the first post-deploy run."
+    },
+    {
+      "text": "Only the targeted RSS source suite (13/13) and ingest typecheck (exit 0) were rerun at HEAD 5b9e5b73; root pnpm lint, pnpm typecheck, and pnpm test were not rerun and rest on docs/reports/implement-ticket-594-review-2.report.json at 155e6ae9 (lint 9/9, typecheck 11/11, test 11/11), with HEAD only adding that report JSON.",
+      "impact": "low",
+      "validation": "Run pnpm lint && pnpm typecheck && pnpm test after implementing the review-3 spec changes."
+    },
+    {
+      "text": "Test case 3 intentionally passes before implementation (current filter already skips stored podcast identities); it functions as the F2 regression guard rather than a red test, so only test cases 1 and 2 are expected to fail before implementation.",
+      "impact": "low",
+      "validation": "Run the targeted RSS suite before and after implementation: cases 1 and 2 fail before and pass after; case 3 stays green."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context check read the review-3 spec in full, active plan review-1, prior active review-2 spec, review-change-594-round-3 report, plan challenge report, ticket #594, ADR 0011, rss-feeds-source.ts, rss-feeds-source.test.ts, watermarked-source.ts, and main.ts feed config at HEAD 5b9e5b73. Verified cited lines, helper/test snippets, test placement and helper scope, and current watermark/dedupe behavior. Reran targeted RSS test (13/13 passed) and ingest typecheck (exit 0). Residual risks: implementation not yet applied; root lint/typecheck/test not rerun at HEAD; post-deploy QA pending; intentional pre-pass regression guard. Missing audits: none. What would raise confidence further: implement the spec, observe cases 1-2 fail before and all targeted tests pass after, run root checks green on the PR merge commit, and complete post-deploy QA."
+    ,
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "All checklist checks pass with tested evidence, no supported findings remain, no audits are missing, and confidence is above the repo threshold; the spec is clear for its human spec approval gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

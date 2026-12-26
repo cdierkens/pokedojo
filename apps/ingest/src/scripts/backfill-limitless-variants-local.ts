@@ -37,7 +37,12 @@ const BigQueryStack = BigQueryIngestLive.pipe(Layer.provide(BigQueryClientLive))
 
 const program = Effect.gen(function* () {
   const bqIngest = withDisplayName(yield* BigQueryIngest, "Limitless TCG");
-  const source = makeLimitlessDecklistSource({ bqIngest });
+  // This local script intentionally ignores existing deck identities: it
+  // re-fetches the full 3-month window to rewrite variant fields on every deck.
+  const source = makeLimitlessDecklistSource({
+    bqIngest,
+    existingDeckIds: () => Effect.succeed(new Set<string>()),
+  });
 
   yield* Effect.log(`Backfill run: ${RUN_ID}`);
   yield* Effect.log(`Rate limit:   1 req / ${REQ_DELAY_MS}ms`);

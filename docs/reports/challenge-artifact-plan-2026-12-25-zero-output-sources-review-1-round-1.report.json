@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "6f0273624f67cfb40752b8fc406bb49c982dacd0",
+  "subject": "docs/plans/2026-12-25-zero-output-sources-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #594 and its review-round-3 escalation record F1 (RSS unit ids ignore content type, so watermark/dedupe suppress cross-content-type items) and F2 (no podcast-existing skip test). The amendment Ticket, Intended outcome, Done criteria (lines 10-21), Scope (lines 26-36), and Slice 1 (lines 93-106) cover both: content-type-keyed RSS unit ids, legacy/article watermark cross-content regression, podcast-existing skip regression, unchanged metadata/rows/row_id/filter/work, and a review-3 spec revision followed by a fresh review. Prior plan scope remains in force except for the stated unit-id delta, so no ticket requirement is dropped or broadened."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Chosen approach (lines 47-53) extends the existing RSS chunk unit-id hash input from bare item ids to JSON-encoded [contentType, itemId] pairs resolved from deps.config.feeds by feedKey, aligning watermark/dedupe identity with ADR 0011 raw-item identity (source_item_id, source, content_type) without changing metadata, chunking, row shape, or work(). Tradeoffs are concrete: inert legacy hashes protected by existing-identity lookup, content-type distinction between feed types, and a three-feed linear config lookup. Rejected alternatives (lines 55-60) cover candidate metadata contentType, feedKey-only hashing, per-item units, and watermark rewrites with reasons grounded in code."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Verified at HEAD 5b9e5b732f0084006162fdaa73286e52c2effdce: rss-feeds-source.ts:192 computes hashUnitId(items.map((it) => String(it.itemId)).join('|')) with no content type; lines 180-187 hold the content-type-aware lookup filter; lines 249-262 write content_type feed.contentType, source rss, and source_item_id; watermarked-source.ts:148-164 filters units in processedIds then dedupeUnits; rss-feeds-source.test.ts line 420 uses lastRun null and line 423 asserts hashUnitId('shared-item'), and lines 176/195/219-220 assert item-only ids; review-change-594-round-3.report.json records F1/F2 low/fix and fix-loop-cap; review-2 spec line 52 freezes unit ids; prior plan lines 64 and 116 state the old unit-id formula. Targeted baseline test run: pnpm --filter @pokedojo/ingest exec vitest run src/sources/rss-feeds-source.test.ts passed 13/13 tests."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Settled decisions at lines 64-67 record the human approval to continue the fix cycle and keep prior scope except the RSS unit-id formula plus regression tests. Agent-recorded choices at lines 69-73 are routine and reversible: JSON.stringify([contentType, itemId]) joined by '|' into hashUnitId, resolving feed content type from deps.config.feeds at chunking time, and the two regression tests. None contradicts ADR 0011, the review findings, or the retained prior plan decisions."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The product/scope decision to continue after the review fix-loop cap is attributed to the human at line 14 and line 66, matching the caller-provided human approval on 2026-12-25; no open branch is silently assumed and Open questions is None (line 117). The formula, config lookup, and test choices are recorded as agent routine/reversible decisions. Ticket #594 still says awaiting human decision, so recording the approval on the ticket is tracked as an assumption rather than a finding."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Behavior model (lines 40-43), approach (line 47), and Slice 1 lines 97-102 cover: same content type/item ids give the same unit id; different content types give distinct ids; legacy item-only and article-specific new watermark ids do not suppress a podcast item; existing podcast identity skips old podcast items while emitting new ones; lookup failure still fails closed; unknown feedKey falls back to empty content type and reaches work's existing unknown-feed failure; work metadata/items, row shape, row_id, existing-identity lookup, and work failure paths are unchanged. Verified against watermarked-source.ts:148-164, rss-feeds-source.ts:180-197,203-275, and test file structure."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "One slice (lines 93-106) is a vertical outcome: content-type-aware RSS unit ids plus regression coverage and spec/docs update. It has Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on (None), and Rollback or stop. It can be verified independently through targeted RSS tests and full lint/typecheck/test, and no ordering dependency exists."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Slice 1 Verification (line 103) names targeted vitest, ingest typecheck, and root lint/typecheck/test. Acceptance criteria (lines 99-102) specify concrete exact assertions: cross-content podcast test with watermark containing both hashUnitId('shared-item') and hashUnitId(JSON.stringify(['article','shared-item'])) emitting hashUnitId(JSON.stringify(['podcast','shared-item'])); podcast-existing skip test emitting only item-new with its content-type-keyed id; updated article filter/chunk expected ids and 25/26 chunk sizes; unchanged metadata without contentType field. These exercise the watermark, dedupe, filter, and config-lookup edge cases."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks at lines 108-113 cover inert legacy watermark ids and first-deploy zero-output verification, feedKey config ambiguity and unknown feedKey behavior, JSON-encoded cross-content collision resistance, and the fourth review round stop-and-escalate rule after the human-approved extra cycle. Rollback at line 106 reverts Slice 1 independently with no schema/data migration and notes existing-identity lookup still prevents re-ingest. Stop condition covers any required metadata or framework change outside spec."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Docs updates at line 104 and Scope line 30 plan a review-3 spec superseding active review-2 (because review-2 freezes unit ids), plus a source comment noting the content-type-aware unit-id hash. No new glossary term or ADR is required because ADR 0011 already defines raw-item identity as (source_item_id, source, content_type). No current-state docs claim is contradicted."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "## Planning lenses (lines 85-89) selects the data lens with explicit trigger paths (rss-feeds-source.ts and watermarked-source.ts) and states no UI/API/skill surface changes. Reused pieces resolve: hashUnitId (rss-feeds-source.ts:74-76), RSS_ITEM_IDENTITY and deps.config.feeds (rss-feeds-source.ts:40-63,120-124), createWatermarkedSource/dedupeUnits (packages/ingest-framework/src/watermarked-source.ts:83-174), and existing test helpers hashUnitId/feedXml/existingItemIdsFor/clientQuerying (rss-feeds-source.test.ts:68-101,285). Missing shared pieces is None with justification: unit-id derivation stays local to the RSS source and no shared framework or schema change is proposed."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "The amendment plan is a new untracked dated file with frontmatter title, status: draft (correct before plan approval), date: 2026-12-25, and Supersedes: docs/plans/2026-12-25-zero-output-sources.md. The prior plan remains active per line 13 because it stays in force except for the deltas, and its file was not rewritten. No earlier challenge report exists for key 2026-12-25-zero-output-sources-review-1, so this is round 1. HEAD matches 5b9e5b732f0084006162fdaa73286e52c2effdce."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The human answer 'Continue fix cycle (Recommended)' on 2026-12-25 is taken from the artifact and the caller prompt; ticket #594 still records 'awaiting human decision' and was not updated in this check.",
+      "impact": "low",
+      "validation": "Record the human decision and this amendment plan gate on ticket #594 when the plan is approved or revised."
+    },
+    {
+      "text": "Only the targeted RSS source test suite was rerun in this check (13/13 passed); full root pnpm lint, pnpm typecheck, and pnpm test were not rerun and remain implementation verification steps, resting on the review-2 implementation report at 155e6ae9 for the current baseline.",
+      "impact": "low",
+      "validation": "Run pnpm lint && pnpm typecheck && pnpm test after applying the Slice 1 fix and before the fresh review."
+    },
+    {
+      "text": "The review-3 spec does not exist yet; the plan depends on it superseding active review-2's unit-id freeze before implementation. Post-deploy production QA for ticket #594 also remains a release-stage step.",
+      "impact": "low",
+      "validation": "Write and challenge the review-3 spec before code changes, then rerun post-deploy QA for RSS zero re-ingest and the rest of the prior plan's production checks."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context check read the amendment, prior plan, active review-2 spec, review round 3 report, ticket #594, ADR 0011, rss-feeds-source.ts, rss-feeds-source.test.ts, watermarked-source.ts, main.ts feed config, and prior plan challenge report round 3; verified HEAD and clean tracked tree, and reran the targeted RSS suite (13/13 passed). All cited lines and behaviors resolve and the fix directly addresses F1 and F2 without expanding scope. Risks left open are low impact: full root checks not rerun in this static plan check, review-3 spec not yet authored, human decision not yet recorded on the ticket, and post-deploy production QA pending. Missing audits: none material. What would raise confidence: approve and author review-3 spec, implement the content-type-keyed unit id with the specified regression tests, pass full lint/typecheck/test on the PR merge commit, and complete post-deploy QA."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 89,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

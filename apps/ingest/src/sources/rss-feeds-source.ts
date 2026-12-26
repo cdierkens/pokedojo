@@ -6,7 +6,9 @@
  *
  * Destination: BQ (source='rss', category/content_type per feed config)
  * Scheduler:   pokedojo-rss-feeds-daily
- * Discovery:   Plain HTTP fetch of each feed URL → cheerio (xmlMode) parse
+ * Discovery:   Plain HTTP fetch of each feed URL → cheerio (xmlMode) parse;
+ *              filters items already present in BigQuery by content type before
+ *              batching, with unit ids keyed by (content type, item id).
  * Work:        Extract body text from RSS-provided HTML → BQ
  */
 import type {
@@ -24,9 +26,11 @@ import {
 import { Effect } from "effect";
 import { createHash } from "node:crypto";
 
+import type { BigQueryClient } from "../bigquery/client.js";
 import type { BigQueryIngest } from "../bigquery/ingest.js";
 import type { RawItemRow } from "../bigquery/schema.js";
 
+import { readLatestRawItems } from "../bigquery/reader.js";
 import { stableContentHash } from "../bigquery/schema.js";
 import { isOnTopic } from "../content-filter.js";
 import { extractArticleBody } from "../pokegym/scraper.js";
@@ -37,7 +41,7 @@ import { parseRssFeed } from "../rss/parser.js";
 export interface RssFeedConfig {
   readonly feeds: readonly {
     readonly category: RawItemRow["category"];
-    readonly contentType: RawItemRow["content_type"];
+    readonly contentType: RssFeedContentType;
     readonly feedKey: string;
     readonly feedName: string;
     readonly url: string;
@@ -47,6 +51,20 @@ export interface RssFeedConfig {
 // --- Constants ---
 
 const USER_AGENT = "Mozilla/5.0 (compatible; PokeDojo/1.0; +https://pokemon.dierkens.dev)";
+/** Upper bound for existing RSS item identities loaded from BigQuery. */
+const EXISTING_RSS_LOOKUP_LIMIT = 100_000;
+
+/**
+ * Raw-item identity for RSS rows. The discovery lookup and work() row writer
+ * share this; feed configs are constrained to the supported content types.
+ */
+const RSS_ITEM_IDENTITY = {
+  contentTypes: ["article", "podcast"],
+  source: "rss",
+} as const;
+/** Existing RSS item ids keyed by content_type (full raw_items identity minus source). */
+export type ExistingRssItemIds = ReadonlyMap<string, ReadonlySet<string>>;
+export type RssFeedContentType = (typeof RSS_ITEM_IDENTITY.contentTypes)[number];
 
 // --- Helpers ---
 
@@ -56,6 +74,15 @@ const USER_AGENT = "Mozilla/5.0 (compatible; PokeDojo/1.0; +https://pokemon.dier
  */
 function hashUnitId(id: string): string {
   return createHash("sha256").update(id).digest("hex");
+}
+
+function rssUnitIdentityKey(
+  item: Record<string, unknown>,
+  feeds: RssFeedConfig["feeds"],
+): string {
+  const feedKey = typeof item.feedKey === "string" ? item.feedKey : "";
+  const contentType = feeds.find((feed) => feed.feedKey === feedKey)?.contentType ?? "";
+  return JSON.stringify([contentType, String(item.itemId)]);
 }
 
 // --- Factory ---
@@ -71,13 +98,44 @@ function readChunk(unit: WorkUnit): readonly Record<string, unknown>[] {
   return items.filter((i): i is Record<string, unknown> => i != null && typeof i === "object");
 }
 
+export const loadExistingRssItemIds = (
+  client: BigQueryClient,
+): Effect.Effect<ExistingRssItemIds, DiscoverError> =>
+  readLatestRawItems(client, {
+    limit: EXISTING_RSS_LOOKUP_LIMIT,
+    slice: {
+      contentTypes: [...RSS_ITEM_IDENTITY.contentTypes],
+      sources: [RSS_ITEM_IDENTITY.source],
+    },
+  }).pipe(
+    Effect.map((rows) => {
+      const byContentType = new Map<string, Set<string>>();
+      for (const row of rows) {
+        const ids = byContentType.get(row.content_type) ?? new Set<string>();
+        ids.add(row.source_item_id);
+        byContentType.set(row.content_type, ids);
+      }
+      return byContentType;
+    }),
+    Effect.mapError(
+      (cause) =>
+        new DiscoverError({
+          cause,
+          message: `Failed to load existing RSS item identities: ${cause.message}`,
+          source: "rss-feeds",
+        }),
+    ),
+  );
+
 export const makeRssFeedsSource = (deps: {
   bqIngest: BigQueryIngest;
   config: RssFeedConfig;
+  existingItemIds: () => Effect.Effect<ExistingRssItemIds, DiscoverError>;
 }): Source =>
   createWatermarkedSource({
     discoverItems: (_ctx) =>
       Effect.gen(function* () {
+        const existingItemIds = yield* deps.existingItemIds();
         const candidates: Record<string, unknown>[] = [];
 
         for (const feed of deps.config.feeds) {
@@ -126,13 +184,22 @@ export const makeRssFeedsSource = (deps: {
           }
         }
 
-        // One work unit per CHUNK of items, not per item. Each unit writes its
-        // whole chunk in a single batched append.
+        // One work unit per CHUNK of new items, not per item. Existing items
+        // are filtered by full identity before chunking so a new item never
+        // shifts old chunks.
+        const newCandidates = candidates.filter((candidate) => {
+          const itemId = candidate.itemId;
+          const feedKey = candidate.feedKey;
+          if (typeof itemId !== "string" || typeof feedKey !== "string") return true;
+          const feed = deps.config.feeds.find((f) => f.feedKey === feedKey);
+          if (!feed) return true;
+          return !(existingItemIds.get(feed.contentType)?.has(itemId) ?? false);
+        });
         const allUnits: WorkUnit[] = [];
-        for (let i = 0; i < candidates.length; i += RSS_BATCH_SIZE) {
-          const items = candidates.slice(i, i + RSS_BATCH_SIZE);
+        for (let i = 0; i < newCandidates.length; i += RSS_BATCH_SIZE) {
+          const items = newCandidates.slice(i, i + RSS_BATCH_SIZE);
           allUnits.push({
-            id: hashUnitId(items.map((it) => String(it.itemId)).join("|")),
+            id: hashUnitId(items.map((item) => rssUnitIdentityKey(item, deps.config.feeds)).join("|")),
             metadata: { items },
           });
         }
@@ -198,7 +265,7 @@ export const makeRssFeedsSource = (deps: {
             published_at: publishedAt,
             row_id: `rss:${sourceItemId}`,
             run_id: ctx.runId,
-            source: "rss",
+            source: RSS_ITEM_IDENTITY.source,
             source_item_id: sourceItemId,
             tags: [feedKey],
             title,

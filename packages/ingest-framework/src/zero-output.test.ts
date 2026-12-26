@@ -31,7 +31,7 @@ function makeClient(opts: {
   }));
   const runData = opts.runData ?? {
     itemsFailed: 0,
-    source: "twitter",
+    source: "pokebeach-articles",
     status: "dispatched",
   };
 
@@ -101,14 +101,14 @@ describe("reportZeroOutputForSource", () => {
     const logs = captureLogs();
     const { client } = makeClient({
       recentRuns: [
-        runDoc({ daysAgo: 1, itemsProcessed: 5, rowsWritten: 0, source: "twitter" }),
-        runDoc({ daysAgo: 2, itemsProcessed: 5, rowsWritten: 0, source: "twitter" }),
-        runDoc({ daysAgo: 3, itemsProcessed: 5, rowsWritten: 0, source: "twitter" }),
+        runDoc({ daysAgo: 1, itemsProcessed: 5, rowsWritten: 0, source: "pokebeach-articles" }),
+        runDoc({ daysAgo: 2, itemsProcessed: 5, rowsWritten: 0, source: "pokebeach-articles" }),
+        runDoc({ daysAgo: 3, itemsProcessed: 5, rowsWritten: 0, source: "pokebeach-articles" }),
       ],
     });
 
     await Effect.runPromise(
-      reportZeroOutputForSource(client, "twitter", NOW).pipe(
+      reportZeroOutputForSource(client, "pokebeach-articles", NOW).pipe(
         Effect.provide(Logger.replace(Logger.defaultLogger, logs.logger)),
         Logger.withMinimumLogLevel(LogLevel.Debug),
       ),
@@ -116,7 +116,7 @@ describe("reportZeroOutputForSource", () => {
 
     const warning = logs.entries.find((e) => e.message === "Source completed with zero output");
     expect(warning).toBeDefined();
-    expect(warning?.annotations.source).toBe("twitter");
+    expect(warning?.annotations.source).toBe("pokebeach-articles");
     expect(warning?.annotations.consecutiveZeroRuns).toBe(3);
   });
 
@@ -139,10 +139,10 @@ describe("reportZeroOutputForSource", () => {
 
     const healthyLogs = captureLogs();
     const healthy = makeClient({
-      recentRuns: [runDoc({ daysAgo: 1, rowsWritten: 2, source: "twitter" })],
+      recentRuns: [runDoc({ daysAgo: 1, rowsWritten: 2, source: "pokebeach-articles" })],
     });
     await Effect.runPromise(
-      reportZeroOutputForSource(healthy.client, "twitter", NOW).pipe(
+      reportZeroOutputForSource(healthy.client, "pokebeach-articles", NOW).pipe(
         Effect.provide(Logger.replace(Logger.defaultLogger, healthyLogs.logger)),
         Logger.withMinimumLogLevel(LogLevel.Debug),
       ),
@@ -155,7 +155,7 @@ describe("reportZeroOutputForSource", () => {
     const { client } = makeClient({ failQuery: true });
 
     await Effect.runPromise(
-      reportZeroOutputForSource(client, "twitter", NOW).pipe(
+      reportZeroOutputForSource(client, "pokebeach-articles", NOW).pipe(
         Effect.provide(Logger.replace(Logger.defaultLogger, logs.logger)),
         Logger.withMinimumLogLevel(LogLevel.Debug),
       ),
@@ -170,9 +170,9 @@ describe("RunCompletion zero-output reporting", () => {
     const logs = captureLogs();
     const { captured, client } = makeClient({
       recentRuns: [
-        runDoc({ daysAgo: 1, itemsProcessed: 5, rowsWritten: 0, source: "twitter" }),
-        runDoc({ daysAgo: 2, itemsProcessed: 5, rowsWritten: 0, source: "twitter" }),
-        runDoc({ daysAgo: 3, itemsProcessed: 5, rowsWritten: 0, source: "twitter" }),
+        runDoc({ daysAgo: 1, itemsProcessed: 5, rowsWritten: 0, source: "pokebeach-articles" }),
+        runDoc({ daysAgo: 2, itemsProcessed: 5, rowsWritten: 0, source: "pokebeach-articles" }),
+        runDoc({ daysAgo: 3, itemsProcessed: 5, rowsWritten: 0, source: "pokebeach-articles" }),
       ],
     });
 

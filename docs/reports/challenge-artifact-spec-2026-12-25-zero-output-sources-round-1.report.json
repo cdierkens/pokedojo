@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "ea94b2ad03cc9678b76403ebc9b36090a04a2036",
+  "subject": "docs/specs/2026-12-25-zero-output-sources.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "The code touchpoints and test cases trace to approved active plan docs/plans/2026-12-25-zero-output-sources.md Slices 1-3 and ticket #594 for Limitless discovery filtering, RSS filtering/chunking, health config, Twitter pause/untrack, catalog, docs, and tests. Fail on F1: the plan puts production backfill of missing official Limitless decklists in Scope (plan line 37), Decisions (line 99), Done criteria (line 25), and Risks (lines 182-184), and ticket #594 lists it in Intended outcome and Done criteria, but spec Verification commands lines 100-110 cover only local vitest/lint/typecheck/test commands and omit the production backfill plus post-deploy QA (paused Twitter scheduler, zero RSS re-ingest, backfilled decklists)."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The spec applies the settled plan decisions without inventing product or scope behavior: injected identity lookups with fail-closed DiscoverError matching the existing loadExistingYouTubeVodIds pattern (youtube-vod-source.ts:71-90), hashed Limitless batch unit ids plus metadata tournament_id with unit.id fallback (spec lines 29-31, 74), RSS identity filtering before 25-item chunking (lines 46-47), DAILY_WEEKLY_OUTPUT for limitless-tournaments and DAILY_QUIET for pokegym-articles, removal of twitter from INGEST_SOURCE_HEALTH_CONFIG, Pulumi paused:true, catalog tracked:false, and docs status PAUSED (lines 55-67). Plan's human-confirmed 14-day weekly-output residual (plan lines 70, 101, 181) is preserved by using the existing DAILY_WEEKLY_OUTPUT constant in packages/types/src/ingest-status.ts:26-30; no new decision is taken. Open gaps is None (spec line 129), consistent with plan Open questions None."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Verified production touchpoints at HEAD fd231270: apps/ingest/src/sources/limitless-decklist-source.ts makeLimitlessDecklistSource (lines 71-296), readTournamentMetadata (358-381), stable row_id (264), one append (273-279); apps/ingest/src/scripts/backfill-limitless-variants-local.ts:40 constructs { bqIngest }; apps/ingest/src/main.ts:92 resolves bqClient and line 100 constructs limitless-decklists; rss-feeds-source.ts factory (74-219) and hashUnitId (57-59); ingest-status.ts entries and 17 keys (42-67); infra/ingest.ts twitter-daily lines 874-895 and paused:false example line 736; docs/agents/data-sources.md:94; agent-patterns/ingest-architecture.md:81; demo-artifacts.ts:197 note and twitter entry. All cited callers of makeLimitlessDecklistSource and makeRssFeedsSource were checked: only main.ts, the local backfill script, and source tests. Fail on F2: existing apps/web/app/features/showcase/showcase-render.test.tsx:31-61 depends on twitter being tracked and is missing from touchpoints/tests. Fail on F3: existing limitless-decklist-source.test.ts:221-249 watermark expectation is not addressed. Fail on F5: twitter catalog entry citation (spec line 62) says lines 114-120, while the entry spans 111-117 in demo-artifacts.ts."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes are concrete and match code. loadExistingLimitlessDeckIds / loadExistingRssItemIds return Effect.Effect<ReadonlySet<string>, DiscoverError>; factories gain required existingDeckIds / existingItemIds callbacks. readLatestRawItems in apps/ingest/src/bigquery/reader.ts:15-53 supports slice contentTypes/sources, outer where, and limit; raw-items.ts:25-37 allows identity-column slices only, matching the proposed official-platform outer WHERE and 100000 limit; infra/ingest.ts:395 defines metadata as BigQuery JSON so JSON_VALUE(metadata, '$.platform') is the repo pattern (transform/bq-reader-live.ts:24). Limitless unit id `${tournament.id}:${sha256(sorted new deck ids joined by '|').slice(0,16)}` and metadata tournament_id with legacy unit.id fallback preserve unchanged row shape, row_id limitless:deck:${deck_id}, source_item_id deck_id, content_hash, and one-append batch; colon is Firestore-safe for unit/watermark ids. RSS metadata stays { items } and chunk ids remain 64-hex SHA-256 of joined item ids; work maps rows unchanged. Health config resolution matches ingest-status.ts:26-35,42-67 and ingest-health.ts thresholds (zero-output at 14 zero daily runs or output older than 14 days)."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Baseline was rerun this round and matches the spec: ingest limitless+rss 20/20, ingest-framework 76/76, db ingest-status-firestore 10/10, scripts 23/23, web demo-artifacts 5/5; web showcase-render.test.tsx currently 2/2. Many test claims check out: helper query assertions match readLatestRawItems params (ri_sources, ri_contentTypes, limit 100000) and SQL UNNEST/JSON_VALUE text; helper error mapping messages include Failed to decode rows; lookup failure before fetch works; health thresholds (3 healthy, 13 healthy, 14 zero-output) match ingest-health.ts:35-36,81-82 and status fixtures match existing tests. Fail on F2, F3, and F4: missing showcase-render test update, existing watermark test contradiction, and RSS chunking test 11 fail-before claim unsupported by the stated fixture."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Verification commands at spec lines 100-108 use existing repo scripts and package names: @pokedojo/ingest, @pokedojo/ingest-framework, @pokedojo/db, @pokedojo/logic, @pokedojo/scripts, web, and root lint/typecheck/test; baseline reruns confirm all targeted suites pass today. Fail on F1: no post-deploy verification for the in-scope production Limitless backfill, paused Twitter Cloud Scheduler state, or zero RSS re-ingest from plan Done criteria and ticket #594. Fail on F2: expected outcome 'root lint/typecheck/test pass' is not achievable as specified until showcase-render.test.tsx is updated, and the targeted web command runs only demo-artifacts.test.ts, not showcase-render.test.tsx."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs updates cover current-state docs docs/agents/data-sources.md:94 and agent-patterns/ingest-architecture.md:81 (both verified with twitter ENABLED), the showcase trigger-all note at demo-artifacts.ts:197 (verified 17 tracked / 1 untracked, update to 16 / 2), source header comments for Limitless and RSS, and the Twitter scheduler description in infra/ingest.ts:876. No new glossary term or ADR is needed because ADR 0011 governs append-only raw_items identity and no schema migration or generated file changes exist. No other current-state doc with stale 17-tracked or Twitter ENABLED status was found; dated discovery/report files are historical records."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "The proposed code changes stay inside plan Slices 1-3: identity helpers and factory deps, discovery filtering/chunking and unit metadata, main.ts wiring, local backfill script compatibility, three health config entries, Pulumi paused:true, catalog tracked:false/note, docs status, and test updates. No new source registration, schema, migration, route, UI, or external API is introduced; row shapes, row_id, content_hash, source_item_id, and batching remain unchanged. The plan's production backfill omission is recorded under spec-plan-fit/spec-verification (F1), not as unauthorized added scope."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None (spec line 129). No hidden product, scope, or behavior decision requiring a return to planning is present: the plan already settled all behavior, including the human-confirmed 14-day weekly-output residual and the retained Twitter source code. Supported defects F1-F4 are mechanical omissions/contradictions in touchpoints, tests, and verification, not concealed planning gaps."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "docs/specs/2026-12-25-zero-output-sources.md is a new untracked dated spec with frontmatter title, status: draft, date: 2026-12-25, appropriate before human approval; plan docs/plans/2026-12-25-zero-output-sources.md remains status: active and was not edited. Worktree branch is fix/zero-output-sources at HEAD fd231270. Existing reports cover only plan challenge rounds 1-3 and write-plan; no earlier challenge-artifact-spec-2026-12-25-zero-output-sources report exists, so this is round 1 and no dated record was overwritten."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "The spec drops the plan's in-scope production Limitless decklist backfill and post-deploy QA. Location: docs/specs/2026-12-25-zero-output-sources.md Verification commands lines 100-110 (also Change summary line 17). Trigger: the approved plan lists production backfill in Scope (line 37), Decisions (line 99), Done criteria (line 25), and Risks (lines 182-184), and ticket #594 lists it in Intended outcome and Done criteria; the spec verifies only local vitest/lint/typecheck/test commands and never says how or when to trigger the production backfill or verify paused Twitter, zero RSS re-ingest, and backfilled decklists. Consequence: an implementer can satisfy the spec and merge with local tests green while a required production deliverable and Done criteria remain unexecuted and unverified. Fix direction: add a post-deploy section with concrete steps and expected outcomes, for example dispatch limitless-decklists after deploy and confirm late decklists land and a second run emits zero, confirm pokedojo-twitter-daily is PAUSED, confirm an RSS run writes zero rows, or explicitly hand these steps to a named release follow-up while keeping them in scope."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Setting the twitter catalog entry to tracked:false breaks an existing showcase render test that the spec never lists. Location: docs/specs/2026-12-25-zero-output-sources.md Code touchpoints lines 61-63 and Test cases line 98. Trigger: apps/web/app/features/showcase/showcase-render.test.tsx:31-61 supplies a status row for source 'twitter' with state 'zero-output' and asserts screen.findByText(/zero output · none recent/). apps/web/app/routes/showcase.tsx:226 only renders status badges when source.tracked is true, so after demo-artifacts.ts:116 becomes tracked:false, twitter renders 'not monitored' and the assertion has no match; the targeted web verification command at spec line 107 also runs only demo-artifacts.test.ts. Consequence: root pnpm test fails after Slice 3 unless the implementer discovers and edits an unlisted test, contradicting the spec's expected passing test outcome. Fix direction: add apps/web/app/features/showcase/showcase-render.test.tsx to touchpoints and test cases, update its zero-output fixture from source twitter to a tracked required source such as pokebeach-articles or tcgplayer-articles (or assert twitter shows not monitored), and include it in the targeted web verification command."
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "The existing Limitless watermark test contradicts the new inert-watermark behavior and the spec does not say to rewrite it. Location: docs/specs/2026-12-25-zero-output-sources.md Test cases lines 85-86, 89. Trigger: apps/ingest/src/sources/limitless-decklist-source.test.ts:221-249 sets lastRun.watermark.processedIds to ['550','548'] and expects units.length 0. createWatermarkedSource filters units by exact unit.id (packages/ingest-framework/src/watermarked-source.ts:148-163), but the new unit ids are '550:<hash>' and '548:<hash>', so with the required dependency set to an empty existing-deck-id set this existing test emits 2 units and fails; spec case 3 uses a different scenario (watermark ['550'] plus existing set ['27431']) without saying it replaces the old test, and case 4 only says to update unit id assertions. Consequence: the implementer hits a failing unlisted test and must guess whether old tournament-id watermarks should still filter hashed units (which would break late-decklist rediscovery) or be rewritten. Fix direction: state that old plain tournament-id watermark entries are inert for '${id}:${hash}' unit ids, mark the existing test at lines 221-249 as replaced by cases 3-4, and state that every existing makeLimitlessDecklistSource call in tests passes existingDeckIds."
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "RSS chunking test case 11 does not establish its claimed fail-before-implementation behavior. Location: docs/specs/2026-12-25-zero-output-sources.md Test cases line 93. Trigger: the case describes fixtures with 25 new items yielding one 25-item unit, and 26 new items yielding two units of 25 and 1 with hashes of those item ids, then says it fails before implementation because old code chunks the full feed including existing items. If the fixture contains only the 25 or 26 new items and existingItemIds is empty, current code (rss-feeds-source.ts:131-137) produces exactly the same units and SHA-256 chunk hashes, so the test passes before the change; existing items are never specified in the fixture or expected old output. Consequence: the TDD red-phase claim is false or ambiguous and the test can be written in a way that cannot detect the filtering regression. Fix direction: specify existingItemIds and feed fixtures that mix existing item ids with new ones (for example item-old followed by 25 new items, and item-old followed by 26 new items), assert post-change chunks contain only new items with hashes of those new ids, and note pre-change chunks include item-old or shift boundaries."
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "The twitter catalog entry line citation is stale against demo-artifacts.ts. Location: docs/specs/2026-12-25-zero-output-sources.md line 62. Trigger: the spec says the twitter catalog entry is at lines 114-120, but apps/web/app/features/showcase/demo-artifacts.ts places the entry at lines 111-117 (id at 114, name at 115, tracked at 116); lines 118-120 belong to the next youtube-community entry. Consequence: minor traceability drift when checking the cited range. Fix direction: cite lines 111-117 (or 114-117 for id through tracked)."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Production triage numbers in the plan and ticket #594 (Limitless official deck counts, live versus stored decklists across tournaments 578-587, RSS row counts, Twitter last output) and the recorded human decisions were not independently re-queried this round.",
+      "impact": "low",
+      "validation": "Run read-only production status/BigQuery checks and the post-deploy backfill verification after implementation."
+    },
+    {
+      "text": "Baseline targeted suites were rerun in this check and match the spec: ingest sources 20/20, ingest-framework 76/76, db ingest-status-firestore 10/10, scripts 23/23, web demo-artifacts 5/5, and web showcase-render 2/2. New tests are not implemented or run; their fail-before claims were checked statically against current code.",
+      "impact": "medium",
+      "validation": "After implementation run every named verification command plus the showcase-render test and root lint/typecheck/test."
+    },
+    {
+      "text": "Spec frontmatter and plan status are treated as current-state records; no earlier spec challenge report exists for this artifact, so this report is round 1 and no prior round was overwritten.",
+      "impact": "low",
+      "validation": "Confirm report path at docs/reports/challenge-artifact-spec-2026-12-25-zero-output-sources-round-1.report.json."
+    }
+  ],
+  "openQuestions": [
+    "Should the production Limitless backfill and post-deploy QA (paused Twitter scheduler, zero RSS re-ingest, backfilled decklists) live in the spec's Verification section or in a named release follow-up that preserves the plan Done criteria?",
+    "Should the existing Limitless watermark test at limitless-decklist-source.test.ts:221-249 be replaced by spec tests 3-4, and should it explicitly assert that old plain tournament-id watermark entries do not filter new hashed unit ids when existingDeckIds is empty?",
+    "For RSS chunking test case 11, exactly which existing items should be mixed into the 25-item and 26-item fixtures so the test fails before implementation and proves only new items are chunked?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round-1 challenge read the spec, approved active plan, ticket #594 via gh, ADR/docs context, and current repo files at HEAD fd231270: limitless-decklist-source.ts and its 15 tests, rss-feeds-source.ts and its 5 tests, youtube-vod-source.ts helper pattern, bigquery reader/raw-items/schema/client/errors, main.ts, backfill-limitless-variants-local.ts, watermarked-source.ts, ingest-status.ts, ingest-health.ts and tests, status.ts and framework/db/scripts tests, zero-output.ts, infra/ingest.ts, demo-artifacts.ts and tests, showcase route and render test, docs/agents/data-sources.md, agent-patterns/ingest-architecture.md. Baseline reruns verified 20/20, 76/76, 10/10, 23/23, 5/5, and 2/2 passing. Supported findings: dropped production backfill/QA (F1 high), unlisted failing showcase-render test (F2 medium), unaddressed existing Limitless watermark test contradiction (F3 medium), unsupported RSS chunking fail-before claim (F4 medium), stale line range (F5 low). Missing audits: none required for a spec challenge; implementation tests and post-deploy production QA remain downstream. What would raise confidence: revise the spec to resolve F1-F5, then run a fresh-context spec challenge and implement with the named verification suites plus post-deploy checks."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Verdict is revise (partial/revise) at confidence 73, below the pass threshold, with one high and three medium findings plus one low finding.",
+      "F1 (high): the spec omits the plan's in-scope production Limitless backfill and post-deploy QA for paused Twitter, zero RSS re-ingest, and backfilled decklists.",
+      "F2 (medium): setting twitter tracked:false breaks existing apps/web/app/features/showcase/showcase-render.test.tsx:31-61, which the spec does not list or run in its targeted web verification.",
+      "F3 (medium): existing limitless-decklist-source.test.ts:221-249 contradicts the new inert-watermark behavior and is not addressed by the spec.",
+      "F4 (medium): RSS chunking test case 11's fixture as stated would pass before implementation unless existing items are explicitly mixed in.",
+      "F5 (low): twitter catalog entry line range is stale (111-117, not 114-120)."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 73,
+    "challenge.findings_total": 5,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}
