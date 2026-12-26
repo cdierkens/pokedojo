@@ -3,12 +3,31 @@ name: Set Catalog Drift
 on:
   schedule:
     - cron: '17 9 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/logic/src/**'
+      - 'packages/db/src/**'
+      - 'apps/ingest/src/**'
+      - 'scripts/commands/**'
+      - 'scripts/lib/**'
+      - 'scripts/cli.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/set-catalog-drift.yml'
   pull_request:
     paths:
-      - 'packages/logic/src/set-catalog/**'
-      - 'packages/db/src/queries/set-catalog*'
-      - 'scripts/commands/set-catalog.ts'
+      - 'packages/logic/src/**'
+      - 'packages/db/src/**'
+      - 'apps/ingest/src/**'
+      - 'scripts/commands/**'
+      - 'scripts/lib/**'
       - 'scripts/cli.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/set-catalog-drift.yml'
   workflow_dispatch:
 
 concurrency:

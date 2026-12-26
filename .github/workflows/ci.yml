@@ -23,9 +23,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ─── Checks (always run) ───────────────────────────────────────────────
-  checks:
-    name: Checks
+  # ─── Setup (install once, share node_modules) ─────────────────────────
+  setup:
+    name: Setup
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -34,9 +34,98 @@ jobs:
         with:
           node-version: 24
           cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+            infra/node_modules
+            scripts/node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+      - name: Install dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
+
+  # ─── Checks (separate jobs, shared setup) ─────────────────────────────
+  typecheck:
+    name: Type Check
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+            infra/node_modules
+            scripts/node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+      - name: Install dependencies (cache miss)
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+
+  lint:
+    name: Lint
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+            infra/node_modules
+            scripts/node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+      - name: Install dependencies (cache miss)
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
       - run: pnpm lint
+
+  unit-test:
+    name: Unit Tests
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+            infra/node_modules
+            scripts/node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+      - name: Install dependencies (cache miss)
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
       # Web runs once with route coverage; keep it out of the Turbo test pass.
       - run: pnpm test -- --filter='!web'
       - name: Web tests and route coverage
@@ -44,6 +133,7 @@ jobs:
 
   e2e-test:
     name: E2E Tests
+    needs: setup
     # Pin to 24.04: Playwright 1.60/Patchright cannot install Chromium on
     # ubuntu26.04, which `ubuntu-latest` now resolves to.
     runs-on: ubuntu-24.04
@@ -56,8 +146,20 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules
+            apps/*/node_modules
+            packages/*/node_modules
+            infra/node_modules
+            scripts/node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+      - name: Install dependencies (cache miss)
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
       - name: Set up Firestore credentials
         run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
         env:
@@ -87,11 +189,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/firebase/emulators
-          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('firebase.json') }}
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             firebase-emulators-${{ runner.os }}-
-      - name: Pre-download Firebase emulators
-        run: pnpm exec firebase setup:emulators:firestore
       - name: Run Firestore decode-policy integration tests
         run: bash scripts/with-firebase-emulators.sh pnpm --filter @pokedojo/db test:integration
       - name: Run web emulator tests (auth session, rules)
@@ -141,7 +241,7 @@ jobs:
   # ─── Deploy Infrastructure (Pulumi) ───────────────────────────────────
   deploy-infra:
     name: Deploy Infra
-    needs: [checks, detect-changes]
+    needs: [typecheck, lint, unit-test, detect-changes]
     if: |
       needs.detect-changes.outputs.infra == 'true' ||
       github.event.inputs.deploy_target == 'infra' ||
@@ -188,10 +288,10 @@ jobs:
   # ─── Deploy Web ───────────────────────────────────────────────────────
   deploy-web:
     name: Deploy Web
-    needs: [checks, e2e-test, detect-changes, deploy-infra]
+    needs: [typecheck, lint, unit-test, e2e-test, detect-changes, deploy-infra]
     if: |
       always() &&
-      (needs.checks.result == 'success' && needs.e2e-test.result == 'success') &&
+      (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') &&
       (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
       (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')
     runs-on: ubuntu-latest
@@ -230,10 +330,10 @@ jobs:
   # ─── Deploy Ingest ────────────────────────────────────────────────────
   deploy-ingest:
     name: Deploy Ingest
-    needs: [checks, detect-changes, deploy-infra]
+    needs: [typecheck, lint, unit-test, detect-changes, deploy-infra]
     if: |
       always() &&
-      (needs.checks.result == 'success') &&
+      (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') &&
       (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
       (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')
     runs-on: ubuntu-latest
@@ -268,13 +368,15 @@ jobs:
   # ─── Success Gate (branch protection target) ──────────────────────────
   success:
     name: Success
-    needs: [checks, e2e-test, deploy-infra, deploy-web, deploy-ingest]
+    needs: [typecheck, lint, unit-test, e2e-test, deploy-infra, deploy-web, deploy-ingest]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Check required jobs
         run: |
-          if [[ "${{ needs.checks.result }}" != "success" ]] || \
+          if [[ "${{ needs.typecheck.result }}" != "success" ]] || \
+             [[ "${{ needs.lint.result }}" != "success" ]] || \
+             [[ "${{ needs.unit-test.result }}" != "success" ]] || \
              [[ "${{ needs.e2e-test.result }}" != "success" ]]; then
             echo "❌ Required checks failed"
             exit 1

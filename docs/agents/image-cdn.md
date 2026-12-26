@@ -112,9 +112,9 @@ caches) serve them without revalidation.
 4. Upload via `gsutil rsync` (above).
 5. Run `pnpm ops set-catalog` and commit the regenerated
    `packages/logic/src/set-catalog/catalog.generated.ts`. The catalog's
-   `selfHosted` flag is derived from the uploaded `coverage.json`, and CI
-   (`set-catalog-check`) fails if the committed module drifts from Firestore
-   `sets` + coverage. Renderers pick the new set up from the catalog — no
+   `selfHosted` flag is derived from the uploaded `coverage.json`, and the
+   Set Catalog Drift workflow (`set-catalog-drift.yml`) fails if the committed
+   module drifts from Firestore `sets` + coverage. Renderers pick the new set up from the catalog — no
    other map to update.
 
 ## Known gaps

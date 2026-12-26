@@ -2,7 +2,8 @@
 
 How PokeDojo changes reach running environments, how to roll them back, and
 what to watch afterward. Written 2026-12-22 from the actual GitHub Actions
-workflows (`.github/workflows/ci.yml`, `release.yml`, `deploy-infra.yml`).
+workflows (`.github/workflows/ci.yml`, `release.yml`, `deploy-infra.yml`,
+`set-catalog-drift.yml`).
 
 ## How this repo releases
 
@@ -19,12 +20,20 @@ production web release.
   deploy jobs: `Deploy Web` (`pokedojo-web-dev`), `Deploy Ingest`
   (`pokedojo-ingest`), `Deploy Infra` (`pulumi up --stack dev`). Deploy jobs
   only run on `main` pushes or a forced `deploy_target` dispatch.
-- The Release workflow runs typecheck, lint, and unit tests on the tag, then
-  builds the web image tagged with the tag name and updates
-  `pokedojo-web-prod`. It does not deploy ingest or infra.
-- Tags are lightweight semver-ish tags on `main` commits, cut by a human:
-  patch bumps for fixes, minor bumps for feature sets. Example: `v0.19.3` on
-  `a7e41f01`. Never retag or move a pushed tag; cut a new one instead.
+- The Release workflow first runs `Verify Tag`: it fails unless the tagged
+  commit is an ancestor of `origin/main` and has a successful completed CI
+  push run (`ci.yml`) for that commit. Only then does it build the web image
+  tagged with the tag name and update `pokedojo-web-prod`. It does not deploy
+  ingest or infra.
+- `pnpm release` refuses to tag unless you are on `main` with a clean working
+  tree. Tags are lightweight semver-ish tags on `main` commits, cut by a
+  human: patch bumps for fixes, minor bumps for feature sets. Example:
+  `v0.19.3` on `a7e41f01`. Never retag or move a pushed tag; cut a new one
+  instead.
+- Set Catalog Drift (`set-catalog-drift.yml`) runs daily at 09:17 UTC, on
+  pushes to `main` and PRs that touch catalog or upstream ingest/db/logic
+  paths, and on manual dispatch. It reports drift and does not deploy or gate
+  merges.
 
 ## Commands
 

@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#602 ci/reduce-actions-minutes @ 72252c356becb53c9bba820cc20090ff313203b7",
+  "outcome": "blocked",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD is 72252c356becb53c9bba820cc20090ff313203b7 and base origin/main is ce722520a8f4bd368d415b09f82f770b1373ba62, matching the PR branch and reviewed diff."
+    },
+    {
+      "id": "working-tree-clean",
+      "status": "pass",
+      "evidence": "Worktree was clean at review start; only this report file is added after review."
+    },
+    {
+      "id": "diff-scope",
+      "status": "pass",
+      "evidence": "Diff touches only .github/workflows/ci.yml, .github/workflows/release.yml, and new .github/workflows/set-catalog-drift.yml. Matches the PR description."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh-context lenses ran: behavior and plan conformance, architecture and maintainability, tests and edge cases, security and data safety, and CI/CD pipeline semantics."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate judge merged 14 raw lens findings into F1-F4, rejected one advisory finding, and returned verdict blocked at confidence 90."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected: Playwright cache key hashing pnpm-lock.yaml is over-broad. restore-keys makes unrelated lockfile misses cheap, the pattern is idiomatic, and there is no correctness impact."
+    },
+    {
+      "id": "release-gate",
+      "status": "fail",
+      "evidence": "release.yml:13-46 has no typecheck, lint, or unit-test jobs and deploy-web has no needs or tag verification. scripts/release.sh:28-31 tags current HEAD without checking branch or CI. docs/agents/release.md:15-24 still describes the old contract. Base workflow skipped deploy when unit tests failed (run 51679885326)."
+    },
+    {
+      "id": "firebase-emulator-cache",
+      "status": "fail",
+      "evidence": "ci.yml:86-94 caches ~/.cache/firebase/emulators then runs pnpm exec firebase setup:emulators:firestore, which unconditionally downloads and overwrites the Firestore jar in firebase-tools 15.18.0. The cache key hashes firebase.json rather than the firebase-tools version in pnpm-lock.yaml."
+    },
+    {
+      "id": "set-catalog-drift-coverage",
+      "status": "fail",
+      "evidence": "set-catalog-drift.yml:6-11 path filter misses shared imports of the check: packages/db/src/firestore-client.ts, decode.ts, queries/errors.ts, packages/db/src/index.ts, packages/logic/src/index.ts, packages/db/src/firestore.ts, ingest card-normalizer set writers, pnpm-lock.yaml, package.json, scripts/commands/*, and the workflow file itself. There is no push-to-main trigger, so merged drift surfaces only on the daily schedule."
+    },
+    {
+      "id": "docs-truthful",
+      "status": "fail",
+      "evidence": "docs/agents/release.md:5-12 omits set-catalog-drift.yml, docs/agents/release.md:22-28 still says Release runs typecheck, lint, unit tests on the tag, and docs/agents/image-cdn.md:116 still describes set-catalog-check as running in main CI."
+    },
+    {
+      "id": "security",
+      "status": "pass",
+      "evidence": "Lens found no new security defect. build-push-action removes prior shell interpolation of ref_name and vars in the build step, set-catalog-drift.yml adds top-level contents: read and preserves the previous secret exposure pattern, caches are branch-scoped, and GHA cache scopes have no demonstrable poisoning path."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Release workflow deploys production with no checks or main-branch guard. Removing the check jobs and the needs dependency lets any v* tag build and ship to pokedojo-web-prod without typecheck, lint, or tests, and nothing verifies the tag commit is on main or passed CI. Fix by restoring a check gate in release.yml or adding a preflight that verifies the tag SHA is an ancestor of origin/main and has a successful CI run, and update the release contract.",
+      "evidence": "release.yml:13-46 has only deploy-web with no needs or verification. Base release.yml had needs [typecheck, lint, unit-test] and skipped deploy when unit tests failed in run 51679885326. scripts/release.sh:28-31 tags and pushes local HEAD without branch or CI checks. docs/agents/release.md:15-24 states the old checks. All five lenses converged on this finding.",
+      "location": ".github/workflows/release.yml:13-46"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Firebase emulator cache is inert and keyed on the wrong file. setup:emulators:firestore unconditionally downloads and overwrites the Firestore jar, so the restored cache never avoids the download, and the key hashes firebase.json instead of the firebase-tools version that determines the jar version. Drop the explicit pre-download step and let emulators:start download only when missing, and key the cache on pnpm-lock.yaml.",
+      "evidence": "ci.yml:86-94. firebase-tools 15.18.0 setup-emulators-firestore.js calls downloadEmulator with no existence check; download.js always downloads to a temp file and copies over the cache path; downloadableEmulators.start checks fs.existsSync before downloading. downloadableEmulatorInfo.json pins Firestore 1.21.0 for firebase-tools 15.18.0.",
+      "location": ".github/workflows/ci.yml:86-94"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Set Catalog Drift path filter misses shared inputs and main pushes. PRs changing shared db/logic entrypoints, Firestore decode/client/error modules, ingest set writers, lockfile, scripts, or the workflow itself skip the check, and there is no push-to-main trigger, so drift surfaces only on the daily schedule. Broaden the filter to the dependency closure and add a push-to-main trigger.",
+      "evidence": "set-catalog-drift.yml:6-11 matches only packages/logic/src/set-catalog/**, packages/db/src/queries/set-catalog*, scripts/commands/set-catalog.ts, scripts/cli.ts. scripts/commands/set-catalog.ts imports the @pokedojo/db and @pokedojo/logic barrels; set-catalog-firestore.ts imports ../decode.js, ../firestore-client.js, ./errors.js. apps/ingest/src/transform/card-normalizer/pass-normalize.ts writes Firestore set fields compared by the check.",
+      "location": ".github/workflows/set-catalog-drift.yml:6-11"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Release contract docs are stale after the workflow split. Update docs/agents/release.md to describe whatever gate F1 settles on and list set-catalog-drift.yml, and update docs/agents/image-cdn.md to reference the Set Catalog Drift workflow instead of a main CI check.",
+      "evidence": "docs/agents/release.md:5-12 omits set-catalog-drift.yml; docs/agents/release.md:22-28 still claims Release runs typecheck, lint, unit tests on the tag; docs/agents/image-cdn.md:116 describes set-catalog-check as a CI check.",
+      "location": "docs/agents/release.md:5-28"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "No ticket, plan, or spec artifacts exist for this CI-only change; PR #602 body is the intent reference.",
+      "impact": "low",
+      "validation": "A future CI change can include a brief plan or ticket when SDLC tracking is expected."
+    },
+    {
+      "text": "Release workflow behavior after removing the gate was judged from workflow YAML and scripts/release.sh rather than exercised against a real tag run.",
+      "impact": "medium",
+      "validation": "Rerun or dry-run a tag release after applying the chosen F1 fix."
+    }
+  ],
+  "openQuestions": [
+    "No ticket, plan, or spec artifacts exist for this CI-only change, so intent and acceptance criteria cannot be checked against a stated contract.",
+    "Release workflow behavior after removing the gate has not been exercised or verified against a real tag run."
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Five lenses and the judge directly verified the workflow diff, base commit, docs, scripts/release.sh, workflow run 51679885326, and installed firebase-tools behavior. Two audits are missing: no ticket, plan, or spec artifacts for this CI-only change, and no real tag run exercising the new release workflow. Confidence is 90 because the blocking release gate removal is directly confirmed in the diff while missing process artifacts and the untested tag path remain.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "F1 blocks the review: release workflow deploys production with no check gate or main-branch guard",
+      "No ticket, plan, or spec artifacts exist for this CI-only change",
+      "Release workflow after the gate removal was not exercised against a real tag run"
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 5,
+    "review.findings_reported": 14,
+    "review.findings_accepted": 4,
+    "review.findings_rejected": 1,
+    "review.confidence": 90,
+    "review.audits_missing": 2,
+    "review.escalations": 1
+  }
+}

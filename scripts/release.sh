@@ -24,6 +24,16 @@ else
   TAG="v${MAJOR}.${MINOR}.${PATCH}"
 fi
 
+CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+if [[ "$CURRENT_BRANCH" != "main" ]]; then
+  echo "Refusing to release from $CURRENT_BRANCH: switch to main first." >&2
+  exit 1
+fi
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Refusing to release with a dirty working tree." >&2
+  exit 1
+fi
+
 echo "🏷️  Tagging $TAG and pushing..."
 git tag "$TAG"
 git push origin "$TAG"

@@ -10,8 +10,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify-tag:
+    name: Verify Tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Verify tag commit is on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME points at $GITHUB_SHA, which is not an ancestor of origin/main"
+            exit 1
+          fi
+      - name: Verify CI succeeded for tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          run_id=$(gh api "/repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=50" --jq '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")][0].id // empty')
+          if [ -z "$run_id" ]; then
+            echo "::error::No successful completed CI push run found for $GITHUB_SHA"
+            exit 1
+          fi
+          echo "CI run $run_id succeeded for $GITHUB_SHA"
+
   deploy-web:
     name: Deploy Web (prod)
+    needs: [verify-tag]
     runs-on: ubuntu-latest
     permissions:
       contents: read
