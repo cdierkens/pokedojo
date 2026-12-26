@@ -64,21 +64,21 @@ const sortConcepts: GlossaryConceptWithFrequency[] = [
   {
     aliases: [],
     category: "Game State",
-    definition: "Lower-case name, later id, case-insensitive tie broken by id.",
+    definition: "Lower-case name, highest id; default locale sorts it first but base tiebreak puts it second.",
     developer_rule: "Rule 3",
     frequency: 3,
-    id: "zeta-lower-id",
-    name: "alpha term",
+    id: "zzz-lower-id",
+    name: "alpha",
     related: [],
     weight: 0.1,
   },
   {
     aliases: [],
     category: "Game State",
-    definition: "Last name, first id; ID-only sorting would put this first.",
+    definition: "Last name, middle id; ID-only sorting would put it second.",
     developer_rule: "Rule 2",
     frequency: 2,
-    id: "alpha-upper-id",
+    id: "mmm-zeta-id",
     name: "Zeta Term",
     related: [],
     weight: 0.9,
@@ -86,11 +86,11 @@ const sortConcepts: GlossaryConceptWithFrequency[] = [
   {
     aliases: [],
     category: "Game State",
-    definition: "Upper-case name, later id; tie broken by id.",
+    definition: "Upper-case name, lowest id; base tiebreak puts it first.",
     developer_rule: "Rule 1",
     frequency: 1,
-    id: "zeta-term-id",
-    name: "Alpha Term",
+    id: "aaa-upper-id",
+    name: "Alpha",
     related: [],
     weight: 0.8,
   },
@@ -129,9 +129,9 @@ describe("searchGlossary", () => {
     const results = searchGlossary(sortConcepts, "");
     expect(results).toHaveLength(3);
     expect(results.map((r) => r.id)).toEqual([
-      "zeta-lower-id",
-      "zeta-term-id",
-      "alpha-upper-id",
+      "aaa-upper-id",
+      "zzz-lower-id",
+      "mmm-zeta-id",
     ]);
   });
 
