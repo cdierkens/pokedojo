@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "bd69ae30bde511d3c0c2724b73ceadaa472abfe9",
+  "subject": "v0.21.2 production web release (ce722520)",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {"id": "release-contract", "status": "pass", "evidence": "docs/agents/release.md and .github/workflows/release.yml match plan: lightweight v0.21.2 tag on main commit ce722520 triggers Release (Production), typecheck/lint/unit tests gate Deploy Web (prod) to pokedojo-web-prod; 24-hour web follow-up."},
+    {"id": "release-prerequisites", "status": "pass", "evidence": "PR #589 plan round9 pass94, spec round9 pass93, review round7 pass88; PR #601 CI all green including E2E, main ce722520 CI run 51892802699 success including Deploy Web dev; human accepted #601 CI/E2E/dev QA without formal report."},
+    {"id": "release-migrations", "status": "pass", "evidence": "Release only updates web image. Live read-only verify passed 66 total/47 curated/19 extracted/0 drafts/42 metadata; seed dry-run 47 upserts/0 deletes. Human explicitly accepted irreversible deletion of 25 docs with no backup/PITR."},
+    {"id": "release-config", "status": "pass", "evidence": "Ce722520 touches only glossary form/route/tests; no env, secret, flag, IAM, or infra changes. Project pokemon-496719 and region us-central1 match workflow/infra."},
+    {"id": "release-rollout", "status": "pass", "evidence": "Release image v0.21.2 replaces pokedojo-web-prod all-at-once per contract; dev already served ce722520; no flags to enable."},
+    {"id": "release-rollback", "status": "pass", "evidence": "Rollback reruns v0.21.1 release or updates pokedojo-web-prod back to web:v0.21.1 pinned project/region; web rollback restores code only, deletion risk accepted by human."},
+    {"id": "release-observability", "status": "pass", "evidence": "Post-release checks cover release workflow result, pinned Cloud Run revision/image, production Playwright smoke (47 unique section IDs equal curated seed, focus retention, Enter submit, ?q=lethal, Lethal heading), HTTP 200 homepage/glossary, allowed retired-key exceptions."},
+    {"id": "release-notes", "status": "pass", "evidence": "PR #589 and #601 carry user-visible changes and verification; current docs updated in #589; no changelog required by contract."},
+    {"id": "release-actions", "status": "pass", "evidence": "Exact main ref checks, explicit SHA tag creation/push, doctor.sh plus pinned gcloud project/region, browser smoke and curl commands are safe and unambiguous."},
+    {"id": "release-follow-up-window", "status": "pass", "evidence": "24 hours after successful tag deploy per docs/agents/release.md; release report tracks follow-up and opens linked issue on regression."}
+  ],
+  "findings": [],
+  "assumptions": [
+    {"text": "Human acceptance recorded 2026-12-26 for #601 without formal review/verify reports.", "impact": "medium", "validation": "Explicit user answer Accept and ship v0.21.2; PR #601 CI green including E2E and dev QA."},
+    {"text": "Human acceptance recorded 2026-12-26 for irreversible 25 deleted Firestore docs no backup/PITR.", "impact": "medium", "validation": "Explicit user answer Accept and ship v0.21.2; manifest lists 25 retiredIds."},
+    {"text": "Retired-ID check uses exact section-ID/heading comparisons with listed curated exceptions, not unbounded substring matching.", "impact": "low", "validation": "Manifest retiredIds includes check_step_ko/mirror-match/deck/checkmate; production smoke shows curated ids check-step-ko/mirrors/top-deck and no checkmate heading."}
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Verified refs, tags, release/CI workflows, reports, live dev/prod pages, live Firestore verify 66/47/19/0/42, seed dry-run 47/0, buildSeedDocs guards, rendered section IDs and exceptions, and release actions. Residual risk limited to post-tag production smoke not yet run at challenge time. What raises confidence: execute tag release and production smoke.",
+    "calibration": "uncalibrated"
+  },
+  "audits_missing": [],
+  "humanReview": {"required": false, "reasons": []},
+  "metrics": {"challenge.round": 3, "challenge.confidence": 89, "challenge.findings_total": 0, "challenge.risks_open": 0, "challenge.audits_missing": 0}
+}
