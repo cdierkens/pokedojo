@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#594 fix/zero-output-sources",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "HEAD 67759e912cd46208d9911d8bf0c1e7e39e70147d matches review round 4 verified HEAD; clean tree ignoring untracked docs/reports/review-change-594-round-4.report.json. Latest review pass/proceed confidence 88, no missing audits."
+    },
+    {
+      "id": "command-ingest-sources",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ingest exec vitest run src/sources/rss-feeds-source.test.ts src/sources/limitless-decklist-source.test.ts => exit 0, 2 files / 35 tests passed (RSS 14, Limitless 21)."
+    },
+    {
+      "id": "command-ingest-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ingest typecheck => exit 0."
+    },
+    {
+      "id": "command-framework",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ingest-framework test => exit 0, 10 files / 78 tests passed."
+    },
+    {
+      "id": "command-db-status",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/db exec vitest run src/queries/ingest-status-firestore.test.ts => exit 0, 1 file / 10 tests passed."
+    },
+    {
+      "id": "command-logic",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/logic test => exit 0, 92 files / 687 tests passed."
+    },
+    {
+      "id": "command-scripts",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/scripts test => exit 0, 3 files / 23 tests passed."
+    },
+    {
+      "id": "command-web-showcase",
+      "status": "pass",
+      "evidence": "pnpm --filter web exec vitest run app/features/showcase/demo-artifacts.test.ts app/features/showcase/showcase-render.test.tsx => exit 0, 2 files / 7 tests passed."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "pnpm lint => exit 0, 9/9 tasks successful."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "pnpm typecheck => exit 0, 11/11 tasks successful."
+    },
+    {
+      "id": "command-test",
+      "status": "pass",
+      "evidence": "pnpm test => exit 0, 11/11 tasks successful; ingest 125 files / 1213 tests, web 90 / 774, framework 10 / 78, logic 92 / 687, db 38 / 336, types 15 / 121, ui 27 / 92, email 5 / 12, scripts 3 / 23, config 1."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "Human explicitly accepted deferring post-deploy production QA to release follow-up on 2026-12-25; no pre-release manual QA remains. Post-deploy checklist is recorded on ticket #594 and will run in production-follow-up: confirm Cloud Scheduler pokedojo-twitter-daily PAUSED; pnpm ops status 16 tracked sources without twitter, pokegym quiet, limitless-tournaments weekly healthy; trigger rss-feeds returns discovered/dispatched 0 with no RSS row growth; trigger limitless-decklists backfills missing official decklists and second trigger returns zero."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Limitless late-added official decklists discovered via existing BQ identities, fail-closed lookup, hashed batch unit ids, tournament_id metadata preservation/legacy fallback: Limitless suite 21/21 and ingest typecheck pass."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "RSS discovery filters by full (content_type, source_item_id), chunks only new items, unit ids hash content-type-keyed identities, legacy and article watermarks do not suppress podcast unit, podcast-existing skip covered: RSS suite 14/14."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "Health config maps limitless-tournaments weekly, pokegym quiet, removes twitter (16 tracked); Pulumi twitter job paused true; catalog tracked false; docs/current-state statuses updated; framework 78, db 10, web 7 tests pass."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "Local variant backfill script caller updated and ingest typecheck passes; no schema/data migrations."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "pnpm lint 9/9, pnpm typecheck 11/11, pnpm test 11/11 pass at reviewed HEAD 67759e91; review round 4 pass confidence 88."
+    },
+    {
+      "id": "criterion-6",
+      "status": "pass",
+      "evidence": "Post-deploy production QA steps are defined on ticket #594 Manual QA checklist and were explicitly accepted as release follow-up by the human on 2026-12-25; they execute in production-follow-up after merge/deploy."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Production QA cannot be completed pre-merge; the human accepted deferring it to release follow-up on 2026-12-25.",
+      "impact": "medium",
+      "validation": "Run ticket Manual QA checklist after merge/deploy."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "All local required commands and code acceptance criteria pass at reviewed HEAD 67759e912cd46208d9911d8bf0c1e7e39e70147d; production QA (Cloud Scheduler paused, status tracked count, RSS zero reingest, Limitless decklist backfill) is deferred to post-deploy production-follow-up with human acceptance. Missing audits: none.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Human accepted post-deploy QA deferral on 2026-12-25 and approved proceeding to release."
+    ]
+  },
+  "metrics": {
+    "verify.checks_run": 10,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 6,
+    "verify.criteria_verified": 6,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 90,
+    "verify.audits_missing": 0
+  }
+}
