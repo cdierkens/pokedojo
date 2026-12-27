@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#602 ci/reduce-actions-minutes @ d502738f70b383c402dd341eb6c384c9c49ca73e",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "gh pr view 602 reports headRefOid d502738f70b383c402dd341eb6c384c9c49ca73e; diff ce722520..d502738 contains the five CI files."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "All five lenses evaluated; 8 raw findings merged into F1-F5 with 3 rejected/merged passages."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge returned verdict revise at confidence 87."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Set Catalog Drift duplicates cold node_modules install and races the cache save with Setup. set-catalog-check has no needs: setup and uses mode: save; on a cold key it installs concurrently with setup's probe install and both attempt actions/cache/save for same key. Add needs: setup and drop mode: save so it uses default restore mode; keep mode save only for standalone deploy-infra.yml.",
+      "evidence": "ci.yml:67-75; action.yml:70-86.",
+      "location": ".github/workflows/ci.yml:67-75"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "node_modules cache path list hardcodes current workspace layout. Key hashes pnpm-workspace.yaml so new workspace member outside apps/*/packages/*/infra/scripts gets new key and cold install in Setup, but cache paths omit its node_modules; consumers restore with cache-hit true, skip install, run with missing deps. Derive paths from pnpm-workspace.yaml or cover new workspace members in both key inputs and paths, or add check/comment.",
+      "evidence": ".github/actions/setup-node-modules/action.yml:56,61-68.",
+      "location": ".github/actions/setup-node-modules/action.yml:56"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "E2E cache keys omit runner image and architecture and restore keys cross lockfile revisions. Playwright and Firebase emulator keys use only runner.os plus pnpm-lock hash unlike setup-node-modules; pinned ubuntu-24.04 so not live, but runner change or fallback restore-keys could restore binaries for another image/arch. Include runner image and arch in keys and restore-key prefixes matching setup-node-modules pattern.",
+      "evidence": "ci.yml:102-106,118-125,140-147.",
+      "location": ".github/workflows/ci.yml:102-106"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "infra change filter misses root firestore.rules read by Pulumi. infra/auth.ts reads ../firestore.rules into Pulumi firebaserules Ruleset and Release, but infra paths filter only infra/** and setup action; firestore.rules-only push on main skips deploy-infra, dev rules stay stale. Gap pre-exists but infra filter block edited in PR; add firestore.rules.",
+      "evidence": "ci.yml:190-193; infra/auth.ts:99-114.",
+      "location": ".github/workflows/ci.yml:190-193"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "infra filter includes setup-node-modules action, triggering Pulumi up on action-only changes. Adding .github/actions/setup-node-modules/** to infra filter means any main push touching shared CI setup runs deploy-infra and pulumi up --stack dev, contradicting docs that Pulumi deploys only when touched; setup job already exercises action on every PR. Remove setup action path from infra filter.",
+      "evidence": "ci.yml:191-193; docs/agents/release.md:14.",
+      "location": ".github/workflows/ci.yml:191-193"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "No ticket, plan, or spec for the split PR #602 cost-only half.",
+      "impact": "low",
+      "validation": "Link an issue or add plan if process tracking expected."
+    },
+    {
+      "text": "No fresh review-change/verify-change rounds on split head d502738 beyond this multi-lens review.",
+      "impact": "low",
+      "validation": "This report records the fresh multi-lens review."
+    },
+    {
+      "text": "Set Catalog Drift remains in ci.yml with only a stated follow-up to move it out; no tracked follow-up ticket referenced.",
+      "impact": "low",
+      "validation": "Follow-up PR #604 tracks drift workflow move."
+    }
+  ],
+  "openQuestions": [
+    "Should .github/actions/setup-node-modules path be removed from infra filter now or tracked with deploy-config changes?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Judge verified all five files at d502738 and diff from ce722520 directly; confirmed cold-key Set Catalog Drift install/save race, hardcoded cache paths, infra filter gaps, E2E key inconsistency, and docs contract wording. Rejected probe-mode and deploy-infra race claims after checking job dependencies and consumer restore behavior. Residual uncertainty is impact scoring only, not existence of findings.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Findings F1, F2, F4, F5 require revision before pass",
+      "No ticket, plan, or spec for split PR",
+      "No fresh verify-change round on split head"
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 5,
+    "review.findings_reported": 8,
+    "review.findings_accepted": 5,
+    "review.findings_rejected": 3,
+    "review.confidence": 87,
+    "review.audits_missing": 3,
+    "review.escalations": 0
+  }
+}

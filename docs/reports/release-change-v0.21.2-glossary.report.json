@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "unknown",
+  "subject": "v0.21.2 production web release (ce722520)",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md and .github/workflows/release.yml. Lightweight tag v0.21.2 on main ce722520 triggers Release (Production): typecheck, lint, unit tests, build image web:v0.21.2, update pokedojo-web-prod. No ingest/infra deploy or flag changes. Rollback via v0.21.1 tag/image; 24-hour web follow-up."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "PR #589 plan round9 94, spec round9 93, review round7 pass 88; PR #601 component tests, full lint/typecheck/test, glossary E2E focus/submit, PR CI green; main ce722520 CI run 51892802699 success including Deploy Web dev and Success. Human accepted #601 CI/E2E/dev QA without formal report and accepted irreversible deletion of 25 glossary docs with no backup/PITR."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Release readiness round 3 passed at confidence 89 in docs/reports/challenge-artifact-release-2026-12-26-glossary-v0.21.2-round-3.report.json. Live read-only verify passed 66 total/47 curated/19 extracted/0 drafts/42 metadata; seed dry-run 47 upserts/0 deletes. Human risk acceptance answered Accept and ship v0.21.2 on 2026-12-26."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Explicit human approval: user said 'ship it' after dev deployment, then answered Accept and ship v0.21.2 (Recommended) after release readiness surfaced missing backup/PITR for 25 deleted docs and missing formal #601 review reports. Approved actions: tag v0.21.2 on ce722520, push tag, run production release, verify Cloud Run and production search smoke."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Verified origin/main ce722520a8f4bd368d415b09f82f770b1373ba62 and no v0.21.2; created lightweight tag v0.21.2 on ce722520 and pushed to origin at 2026-12-26T04:26:53Z. Release (Production) run 51896612334 completed success at 2026-12-26T04:36:22Z: Unit Tests, Type Check, Lint, Deploy Web (prod) all passed; image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web:v0.21.2 built and deployed."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Readback: pokedojo-web-prod revision pokedojo-web-prod-00057-jsq, image web:v0.21.2, URL https://pokedojo-web-prod-jrkqqru7iq-uc.a.run.app. curl https://pokedojo.pro/ 200 and /academy/glossary 200. Production Playwright smoke: 47 unique glossary sections, curated ids check-step-ko/mirrors/top-deck present, no checkmate section id; input focusBefore true, URL before https://pokedojo.pro/academy/glossary, Enter sets ?q=lethal, focusAfter true, Lethal heading visible."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {"text": "Production release image ce722520 includes #589 glossary cleanup and #601 search fix plus docs from #600; v0.21.1 was previous prod image.", "impact": "high", "validation": "release workflow headSha ce722520; Cloud Run image web:v0.21.2; v0.21.1 tag 44b321a."},
+    {"text": "Web rollback to v0.21.1 restores old code only and cannot restore the 25 deleted glossary docs.", "impact": "medium", "validation": "Human accepted risk on 2026-12-26; manifest lists 25 retiredIds; Firestore PITR/backup absent."},
+    {"text": "PR #601 lacks formal review-change/verify-change reports; accepted based on CI, E2E, dev QA, and explicit human approval.", "impact": "medium", "validation": "User answer Accept and ship v0.21.2."}
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Release workflow success, Cloud Run revision/image readback, HTTP 200 checks, and production Playwright search/focus smoke all verified. Remaining risk is normal 24-hour production observation; rollback image v0.21.1 exists. Missing formal #601 reports and Firestore backup risk were explicitly accepted by the human.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit human release approval and risk acceptance recorded 2026-12-26 for v0.21.2."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 89,
+    "release.audits_missing": 0,
+    "release.actions": 6,
+    "release.flags_enabled": 0,
+    "release.success": true
+  }
+}

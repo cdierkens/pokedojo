@@ -53,18 +53,33 @@ runs:
         RUNNER_IMAGE: ${{ inputs.runner-image }}
         RUNNER_ARCH: ${{ runner.arch }}
       run: |
-        echo "key=node-modules-v1-${RUNNER_IMAGE}-${RUNNER_ARCH}-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json', 'apps/*/package.json', 'packages/*/package.json', 'infra/package.json', 'scripts/package.json') }}" >> "$GITHUB_OUTPUT"
+        echo "key=node-modules-v1-${RUNNER_IMAGE}-${RUNNER_ARCH}-${{ hashFiles('.nvmrc', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '**/package.json') }}" >> "$GITHUB_OUTPUT"
     - name: Compute node_modules cache paths
       id: cache-paths
       shell: bash
       run: |
+        workspace_paths=$(pnpm m ls --json --depth -1 | node -e '
+          const fs = require("fs");
+          const path = require("path");
+          const root = process.cwd();
+          const pkgs = JSON.parse(fs.readFileSync(0, "utf8"));
+          const out = [];
+          for (const pkg of pkgs) {
+            if (!pkg.path || pkg.path === root) continue;
+            const rel = path.relative(root, pkg.path);
+            if (rel.startsWith("..") || rel.startsWith("/")) continue;
+            out.push(`${rel}/node_modules`);
+          }
+          if (out.length === 0) {
+            console.error("No workspace package paths found from pnpm m ls");
+            process.exit(1);
+          }
+          console.log(out.join("\n"));
+        ')
         {
           echo 'paths<<EOF'
           echo 'node_modules'
-          echo 'apps/*/node_modules'
-          echo 'packages/*/node_modules'
-          echo 'infra/node_modules'
-          echo 'scripts/node_modules'
+          echo "$workspace_paths"
           echo 'EOF'
         } >> "$GITHUB_OUTPUT"
     - name: Restore node_modules

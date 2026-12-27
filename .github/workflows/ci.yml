@@ -70,8 +70,10 @@ jobs:
       - name: Compute E2E cache keys
         id: cache-keys
         run: |
-          echo "playwright-key=playwright-${RUNNER_OS}-${{ hashFiles('pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
-          echo "firebase-key=firebase-emulators-${RUNNER_OS}-${{ hashFiles('pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
+          playwright_version=$(pnpm --filter web exec playwright --version 2>/dev/null | tail -n1 | awk '{print $NF}')
+          firebase_version=$(pnpm exec firebase --version 2>/dev/null | tail -n1 | awk '{print $NF}')
+          echo "playwright-key=playwright-ubuntu-24.04-${RUNNER_ARCH}-${playwright_version}" >> "$GITHUB_OUTPUT"
+          echo "firebase-key=firebase-emulators-ubuntu-24.04-${RUNNER_ARCH}-${firebase_version}" >> "$GITHUB_OUTPUT"
       - name: Restore Playwright browsers
         id: playwright-cache
         uses: actions/cache/restore@v4
@@ -79,7 +81,7 @@ jobs:
           path: ${{ env.PLAYWRIGHT_CACHE_PATH }}
           key: ${{ steps.cache-keys.outputs.playwright-key }}
           restore-keys: |
-            playwright-${{ runner.os }}-
+            playwright-ubuntu-24.04-${{ runner.arch }}-
       - name: Install Playwright browsers
         id: playwright-install
         run: pnpm --filter web exec playwright install chromium --with-deps
@@ -101,7 +103,7 @@ jobs:
           path: ${{ env.FIREBASE_EMULATOR_CACHE_PATH }}
           key: ${{ steps.cache-keys.outputs.firebase-key }}
           restore-keys: |
-            firebase-emulators-${{ runner.os }}-
+            firebase-emulators-ubuntu-24.04-${{ runner.arch }}-
       - name: Pre-download Firebase emulators
         id: firebase-prefetch
         if: steps.firebase-cache.outputs.cache-hit != 'true'
