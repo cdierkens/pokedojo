@@ -14,18 +14,26 @@ any tag that is not `vX.Y.Z`).
 | Change | Path | Workflow | Target |
 |---|---|---|---|
 | Any merged PR | Push to `main` | CI (`ci.yml`) with change detection | `pokedojo-web-dev`, `pokedojo-ingest`, Pulumi infra when touched |
-| Production web | Push a `vX.Y.Z` tag on a `main` commit | Release (Production) (`release.yml`) | `pokedojo-web-prod` |
+| Production web | Push a `vX.Y.Z` tag on a `main` commit | Release Trigger (`release-trigger.yml`) then main-defined Release (Production) (`release.yml`) | `pokedojo-web-prod` |
 | Infrastructure | Manual dispatch | Deploy Infrastructure (Manual) (`deploy-infra.yml`) | Pulumi stack `dev` in `infra/` |
 
 - CI on `main` runs typecheck, lint, unit tests, E2E, then change-detected
   deploy jobs: `Deploy Web` (`pokedojo-web-dev`), `Deploy Ingest`
   (`pokedojo-ingest`), `Deploy Infra` (`pulumi up --stack dev`). Deploy jobs
   only run on `main` pushes or a forced `deploy_target` dispatch.
-- The Release workflow first runs `Verify Tag`: it fails unless the tag is
-  `vX.Y.Z`, the tagged commit is an ancestor of `origin/main`, the required
-  `Success` check for that commit concluded success, and no CI run for it is
-  still in progress. Only then does it build the web image tagged with the tag
-  name and update `pokedojo-web-prod`. It does not deploy ingest or infra.
+- A tag push triggers the minimal `Release Trigger` workflow with no
+  permissions, which hands off via `workflow_run` to the Release workflow
+  defined on the default branch. `Verify Tag` runs the main branch's own
+  scripts and fails unless exactly one `vX.Y.Z` tag points at the triggered
+  commit, that commit is an ancestor of `origin/main`, the required `Success`
+  check for its latest CI run concluded success, and no CI run for it is still
+  in progress. Only then does `deploy-web` check out that verified commit,
+  build the web image tagged with the tag name, and update `pokedojo-web-prod`.
+  It does not deploy ingest or infra. The deploy job targets the `production`
+  environment; tag rulesets and environment protection are configured in repo
+  settings.
+- Real-dev-Firestore content E2E runs on `main` pushes in `e2e-content.yml`;
+  PR-triggered E2E is emulator-only and receives no Firestore secret.
 - `pnpm release` refuses unless you are on `main` with a clean tree at
   `origin/main`, then waits for the `Success` check on that commit before
   tagging. Cut tags by hand only from a `main` commit whose `Success` check
@@ -33,12 +41,14 @@ any tag that is not `vX.Y.Z`).
   lightweight semver-ish tags on `main` commits, cut by a human: patch bumps
   for fixes, minor bumps for feature sets. Example: `v0.19.3` on `a7e41f01`.
   Never retag or move a pushed tag; cut a new one instead.
-- Set Catalog Drift (`set-catalog-drift.yml`) runs daily at 09:17 UTC, on
+- Set Catalog Drift (`set-catalog-drift.yml`) runs daily at 09:17 UTC and on
   pushes to `main` that touch catalog or upstream ingest/db/logic/scripts
-  paths, and on manual dispatch from `main`. It reports drift and does not
-  deploy, gate merges, or run on pull requests.
+  paths. It has no manual dispatch or pull request trigger. It reports drift
+  and does not deploy or gate merges.
 
 ## Commands
+
+Prerequisites: `gh` and `jq` on PATH for `pnpm release`.
 
 - Merge: `gh pr merge <number> --repo cdierkens/pokedojo --squash` after checks pass.
 - Production web release: `pnpm release patch` (or `minor`/`major`) from a clean

@@ -1,9 +1,9 @@
 name: Release (Production)
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_run:
+    workflows: ["Release Trigger"]
+    types: [completed]
 
 concurrency:
   group: release-prod
@@ -12,41 +12,62 @@ concurrency:
 jobs:
   verify-tag:
     name: Verify Tag
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       checks: read
       actions: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
+      # For workflow_run events, checkout defaults to the default branch, so
+      # every verification script here is the trusted main copy, not tag code.
       - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - name: Verify tag format
+      - name: Resolve and verify tag on main
+        id: tag
         env:
-          TAG_NAME: ${{ github.ref_name }}
-        run: bash scripts/release-tag-check.sh "$TAG_NAME"
-      - name: Verify tag commit is on main
+          TAG_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO: ${{ github.repository }}
         run: |
           git fetch --no-tags origin main
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::Tag $GITHUB_REF_NAME points at $GITHUB_SHA, which is not an ancestor of origin/main"
+          if ! git merge-base --is-ancestor "$TAG_SHA" origin/main; then
+            echo "::error::Triggered commit $TAG_SHA is not an ancestor of origin/main"
             exit 1
           fi
+          if ! refs=$(git ls-remote --tags origin 'refs/tags/v*'); then
+            echo "::error::Failed to list origin tags"
+            exit 1
+          fi
+          mapfile -t matches < <(printf '%s\n' "$refs" | grep -v '\^{}' | awk -v sha="$TAG_SHA" '$1 == sha {print $2}' | sed 's#^refs/tags/##' | sort)
+          if [[ "${#matches[@]}" -ne 1 ]]; then
+            echo "::error::Expected exactly one v* tag at $TAG_SHA, found ${#matches[@]}"
+            exit 1
+          fi
+          TAG_NAME="${matches[0]}"
+          if ! bash scripts/release-tag-check.sh "$TAG_NAME"; then
+            exit 1
+          fi
+          echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
       - name: Verify CI Success check passed for tagged commit
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-        run: bash scripts/ci-success-check.sh "$GITHUB_SHA"
+          TAG_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: bash scripts/ci-success-check.sh "$TAG_SHA"
 
   deploy-web:
     name: Deploy Web (prod)
     needs: [verify-tag]
+    environment: production
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
@@ -60,7 +81,7 @@ jobs:
         with:
           region: ${{ vars.GCP_REGION }}
           project: ${{ vars.GOOGLE_CLOUD_PROJECT }}
-          tag: ${{ github.ref_name }}
+          tag: ${{ needs.verify-tag.outputs.tag }}
           firebase-api-key: ${{ vars.VITE_FIREBASE_API_KEY }}
           firebase-app-id: ${{ vars.VITE_FIREBASE_APP_ID }}
           firebase-auth-domain: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}

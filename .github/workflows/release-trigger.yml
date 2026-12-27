@@ -1,0 +1,15 @@
+name: Release Trigger
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions: {}
+
+jobs:
+  notify:
+    name: Notify main-defined release workflow
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "Release tag pushed; the main-defined Release workflow will verify and deploy it."

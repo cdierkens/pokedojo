@@ -84,17 +84,6 @@ jobs:
         run: |
           echo "playwright-key=playwright-${RUNNER_OS}-${{ hashFiles('pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
           echo "firebase-key=firebase-emulators-${RUNNER_OS}-${{ hashFiles('pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
-      - name: Set up Firestore credentials
-        run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
-        env:
-          FIRESTORE_SERVICE_ACCOUNT_KEY_B64: ${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}
-      - name: Seed Firestore (dev)
-        run: pnpm --filter ingest seed
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
-          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
-          FIRESTORE_DATABASE_ID: "(default)"
-          POKEDOJO_ENV: dev
       - name: Restore Playwright browsers
         id: playwright-cache
         uses: actions/cache/restore@v4
@@ -145,13 +134,6 @@ jobs:
         run: bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop
         env:
           POKEDOJO_ENV: dev
-      - name: Run Playwright E2E tests (content, real dev Firestore)
-        run: bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e --project=content
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
-          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
-          FIRESTORE_DATABASE_ID: "(default)"
-          POKEDOJO_ENV: dev
 
   # ─── Change Detection (only on main/dispatch) ─────────────────────────
   detect-changes:
@@ -170,7 +152,10 @@ jobs:
           filters: |
             infra:
               - 'infra/**'
+              - 'firestore.rules'
+              - 'scripts/cloud-run-images.sh'
               - '.github/actions/setup-node-modules/**'
+              - '.github/workflows/ci.yml'
             web:
               - 'apps/web/**'
               - 'packages/**'
@@ -181,6 +166,7 @@ jobs:
               - 'pnpm-workspace.yaml'
               - 'turbo.json'
               - '.github/actions/build-web-image/**'
+              - '.github/workflows/ci.yml'
             ingest:
               - 'apps/ingest/**'
               - 'packages/**'
@@ -189,6 +175,7 @@ jobs:
               - 'pnpm-workspace.yaml'
               - '.dockerignore'
               - '.github/actions/build-ingest-image/**'
+              - '.github/workflows/ci.yml'
 
   # ─── Deploy Infrastructure (Pulumi) ───────────────────────────────────
   deploy-infra:
@@ -199,6 +186,9 @@ jobs:
       github.event.inputs.deploy_target == 'infra' ||
       github.event.inputs.deploy_target == 'all'
     runs-on: ubuntu-24.04
+    concurrency:
+      group: pulumi-up-dev
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write

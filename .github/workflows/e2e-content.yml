@@ -1,0 +1,74 @@
+name: E2E Content (dev Firestore)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'apps/ingest/**'
+      - 'packages/**'
+      - 'scripts/with-firebase-emulators.sh'
+      - 'firebase.json'
+      - 'firestore.rules'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/e2e-content.yml'
+      - '.github/actions/setup-node-modules/**'
+
+concurrency:
+  group: e2e-content-main
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-content:
+    name: E2E Content (dev Firestore)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-node-modules
+      - name: Set up Firestore credentials
+        run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
+        env:
+          FIRESTORE_SERVICE_ACCOUNT_KEY_B64: ${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}
+      - name: Seed Firestore (dev)
+        run: pnpm --filter ingest seed
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          FIRESTORE_DATABASE_ID: "(default)"
+          POKEDOJO_ENV: dev
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+      - name: Install Playwright browsers
+        run: pnpm --filter web exec playwright install chromium --with-deps
+      - name: Set up Java (required by Firebase emulators)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Cache Firebase emulators
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            firebase-emulators-${{ runner.os }}-
+      - name: Pre-download Firebase emulators
+        run: pnpm exec firebase setup:emulators:firestore
+      - name: Run Playwright E2E tests (content, real dev Firestore)
+        run: bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e --project=content
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          FIRESTORE_DATABASE_ID: "(default)"
+          POKEDOJO_ENV: dev

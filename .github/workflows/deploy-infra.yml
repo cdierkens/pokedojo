@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-infra
+  group: pulumi-up-dev
   cancel-in-progress: false
 
 jobs:

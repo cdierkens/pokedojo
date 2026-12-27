@@ -7,6 +7,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUMP="${1:-patch}"
 
+for cmd in git gh jq; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "Refusing to release: '$cmd' is required on PATH." >&2
+    exit 1
+  fi
+done
+
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
 if [[ "$CURRENT_BRANCH" != "main" ]]; then
   echo "Refusing to release from $CURRENT_BRANCH: switch to main first." >&2
@@ -23,21 +30,34 @@ if [[ "$(git rev-parse HEAD)" != "$MAIN_TIP" ]]; then
   echo "Refusing to release: local main is not at origin/main. Pull or push first." >&2
   exit 1
 fi
-git fetch --quiet --tags origin
 
-# If already a vX.Y.Z tag, use it directly; otherwise bump the highest semver tag reachable from HEAD.
+# If already a vX.Y.Z tag, use it directly; otherwise bump the highest semver tag on origin reachable from HEAD.
 if [[ "$BUMP" == v* ]]; then
   TAG="$BUMP"
 else
+  if ! tag_refs=$(git ls-remote --tags origin 'refs/tags/v*'); then
+    echo "Refusing to release: could not query origin tags." >&2
+    exit 1
+  fi
   LATEST=""
-  while IFS= read -r candidate; do
+  while IFS=$'\t' read -r tag_ref tag_sha; do
+    if [[ "$tag_ref" == *'^{}' ]]; then
+      continue
+    fi
+    candidate="${tag_ref#refs/tags/}"
+    if ! git merge-base --is-ancestor "$tag_sha" HEAD; then
+      continue
+    fi
     if bash "$SCRIPT_DIR/release-tag-check.sh" "$candidate" >/dev/null 2>&1; then
       LATEST="$candidate"
       break
     fi
-  done < <(git tag --list 'v*' --merged HEAD --sort=-v:refname)
+  done < <(printf '%s\n' "$tag_refs" | awk '{print $2 "\t" $1}' | sort -rV)
   LATEST="${LATEST:-v0.0.0}"
   IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
+  MAJOR=$((10#$MAJOR))
+  MINOR=$((10#$MINOR))
+  PATCH=$((10#$PATCH))
 
   case "$BUMP" in
     major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
@@ -79,8 +99,8 @@ if ! bash "$SCRIPT_DIR/ci-success-check.sh" --wait "$SHA"; then
 fi
 
 git fetch --quiet origin main
-if [[ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]]; then
-  echo "Refusing to release: origin/main moved while waiting for CI. Pull and retry." >&2
+if [[ "$(git rev-parse HEAD)" != "$SHA" || "$(git rev-parse FETCH_HEAD)" != "$SHA" ]]; then
+  echo "Refusing to release: main or HEAD changed while waiting for CI. Pull and retry." >&2
   exit 1
 fi
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
