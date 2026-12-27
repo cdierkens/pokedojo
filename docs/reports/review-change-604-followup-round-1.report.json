@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "unknown",
+  "subject": "cdierkens/pokedojo#604 ci/release-gate-and-drift @ 9967da52a71557b05da0209079538247da247d4e",
+  "outcome": "blocked",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "git rev-parse HEAD returns 9967da52a71557b05da0209079538247da247d4e in worktree; base ce722520a8f4bd368d415b09f82f770b1373ba62."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "All five lenses evaluated; 27 raw findings merged into F1-F14 with 3 rejected passages."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge returned verdict blocked at confidence 92; F1 high/block, F10 high/escalate."
+    },
+    {
+      "id": "repo-settings",
+      "status": "fail",
+      "evidence": "gh api repos/cdierkens/pokedojo/rulesets returns []; environments returns only copilot with protection_rules [] and deployment_branch_policy null; production returns 404 until first use."
+    },
+    {
+      "id": "release-flow-history",
+      "status": "fail",
+      "evidence": "gh run list --workflow=release.yml shows only push-event runs ending at ce722520 (2026-12-26), no workflow_run-triggered run from the new Release Trigger flow."
+    },
+    {
+      "id": "iam-review",
+      "status": "fail",
+      "evidence": "No WIF attributeCondition or service account role evidence is stored in repo; this audit was not performed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Verify Tag shallow checkout breaks main-ancestry check for any non-tip commit. actions/checkout@v6 defaults fetch-depth 1 and git fetch --no-tags origin main does not unshallow or fetch tagged commit; merge-base --is-ancestor fails when TAG_SHA is not fetched main tip (any release where main advances between tag push and Verify Tag, all documented rollback/historical tags). Previous release.yml fetched full history.",
+      "evidence": ".github/workflows/release.yml:26,33-36; shallow clone simulation confirmed fetch leaves shallow boundary and merge-base exits 128.",
+      "location": ".github/workflows/release.yml:26"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Documented rollback by cutting a new tag on an already-released commit fails the exactly-one-v*-tag rule. Verify Tag requires exactly one refs/tags/v* entry at TAG_SHA; cutting new rollback tag on commit already carrying release tag yields two matches and fails; stray non-semver v* tag also blocks. Narrow rollback docs to re-running existing tag release or gcloud image rollback, or identify triggered tag from workflow_run payload and validate that tag format instead of counting all v* tags at SHA.",
+      "evidence": ".github/workflows/release.yml:42-46; docs/agents/release.md:57.",
+      "location": ".github/workflows/release.yml:42-46"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Tags on pre-migration main commits bypass the new release gate via old tag-triggered workflow. GitHub Actions uses workflows from tagged commit; commits predating release-trigger.yml only contain old push-tags release.yml that deploys production without Verify Tag, ancestry, CI Success binding, or production environment; docs recommend tagging historical main commits for rollback. Add main-defined workflow_dispatch rollback entrypoint accepting verified SHA, or document gcloud image rollback and enforce tag ruleset preventing direct tag pushes.",
+      "evidence": "docs/agents/release.md:39-43,57-59; .github/workflows/release-trigger.yml:3-6; base ce722520 old release.yml.",
+      "location": ".github/workflows/release-trigger.yml:3-6"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Annotated or signed release tags are rejected by Verify Tag and skipped in release.sh version selection. ls-remote reports tag object SHA and peeled ^{} commit line; Verify Tag strips peeled lines so tag object SHA never matches triggered commit SHA; release.sh also skips peeled lines and treats merge-base failure as not-an-ancestor, silently selecting lower version. Resolve peeled commit SHAs in both verify and release.sh and treat merge-base failures other than not-ancestor as fatal; document lightweight-only as backstop.",
+      "evidence": ".github/workflows/release.yml:42; scripts/release.sh:38-55; annotated v0.4.0 ls-remote example.",
+      "location": ".github/workflows/release.yml:42"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Content E2E moved out of Success check and no longer gates main deploys or production release. Replacement e2e-content workflow is not in Success needs and Verify Tag only checks CI Success check-run, so failing content E2E on main neither fails Success nor blocks production release. Require successful e2e-content run for tagged SHA in Verify Tag and decide explicitly whether main dev deploys depend on content E2E via reusable workflow or check-run lookup.",
+      "evidence": ".github/workflows/e2e-content.yml:3-5; ci.yml:308-335; release.yml:52-57; docs/agents/release.md:27-31.",
+      "location": ".github/workflows/e2e-content.yml:3-5"
+    },
+    {
+      "id": "F6",
+      "severity": "medium",
+      "summary": "Production deploy loads build-web-image composite action from tagged commit. After checking out verified SHA, deploy-web uses ./.github/actions/build-web-image from that checkout; main-defined workflow inputs can drift from older tag action contract; pre-PR tags lack the action so rollback/historical releases fail; job can execute older build logic under WIF. Check out main or pin action from default branch separately and check out release source into subdirectory passed as Docker context, or version action contract from main.",
+      "evidence": ".github/workflows/release.yml:68-80; .github/actions/build-web-image/action.yml:29-53.",
+      "location": ".github/workflows/release.yml:68-80"
+    },
+    {
+      "id": "F7",
+      "severity": "medium",
+      "summary": "Every ci.yml edit triggers all three deploy jobs. All three paths-filter lists include .github/workflows/ci.yml, so any workflow tweak redeploys infra, web, and ingest, including Pulumi up for unrelated CI check change. Move deploy definitions into reusable workflows or actions referenced by change detectors and filter those files instead of ci.yml as a whole.",
+      "evidence": ".github/workflows/ci.yml:153-178.",
+      "location": ".github/workflows/ci.yml:153-178"
+    },
+    {
+      "id": "F8",
+      "severity": "medium",
+      "summary": "Release docs claim tag rulesets and environment protection are configured when live repo has neither. Live API shows zero rulesets and only unprotected copilot environment; production does not exist yet and auto-creates unprotected on first use. Configure tag ruleset and production environment with required reviewers and main-only/tag-only branch policy, or rewrite docs to list these as outstanding required setup.",
+      "evidence": "docs/agents/release.md:32-34; gh api rulesets returns []; environments returns only copilot protection_rules [].",
+      "location": "docs/agents/release.md:32-34"
+    },
+    {
+      "id": "F9",
+      "severity": "medium",
+      "summary": "Workflow-level cancel-in-progress can cancel an in-flight Pulumi or Cloud Run deploy. ci.yml workflow concurrency uses cancel-in-progress true; job-level pulumi-up-dev with cancel false only serializes job and does not protect running job from workflow-level cancellation on newer main push. Disable workflow-level cancellation for push runs (e.g. cancel only pull_request) or move deploy jobs into workflow with cancel-in-progress false.",
+      "evidence": ".github/workflows/ci.yml:21-23,189-191.",
+      "location": ".github/workflows/ci.yml:21-23"
+    },
+    {
+      "id": "F10",
+      "severity": "high",
+      "summary": "workflow_dispatch deploy paths on non-main refs still expose WIF and repo secrets without protected environment. ci.yml workflow_dispatch accepts deploy_target and deploy jobs run with id-token write, shared WIF vars, PULUMI_CONFIG_PASSPHRASE; deploy-infra.yml dispatch-only same access; nothing binds jobs to main/protected environment; branch author with write access can dispatch branch workflow and obtain WIF service account if WIF attribute condition only checks repository. Paths pre-existing and retained in files touched by PR; drift dispatch and PR E2E secret exposure removed. Run IAM review, restrict WIF attributeCondition to main/environment claims, protect production environment with reviewers/main-only policy, remove or isolate workflow_dispatch deploy paths into protected workflows with least-privilege SAs.",
+      "evidence": "ci.yml:8-19,181-203,236-245; deploy-infra.yml:3-8,14-25; WIF/SA roles not independently verified; no IAM audit.",
+      "location": ".github/workflows/ci.yml:8-19"
+    },
+    {
+      "id": "F11",
+      "severity": "low",
+      "summary": "Main-only drift and content E2E path filters omit relevant inputs. Set Catalog Drift omits workspace package manifests and tsconfigs affecting catalog check; e2e-content omits .nvmrc though setup-node reads node-version-file from it. Add paths or share paths-filter definition.",
+      "evidence": ".github/workflows/set-catalog-drift.yml:8-26; .github/workflows/e2e-content.yml:6-17.",
+      "location": ".github/workflows/set-catalog-drift.yml:8-26"
+    },
+    {
+      "id": "F12",
+      "severity": "low",
+      "summary": "Deploy status skill queries release.yml latest run, racing Release Trigger handoff. gh run list --workflow=release.yml --limit=1 returns previous run until Release Trigger finishes and workflow_run creates new Release run. Query by tag/headSha or wait for trigger run to complete.",
+      "evidence": ".agents/skills/checking-deploy-status/SKILL.md:24-29.",
+      "location": ".agents/skills/checking-deploy-status/SKILL.md:24-29"
+    },
+    {
+      "id": "F13",
+      "severity": "low",
+      "summary": "Deploy Infra job duplicated between ci.yml and deploy-infra.yml; copies have already diverged in runner image and checkout/setup action version; future fixes must be applied twice. Extract reusable workflow or composite action called by both.",
+      "evidence": "ci.yml:181-225; deploy-infra.yml:10-47.",
+      "location": ".github/workflows/ci.yml:181-225"
+    },
+    {
+      "id": "F14",
+      "severity": "low",
+      "summary": "e2e-content duplicates Playwright and Firebase emulator caching with divergent strategy: ci.yml uses cache/restore plus conditional save and skips Firebase prefetch on cache hit, e2e-content uses actions/cache and unconditionally runs firebase setup:emulators:firestore; copies will drift. Share composite action or reusable workflow.",
+      "evidence": ".github/workflows/e2e-content.yml:45-67; .github/workflows/ci.yml:87-126.",
+      "location": ".github/workflows/e2e-content.yml:45-67"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "No ticket, plan, or spec defining intended release, rollback, and content E2E gating behavior.",
+      "impact": "low",
+      "validation": "Link an issue or add a brief plan if process tracking is expected."
+    },
+    {
+      "text": "New workflow_run release flow has never been exercised on a real tag push; gh run history shows only old push-triggered release runs.",
+      "impact": "medium",
+      "validation": "Exercise one tag release after fixing F1-F4."
+    },
+    {
+      "text": "Live repo has no tag rulesets and no protected production environment; docs claim otherwise.",
+      "impact": "medium",
+      "validation": "Configure tag ruleset and production environment protection."
+    },
+    {
+      "text": "No least-privilege IAM review of WIF attribute conditions, shared service account, or secret exposure from workflow_dispatch deploy paths.",
+      "impact": "medium",
+      "validation": "Run IAM review and scope WIF/SA."
+    },
+    {
+      "text": "No automated test coverage for ci-success-check.sh, release.sh, or workflow shell logic; verification is static and read-only.",
+      "impact": "low",
+      "validation": "Add script tests or exercise workflows."
+    }
+  ],
+  "openQuestions": [
+    "Should rollback support cutting a new tag on an already-released commit, or only re-running an existing tag / gcloud image rollback?",
+    "Should main dev deploys wait for content E2E, or only production release verification?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Judge verified head/base hashes, read full changed workflows/scripts/docs/skill at 9967da52, inspected base workflow behavior, queried live repo rulesets and environments, checked release run history. Blocking findings rest on directly observed workflow/script logic and live repo settings. IAM/WIF attribute conditions not independently verifiable; security privilege finding at medium confidence, escalated. Confidence 92.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "F1 high/block: shallow checkout breaks Verify Tag ancestry for non-tip commits",
+      "F10 high/escalate: workflow_dispatch deploy paths expose WIF and repo secrets on non-main refs",
+      "Medium findings F2-F9 require revision",
+      "No ticket/plan/spec; release flow never exercised on real tag; repo settings missing; no IAM review"
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 5,
+    "review.findings_reported": 27,
+    "review.findings_accepted": 14,
+    "review.findings_rejected": 3,
+    "review.confidence": 92,
+    "review.audits_missing": 5,
+    "review.escalations": 2
+  }
+}
