@@ -24,6 +24,8 @@ jobs:
       # For workflow_run events, checkout defaults to the default branch, so
       # every verification script here is the trusted main copy, not tag code.
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - name: Resolve and verify tag on main
         id: tag
         env:
@@ -39,22 +41,50 @@ jobs:
             echo "::error::Failed to list origin tags"
             exit 1
           fi
-          mapfile -t matches < <(printf '%s\n' "$refs" | grep -v '\^{}' | awk -v sha="$TAG_SHA" '$1 == sha {print $2}' | sed 's#^refs/tags/##' | sort)
-          if [[ "${#matches[@]}" -ne 1 ]]; then
-            echo "::error::Expected exactly one v* tag at $TAG_SHA, found ${#matches[@]}"
+          tag_map=$(printf '%s\n' "$refs" | awk '
+            {
+              sha=$1; ref=$2;
+              if (ref ~ /\^\{\}$/) { peeled[substr(ref,1,length(ref)-3)] = sha }
+              else { direct[ref] = sha }
+            }
+            END { for (ref in direct) { sha = (ref in peeled) ? peeled[ref] : direct[ref]; print ref "\t" sha } }
+          ')
+          tag_name=""
+          count=0
+          while IFS=$'\t' read -r ref commit; do
+            if [[ "$commit" != "$TAG_SHA" ]]; then
+              continue
+            fi
+            candidate="${ref#refs/tags/}"
+            if bash scripts/release-tag-check.sh "$candidate" >/dev/null 2>&1; then
+              tag_name="$candidate"
+              count=$((count + 1))
+            fi
+          done <<< "$tag_map"
+          if [[ "$count" -ne 1 ]]; then
+            echo "::error::Expected exactly one vX.Y.Z tag at $TAG_SHA, found $count"
             exit 1
           fi
-          TAG_NAME="${matches[0]}"
-          if ! bash scripts/release-tag-check.sh "$TAG_NAME"; then
-            exit 1
-          fi
-          echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag_name" >> "$GITHUB_OUTPUT"
       - name: Verify CI Success check passed for tagged commit
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TAG_SHA: ${{ github.event.workflow_run.head_sha }}
         run: bash scripts/ci-success-check.sh "$TAG_SHA"
+      - name: Verify content E2E passed for tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          run_id=$(gh api "/repos/$REPO/actions/workflows/e2e-content.yml/runs?head_sha=$TAG_SHA&event=push&per_page=50" \
+            --jq '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")][0].id // empty')
+          if [[ -z "$run_id" ]]; then
+            echo "::error::No successful completed e2e-content push run found for $TAG_SHA"
+            exit 1
+          fi
+          echo "Content E2E run $run_id succeeded for $TAG_SHA"
 
   deploy-web:
     name: Deploy Web (prod)
@@ -66,8 +96,10 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+          path: source
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
@@ -79,6 +111,7 @@ jobs:
         id: build
         uses: ./.github/actions/build-web-image
         with:
+          context: source
           region: ${{ vars.GCP_REGION }}
           project: ${{ vars.GOOGLE_CLOUD_PROJECT }}
           tag: ${{ needs.verify-tag.outputs.tag }}

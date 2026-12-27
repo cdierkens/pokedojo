@@ -3,18 +3,6 @@ name: E2E Content (dev Firestore)
 on:
   push:
     branches: [main]
-    paths:
-      - 'apps/web/**'
-      - 'apps/ingest/**'
-      - 'packages/**'
-      - 'scripts/with-firebase-emulators.sh'
-      - 'firebase.json'
-      - 'firestore.rules'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/e2e-content.yml'
-      - '.github/actions/setup-node-modules/**'
 
 concurrency:
   group: e2e-content-main

@@ -39,20 +39,31 @@ else
     echo "Refusing to release: could not query origin tags." >&2
     exit 1
   fi
+  tag_map=$(printf '%s\n' "$tag_refs" | awk '
+    {
+      sha=$1; ref=$2;
+      if (ref ~ /\^\{\}$/) { peeled[substr(ref,1,length(ref)-3)] = sha }
+      else { direct[ref] = sha }
+    }
+    END { for (ref in direct) { sha = (ref in peeled) ? peeled[ref] : direct[ref]; print ref "\t" sha } }
+  ' | sort -rV)
   LATEST=""
   while IFS=$'\t' read -r tag_ref tag_sha; do
-    if [[ "$tag_ref" == *'^{}' ]]; then
-      continue
-    fi
     candidate="${tag_ref#refs/tags/}"
-    if ! git merge-base --is-ancestor "$tag_sha" HEAD; then
+    if ! bash "$SCRIPT_DIR/release-tag-check.sh" "$candidate" >/dev/null 2>&1; then
       continue
     fi
-    if bash "$SCRIPT_DIR/release-tag-check.sh" "$candidate" >/dev/null 2>&1; then
+    rc=0
+    git merge-base --is-ancestor "$tag_sha" HEAD || rc=$?
+    if [[ "$rc" -eq 0 ]]; then
       LATEST="$candidate"
       break
     fi
-  done < <(printf '%s\n' "$tag_refs" | awk '{print $2 "\t" $1}' | sort -rV)
+    if [[ "$rc" -gt 1 ]]; then
+      echo "Refusing to release: cannot test ancestry of tag $candidate ($tag_sha)." >&2
+      exit 1
+    fi
+  done <<< "$tag_map"
   LATEST="${LATEST:-v0.0.0}"
   IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
   MAJOR=$((10#$MAJOR))

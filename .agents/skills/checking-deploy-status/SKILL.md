@@ -25,7 +25,8 @@ gh run list --workflow=ci.yml --limit=1 --json databaseId -q '.[0].databaseId' |
 
 ```bash
 pnpm release patch   # or: pnpm release minor|major|vX.Y.Z
-gh run list --workflow=release.yml --limit=1 | cat
+gh run list --workflow=release-trigger.yml --limit=1 | cat
+gh run list --workflow=release.yml --event workflow_run --limit=3 | cat
 ```
 
 Any data migration that the web code must understand needs a prod release *before* the destructive step.

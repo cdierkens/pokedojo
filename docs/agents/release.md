@@ -20,27 +20,36 @@ any tag that is not `vX.Y.Z`).
 - CI on `main` runs typecheck, lint, unit tests, E2E, then change-detected
   deploy jobs: `Deploy Web` (`pokedojo-web-dev`), `Deploy Ingest`
   (`pokedojo-ingest`), `Deploy Infra` (`pulumi up --stack dev`). Deploy jobs
-  only run on `main` pushes or a forced `deploy_target` dispatch.
+  only run on `main` pushes. `Success` also fails if `Detect Changes` fails.
 - A tag push triggers the minimal `Release Trigger` workflow with no
   permissions, which hands off via `workflow_run` to the Release workflow
   defined on the default branch. `Verify Tag` runs the main branch's own
-  scripts and fails unless exactly one `vX.Y.Z` tag points at the triggered
-  commit, that commit is an ancestor of `origin/main`, the required `Success`
-  check for its latest CI run concluded success, and no CI run for it is still
-  in progress. Only then does `deploy-web` check out that verified commit,
-  build the web image tagged with the tag name, and update `pokedojo-web-prod`.
+  scripts with full history and fails unless exactly one valid `vX.Y.Z` tag
+  (annotated or lightweight) points at the triggered commit, that commit is an
+  ancestor of `origin/main`, the required `Success` check for its latest CI
+  run concluded success with no CI run in progress, and a successful
+  `e2e-content` run exists for that commit. Only then does `deploy-web` check
+  out that verified commit into `source/`, build it with the default branch's
+  `build-web-image` action, and update `pokedojo-web-prod` with the tag name.
   It does not deploy ingest or infra. The deploy job targets the `production`
-  environment; tag rulesets and environment protection are configured in repo
-  settings.
-- Real-dev-Firestore content E2E runs on `main` pushes in `e2e-content.yml`;
-  PR-triggered E2E is emulator-only and receives no Firestore secret.
+  environment.
+- Real-dev-Firestore content E2E runs on every `main` push in
+  `e2e-content.yml` and gates production release through `Verify Tag`; main
+  dev deploys do not wait on it. PR-triggered E2E is emulator-only and receives
+  no Firestore secret.
 - `pnpm release` refuses unless you are on `main` with a clean tree at
-  `origin/main`, then waits for the `Success` check on that commit before
-  tagging. Cut tags by hand only from a `main` commit whose `Success` check
-  passed, for example to re-run a previous release for rollback. Tags are
-  lightweight semver-ish tags on `main` commits, cut by a human: patch bumps
-  for fixes, minor bumps for feature sets. Example: `v0.19.3` on `a7e41f01`.
-  Never retag or move a pushed tag; cut a new one instead.
+  `origin/main`, computes the next version from the highest semver tag on
+  `origin` reachable from HEAD, waits for the `Success` check on that commit
+  before tagging, and re-checks that neither `HEAD` nor `origin/main` moved.
+  Tags are lightweight or annotated `vX.Y.Z` tags on `main` commits, cut by a
+  human: patch bumps for fixes, minor bumps for feature sets. Never retag or
+  move a pushed tag.
+- Outstanding manual setup (not yet configured): a tag ruleset restricting
+  `v*` tag creation/deletion, protection on the `production` environment with
+  required reviewers and a tag policy, and an IAM review scoping WIF attribute
+  conditions and the shared deploy service account. `deploy-infra.yml` and
+  WIF-backed deploy jobs still rely on repo write access until those settings
+  exist.
 - Set Catalog Drift (`set-catalog-drift.yml`) runs daily at 09:17 UTC and on
   pushes to `main` that touch catalog or upstream ingest/db/logic/scripts
   paths. It has no manual dispatch or pull request trigger. It reports drift
@@ -54,9 +63,13 @@ Prerequisites: `gh` and `jq` on PATH for `pnpm release`.
 - Production web release: `pnpm release patch` (or `minor`/`major`) from a clean
   `main` at `origin/main`. It waits for the `Success` check, re-checks that
   `origin/main` has not moved, then tags and pushes.
-- Manual rollback or historical release: `git tag vX.Y.Z <main-sha> && git push origin vX.Y.Z`
-  only for a `main` commit whose `Success` check already passed, then re-run
-  that tag's Release workflow if needed. Never tag while CI is still running.
+- Rollback: re-run the Release workflow for the previous tag, or update
+  `pokedojo-web-prod` back to its previous image tag with
+  `gcloud run services update`. Do not cut a new tag on a commit that already
+  has a release tag; `Verify Tag` requires exactly one valid `vX.Y.Z` tag at
+  the commit. Pre-migration `main` commits still carry the legacy tag-push
+  workflow, so use the `gcloud` image rollback for those instead of pushing a
+  tag.
 - Infra: `gh workflow run deploy-infra.yml --repo cdierkens/pokedojo`.
 - Inspect: `gh pr checks <number>`, `gh run list --branch main`, `gh run watch <run-id>`.
 

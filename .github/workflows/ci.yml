@@ -5,22 +5,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      deploy_target:
-        description: 'Force deploy target (bypasses change detection)'
-        required: false
-        type: choice
-        options:
-          - 'none'
-          - 'all'
-          - 'infra'
-          - 'web'
-          - 'ingest'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # ─── Setup (install once, share node_modules) ─────────────────────────
@@ -139,7 +127,7 @@ jobs:
   detect-changes:
     name: Detect Changes
     runs-on: ubuntu-24.04
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main'
     outputs:
       infra: ${{ steps.filter.outputs.infra }}
       web: ${{ steps.filter.outputs.web }}
@@ -154,8 +142,6 @@ jobs:
               - 'infra/**'
               - 'firestore.rules'
               - 'scripts/cloud-run-images.sh'
-              - '.github/actions/setup-node-modules/**'
-              - '.github/workflows/ci.yml'
             web:
               - 'apps/web/**'
               - 'packages/**'
@@ -166,7 +152,6 @@ jobs:
               - 'pnpm-workspace.yaml'
               - 'turbo.json'
               - '.github/actions/build-web-image/**'
-              - '.github/workflows/ci.yml'
             ingest:
               - 'apps/ingest/**'
               - 'packages/**'
@@ -175,16 +160,12 @@ jobs:
               - 'pnpm-workspace.yaml'
               - '.dockerignore'
               - '.github/actions/build-ingest-image/**'
-              - '.github/workflows/ci.yml'
 
   # ─── Deploy Infrastructure (Pulumi) ───────────────────────────────────
   deploy-infra:
     name: Deploy Infra
     needs: [typecheck, lint, unit-test, detect-changes]
-    if: |
-      needs.detect-changes.outputs.infra == 'true' ||
-      github.event.inputs.deploy_target == 'infra' ||
-      github.event.inputs.deploy_target == 'all'
+    if: needs.detect-changes.outputs.infra == 'true'
     runs-on: ubuntu-24.04
     concurrency:
       group: pulumi-up-dev
@@ -232,7 +213,7 @@ jobs:
       always() &&
       (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') &&
       (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
-      (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')
+      needs.detect-changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -274,7 +255,7 @@ jobs:
       always() &&
       (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') &&
       (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
-      (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')
+      needs.detect-changes.outputs.ingest == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read

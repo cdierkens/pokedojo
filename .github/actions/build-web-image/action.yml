@@ -2,6 +2,10 @@ name: Build and push web image
 description: Build and push the pokedojo web image with shared build args and GHA build cache.
 
 inputs:
+  context:
+    description: Docker build context directory, relative to the workspace root.
+    required: false
+    default: .
   region:
     required: true
   project:
@@ -41,7 +45,7 @@ runs:
     - name: Build and push Docker image
       uses: docker/build-push-action@v6
       with:
-        context: .
+        context: ${{ inputs.context }}
         push: true
         tags: ${{ steps.image.outputs.ref }}
         build-args: |
