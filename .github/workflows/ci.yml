@@ -66,13 +66,12 @@ jobs:
 
   set-catalog-check:
     name: Set Catalog Drift
+    needs: setup
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/setup-node-modules
-        with:
-          mode: save
       - name: Set up Firestore credentials
         run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
         env:
@@ -102,8 +101,8 @@ jobs:
       - name: Compute E2E cache keys
         id: cache-keys
         run: |
-          echo "playwright-key=playwright-${RUNNER_OS}-${{ hashFiles('pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
-          echo "firebase-key=firebase-emulators-${RUNNER_OS}-${{ hashFiles('pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
+          echo "playwright-key=playwright-ubuntu-24.04-${RUNNER_ARCH}-${{ hashFiles('pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
+          echo "firebase-key=firebase-emulators-ubuntu-24.04-${RUNNER_ARCH}-${{ hashFiles('pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
       - name: Set up Firestore credentials
         run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
         env:
@@ -122,7 +121,7 @@ jobs:
           path: ${{ env.PLAYWRIGHT_CACHE_PATH }}
           key: ${{ steps.cache-keys.outputs.playwright-key }}
           restore-keys: |
-            playwright-${{ runner.os }}-
+            playwright-ubuntu-24.04-${{ runner.arch }}-
       - name: Install Playwright browsers
         id: playwright-install
         run: pnpm --filter web exec playwright install chromium --with-deps
@@ -144,7 +143,7 @@ jobs:
           path: ${{ env.FIREBASE_EMULATOR_CACHE_PATH }}
           key: ${{ steps.cache-keys.outputs.firebase-key }}
           restore-keys: |
-            firebase-emulators-${{ runner.os }}-
+            firebase-emulators-ubuntu-24.04-${{ runner.arch }}-
       - name: Pre-download Firebase emulators
         id: firebase-prefetch
         if: steps.firebase-cache.outputs.cache-hit != 'true'
@@ -190,7 +189,7 @@ jobs:
           filters: |
             infra:
               - 'infra/**'
-              - '.github/actions/setup-node-modules/**'
+              - 'firestore.rules'
             web:
               - 'apps/web/**'
               - 'packages/**'
