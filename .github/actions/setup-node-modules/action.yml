@@ -58,23 +58,28 @@ runs:
       id: cache-paths
       shell: bash
       run: |
+        workspace_paths=$(pnpm m ls --json --depth -1 | node -e '
+          const fs = require("fs");
+          const path = require("path");
+          const root = process.cwd();
+          const pkgs = JSON.parse(fs.readFileSync(0, "utf8"));
+          const out = [];
+          for (const pkg of pkgs) {
+            if (!pkg.path || pkg.path === root) continue;
+            const rel = path.relative(root, pkg.path);
+            if (rel.startsWith("..") || rel.startsWith("/")) continue;
+            out.push(`${rel}/node_modules`);
+          }
+          if (out.length === 0) {
+            console.error("No workspace package paths found from pnpm m ls");
+            process.exit(1);
+          }
+          console.log(out.join("\n"));
+        ')
         {
           echo 'paths<<EOF'
           echo 'node_modules'
-          shopt -s nullglob
-          while IFS= read -r pattern; do
-            for dir in $pattern; do
-              echo "${dir}/node_modules"
-            done
-          done < <(awk '
-            /^packages:[[:space:]]*$/ { in_packages=1; next }
-            in_packages && /^[^[:space:]-]/ { in_packages=0 }
-            in_packages && /^[[:space:]]*-[[:space:]]*/ {
-              sub(/^[[:space:]]*-[[:space:]]*/, "")
-              sub(/[[:space:]]*$/, "")
-              print
-            }
-          ' pnpm-workspace.yaml | tr -d "\"'")
+          echo "$workspace_paths"
           echo 'EOF'
         } >> "$GITHUB_OUTPUT"
     - name: Restore node_modules
