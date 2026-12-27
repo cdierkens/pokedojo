@@ -142,6 +142,11 @@ jobs:
               - 'infra/**'
               - 'firestore.rules'
               - 'scripts/cloud-run-images.sh'
+              - '.nvmrc'
+              - '.github/actions/setup-node-modules/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
             web:
               - 'apps/web/**'
               - 'packages/**'

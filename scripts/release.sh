@@ -31,22 +31,20 @@ if [[ "$(git rev-parse HEAD)" != "$MAIN_TIP" ]]; then
   exit 1
 fi
 
+SHA=$(git rev-parse HEAD)
+TAG_MAP=""
+refresh_tag_map() {
+  if ! TAG_MAP=$(bash "$SCRIPT_DIR/release-tags.sh"); then
+    echo "Refusing to release: could not query origin tags." >&2
+    exit 1
+  fi
+}
+refresh_tag_map
+
 # If already a vX.Y.Z tag, use it directly; otherwise bump the highest semver tag on origin reachable from HEAD.
 if [[ "$BUMP" == v* ]]; then
   TAG="$BUMP"
 else
-  if ! tag_refs=$(git ls-remote --tags origin 'refs/tags/v*'); then
-    echo "Refusing to release: could not query origin tags." >&2
-    exit 1
-  fi
-  tag_map=$(printf '%s\n' "$tag_refs" | awk '
-    {
-      sha=$1; ref=$2;
-      if (ref ~ /\^\{\}$/) { peeled[substr(ref,1,length(ref)-3)] = sha }
-      else { direct[ref] = sha }
-    }
-    END { for (ref in direct) { sha = (ref in peeled) ? peeled[ref] : direct[ref]; print ref "\t" sha } }
-  ' | sort -rV)
   LATEST=""
   while IFS=$'\t' read -r tag_ref tag_sha; do
     candidate="${tag_ref#refs/tags/}"
@@ -63,7 +61,7 @@ else
       echo "Refusing to release: cannot test ancestry of tag $candidate ($tag_sha)." >&2
       exit 1
     fi
-  done <<< "$tag_map"
+  done < <(printf '%s\n' "$TAG_MAP" | sort -rV)
   LATEST="${LATEST:-v0.0.0}"
   IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
   MAJOR=$((10#$MAJOR))
@@ -96,16 +94,42 @@ remote_tag_absent() {
   fi
 }
 
+release_tags_at_head() {
+  local tag_ref tag_sha candidate
+  while IFS=$'\t' read -r tag_ref tag_sha; do
+    if [[ "$tag_sha" != "$SHA" ]]; then
+      continue
+    fi
+    candidate="${tag_ref#refs/tags/}"
+    if bash "$SCRIPT_DIR/release-tag-check.sh" "$candidate" >/dev/null 2>&1; then
+      echo "$candidate"
+    fi
+  done <<< "$TAG_MAP"
+}
+
+check_head_untagged() {
+  local existing
+  existing=$(release_tags_at_head)
+  if [[ -n "$existing" ]]; then
+    echo "Refusing to release: commit $SHA already has release tag(s): $(echo "$existing" | tr '\n' ' ')" >&2
+    exit 1
+  fi
+}
+
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
   echo "Refusing to release: local tag $TAG already exists." >&2
   exit 1
 fi
 remote_tag_absent
+check_head_untagged
 
-SHA=$(git rev-parse HEAD)
-echo "⏳ Waiting for CI check Success on $SHA..."
+echo "⏳ Waiting for CI check Success and e2e-content on $SHA..."
 if ! bash "$SCRIPT_DIR/ci-success-check.sh" --wait "$SHA"; then
   echo "Refusing to release: CI check Success has not passed for $SHA." >&2
+  exit 1
+fi
+if ! bash "$SCRIPT_DIR/e2e-content-check.sh" --wait "$SHA"; then
+  echo "Refusing to release: e2e-content has not passed for $SHA." >&2
   exit 1
 fi
 
@@ -114,11 +138,13 @@ if [[ "$(git rev-parse HEAD)" != "$SHA" || "$(git rev-parse FETCH_HEAD)" != "$SH
   echo "Refusing to release: main or HEAD changed while waiting for CI. Pull and retry." >&2
   exit 1
 fi
+refresh_tag_map
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
   echo "Refusing to release: local tag $TAG appeared while waiting for CI." >&2
   exit 1
 fi
 remote_tag_absent
+check_head_untagged
 
 TAG_CREATED=0
 TAG_PUSHED=0

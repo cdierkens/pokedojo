@@ -80,6 +80,7 @@ runs:
       run: pnpm install --frozen-lockfile
     - name: Save node_modules cache
       if: (inputs.mode == 'probe' || inputs.mode == 'save') && steps.restore.outputs.cache-hit != 'true'
+      continue-on-error: true
       uses: actions/cache/save@v4
       with:
         path: ${{ steps.cache-paths.outputs.paths }}

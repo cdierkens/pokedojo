@@ -30,6 +30,7 @@ jobs:
         id: tag
         env:
           TAG_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_TITLE: ${{ github.event.workflow_run.display_title }}
           REPO: ${{ github.repository }}
         run: |
           git fetch --no-tags origin main
@@ -37,35 +38,38 @@ jobs:
             echo "::error::Triggered commit $TAG_SHA is not an ancestor of origin/main"
             exit 1
           fi
-          if ! refs=$(git ls-remote --tags origin 'refs/tags/v*'); then
+          if [[ "$RUN_TITLE" != "Release trigger "* ]]; then
+            echo "::error::Unexpected release trigger title: $RUN_TITLE"
+            exit 1
+          fi
+          triggered_tag="${RUN_TITLE#Release trigger }"
+          if ! bash scripts/release-tag-check.sh "$triggered_tag"; then
+            exit 1
+          fi
+          if ! tag_map=$(bash scripts/release-tags.sh); then
             echo "::error::Failed to list origin tags"
             exit 1
           fi
-          tag_map=$(printf '%s\n' "$refs" | awk '
-            {
-              sha=$1; ref=$2;
-              if (ref ~ /\^\{\}$/) { peeled[substr(ref,1,length(ref)-3)] = sha }
-              else { direct[ref] = sha }
-            }
-            END { for (ref in direct) { sha = (ref in peeled) ? peeled[ref] : direct[ref]; print ref "\t" sha } }
-          ')
-          tag_name=""
+          triggered_commit=""
           count=0
           while IFS=$'\t' read -r ref commit; do
-            if [[ "$commit" != "$TAG_SHA" ]]; then
-              continue
-            fi
             candidate="${ref#refs/tags/}"
-            if bash scripts/release-tag-check.sh "$candidate" >/dev/null 2>&1; then
-              tag_name="$candidate"
+            if [[ "$candidate" == "$triggered_tag" ]]; then
+              triggered_commit="$commit"
+            fi
+            if [[ "$commit" == "$TAG_SHA" ]] && bash scripts/release-tag-check.sh "$candidate" >/dev/null 2>&1; then
               count=$((count + 1))
             fi
           done <<< "$tag_map"
+          if [[ "$triggered_commit" != "$TAG_SHA" ]]; then
+            echo "::error::Triggered tag $triggered_tag does not point at $TAG_SHA"
+            exit 1
+          fi
           if [[ "$count" -ne 1 ]]; then
             echo "::error::Expected exactly one vX.Y.Z tag at $TAG_SHA, found $count"
             exit 1
           fi
-          echo "tag=$tag_name" >> "$GITHUB_OUTPUT"
+          echo "tag=$triggered_tag" >> "$GITHUB_OUTPUT"
       - name: Verify CI Success check passed for tagged commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -77,14 +81,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TAG_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          run_id=$(gh api "/repos/$REPO/actions/workflows/e2e-content.yml/runs?head_sha=$TAG_SHA&event=push&per_page=50" \
-            --jq '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")][0].id // empty')
-          if [[ -z "$run_id" ]]; then
-            echo "::error::No successful completed e2e-content push run found for $TAG_SHA"
-            exit 1
-          fi
-          echo "Content E2E run $run_id succeeded for $TAG_SHA"
+        run: bash scripts/e2e-content-check.sh "$TAG_SHA"
 
   deploy-web:
     name: Deploy Web (prod)

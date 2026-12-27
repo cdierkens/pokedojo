@@ -2,8 +2,8 @@
 
 How PokeDojo changes reach running environments, how to roll them back, and
 what to watch afterward. Written 2026-12-22 from the actual GitHub Actions
-workflows (`.github/workflows/ci.yml`, `release.yml`, `deploy-infra.yml`,
-`set-catalog-drift.yml`).
+workflows (`.github/workflows/ci.yml`, `release-trigger.yml`, `release.yml`,
+`deploy-infra.yml`, `e2e-content.yml`, `set-catalog-drift.yml`).
 
 ## How this repo releases
 
@@ -39,11 +39,12 @@ any tag that is not `vX.Y.Z`).
   no Firestore secret.
 - `pnpm release` refuses unless you are on `main` with a clean tree at
   `origin/main`, computes the next version from the highest semver tag on
-  `origin` reachable from HEAD, waits for the `Success` check on that commit
-  before tagging, and re-checks that neither `HEAD` nor `origin/main` moved.
-  Tags are lightweight or annotated `vX.Y.Z` tags on `main` commits, cut by a
-  human: patch bumps for fixes, minor bumps for feature sets. Never retag or
-  move a pushed tag.
+  `origin` reachable from HEAD, refuses commits that already carry a valid
+  release tag, and waits for both the `Success` check and the latest
+  `e2e-content` run on that commit before tagging. It then re-checks that
+  neither `HEAD` nor `origin/main` moved. Tags are lightweight or annotated
+  `vX.Y.Z` tags on `main` commits, cut by a human: patch bumps for fixes,
+  minor bumps for feature sets. Never retag or move a pushed tag.
 - Outstanding manual setup (not yet configured): a tag ruleset restricting
   `v*` tag creation/deletion, protection on the `production` environment with
   required reviewers and a tag policy, and an IAM review scoping WIF attribute
@@ -61,8 +62,9 @@ Prerequisites: `gh` and `jq` on PATH for `pnpm release`.
 
 - Merge: `gh pr merge <number> --repo cdierkens/pokedojo --squash` after checks pass.
 - Production web release: `pnpm release patch` (or `minor`/`major`) from a clean
-  `main` at `origin/main`. It waits for the `Success` check, re-checks that
-  `origin/main` has not moved, then tags and pushes.
+  `main` at `origin/main`. It waits for the `Success` check and `e2e-content`
+  run on that commit, re-checks that `origin/main` has not moved, then tags
+  and pushes.
 - Rollback: re-run the Release workflow for the previous tag, or update
   `pokedojo-web-prod` back to its previous image tag with
   `gcloud run services update`. Do not cut a new tag on a commit that already

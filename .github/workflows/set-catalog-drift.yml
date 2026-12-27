@@ -30,7 +30,7 @@ on:
       - '.github/workflows/set-catalog-drift.yml'
 
 concurrency:
-  group: set-catalog-drift-${{ github.ref }}
+  group: set-catalog-drift-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:

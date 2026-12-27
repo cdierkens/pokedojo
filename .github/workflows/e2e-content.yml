@@ -6,7 +6,7 @@ on:
 
 concurrency:
   group: e2e-content-main
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -30,29 +30,48 @@ jobs:
           GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
           FIRESTORE_DATABASE_ID: "(default)"
           POKEDOJO_ENV: dev
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
+      - name: Restore Playwright browsers
+        id: playwright-cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
-            playwright-${{ runner.os }}-
+            playwright-ubuntu-24.04-${{ runner.arch }}-
       - name: Install Playwright browsers
+        id: playwright-install
         run: pnpm --filter web exec playwright install chromium --with-deps
+      - name: Save Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true' && steps.playwright-install.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Set up Java (required by Firebase emulators)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Cache Firebase emulators
-        uses: actions/cache@v4
+      - name: Restore Firebase emulators
+        id: firebase-cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/firebase/emulators
-          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: firebase-emulators-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
-            firebase-emulators-${{ runner.os }}-
+            firebase-emulators-ubuntu-24.04-${{ runner.arch }}-
       - name: Pre-download Firebase emulators
+        id: firebase-prefetch
+        if: steps.firebase-cache.outputs.cache-hit != 'true'
         run: pnpm exec firebase setup:emulators:firestore
+      - name: Save Firebase emulators
+        if: steps.firebase-cache.outputs.cache-hit != 'true' && steps.firebase-prefetch.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Run Playwright E2E tests (content, real dev Firestore)
         run: bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e --project=content
         env:
