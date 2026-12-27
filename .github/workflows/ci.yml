@@ -23,44 +23,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ─── Checks (always run) ───────────────────────────────────────────────
-  typecheck:
-    name: Type Check
-    runs-on: ubuntu-latest
+  # ─── Setup (install once, share node_modules) ─────────────────────────
+  setup:
+    name: Setup
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/setup-node-modules
         with:
-          node-version: 24
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+          mode: probe
+
+  # ─── Checks (separate jobs, shared setup) ─────────────────────────────
+  typecheck:
+    name: Type Check
+    needs: setup
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup-node-modules
       - run: pnpm typecheck
 
   lint:
     name: Lint
-    runs-on: ubuntu-latest
+    needs: setup
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-node-modules
       - run: pnpm lint
 
   unit-test:
     name: Unit Tests
-    runs-on: ubuntu-latest
+    needs: setup
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-node-modules
       # Web runs once with route coverage; keep it out of the Turbo test pass.
       - run: pnpm test -- --filter='!web'
       - name: Web tests and route coverage
@@ -68,16 +66,13 @@ jobs:
 
   set-catalog-check:
     name: Set Catalog Drift
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/setup-node-modules
         with:
-          node-version: 24
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+          mode: save
       - name: Set up Firestore credentials
         run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
         env:
@@ -91,20 +86,24 @@ jobs:
 
   e2e-test:
     name: E2E Tests
+    needs: setup
     # Pin to 24.04: Playwright 1.60/Patchright cannot install Chromium on
     # ubuntu26.04, which `ubuntu-latest` now resolves to.
     runs-on: ubuntu-24.04
     # Playwright browser download can take 12+ minutes on a cold runner; the
     # suite itself is ~4 minutes. 15 was cancelling successful runs.
     timeout-minutes: 30
+    env:
+      PLAYWRIGHT_CACHE_PATH: ~/.cache/ms-playwright
+      FIREBASE_EMULATOR_CACHE_PATH: ~/.cache/firebase/emulators
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-node-modules
+      - name: Compute E2E cache keys
+        id: cache-keys
+        run: |
+          echo "playwright-key=playwright-${RUNNER_OS}-${{ hashFiles('pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
+          echo "firebase-key=firebase-emulators-${RUNNER_OS}-${{ hashFiles('pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
       - name: Set up Firestore credentials
         run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
         env:
@@ -116,15 +115,46 @@ jobs:
           GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
           FIRESTORE_DATABASE_ID: "(default)"
           POKEDOJO_ENV: dev
+      - name: Restore Playwright browsers
+        id: playwright-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.PLAYWRIGHT_CACHE_PATH }}
+          key: ${{ steps.cache-keys.outputs.playwright-key }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
       - name: Install Playwright browsers
+        id: playwright-install
         run: pnpm --filter web exec playwright install chromium --with-deps
+      - name: Save Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true' && steps.playwright-install.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.PLAYWRIGHT_CACHE_PATH }}
+          key: ${{ steps.cache-keys.outputs.playwright-key }}
       - name: Set up Java (required by Firebase emulators)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+      - name: Restore Firebase emulators
+        id: firebase-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.FIREBASE_EMULATOR_CACHE_PATH }}
+          key: ${{ steps.cache-keys.outputs.firebase-key }}
+          restore-keys: |
+            firebase-emulators-${{ runner.os }}-
       - name: Pre-download Firebase emulators
+        id: firebase-prefetch
+        if: steps.firebase-cache.outputs.cache-hit != 'true'
         run: pnpm exec firebase setup:emulators:firestore
+      - name: Save Firebase emulators
+        if: steps.firebase-cache.outputs.cache-hit != 'true' && steps.firebase-prefetch.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.FIREBASE_EMULATOR_CACHE_PATH }}
+          key: ${{ steps.cache-keys.outputs.firebase-key }}
       - name: Run Firestore decode-policy integration tests
         run: bash scripts/with-firebase-emulators.sh pnpm --filter @pokedojo/db test:integration
       - name: Run web emulator tests (auth session, rules)
@@ -146,7 +176,7 @@ jobs:
   # ─── Change Detection (only on main/dispatch) ─────────────────────────
   detect-changes:
     name: Detect Changes
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     outputs:
       infra: ${{ steps.filter.outputs.infra }}
@@ -160,16 +190,25 @@ jobs:
           filters: |
             infra:
               - 'infra/**'
+              - '.github/actions/setup-node-modules/**'
             web:
               - 'apps/web/**'
               - 'packages/**'
               - 'Dockerfile'
+              - '.dockerignore'
               - 'package.json'
               - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'turbo.json'
+              - '.github/actions/build-web-image/**'
             ingest:
               - 'apps/ingest/**'
               - 'packages/**'
               - 'pnpm-lock.yaml'
+              - 'package.json'
+              - 'pnpm-workspace.yaml'
+              - '.dockerignore'
+              - '.github/actions/build-ingest-image/**'
 
   # ─── Deploy Infrastructure (Pulumi) ───────────────────────────────────
   deploy-infra:
@@ -179,25 +218,22 @@ jobs:
       needs.detect-changes.outputs.infra == 'true' ||
       github.event.inputs.deploy_target == 'infra' ||
       github.event.inputs.deploy_target == 'all'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/setup-node-modules
         with:
-          node-version: 24
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile
+          mode: save
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}
           service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v2
       - name: Install Pulumi CLI
-        run: curl -fsSL https://get.pulumi.com | sh && echo "$HOME/.pulumi/bin" >> $GITHUB_PATH
+        run: curl -fsSL https://get.pulumi.com | sh && echo "$HOME/.pulumi/bin" >> "$GITHUB_PATH"
       - name: Record live Cloud Run images
         id: images-before
         run: scripts/cloud-run-images.sh > /tmp/images-before.txt && cat /tmp/images-before.txt
@@ -227,7 +263,7 @@ jobs:
       (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') &&
       (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
       (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
@@ -240,21 +276,25 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
-      - name: Build and push Docker image
-        run: |
-          IMAGE="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/web:${{ github.sha }}"
-          docker build \
-            --build-arg VITE_FIREBASE_API_KEY="${{ vars.VITE_FIREBASE_API_KEY }}" \
-            --build-arg VITE_FIREBASE_APP_ID="${{ vars.VITE_FIREBASE_APP_ID }}" \
-            --build-arg VITE_FIREBASE_AUTH_DOMAIN="${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}" \
-            --build-arg VITE_FIREBASE_PROJECT_ID="${{ vars.VITE_FIREBASE_PROJECT_ID }}" \
-            -t "$IMAGE" .
-          docker push "$IMAGE"
+      - name: Build and push web image
+        id: build
+        uses: ./.github/actions/build-web-image
+        with:
+          region: ${{ vars.GCP_REGION }}
+          project: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          tag: ${{ github.sha }}
+          firebase-api-key: ${{ vars.VITE_FIREBASE_API_KEY }}
+          firebase-app-id: ${{ vars.VITE_FIREBASE_APP_ID }}
+          firebase-auth-domain: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          firebase-project-id: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
       - name: Update Cloud Run service image
+        env:
+          IMAGE: ${{ steps.build.outputs.image-ref }}
+          REGION: ${{ vars.GCP_REGION }}
         run: |
           gcloud run services update pokedojo-web-dev \
-            --image "${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/web:${{ github.sha }}" \
-            --region ${{ vars.GCP_REGION }}
+            --image "$IMAGE" \
+            --region "$REGION"
 
   # ─── Deploy Ingest ────────────────────────────────────────────────────
   deploy-ingest:
@@ -265,7 +305,7 @@ jobs:
       (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') &&
       (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
       (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
@@ -278,23 +318,28 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
-      - name: Build and push Docker image
-        run: |
-          IMAGE="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/ingest:${{ github.sha }}"
-          docker build -t "$IMAGE" -f apps/ingest/Dockerfile .
-          docker push "$IMAGE"
+      - name: Build and push ingest image
+        id: build
+        uses: ./.github/actions/build-ingest-image
+        with:
+          region: ${{ vars.GCP_REGION }}
+          project: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          tag: ${{ github.sha }}
       - name: Update Cloud Run service image
+        env:
+          IMAGE: ${{ steps.build.outputs.image-ref }}
+          REGION: ${{ vars.GCP_REGION }}
         run: |
           gcloud run services update pokedojo-ingest \
-            --image "${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/ingest:${{ github.sha }}" \
-            --region ${{ vars.GCP_REGION }}
+            --image "$IMAGE" \
+            --region "$REGION"
 
   # ─── Success Gate (branch protection target) ──────────────────────────
   success:
     name: Success
-    needs: [typecheck, lint, unit-test, e2e-test, deploy-infra, deploy-web, deploy-ingest]
+    needs: [typecheck, lint, unit-test, e2e-test, detect-changes, deploy-infra, deploy-web, deploy-ingest]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check required jobs
         run: |
@@ -305,10 +350,12 @@ jobs:
             echo "❌ Required checks failed"
             exit 1
           fi
+          if [[ "${{ needs.detect-changes.result }}" == "failure" ]] || \
+             [[ "${{ needs.detect-changes.result }}" == "cancelled" ]]; then
+            echo "❌ Detect Changes failed"
+            exit 1
+          fi
           # Deploy jobs are optional — only fail if they ran and failed
-          for job in deploy-infra deploy-web deploy-ingest; do
-            result="${{ needs[job].result }}" 2>/dev/null || result="skipped"
-          done
           if [[ "${{ needs.deploy-infra.result }}" == "failure" ]] || \
              [[ "${{ needs.deploy-web.result }}" == "failure" ]] || \
              [[ "${{ needs.deploy-ingest.result }}" == "failure" ]]; then
