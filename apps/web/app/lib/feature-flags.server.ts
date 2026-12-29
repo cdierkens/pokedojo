@@ -23,6 +23,13 @@ export interface NavItem {
 export function isDevContext(request?: Request): boolean {
   if (process.env.POKEDOJO_ENV === "dev") return true;
   if (process.env.NODE_ENV === "development") return true;
+  if (
+    process.env.POKEDOJO_ENV === "prod" ||
+    process.env.POKEDOJO_ENV === "production" ||
+    process.env.NODE_ENV === "production"
+  ) {
+    return false;
+  }
   if (request) {
     const url = new URL(request.url);
     if (url.hostname === "localhost" || url.hostname.startsWith("dev.")) {

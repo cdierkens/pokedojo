@@ -165,7 +165,8 @@ describe("site route list", () => {
     expect(text).toContain("## Tools");
   });
 
-  it("includes flag-gated routes when their flags are enabled", async () => {
+  it("includes flag-gated routes when the dev environment enables flags", async () => {
+    vi.stubEnv("POKEDOJO_ENV", "dev");
     const sitemapResponse = await sitemapLoader(
       routeArgs(new Request("https://dev.pokedojo.pro/sitemap.xml")),
     );
@@ -182,5 +183,15 @@ describe("site route list", () => {
     expect(text).toContain("https://pokedojo.pro/gyms");
     expect(text).toContain("https://pokedojo.pro/toolbelt/deck-audit");
     expect(text).toContain("## Training (The Lab)");
+  });
+
+  it("does not enable flag-gated routes from a dev host in production", async () => {
+    const sitemapResponse = await sitemapLoader(
+      routeArgs(new Request("https://dev.pokedojo.pro/sitemap.xml")),
+    );
+    const xml = await sitemapResponse.text();
+    expect(xml).not.toContain("<loc>https://pokedojo.pro/dojo</loc>");
+    expect(xml).not.toContain("<loc>https://pokedojo.pro/gyms</loc>");
+    expect(xml).not.toContain("<loc>https://pokedojo.pro/toolbelt/deck-audit</loc>");
   });
 });
