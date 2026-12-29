@@ -9,7 +9,7 @@ import type { ScannedTrackedFile } from "../lib/browser-context-scan.js";
 import {
   formatBrowserContextFindings,
   isScannableTrackedPath,
-  scanBrowserContextFiles,
+  scanBrowserContextFile,
 } from "../lib/browser-context-scan.js";
 
 const MAX_SCAN_BYTES = 10_000_000n;
@@ -84,12 +84,22 @@ export const scanContextsCommand = CliCommand.make("scan-contexts").pipe(
       const tracked = (yield* runGit(["-C", repoRoot, "ls-files", "-z"]))
         .split("\0")
         .filter((entry) => entry.length > 0);
-      const entries = yield* Effect.forEach(
+      const results = yield* Effect.forEach(
         tracked,
-        (filePath) => readTrackedEntry(fs, path.join(repoRoot, filePath), filePath),
+        (filePath) =>
+          Effect.flatMap(readTrackedEntry(fs, path.join(repoRoot, filePath), filePath), (entry) =>
+            Effect.sync(() => scanBrowserContextFile(entry)),
+          ),
         { concurrency: 8 },
       );
-      const result = scanBrowserContextFiles(entries);
+      const findings = results.flatMap((result) => (result.finding === null ? [] : [result.finding]));
+      const scannedFiles = results.filter((result) => result.scanned).length;
+      const result = {
+        findings,
+        scannedFiles,
+        skippedFiles: results.length - scannedFiles,
+        trackedFiles: results.length,
+      };
 
       if (result.findings.length > 0) {
         return yield* Effect.fail(

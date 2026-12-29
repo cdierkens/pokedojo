@@ -80,16 +80,15 @@ const detectBrowserStorageState = (
   const value = parsed.value;
 
   if (Array.isArray(value)) {
-    return value.length > 0 && value.every(isCookieShape)
-      ? { cookieCount: value.length, originCount: 0 }
-      : null;
+    const cookieCount = value.filter(isCookieShape).length;
+    return cookieCount > 0 ? { cookieCount, originCount: 0 } : null;
   }
   if (!isRecord(value)) return null;
 
   const cookies = Array.isArray(value.cookies) ? value.cookies : null;
   const origins = Array.isArray(value.origins) ? value.origins : null;
-  const cookieCount = cookies?.every(isCookieShape) ? cookies.length : 0;
-  const originCount = origins?.every(isOriginShape) ? origins.length : 0;
+  const cookieCount = cookies?.filter(isCookieShape).length ?? 0;
+  const originCount = origins?.filter(isOriginShape).length ?? 0;
 
   return cookieCount === 0 && originCount === 0 ? null : { cookieCount, originCount };
 };
@@ -147,7 +146,7 @@ const detectNetscapeCookieJar = (content: string): number => {
     );
   });
 
-  return cookieLines.length === lines.length ? cookieLines.length : 0;
+  return cookieLines.length;
 };
 
 const hasServiceAccountPrivateKey = (content: string): boolean =>
@@ -162,6 +161,36 @@ export const isScannableTrackedPath = (filePath: string): boolean => {
   return !BINARY_EXTENSIONS.has(extension);
 };
 
+export interface ScannedBrowserContextFile {
+  readonly finding: BrowserContextFinding | null;
+  readonly scanned: boolean;
+}
+
+export const scanBrowserContextFile = (file: ScannedTrackedFile): ScannedBrowserContextFile => {
+  const reasons: string[] = [];
+  if (isBrowserContextPath(file.path)) reasons.push("browser context path");
+  if (file.oversized === true) reasons.push("oversized tracked file not scanned");
+
+  if (file.content !== null) {
+    const storage = detectBrowserStorageState(file.content);
+    if (storage !== null) {
+      reasons.push(`browser storage state (${storage.cookieCount} cookies, ${storage.originCount} origins)`);
+    }
+    const harCookies = detectHarCookies(file.content);
+    if (harCookies > 0) reasons.push(`HAR capture with cookies (${harCookies} entries)`);
+    const jarCookies = detectNetscapeCookieJar(file.content);
+    if (jarCookies > 0) reasons.push(`browser cookie jar (${jarCookies} cookies)`);
+
+    if (hasServiceAccountPrivateKey(file.content)) reasons.push("service account private key");
+    if (hasPrivateKeyMaterial(file.content)) reasons.push("private key material");
+  }
+
+  return {
+    finding: reasons.length > 0 ? { path: file.path, reasons } : null,
+    scanned: file.content !== null,
+  };
+};
+
 export const scanBrowserContextFiles = (
   files: readonly ScannedTrackedFile[],
 ): BrowserContextScanResult => {
@@ -169,26 +198,9 @@ export const scanBrowserContextFiles = (
   let scannedFiles = 0;
 
   for (const file of files) {
-    const reasons: string[] = [];
-    if (isBrowserContextPath(file.path)) reasons.push("browser context path");
-    if (file.oversized === true) reasons.push("oversized tracked file not scanned");
-
-    if (file.content !== null) {
-      scannedFiles += 1;
-      const storage = detectBrowserStorageState(file.content);
-      if (storage !== null) {
-        reasons.push(`browser storage state (${storage.cookieCount} cookies, ${storage.originCount} origins)`);
-      }
-      const harCookies = detectHarCookies(file.content);
-      if (harCookies > 0) reasons.push(`HAR capture with cookies (${harCookies} entries)`);
-      const jarCookies = detectNetscapeCookieJar(file.content);
-      if (jarCookies > 0) reasons.push(`browser cookie jar (${jarCookies} cookies)`);
-
-      if (hasServiceAccountPrivateKey(file.content)) reasons.push("service account private key");
-      if (hasPrivateKeyMaterial(file.content)) reasons.push("private key material");
-    }
-
-    if (reasons.length > 0) findings.push({ path: file.path, reasons });
+    const result = scanBrowserContextFile(file);
+    if (result.scanned) scannedFiles += 1;
+    if (result.finding !== null) findings.push(result.finding);
   }
 
   return {

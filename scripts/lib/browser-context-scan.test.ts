@@ -42,7 +42,7 @@ describe("browser context scan", () => {
     expect(output).not.toContain("token");
   });
 
-  it("flags cookies-only, origins-only, BOM-prefixed, and cookie-array captures", () => {
+  it("flags cookies-only, origins-only, BOM-prefixed, partial, and cookie-array captures", () => {
     const cookiesOnly = JSON.stringify({
       cookies: [{ domain: "example.com", name: "session", value: "secret-one" }],
     });
@@ -51,12 +51,17 @@ describe("browser context scan", () => {
     });
     const bom = `\uFEFF${STORAGE_STATE}`;
     const cookieArray = JSON.stringify([{ domain: "example.com", name: "session", value: "secret-three" }]);
+    const partial = JSON.stringify({
+      cookies: [{ name: "session", value: "secret-four" }, { name: "broken" }],
+      origins: [{ localStorage: [], origin: "https://example.com" }, { origin: "https://bad.example" }],
+    });
 
     const result = scanBrowserContextFiles([
       { content: cookiesOnly, path: "cookies-only.json" },
       { content: originsOnly, path: "origins-only.json" },
       { content: bom, path: "bom.json" },
       { content: cookieArray, path: "cookie-array.json" },
+      { content: partial, path: "partial.json" },
     ]);
 
     expect(result.findings).toEqual([
@@ -64,12 +69,14 @@ describe("browser context scan", () => {
       { path: "origins-only.json", reasons: ["browser storage state (0 cookies, 1 origins)"] },
       { path: "bom.json", reasons: ["browser storage state (1 cookies, 1 origins)"] },
       { path: "cookie-array.json", reasons: ["browser storage state (1 cookies, 0 origins)"] },
+      { path: "partial.json", reasons: ["browser storage state (1 cookies, 1 origins)"] },
     ]);
 
     const output = formatBrowserContextFindings(result.findings);
     expect(output).not.toContain("secret-one");
     expect(output).not.toContain("secret-two");
     expect(output).not.toContain("secret-three");
+    expect(output).not.toContain("secret-four");
     expect(output).not.toContain("super-secret-cookie-value");
   });
 
@@ -87,6 +94,7 @@ describe("browser context scan", () => {
       "# Netscape HTTP Cookie File",
       ".example.com\tTRUE\t/\tTRUE\t1999999999\tsession\tjar-secret",
       "#HttpOnly_.example.com\tTRUE\t/\tTRUE\t1999999999\thttpOnlySession\thttponly-secret",
+      "not-a-valid-cookie-line",
     ].join("\n");
 
     const result = scanBrowserContextFiles([
