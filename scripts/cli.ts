@@ -21,6 +21,7 @@ import { clearStaleCommand } from "./commands/clear-stale.js";
 import { metaCommand } from "./commands/meta.js";
 import { newsletterCommand } from "./commands/newsletter.js";
 import { pruneRetiredSetsCommand } from "./commands/prune-retired-sets.js";
+import { scanContextsCommand } from "./commands/scan-contexts.js";
 import { setCatalogCommand } from "./commands/set-catalog.js";
 import { statusCommand } from "./commands/status.js";
 import { trackerSyncCommand } from "./commands/tracker-sync.js";
@@ -29,7 +30,7 @@ import { triggerCommand } from "./commands/trigger.js";
 
 const rootCommand = Command.make("ops").pipe(
   Command.withDescription("PokeDojo operations CLI"),
-  Command.withSubcommands([auditKataCommand, battleLogsCommand, cardsCommand, clearStaleCommand, metaCommand, newsletterCommand, pruneRetiredSetsCommand, setCatalogCommand, statusCommand, trackerSyncCommand, transcriptsCommand, triggerCommand]),
+  Command.withSubcommands([auditKataCommand, battleLogsCommand, cardsCommand, clearStaleCommand, metaCommand, newsletterCommand, pruneRetiredSetsCommand, scanContextsCommand, setCatalogCommand, statusCommand, trackerSyncCommand, transcriptsCommand, triggerCommand]),
 );
 
 const cli = Command.run(rootCommand, {
