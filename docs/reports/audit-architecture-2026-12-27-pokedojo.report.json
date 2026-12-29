@@ -3,8 +3,8 @@
   "skill": "audit-architecture",
   "skillVersion": "f7c92a39b319f8521350e1425463187b4a46dedd",
   "subject": "docs/audits/2026-12-27-pokedojo.md",
-  "outcome": "fail",
-  "recommendation": "escalate",
+  "outcome": "partial",
+  "recommendation": "revise",
   "checks": [
     {
       "id": "pokedojo/inventory",
@@ -54,7 +54,7 @@
     {
       "id": "pokedojo/architecture.shared",
       "status": "fail",
-      "evidence": "slugify defined 8 times in apps/ingest with divergence (glossary-refiner/aggregate-terms.ts:95-100 strips apostrophes; others do not); toRecord defined 10 times with differing array/assertion behavior; FirestoreClient service @pokedojo/FirestoreClient defined separately in packages/db/src/firestore-client.ts:11-15 and apps/ingest/src/firestore-client.ts:13-24. Finding F5."
+      "evidence": "slugify defined 8 times in apps/ingest with divergence (glossary-refiner/aggregate-terms.ts:95-100 strips apostrophes; others do not); toRecord defined 10 times with differing array/assertion behavior; FirestoreClient service @pokedojo/FirestoreClient defined separately in packages/db/src/firestore-client.ts:11-13 and apps/ingest/src/firestore-client.ts:13-24. Finding F5."
     },
     {
       "id": "pokedojo/architecture.api",
@@ -64,7 +64,7 @@
     {
       "id": "pokedojo/security.secrets",
       "status": "fail",
-      "evidence": "Metadata-only secret scan found no key/private-key patterns. Critical: tracked apps/ingest/browser-contexts/pokemoncard.json (54,586 bytes, sha256 prefix 00d9cdfba100871d, git ls-files tracked, not ignored) is a browser storage state with 83 non-empty cookies, 16 httpOnly, 67 secure, 7 JWT-shaped values, max value length 405, 2 origins. Current code uses gitignored apps/ingest/data/contexts/*.json (.gitignore:29-30). Env examples not opened. Finding F1."
+      "evidence": "Metadata-only inspection found no API keys or private-key patterns. Tracked apps/ingest/browser-contexts/pokemoncard.json (54,586 bytes, sha256 prefix 00d9cdfba100871d) is browser storage state: 83 cookies across 35 unique cookie domain strings (59 third-party ad/identity, 24 pokemoncard.io), 83 non-empty, 16 httpOnly, 67 secure, max 405; 2 origins with 68 localStorage entries all ad/identity IDs (67+1). Only auth-looking pair pokemoncard_session and XSRF-TOKEN expired 2026-06-08T07:08Z before the file was added in commit 1892f1e4 at 2026-06-08T13:45Z. Four dotted values were not valid JWTs. cf_clearance expires 2027-06-08 and is Cloudflare clearance bound to IP/UA, not account login. File added once, not ignored. Current code uses gitignored apps/ingest/data/contexts/*.json (apps/ingest/src/context-capture.ts:50,69-70, browser-scrape.ts:76,297-298, .gitignore:29-30). Env examples not opened. See F1."
     },
     {
       "id": "pokedojo/security.auth",
@@ -74,7 +74,7 @@
     {
       "id": "pokedojo/security.input",
       "status": "fail",
-      "evidence": "Many paths schema-validate and cap bodies (tracker envelope.ts:85-129, session schema, card API schema, workshop decodeForm, tag-only errors). Gaps: seven actions call request.formData() with no body cap (toolbelt.deck-check.tsx:77, toolbelt.deck-audit.tsx:39, account_.tracker.tsx:32, dojo kata :32, dojo gym-leader :29, gyms scenario :29, _index.tsx:93); three workshop actions rely on Content-Length-only guard (workshop.server.ts:18-19,114-120; inbox.tsx:37-42, _index.tsx:55-58, $deckId._index.tsx:112-115); server.js:11-17 has no body limit; gyms scenario :30-35 stores raw JSON.parse snapshot via scenarios-firestore.ts:110-125. Finding F2."
+      "evidence": "Many paths schema-validate and cap bodies (tracker envelope.ts:86-122, session schema, card API schema, workshop decodeForm, tag-only errors). Gaps: seven actions call request.formData() with no body cap (toolbelt.deck-check.tsx:77, toolbelt.deck-audit.tsx:39, account_.tracker.tsx:32, dojo kata :32, dojo gym-leader :29, gyms scenario :29, _index.tsx:93); three workshop actions rely on Content-Length-only guard (workshop.server.ts:18-19,114-120; inbox.tsx:37-42, _index.tsx:55-58, $deckId._index.tsx:112-115); server.js:11-17 has no body limit; gyms scenario :30-35 stores raw JSON.parse snapshot via scenarios-firestore.ts:110-125. Finding F2."
     },
     {
       "id": "pokedojo/security.dependencies",
@@ -114,7 +114,7 @@
     {
       "id": "audit/evidence",
       "status": "fail",
-      "evidence": "Static evidence with paths/lines/lockfile/git plumbing; no target scripts/builds/installs ran; no escaping symlinks; untrusted content treated as data; secret metadata only. Process deviation: one final git status --short was invoked after the challenge round cap solely to list output files (nothing written, not used as evidence), and challenge round 1 noted one early git status probe it did not use; all evidence collection used static reads and safe git plumbing. Challenge round 3 found remaining line-range citation drift (tracker envelope.ts and MAX_BODY_BYTES line, card-builder-search.ts ranges, packages/db firestore-client.ts range, infra/ingest.ts invoker range); third consecutive revise reached the round cap and audited content was not edited further after the cap."
+      "evidence": "Static evidence with paths/lines/lockfile/git plumbing; no target scripts/builds/installs ran; no escaping symlinks; untrusted content treated as data; secret metadata only. Process deviation: one final git status --short was invoked solely to list output files (nothing written, not used as evidence), and challenge round 1 noted one early git status probe it did not use; all evidence collection used static reads and safe git plumbing. Round-3 citation drift was corrected on 2026-12-28 under human direction; fresh challenge round 6 passed on final audited content hash."
     },
     {
       "id": "audit/rationalizations",
@@ -128,23 +128,23 @@
     },
     {
       "id": "audit/challenge",
-      "status": "fail",
-      "evidence": "Rounds 1, 2, and 3 each returned revise (confidence 82, 84, 80 respectively): docs/reports/challenge-artifact-audit-2026-12-27-pokedojo-round-1.report.json, -round-2.report.json, -round-3.report.json. Third consecutive revise hits the 3-round cap: outcome fail, recommendation escalate, reason challenge-round-cap."
+      "status": "pass",
+      "evidence": "Challenge round 6 returned pass/proceed at confidence 87 with no findings, no missing audits, and audited-content SHA-256 e44ad71308495a1f59561acb32d3c5a187d56d20f43e090695ca5a933edc8618 (docs/reports/challenge-artifact-audit-2026-12-27-pokedojo-round-6.report.json). Rounds 1-5 returned revise (82, 84, 80, 82, 85); round 3 hit the cap; human-directed corrections on 2026-12-28 resolved metadata, history, citation, count, and bookkeeping drift before round 6 passed."
     }
   ],
   "findings": [
     {
       "id": "F1",
-      "severity": "critical",
-      "summary": "Trigger: tracked browser storage state apps/ingest/browser-contexts/pokemoncard.json contains 83 non-empty cookies (16 httpOnly, 7 JWT-shaped) left from an old context path. Consequence: repo/clone readers can replay captured sessions and deletion does not remove history. Fix: revoke/rotate provider sessions, purge file and history, ignore path, scrub GCS context, add CI secret scanning.",
-      "evidence": "54,586 bytes, sha256 prefix 00d9cdfba100871d; git ls-files tracked; git check-ignore not ignored; metadata only: 83 cookies, 83 nonempty, 16 httpOnly, 67 secure, 7 three-part JWT-shaped, max length 405, 2 origins; current code uses gitignored apps/ingest/data/contexts/*.json (.gitignore:29-30).",
+      "severity": "medium",
+      "summary": "Trigger: tracked browser storage state apps/ingest/browser-contexts/pokemoncard.json remains in the repo even though current code writes gitignored apps/ingest/data/contexts. Metadata-only review on 2026-12-28 shows 83 cookies across 35 unique cookie domain strings (59 third-party ad/identity, 24 pokemoncard.io), 68 localStorage ad/identity entries across 2 origins (67+1), no API/private keys, four dotted non-JWT values, and the only auth-looking pair pokemoncard_session/XSRF-TOKEN expired 2026-06-08T07:08Z before the file was added at 13:45Z in commit 1892f1e4. Consequence: low credential risk in a private repo, but persistent advertising identifiers and a cf_clearance cookie valid to 2027-06-08 remain in history; the browser-contexts bucket may hold fresher live contexts. Fix: remove the file, ignore the path, add a metadata-only context/secret CI scan, and check the browser-contexts bucket; skip git history rewrite by default and purge only if the repo may go public.",
+      "evidence": "apps/ingest/browser-contexts/pokemoncard.json 54,586 bytes, sha256 prefix 00d9cdfba100871d, added once in commit 1892f1e4 (2026-06-08T09:45:39-04:00 / 13:45Z; full clone history confirms git cat-file -t 1892f1e4 returns commit and path history has one addition); git ls-files tracked, git check-ignore not ignored. Metadata only: 83 cookies, 35 unique cookie domain strings, 59 third-party ad/identity + 24 pokemoncard.io, 16 httpOnly, 67 secure, 21 values >=100 chars, max 405; 2 origins with 68 localStorage entries all ad/identity IDs (67+1); no API/private keys; 4 dotted values not valid JWTs; pokemoncard_session and XSRF-TOKEN (342 chars each) expired 2026-06-08T07:08Z before commit; cf_clearance expires 2027-06-08 and is Cloudflare clearance bound to IP/UA; AMZN-Token is session-scoped ad-tech cookie. Value bytes never emitted. Current code uses gitignored apps/ingest/data/contexts/*.json (.gitignore:29-30).",
       "location": "apps/ingest/browser-contexts/pokemoncard.json"
     },
     {
       "id": "F2",
       "severity": "medium",
       "summary": "Trigger: seven web actions parse request.formData() with no body cap, three workshop actions trust only Content-Length, server.js has no limit, and gyms scenario action stores raw JSON.parse snapshot. Consequence: memory-exhaustion DoS on public POSTs and malformed progress docs. Fix: shared streamed body cap on every action plus Express limit, Effect Schema decode snapshot, oversized/chunked tests.",
-      "evidence": "Only features/tracker-sync/envelope.ts:107-129 caps streams; workshop guard library/workshop.server.ts:18-19,114-120 checks header only; uncapped actions toolbelt.deck-check.tsx:77, toolbelt.deck-audit.tsx:39, account_.tracker.tsx:32, dojo.$beltSlug.$kataSlug.tsx:32, dojo.$beltSlug.gym-leader.tsx:29, gyms.$gymSlug.$scenarioSlug.tsx:29, _index.tsx:93; header-only workshop actions inbox.tsx:37-42, _index.tsx:55-58, $deckId._index.tsx:112-115; server.js:11-17; gyms scenario :30-35 -> scenarios-firestore.ts:110-125.",
+      "evidence": "Only features/tracker-sync/envelope.ts:107-122 caps streams; workshop guard library/workshop.server.ts:18-19,114-120 checks header only; uncapped actions toolbelt.deck-check.tsx:77, toolbelt.deck-audit.tsx:39, account_.tracker.tsx:32, dojo.$beltSlug.$kataSlug.tsx:32, dojo.$beltSlug.gym-leader.tsx:29, gyms.$gymSlug.$scenarioSlug.tsx:29, _index.tsx:93; header-only workshop actions inbox.tsx:37-42, _index.tsx:55-58, $deckId._index.tsx:112-115; server.js:11-17; gyms scenario :30-35 -> scenarios-firestore.ts:110-125.",
       "location": "apps/web/app/routes/*.tsx; apps/web/app/lib/workshop.server.ts; apps/web/server.js"
     },
     {
@@ -165,8 +165,8 @@
       "id": "F5",
       "severity": "medium",
       "summary": "Trigger: eight local slugify implementations diverge on apostrophes/unicode flags and ten toRecord implementations differ on arrays/assertions; FirestoreClient service duplicated in db and ingest. Consequence: slug keys can mismatch across stages and helpers drift. Fix: extract shared helpers with tests and delete duplicate FirestoreClient.",
-      "evidence": "slugify: apps/ingest/src/pokemon-com/rules-parser.ts:162, sources/limitless-matchup-source.ts:266, youtube-vod-source.ts:160, youtube-creators-source.ts:59, youtube-community-source.ts:108, transform/archetype-profiler/sink.ts:76, glossary-refiner/aggregate-terms.ts:95-100 (strips apostrophes), matchup-baseline/sink.ts:40. toRecord: GymLeaderPlayer.tsx:219-224 accepts arrays, getDecklistFenceText.ts:23-26 assertion, bigquery/schema.ts:296-302, youtube.ts:123-128, seed.ts:30-35, pass-normalize.ts:295-301, creator-history.ts:229-235, logic/decklist/migration.ts:77, db/card-function-classifier-firestore.ts:282, glossary-refiner/extract-text.ts:47. FirestoreClient: packages/db/src/firestore-client.ts:11-15 and apps/ingest/src/firestore-client.ts:13-24.",
-      "location": "apps/ingest/src/**; packages/db/src/firestore-client.ts:11-15; apps/ingest/src/firestore-client.ts:13-24"
+      "evidence": "slugify: apps/ingest/src/pokemon-com/rules-parser.ts:162, sources/limitless-matchup-source.ts:266, youtube-vod-source.ts:160, youtube-creators-source.ts:59, youtube-community-source.ts:108, transform/archetype-profiler/sink.ts:76, glossary-refiner/aggregate-terms.ts:95-100 (strips apostrophes), matchup-baseline/sink.ts:40. toRecord: GymLeaderPlayer.tsx:219-224 accepts arrays, getDecklistFenceText.ts:23-26 assertion, bigquery/schema.ts:296-302, youtube.ts:123-128, seed.ts:30-35, pass-normalize.ts:295-301, creator-history.ts:229-235, logic/decklist/migration.ts:77, db/card-function-classifier-firestore.ts:282, glossary-refiner/extract-text.ts:47. FirestoreClient: packages/db/src/firestore-client.ts:11-13 and apps/ingest/src/firestore-client.ts:13-24.",
+      "location": "apps/ingest/src/**; packages/db/src/firestore-client.ts:11-13; apps/ingest/src/firestore-client.ts:13-24"
     },
     {
       "id": "F6",
@@ -227,46 +227,48 @@
       "validation": "git ls-files has no dist/build output and repository search found no build/bundle report."
     },
     {
-      "text": "Process deviation: after the round-3 challenge cap, one git status --short was run only to list the written output files; it changed nothing and was not used as audit evidence. Challenge round 1 also reported one early git status probe it did not use.",
+      "text": "Process deviation: after the round-3 challenge cap, one git status --short was run solely to list the written output files; it changed nothing and was not used as audit evidence. Challenge round 1 also reported one early git status probe it did not use.",
       "impact": "low",
-      "validation": "Report check audit/evidence records the deviation; audit status remains draft and report maps to fail/escalate for challenge-round-cap."
+      "validation": "Report check audit/evidence records the deviation as fail; audit status remains draft with unaccepted performance.build gap and partial/revise report; fresh challenge round 6 passed."
+    },
+    {
+      "text": "F1 was corrected on 2026-12-28 after human-directed metadata review: the tracked browser-context file is mostly advertising/identity cookies, the pokemoncard_session/XSRF-TOKEN pair expired before commit 1892f1e4, and four dotted values are not JWTs. Severity lowered from critical to medium; history purge is optional by default.",
+      "impact": "medium",
+      "validation": "Metadata-only scan of apps/ingest/browser-contexts/pokemoncard.json (paths, cookie names/domains, flags, lengths, expiries, value hashes; values never printed) and full local git history showing one addition commit 1892f1e4 on 2026-06-08T09:45:39-04:00 (git cat-file -t 1892f1e4 returned commit)."
     }
   ],
   "openQuestions": [
-    "Which captured cookies in apps/ingest/browser-contexts/pokemoncard.json remain valid, and who owns provider-side revocation and the git history rewrite for F1?",
+    "Should the tracked browser-context file be removed and ignored without a git history purge, or purged if the repo may become public, and are there active contexts in the browser-contexts GCS bucket?",
     "Should the pokedojo/performance.build gap be accepted under Accepted gaps or supplied with a production build/bundle report?",
-    "After fixing the remaining low-severity citation drift, should a fresh audit/challenge cycle start before selecting candidates?",
-    "Which improvement candidates should be selected for ticket capture after a passing challenge?"
+    "Which improvement candidates should be selected for ticket capture after the gap decision?"
   ],
   "uncertainty": {
     "level": "medium",
-    "basis": "No missing audits were reported by challenge rounds 1 to 3. The challenge hit the 3-round cap after three consecutive revise verdicts (round 3 confidence 80); remaining drift is line-range citation accuracy in low-level evidence checked in round 3. Missing source: committed production build/bundle report for pokedojo/performance.build, so bundle/build performance is unevaluated. Env example files were intentionally not opened. Confidence would rise by correcting the remaining line-range citations, obtaining a fresh passing challenge on the corrected audited content hash, supplying a build/bundle report or explicitly accepting the performance.build gap, and confirming cookie revocation scope.",
+    "basis": "Fresh challenge round 6 passed at confidence 87 with no findings and no missing audits on audited-content SHA-256 e44ad71308495a1f59561acb32d3c5a187d56d20f43e090695ca5a933edc8618. F1 was corrected from critical to medium after metadata-only review on 2026-12-28; citations and report counts are aligned. Missing source: committed production build/bundle report for pokedojo/performance.build, which keeps the audit partial/revise until supplied or accepted. Env example files were not opened; browser-contexts bucket live capture check remains a recommended follow-up. Confidence would rise with build evidence or gap acceptance and bucket verification.",
     "calibration": "uncalibrated"
   },
   "humanReview": {
     "required": true,
     "reasons": [
-      "Challenge round cap reached: three consecutive revise verdicts; reason challenge-round-cap.",
-      "Remaining challenge finding R3-F1: low-severity line-range citation drift in audit evidence (tracker envelope.ts, card-builder-search.ts, packages/db firestore-client.ts, infra/ingest.ts).",
-      "Unaccepted gap: pokedojo/performance.build is not_run (no build output or bundle report).",
-      "Critical finding F1 requires human decision on credential revocation and history rewrite.",
-      "Improvement candidates await human selection; no tickets created."
+      "Unaccepted gap: pokedojo/performance.build is not_run (no build output or bundle report); supply evidence or accept the gap.",
+      "Improvement candidates await human selection after the gap decision.",
+      "audit/evidence remains fail for the documented git status process deviation."
     ]
   },
   "metrics": {
     "architecture.targets": 1,
     "architecture.checks_total": 25,
-    "architecture.checks_failed": 13,
+    "architecture.checks_failed": 12,
     "architecture.checks_not_run": 1,
     "architecture.findings_total": 11,
-    "architecture.findings_high_critical": 1,
-    "architecture.findings_medium": 8,
+    "architecture.findings_high_critical": 0,
+    "architecture.findings_medium": 9,
     "architecture.findings_low": 2,
     "architecture.improvements_ranked": 5,
     "architecture.tickets_created": 0,
     "architecture.sources_missing": 1,
     "architecture.audits_missing": 0,
-    "architecture.confidence": 80,
-    "architecture.challenge_round": 3
+    "architecture.confidence": 87,
+    "architecture.challenge_round": 6
   }
 }

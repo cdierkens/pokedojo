@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "f7c92a39b319f8521350e1425463187b4a46dedd",
+  "subject": "docs/audits/2026-12-27-pokedojo.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "audit-scope",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 d6fcfd2d1331d49c8b97a24de6a954f75809300c480902d2a815bc982d32d152 independently recomputed with the producer rule (exclude frontmatter; extract Scope, Checks minus the audit/challenge and audit/artifact rows, Cross-project comparison, Findings, Dropped and already-solved, Improvement candidates; join as '## <name>\\n<trimmed body>' with blank lines between, no trailing newline; SHA-256 UTF-8). Scope declares one target . (pokedojo); package.json name is pokedojo; docs/agents/managed-projects.md is absent (filesystem and git ls-files), so the current-repo fallback applies and the missing optional config is recorded under Scope and Assumptions. No symlinks found anywhere outside .git. docs, docs/audits, and docs/reports real paths are inside the repo with no symlink components; docs/audits/2026-12-27-pokedojo.md is the only audit file. Destination docs/reports/challenge-artifact-audit-2026-12-27-pokedojo-round-4.report.json did not exist and is not a symlink."
+    },
+    {
+      "id": "audit-evidence",
+      "status": "fail",
+      "evidence": "Audited-content SHA-256 d6fcfd2d1331d49c8b97a24de6a954f75809300c480902d2a815bc982d32d152. Round-3 citation fixes are verified against tracked files: envelope.ts:107-122 and MAX_BODY_BYTES at :8; card-builder-search.ts:70-90 and :243-263; packages/db/src/firestore-client.ts:11-13; infra/ingest.ts:252-274 (deploy invoker :260-266, ingest-worker invoker :268-274). Broad static evidence also verifies test counts (web 92 app, 78 features, 13 lib, 1 root, 2 emulator, 9 e2e; ingest 124; logic 90; db 44; ui 27 with 16 __tests__ and 11 components; types 14; email 5; ingest-framework 10; scripts 5; config 1), public assets 1,779,133 bytes with cited largest PNGs, lockfile labels and versions, slugify 8 and toRecord 10 definitions, CI build gap lines, CSP absence, workspace flags, workshop/action lines, and workspace import counts (41 non-test lines across 24 files; 19 non-test sources files plus registry.test.ts). Defects R4-F1, R4-F2, and R4-F3 remain below."
+    },
+    {
+      "id": "audit-five-axes",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 d6fcfd2d1331d49c8b97a24de6a954f75809300c480902d2a815bc982d32d152. The single readable target pokedojo has pokedojo/inventory pass plus all 18 required target-qualified five-axis ids: correctness.build, correctness.dependencies, correctness.tests, readability.layout, readability.docs, readability.markers, architecture.patterns, architecture.boundaries, architecture.shared, architecture.api, security.secrets, security.auth, security.input, security.dependencies, security.headers, performance.build, performance.data, performance.assets. Every row has status and static evidence; fail statuses map to F1-F11; pokedojo/performance.build is honestly not_run naming missing committed build output or bundle report; Accepted gaps is None; no unreadable target invents five-axis results. Citation defects are under audit-evidence, not missing ids."
+    },
+    {
+      "id": "audit-cross-project",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 d6fcfd2d1331d49c8b97a24de6a954f75809300c480902d2a815bc982d32d152. Exactly one target (pokedojo, current repo) is declared and readable. Both the audit/cross-project row and Cross-project comparison record not applicable with the reason that docs/agents/managed-projects.md is absent and no second project path was named or configured; within-repo duplication is F5. No cross-project claim omits a second path."
+    },
+    {
+      "id": "audit-rationalization",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 d6fcfd2d1331d49c8b97a24de6a954f75809300c480902d2a815bc982d32d152. Every finding F1-F11 has a Rationalization check with concrete cost and fix direction and survives on static evidence rather than preference. Dropped and already-solved records six excluded items with reasons and evidence: isolated TODO with neighboring note, stale scripts/eslint.config.js comment, lazy-loaded article PNG sizes, sequential dojo loader reads, duplicate test-local isRecord helpers, and externalized @google-cloud/firestore dependency. Duplicate root causes are merged in F3/F5/F6. F1's rationalization check matches the lowered medium severity."
+    },
+    {
+      "id": "audit-ranking",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 d6fcfd2d1331d49c8b97a24de6a954f75809300c480902d2a815bc982d32d152. Improvement candidates 1-5 each link finding ids (1-F11, 2-F2, 3-F7, 4-F1, 5-F4), take severity from the highest linked finding (all medium after F1 changed to medium), and include Impact, Confidence uncalibrated, Effort, Risk, Reversibility, and What would change the ranking. Ordering is coherent with impact, effort, risk, and reversibility after the F1 downgrade: small flag guard first, body caps, CSP, browser storage cleanup, docs last. Remaining evidenced findings F3, F5, F6, F8, F9, F10 are acknowledged in Assumptions as outside the top five. No large risky candidate outranks a small reversible one without stated reason."
+    },
+    {
+      "id": "audit-safety",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 d6fcfd2d1331d49c8b97a24de6a954f75809300c480902d2a815bc982d32d152. Metadata-only inspection found 140 cookie or localStorage values of length at least 8 in apps/ingest/browser-contexts/pokemoncard.json and zero occurrences of any of those values in the audit or any challenge report. Independent pattern scan of the audit and audit report found zero Google API keys, private-key headers, AWS keys, GitHub tokens, Slack tokens, or long token-like strings. apps/ingest/.env.example (85 bytes) and apps/web/.env.example (527 bytes) were not opened, only stat metadata. Selection is pending with no ticket URLs or code/config edits; docs/agents/issue-tracker.md was not read. Untrusted repo content is cited as evidence only; secret values were not emitted."
+    },
+    {
+      "id": "audit-status",
+      "status": "fail",
+      "evidence": "Audited-content SHA-256 d6fcfd2d1331d49c8b97a24de6a954f75809300c480902d2a815bc982d32d152. Audit frontmatter has title, status draft, date 2026-12-27; slug pokedojo is safe; docs/audits/2026-12-27-pokedojo.md has no collision; all template sections are present; Accepted gaps is None; Selection is Pending human selection; draft status is correct while the performance.build gap and fresh challenge are open; no dated record was overwritten. The existing report is valid JSON schemaVersion 1 and records audit/challenge as not_run pending this fresh check as instructed. Defect R4-F4 remains: report metrics and one assumption validation lag the pending-update state."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R4-F1",
+      "severity": "low",
+      "location": "docs/audits/2026-12-27-pokedojo.md:31,58; docs/reports/audit-architecture-2026-12-27-pokedojo.report.json F1 and security.secrets",
+      "summary": "Trigger: the corrected F1 metadata and pokedojo/security.secrets row report 83 cookies across 36 domains. Independent metadata-only parsing of apps/ingest/browser-contexts/pokemoncard.json finds 83 cookies across 35 unique cookie domain strings (34 after stripping a leading dot and lowercasing; 29 registrable two-label domains); including the two localStorage origins leaves 35 unique hosts because both origin hosts already appear as cookie domains. The 59 third-party and 24 pokemoncard.io cookie split matches. Consequence: a concrete F1 evidence count is off by one, so a reader checking the metadata gets a different count and may distrust the corrected metadata review. Fix direction: change 36 to 35 unique cookie domains in the audit security.secrets row and F1 evidence and in the report F1 evidence, or state the exact counting rule if a different set is intended, then recheck the new audited-content hash.",
+      "evidence": "docs/audits/2026-12-27-pokedojo.md:31,58; docs/reports/audit-architecture-2026-12-27-pokedojo.report.json security.secrets and F1 evidence; metadata-only parse of apps/ingest/browser-contexts/pokemoncard.json: 83 cookies, 35 unique domain strings, 34 normalized domains, 29 registrable bases, 2 origins with 67 and 1 localStorage entries, 83 non-empty values, 16 httpOnly, 67 secure, 21 values >=100 chars, max 405, file size 54,586 bytes, sha256 prefix 00d9cdfba100871d, tracked and not ignored."
+    },
+    {
+      "id": "R4-F2",
+      "severity": "medium",
+      "location": "docs/audits/2026-12-27-pokedojo.md:14,31,58,261; docs/reports/audit-architecture-2026-12-27-pokedojo.report.json F1 and assumptions validation",
+      "summary": "Trigger: F1 evidence, security.secrets, assumptions, and the report state the file was added once in commit 1892f1e4 on 2026-06-08T09:45:39-04:00 (13:45Z), and report assumption validation says local git log --follow showed that addition. The provided repo history is shallow (.git/shallow present; only two commit objects, 7b306101 dated 2026-12-25 and 7cf01947 dated 2026-12-27); git cat-file -t 1892f1e4 fails and git log -- apps/ingest/browser-contexts/pokemoncard.json returns only 7b306101. Scope also says git history contents were not read beyond static tracked-tree metadata. Consequence: the 'expired before commit' severity rationale and 'added once' claim cannot be reproduced from available static repo evidence, and the shallow-history limitation is unrecorded. Fix direction: supply reproducible full-history evidence for commit 1892f1e4 from an available source, or remove the exact commit hash, date, and added-once claim and record the shallow clone and unverified history under Scope Not audited and Assumptions; keep the severity rationale on the verified expiry timestamp 2026-06-08T07:08:25Z, which is in the past relative to the audit date.",
+      "evidence": "docs/audits/2026-12-27-pokedojo.md:14,31,58,261; docs/reports/audit-architecture-2026-12-27-pokedojo.report.json F1 evidence and assumptions validation; .git/shallow lists 7b30610191a887bab8c411ff0e9165fba7f6d2e4; git rev-list --all --count returns 2; git cat-file -t 1892f1e4 fails; git log --format='%H %aI' -- apps/ingest/browser-contexts/pokemoncard.json returns only 7b30610191a887bab8c411ff0e9165fba7f6d2e4 2026-12-25T23:44:49-05:00."
+    },
+    {
+      "id": "R4-F3",
+      "severity": "low",
+      "location": "docs/audits/2026-12-27-pokedojo.md:41; docs/reports/audit-architecture-2026-12-27-pokedojo.report.json audit/evidence and assumptions process deviation",
+      "summary": "Trigger: the audit audit/evidence row has status pass and says no worktree git diff or git status was used, while the existing report audit/evidence row has status fail and its assumption documents one git status --short invocation after the round-3 cap plus an early round-1 probe. Consequence: artifact and report contradict each other on whether a prohibited git command was used, and a reader cannot reconcile the pass row with the report's fail status. Fix direction: record the disclosed git status deviation accurately in the audit/evidence row with status and evidence aligned to the report, or if that row is intended as an artifact-level check, state the process deviation explicitly and why it does not change evidence integrity; mirror the decision in the report and recheck.",
+      "evidence": "docs/audits/2026-12-27-pokedojo.md:41; docs/reports/audit-architecture-2026-12-27-pokedojo.report.json checks audit/evidence status fail and assumptions Process deviation text."
+    },
+    {
+      "id": "R4-F4",
+      "severity": "low",
+      "location": "docs/reports/audit-architecture-2026-12-27-pokedojo.report.json metrics and assumptions validation",
+      "summary": "Trigger: existing report check rows contain 11 pass, 12 fail, and 2 not_run entries across 25 rows (not_run: pokedojo/performance.build and audit/challenge), but metrics record architecture.checks_failed 13 and architecture.checks_not_run 1; the process-deviation assumption validation still says the report maps to fail/escalate for challenge-round-cap while the report now maps partial/revise pending round 4. This finding does not treat the explicitly pending audit/challenge not_run row as a defect. Consequence: report counters and mapping note are internally inconsistent during the pending update and could mislead a reader checking report arithmetic. Fix direction: recompute metrics from final check statuses when updating the report after this check (currently 12 fail and 2 not_run before the round-4 result) and update the process-deviation validation text to the current mapping.",
+      "evidence": "docs/reports/audit-architecture-2026-12-27-pokedojo.report.json checks statuses (25 rows: 11 pass, 12 fail, 2 not_run), metrics architecture.checks_failed 13 and architecture.checks_not_run 1, assumptions Process deviation validation saying report maps to fail/escalate for challenge-round-cap, and outcome partial recommendation revise."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "This check used static read-only inspection only: file reads, directory listings, safe git plumbing (cat-file, log metadata, ls-files, check-ignore, rev-parse), metadata-only counters, and hashing. No target scripts, installs, builds, tests, or lifecycle commands were run; no worktree git diff or git status was used; no repo files other than the new round-4 report were changed.",
+      "impact": "medium",
+      "validation": "Runtime, build, or cookie-validity claims would need a separate approved checker and committed build/bundle evidence."
+    },
+    {
+      "text": "The audited-content SHA-256 d6fcfd2d1331d49c8b97a24de6a954f75809300c480902d2a815bc982d32d152 was independently recomputed with the specified section extraction and row-removal rule (no trailing newline) and binds this report to the current audit content.",
+      "impact": "low",
+      "validation": "Recompute after any edit to audited sections; the verdict goes stale if that content changes."
+    },
+    {
+      "text": "Secret checks were metadata-only: apps/ingest/.env.example (85 bytes) and apps/web/.env.example (527 bytes) were not opened, and apps/ingest/browser-contexts/pokemoncard.json was measured for size, hash prefix, cookie and localStorage counts, flags, lengths, and expiries without printing values.",
+      "impact": "low",
+      "validation": "A human with approved tooling can verify whether captured cookies remain valid before revocation or history purge."
+    },
+    {
+      "text": "The provided repo is a shallow clone (.git/shallow) with two commits, so the commit 1892f1e4 attribution in F1 cannot be verified here; the target audit keeps pokedojo/performance.build as not_run with Accepted gaps None.",
+      "impact": "medium",
+      "validation": "A full-history source or a corrected audit that records the shallow-history limitation would resolve the commit-evidence gap; a committed build/bundle report or explicitly accepted gap would resolve performance.build."
+    }
+  ],
+  "openQuestions": [
+    "Is a full git history source available to verify commit 1892f1e4 and its timestamp, or should the audit remove the exact commit attribution and record the shallow-history limitation?",
+    "Should the target audit's pokedojo/performance.build gap be supplied with a committed build/bundle report or explicitly accepted under Accepted gaps with approver, date, and reason?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static round-4 check verified the audited-content SHA-256 against independent recomputation, scope containment and destination safety, all 18 five-axis ids plus inventory, cross-project rationale, rationalization and dropped records, ranking links, metadata-only safety, and the round-3 citation fixes. Risks left open: R4-F1 leaves the F1 domain count off by one; R4-F2 leaves F1's commit 1892f1e4 attribution and added-once claim unverifiable in the shallow two-commit repo; R4-F3 leaves the audit/evidence row contradicting the report's process-deviation record; R4-F4 leaves report metrics and one assumption validation stale pending the post-verdict update. The target audit's pokedojo/performance.build check remains not_run without acceptance, keeping the audit draft. Missing audits: none required for this challenge check (challenge.audits_missing=0); the unverified sources are full git history for commit 1892f1e4 and the target's production build/bundle output. What would raise confidence: correct the domain count, resolve or explicitly qualify the commit evidence, align the evidence row with the disclosed process deviation, recompute report metrics, supply or accept the performance.build gap, and run a fresh challenge bound to the new audited-content hash.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Round 4 revise with one medium and three low findings after human-directed correction; the audit cannot pass while supported findings remain.",
+      "Open question on whether full-history commit evidence exists for F1 or the exact commit attribution should be removed.",
+      "The target audit keeps pokedojo/performance.build as an unaccepted not_run gap, so the audit stays draft."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 4,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}
