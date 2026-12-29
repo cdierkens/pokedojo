@@ -37,8 +37,12 @@ production web release.
 
 `apps/web/app/lib/feature-flags.server.ts` defines the flags (`academy`,
 `card-search`, `deck-radar`, `dojo`, `tracker-sync`) through OpenFeature with an
-in-memory provider whose defaults live in code. Dev contexts (localhost, `dev.`
-hostnames, `POKEDOJO_ENV=dev`, `NODE_ENV=development`) see every flag enabled.
+in-memory provider whose defaults live in code. `POKEDOJO_ENV` is authoritative:
+`dev` enables every flag, while `prod` and `production` disable the request-host
+fallback so `localhost` and `dev.` hostnames cannot enable flags in production.
+`NODE_ENV=development` and `NODE_ENV=production` apply only when `POKEDOJO_ENV`
+is unset. Request hostnames (`localhost`, `dev.*`) enable flags only in that
+unset-environment local fallback.
 
 There is no runtime flag service, so changing a flag default is a code change
 and a deploy. A deploy replaces the Cloud Run image and sends traffic to the new

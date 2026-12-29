@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { createRoutesStub } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { createRoutesStub, RouterContextProvider } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { FeedbackLink, PrivacyLink } from "./root";
+import { FeedbackLink, loader, PrivacyLink } from "./root";
 
 vi.mock("~/features/auth/AccountMenu", () => ({
   AccountMenu: () => null,
@@ -30,5 +30,35 @@ describe("PrivacyLink", () => {
     render(<Stub initialEntries={["/"]} />);
 
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  });
+});
+
+describe("root loader dev context", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const loadRoot = (url: string) => {
+    const request = new Request(url);
+    return loader({
+      context: new RouterContextProvider(),
+      params: {},
+      pattern: "/",
+      request,
+      url: new URL(url),
+    });
+  };
+
+  it("does not mark dev hosts as dev in production", async () => {
+    vi.stubEnv("POKEDOJO_ENV", "prod");
+    vi.stubEnv("NODE_ENV", "production");
+    expect((await loadRoot("https://dev.pokedojo.pro/")).isDev).toBe(false);
+    expect((await loadRoot("http://localhost/")).isDev).toBe(false);
+  });
+
+  it("marks dev context when POKEDOJO_ENV is dev", async () => {
+    vi.stubEnv("POKEDOJO_ENV", "dev");
+    vi.stubEnv("NODE_ENV", "production");
+    expect((await loadRoot("https://pokedojo.pro/")).isDev).toBe(true);
   });
 });

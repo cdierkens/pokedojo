@@ -9,7 +9,7 @@ import { isRouteErrorResponse, Link, Links, Meta, NavLink, Outlet, Scripts, Scro
 import type { NavItem } from "~/lib/feature-flags.server";
 
 import { AccountMenu } from "~/features/auth/AccountMenu";
-import { getVisibleNavItems } from "~/lib/feature-flags.server";
+import { getVisibleNavItems, isDevContext } from "~/lib/feature-flags.server";
 import { NotificationArea, NotificationProvider } from "~/lib/notify";
 import { siteLinks } from "~/lib/site-links";
 
@@ -153,8 +153,7 @@ export function links() {
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  const url = new URL(request.url);
-  const isDev = url.hostname.startsWith("dev.") || url.hostname === "localhost";
+  const isDev = isDevContext(request);
   const navItems = await getVisibleNavItems(request);
   return { isDev, navItems };
 }
