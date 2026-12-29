@@ -79,12 +79,14 @@ describe("browser context scan", () => {
         entries: [
           { request: { cookies: [{ name: "session", value: "har-secret" }] } },
           { response: { cookies: [] } },
+          { request: { headers: [{ name: "Cookie", value: "session=header-secret" }] } },
         ],
       },
     });
     const jar = [
       "# Netscape HTTP Cookie File",
       ".example.com\tTRUE\t/\tTRUE\t1999999999\tsession\tjar-secret",
+      "#HttpOnly_.example.com\tTRUE\t/\tTRUE\t1999999999\thttpOnlySession\thttponly-secret",
     ].join("\n");
 
     const result = scanBrowserContextFiles([
@@ -93,14 +95,41 @@ describe("browser context scan", () => {
     ]);
 
     expect(result.findings).toEqual([
-      { path: "capture.har", reasons: ["HAR capture with cookies (1 entries)"] },
-      { path: "cookies.txt", reasons: ["browser cookie jar (1 cookies)"] },
+      { path: "capture.har", reasons: ["HAR capture with cookies (2 entries)"] },
+      { path: "cookies.txt", reasons: ["browser cookie jar (2 cookies)"] },
     ]);
 
     const output = formatBrowserContextFindings(result.findings);
     expect(output).not.toContain("har-secret");
+    expect(output).not.toContain("header-secret");
     expect(output).not.toContain("jar-secret");
+    expect(output).not.toContain("httponly-secret");
     expect(output).not.toContain("session");
+  });
+
+  it("flags an HttpOnly-only cookie jar and combined storage/HAR content independently", () => {
+    const httpOnlyJar =
+      "# Netscape HTTP Cookie File\n#HttpOnly_.example.com\tTRUE\t/\tTRUE\t1999999999\tsession\tjar-secret";
+    const combined = JSON.stringify({
+      cookies: [{ domain: "example.com", name: "session", value: "secret-one" }],
+      log: { entries: [{ request: { headers: [{ name: "Cookie", value: "a=b" }] } }] },
+    });
+
+    const result = scanBrowserContextFiles([
+      { content: httpOnlyJar, path: "cookies.txt" },
+      { content: combined, path: "combined.json" },
+    ]);
+
+    expect(result.findings).toEqual([
+      { path: "cookies.txt", reasons: ["browser cookie jar (1 cookies)"] },
+      {
+        path: "combined.json",
+        reasons: [
+          "browser storage state (1 cookies, 0 origins)",
+          "HAR capture with cookies (1 entries)",
+        ],
+      },
+    ]);
   });
 
   it("flags browser context paths even when the JSON is empty, malformed, or content was skipped", () => {
@@ -108,15 +137,17 @@ describe("browser context scan", () => {
       { content: "{}", path: "apps/ingest/browser-contexts/empty.json" },
       { content: "not json", path: "apps/ingest/data/contexts/broken.json" },
       { content: null, path: "apps/ingest/browser-contexts/capture.png" },
+      { content: null, oversized: true, path: "captures/big.har" },
     ]);
 
-    expect(result.trackedFiles).toBe(3);
+    expect(result.trackedFiles).toBe(4);
     expect(result.scannedFiles).toBe(2);
-    expect(result.skippedFiles).toBe(1);
+    expect(result.skippedFiles).toBe(2);
     expect(result.findings).toEqual([
       { path: "apps/ingest/browser-contexts/empty.json", reasons: ["browser context path"] },
       { path: "apps/ingest/data/contexts/broken.json", reasons: ["browser context path"] },
       { path: "apps/ingest/browser-contexts/capture.png", reasons: ["browser context path"] },
+      { path: "captures/big.har", reasons: ["oversized tracked file not scanned"] },
     ]);
   });
 
@@ -162,5 +193,6 @@ describe("browser context scan", () => {
     expect(isScannableTrackedPath("apps/web/public/image.png")).toBe(false);
     expect(isScannableTrackedPath("apps/web/app/routes/index.tsx")).toBe(true);
     expect(isScannableTrackedPath("apps/ingest/browser-contexts/pokemoncard.json")).toBe(true);
+    expect(isScannableTrackedPath("fixtures/cookies.jar")).toBe(true);
   });
 });

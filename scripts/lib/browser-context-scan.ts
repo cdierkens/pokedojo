@@ -14,6 +14,7 @@ export interface BrowserContextScanResult {
 
 export interface ScannedTrackedFile {
   readonly content: null | string;
+  readonly oversized?: boolean;
   readonly path: string;
 }
 
@@ -33,7 +34,6 @@ const BINARY_EXTENSIONS = new Set([
   ".gif",
   ".gz",
   ".ico",
-  ".jar",
   ".jpeg",
   ".jpg",
   ".mov",
@@ -94,6 +94,17 @@ const detectBrowserStorageState = (
   return cookieCount === 0 && originCount === 0 ? null : { cookieCount, originCount };
 };
 
+const hasCookieHeader = (headers: unknown): boolean =>
+  Array.isArray(headers) &&
+  headers.some(
+    (header) =>
+      isRecord(header) &&
+      typeof header.name === "string" &&
+      (header.name.toLowerCase() === "cookie" || header.name.toLowerCase() === "set-cookie") &&
+      typeof header.value === "string" &&
+      header.value.trim().length > 0,
+  );
+
 const detectHarCookies = (content: string): number => {
   const parsed = decodeJson(stripBom(content));
   if (Option.isNone(parsed) || !isRecord(parsed.value)) return 0;
@@ -108,7 +119,9 @@ const detectHarCookies = (content: string): number => {
     const responseCookies = response?.cookies;
     return (
       (Array.isArray(requestCookies) && requestCookies.length > 0) ||
-      (Array.isArray(responseCookies) && responseCookies.length > 0)
+      (Array.isArray(responseCookies) && responseCookies.length > 0) ||
+      hasCookieHeader(request?.headers) ||
+      hasCookieHeader(response?.headers)
     );
   }).length;
 };
@@ -117,11 +130,12 @@ const detectNetscapeCookieJar = (content: string): number => {
   const lines = stripBom(content)
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !line.startsWith("#"));
+    .filter((line) => line.length > 0 && (line.startsWith("#HttpOnly_") || !line.startsWith("#")));
   if (lines.length === 0) return 0;
 
   const cookieLines = lines.filter((line) => {
-    const fields = line.split("\t");
+    const unescaped = line.startsWith("#HttpOnly_") ? line.slice("#HttpOnly_".length) : line;
+    const fields = unescaped.split("\t");
     if (fields.length < 7) return false;
     const [domain, includeSubdomains, , secure, expires] = fields;
     return (
@@ -157,18 +171,18 @@ export const scanBrowserContextFiles = (
   for (const file of files) {
     const reasons: string[] = [];
     if (isBrowserContextPath(file.path)) reasons.push("browser context path");
+    if (file.oversized === true) reasons.push("oversized tracked file not scanned");
 
     if (file.content !== null) {
       scannedFiles += 1;
       const storage = detectBrowserStorageState(file.content);
       if (storage !== null) {
         reasons.push(`browser storage state (${storage.cookieCount} cookies, ${storage.originCount} origins)`);
-      } else {
-        const harCookies = detectHarCookies(file.content);
-        if (harCookies > 0) reasons.push(`HAR capture with cookies (${harCookies} entries)`);
-        const jarCookies = detectNetscapeCookieJar(file.content);
-        if (jarCookies > 0) reasons.push(`browser cookie jar (${jarCookies} cookies)`);
       }
+      const harCookies = detectHarCookies(file.content);
+      if (harCookies > 0) reasons.push(`HAR capture with cookies (${harCookies} entries)`);
+      const jarCookies = detectNetscapeCookieJar(file.content);
+      if (jarCookies > 0) reasons.push(`browser cookie jar (${jarCookies} cookies)`);
 
       if (hasServiceAccountPrivateKey(file.content)) reasons.push("service account private key");
       if (hasPrivateKeyMaterial(file.content)) reasons.push("private key material");
