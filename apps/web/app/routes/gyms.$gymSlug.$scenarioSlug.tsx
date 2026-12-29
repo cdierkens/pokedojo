@@ -19,6 +19,7 @@ import { useNotify } from '~/lib/notify';
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
+  await requireFlag("dojo", request);
   const writer = await runAction(
     identifyProgressWriter(request).pipe(Effect.provide(IdentityVerifierLive)),
     { spanName: "action.gyms.scenario.identity" },

@@ -3,7 +3,7 @@ import type { DeckIdentityResult, ParsedDecklist } from "@pokedojo/logic";
 
 import { Effect, Layer } from "effect";
 import { RouterContextProvider } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const FAKE_RESULT: DeckIdentityResult = {
   coaching: [],
@@ -36,13 +36,24 @@ vi.mock("~/lib/firebase.client", () => ({
   resetAuthBootstrap: vi.fn(),
 }));
 
-const { action } = await import("~/routes/toolbelt.deck-audit");
+const { action, loader } = await import("~/routes/toolbelt.deck-audit");
 
-const callAction = (decklist: string) => {
+const callAction = (decklist: string, url = "http://localhost/toolbelt/deck-audit") => {
   const body = new FormData();
   body.set("decklist", decklist);
-  const request = new Request("http://localhost/toolbelt/deck-audit", { body, method: "POST" });
+  const request = new Request(url, { body, method: "POST" });
   return action({
+    context: new RouterContextProvider(),
+    params: {},
+    pattern: "/toolbelt/deck-audit",
+    request,
+    url: new URL(request.url),
+  });
+};
+
+const callLoader = (url = "http://localhost/toolbelt/deck-audit") => {
+  const request = new Request(url);
+  return loader({
     context: new RouterContextProvider(),
     params: {},
     pattern: "/toolbelt/deck-audit",
@@ -56,7 +67,21 @@ beforeEach(() => {
   auditDeckMock.mockImplementation(() => Effect.succeed(FAKE_RESULT));
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("Deck Identity Radar action", () => {
+  it("rejects the loader and action with 404 and no audit when deck-radar is off", async () => {
+    vi.stubEnv("POKEDOJO_ENV", "production");
+    vi.stubEnv("NODE_ENV", "production");
+    const url = "https://pokedojo.pro/toolbelt/deck-audit";
+
+    await expect(callLoader(url)).rejects.toMatchObject({ status: 404 });
+    await expect(callAction("Pokémon: 4\n4 Exeggcute 30C 1", url)).rejects.toMatchObject({ status: 404 });
+    expect(auditDeckMock).not.toHaveBeenCalled();
+  });
+
   it("rejects headerless malformed input inline with line details and no audit call", async () => {
     const result = await callAction("4 Exeggcute SVI 1");
 

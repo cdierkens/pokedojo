@@ -4,7 +4,7 @@ import type { Belt, Kata, UserBeltProgress } from "@pokedojo/types";
 
 import { Effect, Layer } from "effect";
 import { RouterContextProvider } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AUTH_COOKIE_NAME } from "~/lib/auth/identity.server";
 
@@ -159,6 +159,50 @@ describe("dojo progress keyed on the verified uid", () => {
   beforeEach(() => {
     progressStore.clear();
     scenarioProgressStore.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("rejects flagged-off dojo loaders and actions with 404 and no writes", async () => {
+    vi.stubEnv("POKEDOJO_ENV", "production");
+    vi.stubEnv("NODE_ENV", "production");
+    const url = "https://pokedojo.pro/dojo/white";
+    const kataParams = { beltSlug: "white", kataSlug: "kata-one" };
+    const gymLeaderParams = { beltSlug: "white" };
+
+    await expect(
+      kataLoader(loaderArgs(`${url}/kata-one`, kataParams, cookieFor("uid-a"))),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      kataAction(actionArgs(`${url}/kata-one`, kataParams, cookieFor("uid-a"), { graduated: "true" })),
+    ).rejects.toMatchObject({ status: 404 });
+
+    await expect(
+      gymLeaderLoader(loaderArgs(`${url}/gym-leader`, gymLeaderParams, cookieFor("uid-a"))),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      gymLeaderAction(actionArgs(`${url}/gym-leader`, gymLeaderParams, cookieFor("uid-a"), { passed: "true" })),
+    ).rejects.toMatchObject({ status: 404 });
+
+    expect(progressStore.size).toBe(0);
+  });
+
+  it("rejects a flagged-off gyms scenario loader and action with 404 and no writes", async () => {
+    vi.stubEnv("POKEDOJO_ENV", "production");
+    vi.stubEnv("NODE_ENV", "production");
+    const url = "https://pokedojo.pro/gyms/card-chain/opening-hand";
+    const params = { gymSlug: "card-chain", scenarioSlug: "opening-hand" };
+
+    await expect(
+      scenarioLoader(loaderArgs(url, params, cookieFor("uid-a"))),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(
+      scenarioAction(actionArgs(url, params, cookieFor("uid-a"), { snapshot: JSON.stringify({ step: 1 }) })),
+    ).rejects.toMatchObject({ status: 404 });
+
+    expect(scenarioProgressStore.size).toBe(0);
   });
 
   it("index loader returns per-belt progress for the uid and none for a guest", async () => {

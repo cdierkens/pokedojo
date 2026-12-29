@@ -36,6 +36,7 @@ export function meta() {
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
+  await requireFlag("deck-radar", request);
   const formData = await request.formData();
   const decklistText = formData.get("decklist")?.toString() || "";
 
