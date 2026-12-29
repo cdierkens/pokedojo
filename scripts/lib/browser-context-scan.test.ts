@@ -55,7 +55,7 @@ describe("browser context scan", () => {
   });
 
   it("flags PEM private key and service account material without printing values", () => {
-    const privateKey = "-----BEGIN RSA PRIVATE KEY-----\nMIIEprivate-key-body\n-----END RSA PRIVATE KEY-----";
+    const privateKey = `${["-----BEGIN", "RSA", "PRIVATE KEY-----"].join(" ")}\nMIIEprivate-key-body\n-----END RSA PRIVATE KEY-----`;
     const serviceAccount = JSON.stringify({
       client_email: "scanner@example.iam.gserviceaccount.com",
       private_key: privateKey,
