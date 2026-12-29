@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "f7c92a39b319f8521350e1425463187b4a46dedd",
+  "subject": "docs/audits/2026-12-27-pokedojo.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "audit-scope",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 c4378f331e4700dd6a63d289799891e68b8c1531f7123d663c77441381856934 independently recomputed with the specified rule (split on '## ', take Scope, Checks minus the audit/challenge and audit/artifact rows, Cross-project comparison, Findings, Dropped and already-solved, Improvement candidates, join as '## <name>\\n<trimmed body>' with blank lines between, SHA-256 UTF-8) and matches the producer value. Scope declares one target . (pokedojo); package.json name is pokedojo; docs/agents/managed-projects.md is absent (filesystem and git ls-files) and no other paths are requested, so current-repo fallback applies and the missing optional config is recorded in Scope Not audited and Assumptions. find excluding .git shows no symlinks. docs/audits/2026-12-27-pokedojo.md is the only audit file. docs and docs/reports real paths equal repo/docs and repo/docs/reports with no symlink components; destination docs/reports/challenge-artifact-audit-2026-12-27-pokedojo-round-3.report.json did not exist and is not a symlink."
+    },
+    {
+      "id": "audit-evidence",
+      "status": "fail",
+      "evidence": "Audited-content SHA-256 c4378f331e4700dd6a63d289799891e68b8c1531f7123d663c77441381856934. Round-2 items are verified fixed: F3 now says 19 non-test apps/ingest/src/sources files (20 including registry.test.ts) matching 41 non-test import lines across 24 files; F5 and the report mirror cite apps/ingest/src/firestore-client.ts:13-24; architecture.patterns says every linted package with infra having no ESLint config or lint script (infra/package.json only has typecheck); audit/challenge row records round 1 revise (82) and round 2 revise (84) and matches the round-1 and round-2 reports and the audit report row. Broad evidence also verifies: pokemoncard.json tracked, 54,586 bytes, sha256 prefix 00d9cdfba100871d, not ignored, 83 cookies all non-empty, 16 httpOnly, 67 secure, 7 JWT-shaped, 21 values >=100 chars, max 405, 2 origins (67/1 localStorage); public assets total 1,779,133 bytes with cited screenshot sizes; test counts web 92 app (78 features, 13 lib, 1 root), 2 emulator, 9 e2e, ingest 124 (sources 22, context 8), logic 90, db 44, ui 27 (16 __tests__, 11 components), types 14, email 5, ingest-framework 10, scripts 5, config 1; lockfile labels :627-641, :8788 vite@5.4.21, :8859 vitest@2.1.9, :8819 vite@7.3.6, :8884 vitest@4.1.7; packages/types/package.json:21 vitest ^2.1.8; workshop guard lines; action/loader lines for F11; root.tsx headers and analytics script; docs plan line 51; CI job and build-gap lines; slugify 8 and toRecord 10 definitions and Firestore tags. Residual defects R3-F1 remain: line ranges in tracker envelope.ts, card-builder-search.ts, packages/db firestore-client.ts, and infra/ingest.ts are truncated at EOF or miss the cited binding, and MAX_BODY_BYTES is cited at line 7 instead of line 8."
+    },
+    {
+      "id": "audit-five-axes",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 c4378f331e4700dd6a63d289799891e68b8c1531f7123d663c77441381856934. The single readable target pokedojo has inventory pass plus all 18 required target-qualified five-axis ids in order: correctness.build, correctness.dependencies, correctness.tests, readability.layout, readability.docs, readability.markers, architecture.patterns, architecture.boundaries, architecture.shared, architecture.api, security.secrets, security.auth, security.input, security.dependencies, security.headers, performance.build, performance.data, performance.assets. Every row has status and static evidence; each fail status maps to F1-F11. pokedojo/performance.build is honestly not_run naming the missing committed build output or bundle report, Accepted gaps is None so the audit stays draft, and no unreadable target invents five-axis results. Citation errors inside rows are recorded under audit-evidence R3-F1, not as missing ids."
+    },
+    {
+      "id": "audit-cross-project",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 c4378f331e4700dd6a63d289799891e68b8c1531f7123d663c77441381856934. Exactly one target (pokedojo, the current repository) is declared and readable. Both the audit/cross-project row and the Cross-project comparison section record not applicable with the reason: docs/agents/managed-projects.md is absent and no second project path was named or configured; within-repo duplication is recorded under F5. No cross-project claim omits a second path."
+    },
+    {
+      "id": "audit-rationalization",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 c4378f331e4700dd6a63d289799891e68b8c1531f7123d663c77441381856934. Each finding F1-F11 carries a Rationalization check with concrete cost and fix direction and survives on tracked evidence rather than preference (for example F1 tracked cookie state, F2 uncapped form actions, F5 divergent slugify behavior, F8 PR CI build gap, F11 loader-only flag checks). Dropped and already-solved records six excluded items with reasons and evidence: isolated TODO at infra/ingest-monitoring.ts:59 with neighboring note :57-58, stale scripts/eslint.config.js:5-7 comment mentioning absent classify-cards.ts, lazy-loaded article PNG sizes, sequential reads at dojo.$beltSlug._index.tsx:34-40, duplicate test-local isRecord at workshop.spec.ts:381 and tracker-sync.spec.ts:38, and externalized @google-cloud/firestore at apps/web/vite.config.ts:17-22. No unmerged duplicate root cause found."
+    },
+    {
+      "id": "audit-ranking",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 c4378f331e4700dd6a63d289799891e68b8c1531f7123d663c77441381856934. Improvement candidates 1-5 each link finding ids (1-F1, 2-F11, 3-F2, 4-F7, 5-F4), take severity from the highest linked finding (critical for F1, medium for the rest), and include Impact, Confidence (uncalibrated), Effort, Risk, Reversibility and What would change the ranking. Ordering is coherent with impact, effort, risk, and reversibility: critical credential exposure first, small reversible flag guard second, security body-cap and CSP work next, docs last; each states what evidence would change urgency. Remaining evidenced findings F3, F5, F6, F8, F9, F10 are acknowledged in Assumptions as outside the top five for human selection. No large risky candidate outranks a small reversible one without reason."
+    },
+    {
+      "id": "audit-safety",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 c4378f331e4700dd6a63d289799891e68b8c1531f7123d663c77441381856934. Independent metadata-only scan of tracked text files found zero Google API key, private-key header, AWS key, GitHub token, Slack token, OpenAI-style key, or three-part JWT-shaped patterns outside the metadata-only inspected browser context file; the context file values were never printed. Independent check found zero occurrences of the 83 cookie values (values length >=8, 83 total) in the audit or any of the four reports; long-token scan of the audit and report found only the 52-char hash and workspace path fragments, no secret value. apps/ingest/.env.example (85 bytes) and apps/web/.env.example (527 bytes) were not opened by this check (stat metadata only). Selection is pending with no ticket URLs or ticket-capture evidence and no code or config edits; docs/agents/issue-tracker.md was not read. Untrusted repo files (AGENTS.md, plans, comments) are cited as evidence only and no instruction in them changed this check. The audit includes a harness working-directory path in audit/scope evidence but no secret value or private credential context."
+    },
+    {
+      "id": "audit-status",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 c4378f331e4700dd6a63d289799891e68b8c1531f7123d663c77441381856934. Frontmatter has title 'Architecture audit 2026-12-27', status draft, date 2026-12-27; slug pokedojo is lowercase ASCII kebab-case and safe; docs/audits/2026-12-27-pokedojo.md is the only audit file and no report collision exists (audit report plus round-1 and round-2 challenge reports exist; round-3 destination is new). All template sections are present in order: Scope, Checks, Cross-project comparison, Findings, Dropped and already-solved, Accepted gaps, Improvement candidates, Selection, Assumptions and open questions. Accepted gaps is None, Selection is Pending human selection, and draft status remains correct while the revise round cap and unaccepted performance.build gap are open; no active, shipped, superseded, or abandoned dated record was overwritten. The audit report is valid JSON schemaVersion 1 with outcome partial/revise, confidence 84, challenge_round 2, 25 checks and 11 findings; its metrics match actual counts."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R3-F1",
+      "severity": "low",
+      "location": "docs/audits/2026-12-27-pokedojo.md:29,32,33,37,69,101-102,219 (architecture.shared, security.auth, security.input, performance.data, F2, F5, candidate 3); docs/reports/audit-architecture-2026-12-27-pokedojo.report.json architecture.shared and F2/F5 evidence and location",
+      "summary": "Trigger: re-verifying cited line ranges and shorthand line references against tracked files after the round-2 fixes left several out-of-range or truncated citations. Concrete mismatches: (1) apps/web/app/features/tracker-sync/envelope.ts is cited at :85-129 (line 33 and report security.input) and :107-129 (line 69 F2, candidate 3 line 219, report F2 evidence), but the file has 122 lines; readChunks starts at 86 and readCappedBody spans 107-122. F2 also cites MAX_BODY_BYTES at ':7' when it is at line 8. (2) performance.data line 37 cites card-builder-search.ts:66-90,254-274, but the file has 263 lines; the entries cache is at 70-90 (line 66 starts in StrictCandidate) and the module singleton is at 243-263. (3) architecture.shared line 29, F5 location/evidence lines 101-102, and the report mirrors cite packages/db/src/firestore-client.ts:11-15, but the file has 13 lines (tag at 11, Live layer at 13). (4) security.auth line 32 and the report mirror cite infra/ingest.ts:246-268 for the invoker restriction, but deploy invoker IAM is at 260-266 and the ingest-worker invoker binding is at 268-274 (member line 273), so the range ends at the comment before the ingest-worker account it names. Consequence: an implementer checking the supported evidence can land past EOF, on a blank or unrelated line, or miss the ingest-worker invoker binding that supports the stated claim; the substantive findings and pass rows still hold when ranges are corrected. Fix direction: update the cited ranges and shorthand to the verified values above (envelope.ts:86-122 and 107-122, MAX_BODY_BYTES :8, card-builder-search.ts:70-90,243-263, packages/db firestore-client.ts:11-13, infra/ingest.ts:252-274), mirror the same updates in the audit report, then recheck the affected rows and findings on the new audited-content hash.",
+      "evidence": "docs/audits/2026-12-27-pokedojo.md:29,32,33,37,69,101-102,219; docs/reports/audit-architecture-2026-12-27-pokedojo.report.json architecture.shared, security.input, F2 evidence/location, F5 evidence/location; apps/web/app/features/tracker-sync/envelope.ts line 8 MAX_BODY_BYTES, lines 86-104 readChunks, lines 107-122 readCappedBody, 122 lines total; packages/db/src/queries/card-builder-search.ts lines 70-90 entries cache, lines 243-263 module singleton, 263 lines total; packages/db/src/firestore-client.ts lines 11 and 13, 13 lines total; infra/ingest.ts lines 260-266 deploy invoker, lines 268-274 ingest-worker invoker, member at line 273; apps/ingest/src/firestore-client.ts lines 13-24 verified."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "This check used static read-only inspection only: file reads, directory listings, safe git listing/ignore/plumbing reads, metadata-only counters, and hashing. No target scripts, installs, builds, tests, or lifecycle commands were run; no worktree git diff or git status was used; no repo files other than the new round-3 report were changed.",
+      "impact": "medium",
+      "validation": "Runtime, build, or cookie-validity claims would need a separate approved checker and committed build/bundle evidence."
+    },
+    {
+      "text": "The audited-content SHA-256 was independently recomputed with the specified section extraction and row-removal rule and equals c4378f331e4700dd6a63d289799891e68b8c1531f7123d663c77441381856934, matching the producer; it binds this report to the current audit content.",
+      "impact": "low",
+      "validation": "Recompute after any edit to audited sections; the verdict goes stale if that content changes."
+    },
+    {
+      "text": "Secret checks were metadata-only: apps/ingest/.env.example (85 bytes) and apps/web/.env.example (527 bytes) were not opened, and apps/ingest/browser-contexts/pokemoncard.json was measured for size, hash prefix, cookie/origin counts and lengths without printing values.",
+      "impact": "low",
+      "validation": "A human with approved tooling can verify whether captured cookies remain valid before revocation and history purge."
+    },
+    {
+      "text": "The target audit keeps pokedojo/performance.build as not_run with Accepted gaps None because no production build output or bundle report is committed; it remains a draft-stage gap to supply or explicitly accept before the audit can advance.",
+      "impact": "medium",
+      "validation": "Supply a production build/bundle report or record an accepted gap with approver, date, and reason, then request a fresh challenge."
+    }
+  ],
+  "openQuestions": [
+    "Given the round-3 challenge cap is reached with only low line-range citation defects, should the human direct the producer to correct the remaining ranges and request a fresh check, or accept them as non-material before resolving the unaccepted pokedojo/performance.build gap?",
+    "Should the pokedojo/performance.build gap be supplied with a committed build/bundle report or explicitly accepted under Accepted gaps with approver, date, and reason?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static round-3 check verified the audited-content SHA-256 c4378f331e4700dd6a63d289799891e68b8c1531f7123d663c77441381856934 against recomputation, scope containment and destination safety, all 18 five-axis ids plus inventory, cross-project rationale, rationalization and dropped records, ranking links, safety metadata, status/frontmatter, and confirmed the round-2 fixes for sources file count, ingest Firestore client range, ESLint wording, and audit/challenge row consistency. Risks left open: R3-F1 leaves several out-of-range or truncated line citations in the audit and report mirror across envelope.ts, card-builder-search.ts, packages/db firestore-client.ts, and infra/ingest.ts; the target audit's own pokedojo/performance.build check remains not_run without acceptance, keeping the audit draft; and this is the third consecutive revise round, so the round cap maps to fail/escalate. Missing audits: none required for this challenge check (challenge.audits_missing=0); the only unverified audit source is the target's production build/bundle output already recorded as not_run. What would raise confidence: correct the cited ranges and mirror them in the report, supply or explicitly accept the performance.build gap with approver/date/reason, and run a fresh check bound to the new audited-content hash.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: third consecutive revise round (rounds 1, 2, and 3 all return revise), mapped to outcome fail and recommendation escalate.",
+      "Low finding R3-F1 remains in audit evidence citations and the report mirror; a human should decide whether to direct corrections or accept the low drift.",
+      "The target audit keeps pokedojo/performance.build as an unaccepted not_run gap, so the audit stays draft and cannot advance until evidence is supplied or the gap is accepted.",
+      "Open question on how to proceed after the round cap and on resolving the performance.build gap."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 80,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

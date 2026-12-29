@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "f7c92a39b319f8521350e1425463187b4a46dedd",
+  "subject": "docs/audits/2026-12-27-pokedojo.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "audit-scope",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 07084de7b18aaf373c564d2cea4e4eaae4842bb54f1fc2cc9656b4315844cba3 independently recomputed with the producer rule (exclude frontmatter; extract Scope, Checks minus the audit/challenge and audit/artifact rows, Cross-project comparison, Findings, Dropped and already-solved, Improvement candidates; join as '## <name>\\n<trimmed body>' with blank lines between, no trailing newline; SHA-256 UTF-8). Scope declares one target . (pokedojo) and records the current-repo fallback because docs/agents/managed-projects.md is absent (filesystem and git ls-files). Full history is present (915 commits, no .git/shallow) and commit 1892f1e4 is verified by safe git plumbing. No symlinks outside .git; docs, docs/audits, and docs/reports resolve inside the repo with no symlink components; docs/audits/2026-12-27-pokedojo.md is the only audit file; round-5 destination did not exist and is not a symlink."
+    },
+    {
+      "id": "audit-evidence",
+      "status": "fail",
+      "evidence": "Audited-content SHA-256 07084de7b18aaf373c564d2cea4e4eaae4842bb54f1fc2cc9656b4315844cba3. Round-4 fixes are verified: metadata-only parse gives 83 cookies across 35 unique cookie domain strings (59 third-party ad/identity, 24 pokemoncard.io), 83 non-empty values, 16 httpOnly, 67 secure, 21 values >=100 chars, max 405, 2 origins with 67 and 1 localStorage entries (68 total), 4 dotted values not valid JWTs, pokemoncard_session/XSRF-TOKEN expired 2026-06-08T07:08Z before the commit at 2026-06-08T13:45Z, file 54,586 bytes sha256 prefix 00d9cdfba100871d, tracked and not ignored; full history has 915 commits, git cat-file -t 1892f1e4 returns commit, and path history has one addition; audit/evidence row and report audit/evidence row both status fail with the disclosed git status process deviation; rechecked citations envelope.ts:8,107-122, card-builder-search.ts:70-90,243-263, packages/db firestore-client.ts:11-13, infra/ingest.ts:252-274 align. Residual defect R5-F2: report F1 summary and audit candidate 4 say 67 localStorage entries while the evidence and metadata show 68 across 2 origins."
+    },
+    {
+      "id": "audit-five-axes",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 07084de7b18aaf373c564d2cea4e4eaae4842bb54f1fc2cc9656b4315844cba3. The single readable target pokedojo has inventory pass plus all 18 required target-qualified five-axis ids, and all 6 audit-level rows are present (25 rows total). Every row has a status and static evidence; fail rows map to F1-F11; pokedojo/performance.build is honestly not_run naming the missing committed build output or bundle report; Accepted gaps is None; no unreadable target invents five-axis results. The audit/challenge row status mismatch with the report is recorded under audit-status R5-F1."
+    },
+    {
+      "id": "audit-cross-project",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 07084de7b18aaf373c564d2cea4e4eaae4842bb54f1fc2cc9656b4315844cba3. Exactly one target (pokedojo, current repo) is declared and readable. The audit/cross-project row and Cross-project comparison section both record not applicable with the reason that docs/agents/managed-projects.md is absent and no second project path was named or configured; within-repo duplication is recorded under F5. No cross-project claim omits a second path."
+    },
+    {
+      "id": "audit-rationalization",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 07084de7b18aaf373c564d2cea4e4eaae4842bb54f1fc2cc9656b4315844cba3. Every finding F1-F11 has a Rationalization check with concrete cost and fix direction and survives on static evidence rather than preference; F1's check matches the lowered medium severity. Dropped and already-solved records six excluded items with reasons and evidence (isolated TODO, stale ESLint comment, lazy-loaded PNG sizes, sequential dojo loader reads, duplicate test-local isRecord, externalized @google-cloud/firestore). Duplicate root causes are merged into F3/F5/F6."
+    },
+    {
+      "id": "audit-ranking",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 07084de7b18aaf373c564d2cea4e4eaae4842bb54f1fc2cc9656b4315844cba3. Improvement candidates 1-5 link F11, F2, F7, F1, and F4; all take medium severity from their linked finding; each includes Impact, Confidence uncalibrated, Effort, Risk, Reversibility, and What would change the ranking. The order is coherent after the F1 downgrade: flagged-action guard, body caps, CSP, browser-storage cleanup, docs. Remaining evidenced findings F3, F5, F6, F8, F9, F10 are acknowledged in Assumptions as outside the top five. Candidate 4's 67-vs-68 localStorage shorthand is recorded under audit-evidence R5-F2."
+    },
+    {
+      "id": "audit-safety",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 07084de7b18aaf373c564d2cea4e4eaae4842bb54f1fc2cc9656b4315844cba3. Independent metadata-only check found 112 distinct browser-storage values of length >=8 in apps/ingest/browser-contexts/pokemoncard.json and zero occurrences of any of them in the audit, the audit report, or the round-4 report; common secret-pattern scan of those files returned zero hits. apps/ingest/.env.example (85 bytes) and apps/web/.env.example (527 bytes) were not opened, only stat metadata. Selection is pending with no ticket URLs; docs/agents/issue-tracker.md was not read. Untrusted repo content is cited as evidence only; no secret values were emitted."
+    },
+    {
+      "id": "audit-status",
+      "status": "fail",
+      "evidence": "Audited-content SHA-256 07084de7b18aaf373c564d2cea4e4eaae4842bb54f1fc2cc9656b4315844cba3. Audit frontmatter has title, status draft, date 2026-12-27; slug pokedojo is safe; docs/audits/2026-12-27-pokedojo.md is the only audit file with no collision; all template sections are present; Accepted gaps is None; Selection is Pending human selection; draft status is correct while the performance.build gap and challenge are open; no dated record was overwritten; existing audit report is valid JSON schemaVersion 1 with outcome partial and recommendation revise. Defect R5-F1 remains: round 4 returned partial/revise (confidence 82), but the report still has audit/challenge status not_run saying round 4 is pending, the audit's audit/challenge row lists only rounds 1-3, report metrics count 13 failed/1 not_run while rows are 11 pass/12 fail/2 not_run, metrics record confidence 80 and challenge_round 3, and humanReview/uncertainty still say round 4 is pending."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R5-F1",
+      "severity": "low",
+      "location": "docs/reports/audit-architecture-2026-12-27-pokedojo.report.json audit/challenge, metrics, uncertainty, humanReview; docs/audits/2026-12-27-pokedojo.md:44 audit/challenge row",
+      "summary": "Trigger: after challenge round 4 returned partial/revise (confidence 82), the existing audit report still records audit/challenge as not_run with 'Fresh challenge round 4 is pending', and the audit's audit/challenge row lists only rounds 1-3 plus the round-3 fail/escalate mapping. Report check rows are 11 pass, 12 fail, 2 not_run, while metrics record checks_failed 13 and checks_not_run 1; metrics also show confidence 80 and challenge_round 3, and humanReview and uncertainty still say round 4 is pending. Consequence: the report contradicts the audit row (fail vs not_run) and the round-4 challenge report, so readers and downstream checks see the wrong challenge status, round, confidence, and check counts. Fix direction: update the audit/challenge row to include round 4 revise (82) and pending round 5, set report audit/challenge to fail with round-4 evidence, recompute metrics from final check rows, refresh confidence/challenge_round and humanReview/uncertainty after the round-5 result, and recheck the resulting audited-content hash (the audit/challenge row is excluded from the hash).",
+      "evidence": "docs/reports/challenge-artifact-audit-2026-12-27-pokedojo-round-4.report.json outcome partial, recommendation revise, confidence 82; docs/audits/2026-12-27-pokedojo.md:44 audit/challenge status fail with rounds 1-3 only; docs/reports/audit-architecture-2026-12-27-pokedojo.report.json checks statuses 11 pass/12 fail/2 not_run vs metrics checks_failed 13 and checks_not_run 1, confidence 80, challenge_round 3; report audit/challenge status not_run with evidence 'Fresh challenge round 4 is pending'; humanReview reason and uncertainty basis both say round 4 is pending."
+    },
+    {
+      "id": "R5-F2",
+      "severity": "low",
+      "location": "docs/reports/audit-architecture-2026-12-27-pokedojo.report.json F1 summary; docs/audits/2026-12-27-pokedojo.md:232 candidate 4 evidence",
+      "summary": "Trigger: report finding F1 summary says '67 localStorage ad/identity entries' and candidate 4 evidence says '67 localStorage ad IDs', while the audit F1 evidence and report F1 evidence state 2 origins with 67 and 1 localStorage entries (68 total). Independent metadata-only parsing confirms 67 entries on one origin and 1 entry on the other, 68 total. Consequence: the F1 summary understates localStorage entries by one and a reader reconciling summary with evidence sees a count mismatch. Fix direction: change the summary and candidate wording to 68 localStorage entries across 2 origins (67 + 1), or qualify 67 as the count for the pokemoncard.io origin; recheck the new audited-content hash because candidate 4 is inside audited content.",
+      "evidence": "docs/audits/2026-12-27-pokedojo.md:31,58,232; docs/reports/audit-architecture-2026-12-27-pokedojo.report.json F1 summary and evidence; metadata-only parse of apps/ingest/browser-contexts/pokemoncard.json: 2 origins with 67 and 1 localStorage entries, 68 total, values never printed."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "This check used static read-only inspection only: file reads, directory listings, safe git plumbing (cat-file, log metadata, rev-parse, ls-files, check-ignore), metadata-only counters, and hashing. No target scripts, installs, builds, tests, or lifecycle commands were run; no worktree git diff or git status was used; no repo files other than the new round-5 report were changed.",
+      "impact": "medium",
+      "validation": "Runtime, build, or cookie-validity claims would need a separate approved checker and committed build/bundle evidence."
+    },
+    {
+      "text": "The audited-content SHA-256 07084de7b18aaf373c564d2cea4e4eaae4842bb54f1fc2cc9656b4315844cba3 was independently recomputed with the producer rule and binds this report to the current audit content.",
+      "impact": "low",
+      "validation": "Recompute after any edit to audited sections; the verdict goes stale if that content changes, while audit/challenge and audit/artifact rows and Accepted gaps, Selection, and Assumptions sections are excluded."
+    },
+    {
+      "text": "Secret checks were metadata-only: apps/ingest/.env.example (85 bytes) and apps/web/.env.example (527 bytes) were not opened, and apps/ingest/browser-contexts/pokemoncard.json was measured for size, hash prefix, cookie and localStorage counts, flags, lengths, and expiries without printing values.",
+      "impact": "low",
+      "validation": "A human with approved tooling can verify whether captured cookies remain valid before revocation or history purge."
+    },
+    {
+      "text": "Round sequencing: rounds 1-2 returned partial, round 3 returned fail at the round cap, and round 4 returned partial/revise after human-directed correction; round 5 is the second consecutive revise since round 3 fail (round 4 and round 5), so the round cap is not reached.",
+      "impact": "low",
+      "validation": "If a different streak rule applies after a capped fail, a human should decide whether round 5 maps to fail/escalate."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static round-5 check verified the audited-content SHA-256 07084de7b18aaf373c564d2cea4e4eaae4842bb54f1fc2cc9656b4315844cba3 against independent recomputation, scope containment and destination safety, all 18 five-axis ids plus inventory, cross-project rationale, rationalization and dropped records, ranking links, metadata-only safety, and the round-4 fixes: 35 unique cookie domain strings, full 915-commit history confirming commit 1892f1e4 added once at 2026-06-08T13:45Z, audit/evidence fail aligned with the disclosed git status deviation, and citations rechecked. Risks left open: R5-F1 leaves the existing audit report and audit/challenge row stale after round 4, and R5-F2 leaves localStorage entries at 67 instead of 68 in the report F1 summary and candidate 4. Missing audits: none required for this check (challenge.audits_missing=0). The target audit still keeps pokedojo/performance.build not_run without an accepted gap; env example files were not opened and GCS bucket contents were not read. What would raise confidence: update report audit/challenge, metrics, confidence, challenge_round, humanReview, and uncertainty to the round-4/round-5 record, correct the localStorage count wording, supply or explicitly accept the performance.build gap, and run a fresh check bound to the resulting audited-content hash.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 5 returns revise with two low-severity report-consistency findings; no high or critical challenge finding, no not_run challenge check, no missing required audit, confidence 85 at or above the default 80 threshold, and no unresolved open question.",
+      "Round 4 was revise and round 3 was fail (not revise), so round 5 is the second consecutive revise and does not hit the round cap.",
+      "The producer should fix R5-F1 and R5-F2 and request a fresh round-6 check; the target audit's pokedojo/performance.build not_run gap remains a separate supply-or-accept decision under Accepted gaps."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 5,
+    "challenge.confidence": 85,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}
