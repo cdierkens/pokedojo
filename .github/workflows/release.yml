@@ -34,6 +34,8 @@ jobs:
           node-version: 24
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      - name: Scan tracked files for browser context and credential material
+        run: pnpm ops scan-contexts
       - run: pnpm lint
 
   unit-test:

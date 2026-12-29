@@ -8,16 +8,18 @@ export interface BrowserContextFinding {
 export interface BrowserContextScanResult {
   readonly findings: readonly BrowserContextFinding[];
   readonly scannedFiles: number;
+  readonly skippedFiles: number;
+  readonly trackedFiles: number;
 }
 
 export interface ScannedTrackedFile {
-  readonly content: string;
+  readonly content: null | string;
   readonly path: string;
 }
 
 const BROWSER_CONTEXT_DIRECTORY = /(^|\/)(?:browser-contexts|data\/contexts)\//;
 const STORAGE_STATE_FILENAME = /(^|\/)storage[-_]?state[^/]*\.json$/i;
-const PRIVATE_KEY_MATERIAL = /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/;
+const PRIVATE_KEY_MATERIAL = /(?:-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY(?: BLOCK)?-----|-{4} BEGIN SSH2 ENCRYPTED PRIVATE KEY -{4})/;
 const SERVICE_ACCOUNT_TYPE = /"type"\s*:\s*"service_account"/;
 const SERVICE_ACCOUNT_PRIVATE_KEY = /"private_key"\s*:/;
 
@@ -57,34 +59,81 @@ const decodeJson = Schema.decodeUnknownOption(Schema.parseJson(Schema.Unknown));
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const stripBom = (content: string): string =>
+  content.charCodeAt(0) === 0xfeff ? content.slice(1) : content;
+
 const isBrowserContextPath = (filePath: string): boolean =>
   !filePath.endsWith("/.gitkeep") &&
   (BROWSER_CONTEXT_DIRECTORY.test(filePath) || STORAGE_STATE_FILENAME.test(filePath));
 
-const detectBrowserStorageState = (content: string): null | { readonly cookieCount: number; readonly originCount: number } => {
-  const parsed = decodeJson(content);
+const isCookieShape = (value: unknown): boolean =>
+  isRecord(value) && typeof value.name === "string" && typeof value.value === "string";
+
+const isOriginShape = (value: unknown): boolean =>
+  isRecord(value) && typeof value.origin === "string" && Array.isArray(value.localStorage);
+
+const detectBrowserStorageState = (
+  content: string,
+): null | { readonly cookieCount: number; readonly originCount: number } => {
+  const parsed = decodeJson(stripBom(content));
   if (Option.isNone(parsed)) return null;
   const value = parsed.value;
+
+  if (Array.isArray(value)) {
+    return value.length > 0 && value.every(isCookieShape)
+      ? { cookieCount: value.length, originCount: 0 }
+      : null;
+  }
   if (!isRecord(value)) return null;
 
-  const { cookies, origins } = value;
-  if (!Array.isArray(cookies) || !Array.isArray(origins)) return null;
-  if (cookies.length === 0 && origins.length === 0) return null;
+  const cookies = Array.isArray(value.cookies) ? value.cookies : null;
+  const origins = Array.isArray(value.origins) ? value.origins : null;
+  const cookieCount = cookies?.every(isCookieShape) ? cookies.length : 0;
+  const originCount = origins?.every(isOriginShape) ? origins.length : 0;
 
-  const cookieShape = cookies.every(
-    (cookie) =>
-      isRecord(cookie) &&
-      typeof cookie.name === "string" &&
-      typeof cookie.value === "string" &&
-      typeof cookie.domain === "string",
-  );
-  const originShape = origins.every(
-    (origin) => isRecord(origin) && typeof origin.origin === "string" && Array.isArray(origin.localStorage),
-  );
+  return cookieCount === 0 && originCount === 0 ? null : { cookieCount, originCount };
+};
 
-  return cookieShape && originShape
-    ? { cookieCount: cookies.length, originCount: origins.length }
-    : null;
+const detectHarCookies = (content: string): number => {
+  const parsed = decodeJson(stripBom(content));
+  if (Option.isNone(parsed) || !isRecord(parsed.value)) return 0;
+  const { log } = parsed.value;
+  if (!isRecord(log) || !Array.isArray(log.entries)) return 0;
+
+  return log.entries.filter((entry) => {
+    if (!isRecord(entry)) return false;
+    const request = isRecord(entry.request) ? entry.request : null;
+    const response = isRecord(entry.response) ? entry.response : null;
+    const requestCookies = request?.cookies;
+    const responseCookies = response?.cookies;
+    return (
+      (Array.isArray(requestCookies) && requestCookies.length > 0) ||
+      (Array.isArray(responseCookies) && responseCookies.length > 0)
+    );
+  }).length;
+};
+
+const detectNetscapeCookieJar = (content: string): number => {
+  const lines = stripBom(content)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith("#"));
+  if (lines.length === 0) return 0;
+
+  const cookieLines = lines.filter((line) => {
+    const fields = line.split("\t");
+    if (fields.length < 7) return false;
+    const [domain, includeSubdomains, , secure, expires] = fields;
+    return (
+      domain.length > 0 &&
+      (includeSubdomains === "TRUE" || includeSubdomains === "FALSE") &&
+      (secure === "TRUE" || secure === "FALSE") &&
+      expires !== undefined &&
+      /^\d+$/.test(expires)
+    );
+  });
+
+  return cookieLines.length === lines.length ? cookieLines.length : 0;
 };
 
 const hasServiceAccountPrivateKey = (content: string): boolean =>
@@ -103,24 +152,37 @@ export const scanBrowserContextFiles = (
   files: readonly ScannedTrackedFile[],
 ): BrowserContextScanResult => {
   const findings: BrowserContextFinding[] = [];
+  let scannedFiles = 0;
 
   for (const file of files) {
     const reasons: string[] = [];
     if (isBrowserContextPath(file.path)) reasons.push("browser context path");
 
-    const storage = detectBrowserStorageState(file.content);
-    if (storage !== null) {
-      reasons.push(`browser storage state (${storage.cookieCount} cookies, ${storage.originCount} origins)`);
-    } else if (hasServiceAccountPrivateKey(file.content)) {
-      reasons.push("service account private key");
-    } else if (hasPrivateKeyMaterial(file.content)) {
-      reasons.push("private key material");
+    if (file.content !== null) {
+      scannedFiles += 1;
+      const storage = detectBrowserStorageState(file.content);
+      if (storage !== null) {
+        reasons.push(`browser storage state (${storage.cookieCount} cookies, ${storage.originCount} origins)`);
+      } else {
+        const harCookies = detectHarCookies(file.content);
+        if (harCookies > 0) reasons.push(`HAR capture with cookies (${harCookies} entries)`);
+        const jarCookies = detectNetscapeCookieJar(file.content);
+        if (jarCookies > 0) reasons.push(`browser cookie jar (${jarCookies} cookies)`);
+      }
+
+      if (hasServiceAccountPrivateKey(file.content)) reasons.push("service account private key");
+      if (hasPrivateKeyMaterial(file.content)) reasons.push("private key material");
     }
 
     if (reasons.length > 0) findings.push({ path: file.path, reasons });
   }
 
-  return { findings, scannedFiles: files.length };
+  return {
+    findings,
+    scannedFiles,
+    skippedFiles: files.length - scannedFiles,
+    trackedFiles: files.length,
+  };
 };
 
 export const formatBrowserContextFindings = (findings: readonly BrowserContextFinding[]): string =>

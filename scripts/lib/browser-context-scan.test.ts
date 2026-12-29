@@ -42,15 +42,81 @@ describe("browser context scan", () => {
     expect(output).not.toContain("token");
   });
 
-  it("flags browser context paths even when the JSON is empty or malformed", () => {
+  it("flags cookies-only, origins-only, BOM-prefixed, and cookie-array captures", () => {
+    const cookiesOnly = JSON.stringify({
+      cookies: [{ domain: "example.com", name: "session", value: "secret-one" }],
+    });
+    const originsOnly = JSON.stringify({
+      origins: [{ localStorage: [{ name: "token", value: "secret-two" }], origin: "https://example.com" }],
+    });
+    const bom = `\uFEFF${STORAGE_STATE}`;
+    const cookieArray = JSON.stringify([{ domain: "example.com", name: "session", value: "secret-three" }]);
+
     const result = scanBrowserContextFiles([
-      { content: "{}", path: "apps/ingest/browser-contexts/empty.json" },
-      { content: "not json", path: "apps/ingest/data/contexts/broken.json" },
+      { content: cookiesOnly, path: "cookies-only.json" },
+      { content: originsOnly, path: "origins-only.json" },
+      { content: bom, path: "bom.json" },
+      { content: cookieArray, path: "cookie-array.json" },
     ]);
 
     expect(result.findings).toEqual([
+      { path: "cookies-only.json", reasons: ["browser storage state (1 cookies, 0 origins)"] },
+      { path: "origins-only.json", reasons: ["browser storage state (0 cookies, 1 origins)"] },
+      { path: "bom.json", reasons: ["browser storage state (1 cookies, 1 origins)"] },
+      { path: "cookie-array.json", reasons: ["browser storage state (1 cookies, 0 origins)"] },
+    ]);
+
+    const output = formatBrowserContextFindings(result.findings);
+    expect(output).not.toContain("secret-one");
+    expect(output).not.toContain("secret-two");
+    expect(output).not.toContain("secret-three");
+    expect(output).not.toContain("super-secret-cookie-value");
+  });
+
+  it("flags HAR captures and Netscape cookie jars without leaking values", () => {
+    const har = JSON.stringify({
+      log: {
+        entries: [
+          { request: { cookies: [{ name: "session", value: "har-secret" }] } },
+          { response: { cookies: [] } },
+        ],
+      },
+    });
+    const jar = [
+      "# Netscape HTTP Cookie File",
+      ".example.com\tTRUE\t/\tTRUE\t1999999999\tsession\tjar-secret",
+    ].join("\n");
+
+    const result = scanBrowserContextFiles([
+      { content: har, path: "capture.har" },
+      { content: jar, path: "cookies.txt" },
+    ]);
+
+    expect(result.findings).toEqual([
+      { path: "capture.har", reasons: ["HAR capture with cookies (1 entries)"] },
+      { path: "cookies.txt", reasons: ["browser cookie jar (1 cookies)"] },
+    ]);
+
+    const output = formatBrowserContextFindings(result.findings);
+    expect(output).not.toContain("har-secret");
+    expect(output).not.toContain("jar-secret");
+    expect(output).not.toContain("session");
+  });
+
+  it("flags browser context paths even when the JSON is empty, malformed, or content was skipped", () => {
+    const result = scanBrowserContextFiles([
+      { content: "{}", path: "apps/ingest/browser-contexts/empty.json" },
+      { content: "not json", path: "apps/ingest/data/contexts/broken.json" },
+      { content: null, path: "apps/ingest/browser-contexts/capture.png" },
+    ]);
+
+    expect(result.trackedFiles).toBe(3);
+    expect(result.scannedFiles).toBe(2);
+    expect(result.skippedFiles).toBe(1);
+    expect(result.findings).toEqual([
       { path: "apps/ingest/browser-contexts/empty.json", reasons: ["browser context path"] },
       { path: "apps/ingest/data/contexts/broken.json", reasons: ["browser context path"] },
+      { path: "apps/ingest/browser-contexts/capture.png", reasons: ["browser context path"] },
     ]);
   });
 
@@ -69,7 +135,10 @@ describe("browser context scan", () => {
 
     expect(result.findings).toEqual([
       { path: "key.pem", reasons: ["private key material"] },
-      { path: "service-account.json", reasons: ["service account private key"] },
+      {
+        path: "service-account.json",
+        reasons: ["service account private key", "private key material"],
+      },
     ]);
 
     const output = formatBrowserContextFindings(result.findings);
@@ -77,11 +146,12 @@ describe("browser context scan", () => {
     expect(output).not.toContain("scanner@example.iam.gserviceaccount.com");
   });
 
-  it("passes ordinary config, code, and test fixtures", () => {
+  it("passes ordinary config, code, test fixtures, and malformed JSON", () => {
     const result = scanBrowserContextFiles([
       { content: "plain text", path: "README.md" },
       { content: "export const config = { retries: 3 };", path: "src/config.ts" },
       { content: JSON.stringify({ cookies: "not a storage state" }), path: "fixtures/config.json" },
+      { content: "not json", path: "fixtures/broken.json" },
       { content: "{}", path: "apps/ingest/data/contexts/.gitkeep" },
     ]);
 

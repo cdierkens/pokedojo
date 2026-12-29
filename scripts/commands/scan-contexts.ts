@@ -1,6 +1,8 @@
+import type { PlatformError } from "@effect/platform/Error";
+
 import { Command as CliCommand } from "@effect/cli";
 import { FileSystem, Command as PlatformCommand } from "@effect/platform";
-import { Data, Effect } from "effect";
+import { Data, Effect, Either } from "effect";
 
 import type { ScannedTrackedFile } from "../lib/browser-context-scan.js";
 
@@ -20,6 +22,31 @@ export class BrowserContextScanError extends Data.TaggedError("BrowserContextSca
   }
 }
 
+const readTrackedEntry = (
+  fs: FileSystem.FileSystem,
+  filePath: string,
+): Effect.Effect<ScannedTrackedFile, PlatformError> =>
+  Effect.gen(function* () {
+    if (!isScannableTrackedPath(filePath)) return { content: null, path: filePath };
+
+    const link = yield* Effect.either(fs.readLink(filePath));
+    if (Either.isRight(link)) return { content: null, path: filePath };
+
+    const stat = yield* Effect.either(fs.stat(filePath));
+    if (Either.isLeft(stat)) {
+      if (stat.left._tag === "SystemError" && stat.left.reason === "NotFound") {
+        return { content: null, path: filePath };
+      }
+      return yield* Effect.fail(stat.left);
+    }
+    if (stat.right.type !== "File" || stat.right.size > MAX_SCAN_BYTES) {
+      return { content: null, path: filePath };
+    }
+
+    const content = yield* fs.readFileString(filePath);
+    return { content: content.includes("\0") ? null : content, path: filePath };
+  });
+
 export const scanContextsCommand = CliCommand.make("scan-contexts").pipe(
   CliCommand.withDescription("Scan tracked files for browser context and credential material without printing values"),
   CliCommand.withHandler(() =>
@@ -28,21 +55,12 @@ export const scanContextsCommand = CliCommand.make("scan-contexts").pipe(
       const tracked = yield* PlatformCommand.string(PlatformCommand.make("git", "ls-files", "-z")).pipe(
         Effect.map((output) => output.split("\0").filter((entry) => entry.length > 0)),
       );
-
-      const scanned = yield* Effect.forEach(
-        tracked.filter(isScannableTrackedPath),
-        (filePath) =>
-          Effect.gen(function* () {
-            const info = yield* fs.stat(filePath);
-            if (info.type !== "File" || info.size > MAX_SCAN_BYTES) return null;
-            const content = yield* fs.readFileString(filePath);
-            if (content.includes("\0")) return null;
-            return { content, path: filePath };
-          }),
+      const entries = yield* Effect.forEach(
+        tracked,
+        (filePath) => readTrackedEntry(fs, filePath),
         { concurrency: 8 },
       );
-      const files = scanned.filter((file): file is ScannedTrackedFile => file !== null);
-      const result = scanBrowserContextFiles(files);
+      const result = scanBrowserContextFiles(entries);
 
       if (result.findings.length > 0) {
         return yield* Effect.fail(
@@ -56,7 +74,11 @@ export const scanContextsCommand = CliCommand.make("scan-contexts").pipe(
         );
       }
 
-      yield* Effect.sync(() => console.log(`Browser context scan passed: ${result.scannedFiles} tracked file(s) scanned.`));
+      yield* Effect.sync(() =>
+        console.log(
+          `Browser context scan passed: ${result.trackedFiles} tracked file(s), ${result.scannedFiles} content scanned, ${result.skippedFiles} skipped (binary, symlink, oversized, or missing).`,
+        ),
+      );
     }),
   ),
 );
