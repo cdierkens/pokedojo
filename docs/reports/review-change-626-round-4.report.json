@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#626 docs(audit): add 2026-12-29 audit and refresh tracker config @ 08ef4ba2ab5f690a1029c02e70e2b5cbef5bd97b",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "PR #626 head is 08ef4ba2ab5f690a1029c02e70e2b5cbef5bd97b, matching worktree HEAD; git status --porcelain --untracked-files=all is clean."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh-context lenses ran at round 4 on head 08ef4ba: architecture passed at 91 with no findings, security passed at 94 with no findings, behavior reported 1 finding at 95, tests reported 2 findings at 96 and 95, and tracker reported 4 findings at 95, 90, 72, and 88."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate judge merged three duplicate reports into two findings, accepted four distinct findings J4-F1 through J4-F4, rejected none, and set outcome fail / recommendation escalate at confidence 96 because residual fix findings remain after the single human-authorized docs-only fix round."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No findings rejected. Duplicates merged: B4-F1, T4-F1, and Tracker-1 all report the same wayfinder body matcher defect and become J4-F1. T4-F2 and Tracker-4 both report the same PR body omission and become J4-F2."
+    },
+    {
+      "id": "fix-loop-cap",
+      "status": "fail",
+      "evidence": "Round 3 reached the three-round fix-loop cap. The human authorized one targeted docs-only fix round for J3-F1 and J3-F2, and round 4 verifies that exception at head 08ef4ba. Both prior findings still have residual defects plus two additional docs findings remain, so the authorization is consumed and the cap still requires escalation rather than another automatic fix round."
+    },
+    {
+      "id": "round3-fixes",
+      "status": "fail",
+      "evidence": "Head 08ef4ba moved the restore checklist out of issue-tracker.md into tracker-notes.md and aligned README, audit, and audit report wording, but checklist item 2 still omits the wayfinder child closure clause (J4-F4). It also replaced the broken comma-label wayfinder query with separate label queries, but the jq matcher still cannot match the documented **Parent:** body format (J4-F1)."
+    },
+    {
+      "id": "requirement-baseline",
+      "status": "pass",
+      "evidence": "Human accepted the PR #626 body and audit contract as the requirement baseline and waived a separate linked ticket, plan, spec, plan checker, and spec checker. Human then authorized exactly one targeted docs-only fix round after round 3 hit the cap; this review evaluates that round and does not treat it as a cap reset."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "fail",
+      "evidence": "Behavior lens finding accepted as J4-F1: the documented wayfinder child query cannot match the repo's **Parent:** body convention and returns an empty list."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "pass",
+      "evidence": "Architecture lens returned no findings at confidence 91 on head 08ef4ba."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "fail",
+      "evidence": "Tests lens findings accepted as J4-F1 (query matcher cannot match real issue bodies) and J4-F2 (PR body verification omits the round-3 review report)."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens returned no findings at confidence 94 on head 08ef4ba."
+    },
+    {
+      "id": "tracker-operations",
+      "status": "fail",
+      "evidence": "Tracker lens findings accepted as J4-F1, J4-F2, J4-F3, and J4-F4."
+    },
+    {
+      "id": "wayfinder-query",
+      "status": "fail",
+      "evidence": "J4-F1. Live gh inspection at 08ef4ba found issues #263-#269 all start with **Parent:** #262. The documented jq matcher contains(\"Parent: #262\") returned false for all seven, while contains(\"**Parent:** #262\") returned true for all seven."
+    },
+    {
+      "id": "tracker-native-relationships",
+      "status": "fail",
+      "evidence": "J4-F3. Installed gh 2.103.2 supports --add-sub-issue, --add-blocked-by, --add-blocking, and --parent on issue edit plus --parent, --blocked-by, and --blocking on issue create. tracker-notes.md says those relationships are not exposed and says not to use native relationships, conflicting with the wayfinder skill requirement for native blocking where available."
+    },
+    {
+      "id": "refresh-restore-guidance",
+      "status": "fail",
+      "evidence": "J4-F4. docs/agents/tracker-notes.md:10 names only the scoped implementation-ticket closing rule, but current docs/agents/issue-tracker.md:70 also contains the wayfinder child closure clause, which src/core/tracker/config.ts does not generate. Applying the checklist after init-tracker --update would silently drop that clause."
+    },
+    {
+      "id": "pr-body-verification",
+      "status": "fail",
+      "evidence": "J4-F2. gh pr view 626 shows the Verification list contains only docs/reports/review-change-626-round-1.report.json and docs/reports/review-change-626-round-2.report.json, while docs/reports/review-change-626-round-3.report.json exists and was added at 08ef4ba."
+    },
+    {
+      "id": "report-schema",
+      "status": "pass",
+      "evidence": "All changed 2026-12-29 audit, challenge, and review report JSON files parse, and assumption impact values use only the allowed low, medium, and high enum values."
+    },
+    {
+      "id": "audits-missing",
+      "status": "pass",
+      "evidence": "No missing audits. Baseline ticket, plan, spec, plan checker, and spec checker were explicitly waived by the human acceptance of the PR body and audit contract, and challenge round 3 remains present and passing."
+    }
+  ],
+  "findings": [
+    {
+      "id": "J4-F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. The documented wayfinder child query filters issue bodies with contains(\"Parent: #<map-number>\"), but child bodies start with **Parent:** #<map-number>. The asterisks sit between the colon and the space, so the documented substring never matches and the query silently omits every child. Fix the matcher to align with the documented **Parent:** format (for example contains(\"**Parent:** #<map-number>\")), preferably by matching the first line, and verify the full loop live against an open child set.",
+      "location": "docs/agents/tracker-notes.md:69-75",
+      "evidence": "Live read-only check of issues #263-#269 at head 08ef4ba: every body starts with **Parent:** #262; jq contains(\"Parent: #262\") returned false for all seven and contains(\"**Parent:** #262\") returned true for all seven. Issue #262 currently has six closed wayfinder children (#263, #265-#269) and one open unlabeled child (#264), so a live regression check must account for issue state or use a fixture with open wayfinder children."
+    },
+    {
+      "id": "J4-F2",
+      "severity": "low",
+      "summary": "Disposition: fix. PR #626 Verification lists only round 1 and round 2 review reports, omitting docs/reports/review-change-626-round-3.report.json added at head 08ef4ba. The verification section does not reflect the PR contents. Add round 3 to the PR body list, and update again if round 4 is written.",
+      "location": "PR #626 body, Verification section",
+      "evidence": "gh pr view 626 at 08ef4ba lists review-change-626-round-1.report.json and review-change-626-round-2.report.json only. The PR files and worktree include docs/reports/review-change-626-round-3.report.json added in 08ef4ba."
+    },
+    {
+      "id": "J4-F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. tracker-notes.md says GitHub native blocking and sub-issue relationships are not exposed in gh and instructs agents not to reach for native relationships. Installed gh 2.103.2 supports native parent, sub-issue, and blocking flags, and the wayfinder skill requires native blocking where available so the frontier renders in the tracker UI. This guidance conflicts with the skill and steers agents away from native relationships. Prefer native parent and blocking relationships where available, keep body text as the fallback and query convention, and state the minimum gh version needed for the native flags.",
+      "location": "docs/agents/tracker-notes.md:39-45,51-53,77-79; .agents/skills/wayfinder/SKILL.md:69",
+      "evidence": "gh issue edit --help at 2.103.2 lists --add-sub-issue, --add-blocked-by, --add-blocking, and --parent; gh issue create --help lists --parent, --blocked-by, and --blocking. tracker-notes.md:43 says native blocking and sub-issue relationships are not fully exposed and says not to reach for a native relationship instead; line 53 repeats the claim for wayfinding. wayfinder SKILL.md:69 requires native blocking unless the tracker lacks it. GitHub sub_issues API for #262 returns an empty array, confirming current issues are not wired natively."
+    },
+    {
+      "id": "J4-F4",
+      "severity": "low",
+      "summary": "Disposition: fix. Restore checklist item 2 names only the scoped implementation-ticket closing rule. The current ticket-rules bullet also contains the wayfinder child closure clause referencing tracker-notes.md, and the setup-repo template generator does not produce that clause. Applying the checklist literally after init-tracker --update would silently drop the wayfinder resolution rule. Fix item 2 to restore the full closing-rule bullet, including the wayfinder child closure clause.",
+      "location": "docs/agents/tracker-notes.md:10; docs/agents/issue-tracker.md:70; src/core/tracker/config.ts:184,230",
+      "evidence": "issue-tracker.md:70 reads: Reference tickets in pull requests without closing keywords. For implementation tickets, production-follow-up closes the ticket after follow-up passes or the human explicitly accepts remaining risk. Wayfinder child tickets close through their resolution workflow in docs/agents/tracker-notes.md. tracker-notes.md:10 asks only to restore the scoped implementation-ticket closing rule. The template generator at src/core/tracker/config.ts emits the implementation-ticket rule without the wayfinder sentence."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Human accepted PR #626 body and the audit contract as the requirement baseline and waived a separate linked ticket, implementation plan, approved spec, plan checker, and spec checker report.",
+      "impact": "low",
+      "validation": "Recorded from round 3 requirement-baseline check and carried into round 4; no missing audits are claimed."
+    },
+    {
+      "text": "Human authorized exactly one targeted docs-only fix round after round 3 hit the fix-loop cap. Round 4 verifies that authorized round but does not reset the cap or authorize another fix cycle automatically.",
+      "impact": "medium",
+      "validation": "Stated in the round-4 review context; residual findings in J4-F1 and J4-F4 show the targeted fix round did not fully resolve J3-F1 and J3-F2."
+    },
+    {
+      "text": "Live checks were read-only against PokeDojo issues and installed gh help output; no issues, PR body, files, branches, or commits were changed by the judge.",
+      "impact": "low",
+      "validation": "gh issue view/list and gh issue --help were used; worktree HEAD remained 08ef4ba and git status stayed clean."
+    }
+  ],
+  "openQuestions": [
+    "Round 4 was the single human-authorized targeted docs-only fix round after the round-3 cap, and residual fix findings remain. Should the human authorize a second targeted docs-only fix for J4-F1 through J4-F4 (including the PR body update), or accept them as follow-up and close PR #626?",
+    "If tracker guidance switches to native relationships, should existing wayfinder map #262 children #263-#269 be backfilled with native parent and blocking links, or should native use apply only to new wayfinder tickets?",
+    "Do the native relationship flags require raising issue-tracker.md minVersion above 2.72.0, or must the docs keep a body-text fallback for operators on older gh versions?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Head 08ef4ba matched PR #626 and the worktree was clean. The query matcher defect was confirmed against live issue bodies #263-#269, where the documented substring returns false and the corrected substring returns true. Native gh flags were confirmed from installed gh 2.103.2 help. The restore checklist omission was confirmed against issue-tracker.md:70 and src/core/tracker/config.ts. The PR body omission was confirmed from gh pr view 626 and the file list. The only open calibration point is the exact gh version where native flags became available; that does not affect the finding that current guidance contradicts installed gh 2.103.2 and the wayfinder skill.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "fix-loop-cap: round 3 reached the three-round cap. Round 4 was the single human-authorized targeted docs-only fix round and still has residual and additional fix findings, so no further automatic fix round is authorized.",
+      "J4-F1 medium/fix: documented wayfinder child matcher cannot match the **Parent:** body format and returns an empty list.",
+      "J4-F3 medium/fix: tracker guidance says native relationships are unavailable and forbids them, contradicting installed gh 2.103.2 and the wayfinder skill's native blocking requirement.",
+      "J4-F4 low/fix: restore checklist omits the wayfinder child closure clause that setup-repo --update would drop.",
+      "J4-F2 low/fix: PR body verification omits the round-3 review report.",
+      "Human decides whether to authorize one more targeted docs-only fix round or accept these docs findings as follow-up and close PR #626."
+    ]
+  },
+  "metrics": {
+    "review.round": 4,
+    "review.lenses": 5,
+    "review.findings_reported": 7,
+    "review.findings_accepted": 4,
+    "review.findings_rejected": 0,
+    "review.findings_merged": 3,
+    "review.confidence": 96,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}

@@ -7,7 +7,7 @@ These notes supplement [docs/agents/issue-tracker.md](issue-tracker.md). The set
 If setup-repo `init-tracker --update` is ever run against `issue-tracker.md`, restore these local updates there afterwards:
 
 1. Restore the `## PokeDojo tracker notes` section linking to this file.
-2. Restore the scoped implementation-ticket closing rule in `## Ticket rules`, and remove the unscoped closing-keyword sentence that the template appends to the `## Operations` paragraph.
+2. Restore the full closing-rule bullet in `## Ticket rules` (implementation-ticket production-follow-up scope plus the wayfinder child closure clause), and remove the unscoped closing-keyword sentence that the template appends to the `## Operations` paragraph.
 3. Restore the `-R`-free examples for `gh pr view`, `gh pr diff`, and `gh pr checks`, keeping the qualified-reference paragraph.
 4. Restore custom label-bullet descriptions in `## Labels` if you want the repo-specific wording instead of generic template text.
 
@@ -40,9 +40,11 @@ gh project field-list 4 --owner cdierkens --format json \
 
 These apply to every ticket on this tracker, not just wayfinder ones.
 
-A ticket that depends on another lists `**Blocked by:** #<n>` in its body. GitHub's native blocking and sub-issue relationships are not fully exposed in `gh` today, so body text plus the board's `Status` field is the convention. Do not reach for a native relationship instead.
+Prefer GitHub's native blocking relationships (`blockedBy`/`blocking`) so dependencies render in the tracker UI. Current `gh` (verified on 2.103.2) supports `gh issue edit --add-blocked-by` and `--add-blocking`, and `gh issue create --blocked-by` and `--blocking`. It also supports native parent/sub-issue links with `gh issue edit --parent` and `--add-sub-issue`, and `gh issue create --parent`. On older `gh` versions without these flags, fall back to body text.
 
-The **frontier** is the set of tickets that are open, unblocked, and unclaimed. Read it off the board's `Ready` column; the body text is the durable record behind it.
+A ticket that depends on another also lists `**Blocked by:** #<n>` in its body as the durable fallback and query convention. Body text plus the board's `Status` field remains the cross-version convention.
+
+The **frontier** is the set of tickets that are open, unblocked, and unclaimed. Read it off the board's `Ready` column; the body text remains the durable fallback record.
 
 ### Claiming a ticket
 
@@ -50,7 +52,7 @@ The **frontier** is the set of tickets that are open, unblocked, and unclaimed. 
 
 ## Wayfinding operations
 
-Wayfinder produces a **map** (a root issue) plus **child tickets** on this tracker. GitHub's native sub-issue and blocking relationships are not fully exposed in `gh` CLI today, so we use a body-text convention that mirrors what wayfinder's local-tracker fallback expects.
+Wayfinder produces a **map** (a root issue) plus **child tickets** on this tracker. Prefer GitHub's native parent/sub-issue and blocking relationships where `gh` supports them, as required by the wayfinder skill. Keep the body-text convention below as the durable fallback and query convention for older clients or tracker APIs that do not expose native links.
 
 ### Labels
 
@@ -66,12 +68,12 @@ Every wayfinder ticket also carries `ready-for-agent` unless deliberately triage
 
 ### Parent / child relationship
 
-Child tickets carry `**Parent:** #<map-issue>` on the first line of the body. To find a map's open children:
+Prefer adding new child tickets with `gh issue create --parent <map-issue>` or linking them with `gh issue edit --add-sub-issue <map-issue>` on `gh` 2.103.2 or newer. Keep `**Parent:** #<map-issue>` on the first line of the body as the durable fallback. To find a map's open children from the body convention:
 
 ```bash
 for label in wayfinder:grilling wayfinder:research wayfinder:prototype wayfinder:task; do
   gh issue list --label "$label" --state open --json number,title,body,labels,assignees
-done | jq -s 'add | unique_by(.number) | map(select(.body | contains("Parent: #<map-number>")))'
+done | jq -s 'add | unique_by(.number) | map(select(.body | startswith("**Parent:** #<map-number>")))'
 ```
 
 ### Blocking edges
