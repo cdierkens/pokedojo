@@ -93,11 +93,25 @@ export type {
   NewsletterStatus,
   NewsletterTransitionError,
 } from './queries/newsletter.js';
+export { makeReleaseNotesQueries, ReleaseNotesQueriesLayer, ReleaseNotesQueriesLive } from './queries/release-notes-firestore.js';
+export {
+  ReleaseNoteAlreadyPublishedError,
+  ReleaseNoteNotFoundError,
+  ReleaseNotePublishConflictError,
+  ReleaseNotesQueries,
+} from './queries/release-notes.js';
+export type {
+  ReleaseNotesListError,
+  ReleaseNotesPublishError,
+  ReleaseNotesReadError,
+  ReleaseNotesWriteError,
+} from './queries/release-notes.js';
 export { ScenarioQueriesLayer, ScenarioQueriesLive } from './queries/scenarios-firestore.js';
+
 export { ScenarioNotFoundError, ScenarioQueries } from './queries/scenarios.js';
 export { makeSetCatalogQueries, SetCatalogQueriesLayer, SetCatalogQueriesLive } from './queries/set-catalog-firestore.js';
-export { SetCatalogQueries } from './queries/set-catalog.js';
 
+export { SetCatalogQueries } from './queries/set-catalog.js';
 export type { SetCatalogQueryError, SetDoc } from './queries/set-catalog.js';
 export {
   makeStandardCardPool,
@@ -106,7 +120,6 @@ export {
   StandardCardPool,
   StandardCardPoolLive,
 } from "./queries/standard-card-pool.js";
-
 export type { StandardCardPoolData, StandardCardPoolOptions, StandardCardPoolService } from "./queries/standard-card-pool.js";
 export type { ReleaseNoteDoc } from './release-notes-schema.js';
 export {
