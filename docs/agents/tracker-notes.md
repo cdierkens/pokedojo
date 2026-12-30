@@ -68,12 +68,11 @@ Every wayfinder ticket also carries `ready-for-agent` unless deliberately triage
 
 ### Parent / child relationship
 
-Prefer adding new child tickets with `gh issue create --parent <map-issue>` or linking an existing child with `gh issue edit <child-issue> --parent <map-issue>` (or `gh issue edit <map-issue> --add-sub-issue <child-issue>`) on `gh` 2.103.2 or newer. Keep `**Parent:** #<map-issue>` on the first line of the body as the durable fallback. To find a map's open children from the body convention:
+Prefer adding new child tickets with `gh issue create --parent <map-issue>` or linking an existing child with `gh issue edit <child-issue> --parent <map-issue>` (or `gh issue edit <map-issue> --add-sub-issue <child-issue>`) on `gh` 2.103.2 or newer. Keep `**Parent:** #<map-issue>` on the first line of the body as the durable fallback. To find a map's open children regardless of labels, from the body convention:
 
 ```bash
-for label in wayfinder:grilling wayfinder:research wayfinder:prototype wayfinder:task; do
-  gh issue list --label "$label" --state open --limit 1000 --json number,title,body,labels,assignees
-done | jq -s 'add | unique_by(.number) | map(select((.body | split("\n")[0]) == "**Parent:** #<map-number>"))'
+gh issue list --state open --limit 1000 --json number,title,body,labels,assignees \
+  | jq '[.[] | select((.body | split("\n")[0]) == "**Parent:** #<map-number>")]'
 ```
 
 ### Blocking edges
