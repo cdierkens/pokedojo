@@ -2,7 +2,14 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { contentSecurityPolicy, FeedbackLink, headers, loader, PrivacyLink } from "./root";
+import {
+  contentSecurityPolicy,
+  FeedbackLink,
+  headers,
+  loader,
+  PrivacyLink,
+  ReleaseNotesLink,
+} from "./root";
 
 vi.mock("~/features/auth/AccountMenu", () => ({
   AccountMenu: () => null,
@@ -30,6 +37,18 @@ describe("PrivacyLink", () => {
     render(<Stub initialEntries={["/"]} />);
 
     expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+  });
+});
+
+describe("ReleaseNotesLink", () => {
+  it("renders a footer release notes link", () => {
+    const Stub = createRoutesStub([{ Component: ReleaseNotesLink, path: "/" }]);
+    render(<Stub initialEntries={["/"]} />);
+
+    expect(screen.getByRole("link", { name: "Release notes" })).toHaveAttribute(
+      "href",
+      "/release-notes",
+    );
   });
 });
 

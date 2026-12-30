@@ -62,6 +62,15 @@ export const SITE_ROUTES: readonly SiteRouteDefinition[] = [
     sitemapPriority: 0.7,
   },
   {
+    llms: {
+      description: "Notable user-facing updates to PokeDojo",
+      label: "Release notes",
+      section: "content",
+    },
+    path: "/release-notes",
+    sitemapPriority: 0.5,
+  },
+  {
     flag: "dojo",
     llms: {
       description: "Belt-based progression system with katas for structured training",
