@@ -166,7 +166,7 @@ See `agent-patterns/effect-core.md`, `agent-patterns/effect-schema.md`, `agent-p
 - Don't use Next.js patterns (`getServerSideProps`, etc.)
 - Don't use `@remix-run/*` imports — use `react-router` directly
 
-See `agent-patterns/remix-routes.md`, `agent-patterns/remix-single-fetch.md`, `agent-patterns/remix-forms.md` for detailed patterns.
+See `agent-patterns/react-router-routes.md`, `agent-patterns/react-router-data-loading.md`, `agent-patterns/react-router-forms.md` for detailed patterns.
 
 ## Effect + React Router Integration
 
@@ -176,7 +176,7 @@ See `agent-patterns/remix-routes.md`, `agent-patterns/remix-single-fetch.md`, `a
 - Use `@effect/schema` for form validation in actions
 - Propagate Effect error types to React Router error boundaries
 
-See `agent-patterns/effect-remix-integration.md` for detailed patterns.
+See `agent-patterns/effect-react-router-integration.md` for detailed patterns.
 
 ## Styling (Tailwind 3.4.19)
 
@@ -307,9 +307,6 @@ All skills above are provided by the [superpowers](https://github.com/obra/super
 Project-specific skills in `.agents/skills/`:
 - `ui-engineering` — primitive-first UI: complete control contracts, pending/empty/error states, semantic tokens
 - `iterative-ci-fix` — Never guess CI fixes; run failing commands locally until green
-- `xstate-scenarios` — XState patterns for training simulator
-- `remix-v3-patterns` — Remix v3 conventions
-- `effect-remix-integration` — Effect + Remix wiring
 - `pokedojo-workflow` — SDLC enforcement
 
 These complement superpowers — they do not replace it.
@@ -385,7 +382,7 @@ Available root commands:
 - `agent-patterns/effect-core.md` — Effect 3.21.2 core patterns
 - `agent-patterns/effect-schema.md` — Effect Schema patterns
 - `agent-patterns/effect-layers.md` — Layer/DI patterns
-- `agent-patterns/remix-routes.md` — Remix route conventions
-- `agent-patterns/remix-single-fetch.md` — Single-fetch patterns
-- `agent-patterns/remix-forms.md` — Form/action patterns
-- `agent-patterns/effect-remix-integration.md` — Effect-Remix wiring
+- `agent-patterns/react-router-routes.md` — React Router route conventions
+- `agent-patterns/react-router-data-loading.md` — Data loading and single-fetch patterns
+- `agent-patterns/react-router-forms.md` — Form/action patterns
+- `agent-patterns/effect-react-router-integration.md` — Effect + React Router wiring
