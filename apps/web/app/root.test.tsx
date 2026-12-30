@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { FeedbackLink, loader, PrivacyLink } from "./root";
+import { contentSecurityPolicy, FeedbackLink, headers, loader, PrivacyLink } from "./root";
 
 vi.mock("~/features/auth/AccountMenu", () => ({
   AccountMenu: () => null,
@@ -60,5 +60,19 @@ describe("root loader dev context", () => {
     vi.stubEnv("POKEDOJO_ENV", "dev");
     vi.stubEnv("NODE_ENV", "production");
     expect((await loadRoot("https://pokedojo.pro/")).isDev).toBe(true);
+  });
+});
+
+describe("security headers", () => {
+  it("sets a restrictive CSP with analytics allowlisted and no unsafe-eval", () => {
+    const policy = headers()["Content-Security-Policy"];
+    expect(policy).toBe(contentSecurityPolicy());
+    expect(policy).toContain("default-src 'self'");
+    expect(policy).toContain("base-uri 'self'");
+    expect(policy).toContain("object-src 'none'");
+    expect(policy).toContain("frame-ancestors 'self'");
+    expect(policy).toContain("script-src 'self' 'unsafe-inline' https://analytics.dierkens.dev");
+    expect(policy).toContain("frame-src https://www.youtube-nocookie.com");
+    expect(policy).not.toContain("unsafe-eval");
   });
 });
