@@ -16,6 +16,7 @@ import { Form, Link, useActionData, useNavigation } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { buildMeta, SITE_URL } from "~/lib/meta";
+import { requireFormData } from "~/lib/request-body";
 import { runAction } from "~/lib/run-effect";
 
 interface CardLegality {
@@ -74,7 +75,7 @@ function resolveCardLegality(
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const formData = await request.formData();
+  const formData = await requireFormData(request);
   const decklistText = formData.get("decklist")?.toString() || "";
 
   if (!decklistText.trim()) {

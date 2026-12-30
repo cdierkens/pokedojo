@@ -7,6 +7,7 @@ import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AUTH_COOKIE_NAME } from "~/lib/auth/identity.server";
+import { MAX_FORM_BODY_BYTES, MAX_SNAPSHOT_BYTES } from "~/lib/request-body";
 
 /**
  * Dojo progress is keyed on the verified Firebase uid. Guests read default
@@ -134,6 +135,26 @@ function actionArgs(url: string, params: Record<string, string>, headers: Record
     params,
     pattern: url,
     request: new Request(url, { body, headers: { ...headers, "content-type": "application/x-www-form-urlencoded" }, method: "POST" }),
+    url: new URL(url),
+  };
+}
+
+function chunkedActionArgs(
+  url: string,
+  params: Record<string, string>,
+  headers: Record<string, string>,
+  chunks: readonly string[],
+) {
+  const body = new Blob([...chunks]);
+  return {
+    context: new RouterContextProvider(),
+    params,
+    pattern: url,
+    request: new Request(url, {
+      body,
+      headers: { ...headers, "content-type": "application/x-www-form-urlencoded" },
+      method: "POST",
+    }),
     url: new URL(url),
   };
 }
@@ -309,21 +330,47 @@ describe("dojo progress keyed on the verified uid", () => {
   it("gym scenario loads for a guest with no snapshot and saves snapshots under the uid", async () => {
     const url = "http://localhost/gyms/card-chain/opening-hand";
     const params = { gymSlug: "card-chain", scenarioSlug: "opening-hand" };
+    const snapshot = { context: {}, value: "presenting" };
 
     const guest = await scenarioLoader(loaderArgs(url, params, {}));
     expect(guest.sessionUid).toBeNull();
     expect(guest.savedSnapshot).toBeNull();
 
-    const refused = await scenarioAction(actionArgs(url, params, {}, { snapshot: JSON.stringify({ step: 1 }) }));
+    const refused = await scenarioAction(actionArgs(url, params, {}, { snapshot: JSON.stringify(snapshot) }));
     expect(refused).toMatchObject({ data: { ok: false }, init: { status: 401 } });
     expect(scenarioProgressStore.size).toBe(0);
 
-    const saved = await scenarioAction(actionArgs(url, params, cookieFor("uid-a"), { snapshot: JSON.stringify({ step: 1 }) }));
+    const saved = await scenarioAction(actionArgs(url, params, cookieFor("uid-a"), { snapshot: JSON.stringify(snapshot) }));
     expect(saved).toMatchObject({ ok: true });
 
     const known = await scenarioLoader(loaderArgs(url, params, cookieFor("uid-a")));
     expect(known.sessionUid).toBe("uid-a");
-    expect(known.savedSnapshot).toEqual({ step: 1 });
+    expect(known.savedSnapshot).toEqual(snapshot);
+  });
+
+  it("gym scenario rejects malformed, schema-invalid, oversized, and chunked oversized snapshots", async () => {
+    const url = "http://localhost/gyms/card-chain/opening-hand";
+    const params = { gymSlug: "card-chain", scenarioSlug: "opening-hand" };
+    const headers = cookieFor("uid-a");
+
+    await expect(
+      scenarioAction(actionArgs(url, params, headers, { snapshot: "{" })),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      scenarioAction(actionArgs(url, params, headers, { snapshot: JSON.stringify({ context: [], value: "presenting" }) })),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      scenarioAction(actionArgs(url, params, headers, { snapshot: JSON.stringify({ context: {}, value: "x".repeat(MAX_SNAPSHOT_BYTES) }) })),
+    ).rejects.toMatchObject({ status: 413 });
+    await expect(
+      scenarioAction(
+        chunkedActionArgs(url, params, headers, [
+          "snapshot=",
+          "x".repeat(MAX_FORM_BODY_BYTES),
+        ]),
+      ),
+    ).rejects.toMatchObject({ status: 413 });
+    expect(scenarioProgressStore.size).toBe(0);
   });
 
   it("gym scenario still renders when the verifier is down", async () => {

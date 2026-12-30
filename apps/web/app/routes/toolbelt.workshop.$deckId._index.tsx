@@ -58,8 +58,9 @@ import { WorkspaceGate } from "~/features/workshop/WorkspaceGate";
 import { isEnabled } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { useNotify } from "~/lib/notify";
+import { requireFormData } from "~/lib/request-body";
 import { runLoader } from "~/lib/run-effect";
-import { authorizeMutation, decodeForm, failure, loadWorkspace, respond, runMutation } from "~/lib/workshop.server";
+import { authorizeMutation, decodeForm, failure, loadWorkspace, MAX_MUTATION_BODY_BYTES, respond, runMutation } from "~/lib/workshop.server";
 
 const SaveDeckSchema = Schema.Struct({
   archetype: Schema.optionalWith(Schema.String, { default: () => "" }),
@@ -112,7 +113,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
   const auth = await authorizeMutation(request);
   if (!auth.ok) return respond(auth);
   const uid = auth.value;
-  const form = await request.formData();
+  const form = await requireFormData(request, MAX_MUTATION_BODY_BYTES);
   const input = await Effect.runPromise(Effect.either(decodeForm(form, DeckRouteSchema)));
   if (input._tag === "Left") return respond(failure("invalid", "That request was malformed."));
 

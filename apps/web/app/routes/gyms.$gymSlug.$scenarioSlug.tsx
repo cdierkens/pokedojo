@@ -3,7 +3,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
 import { ScenarioQueries, ScenarioQueriesLive } from '@pokedojo/db';
 import { DecisionScenarioSchema, ProReplayScenarioSchema } from '@pokedojo/types';
-import { Effect, Option, Schema } from 'effect';
+import { Effect, Either, Option, Schema } from 'effect';
 import { useEffect, useRef } from 'react';
 import { useFetcher, useLoaderData } from 'react-router';
 
@@ -16,7 +16,13 @@ import { getProgressUid, identifyProgressWriter, loadProgressFor } from '~/lib/d
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { useNotify } from '~/lib/notify';
+import { MAX_SNAPSHOT_BYTES, requireFormData } from "~/lib/request-body";
 import { runAction, runLoader } from '~/lib/run-effect';
+
+const ScenarioSnapshotSchema = Schema.Struct({
+  context: Schema.Record({ key: Schema.String, value: Schema.Unknown }),
+  value: Schema.Union(Schema.String, Schema.Record({ key: Schema.String, value: Schema.Unknown })),
+});
 
 export async function action({ params, request }: ActionFunctionArgs) {
   await requireFlag("dojo", request);
@@ -27,9 +33,24 @@ export async function action({ params, request }: ActionFunctionArgs) {
   if (writer.uid === null) return writer.failure;
   const uid = writer.uid;
   const scenarioSlug = params.scenarioSlug!;
-  const formData = await request.formData();
+  const formData = await requireFormData(request);
   const snapshotRaw = formData.get('snapshot');
-  const snapshot = JSON.parse(typeof snapshotRaw === 'string' ? snapshotRaw : '');
+  if (typeof snapshotRaw !== 'string' || snapshotRaw.trim() === '') {
+    // eslint-disable-next-line no-restricted-syntax -- React Router route handlers signal 4xx by throwing a Response
+    throw new Response("Invalid snapshot", { status: 400 });
+  }
+  if (new TextEncoder().encode(snapshotRaw).byteLength > MAX_SNAPSHOT_BYTES) {
+    // eslint-disable-next-line no-restricted-syntax -- React Router route handlers signal 4xx by throwing a Response
+    throw new Response("Snapshot too large", { status: 413 });
+  }
+  const decodedSnapshot = await Effect.runPromise(
+    Effect.either(Schema.decodeUnknown(Schema.parseJson(ScenarioSnapshotSchema))(snapshotRaw)),
+  );
+  if (Either.isLeft(decodedSnapshot)) {
+    // eslint-disable-next-line no-restricted-syntax -- React Router route handlers signal 4xx by throwing a Response
+    throw new Response("Invalid snapshot", { status: 400 });
+  }
+  const snapshot = decodedSnapshot.right;
 
   const program = Effect.gen(function* () {
     const queries = yield* ScenarioQueries;

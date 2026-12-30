@@ -16,6 +16,7 @@ import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { auditDeck } from "~/features/deck-audit/audit-program";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
+import { requireFormData } from "~/lib/request-body";
 import { runAction } from "~/lib/run-effect";
 
 export function ErrorBoundary() {
@@ -37,7 +38,7 @@ export function meta() {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   await requireFlag("deck-radar", request);
-  const formData = await request.formData();
+  const formData = await requireFormData(request);
   const decklistText = formData.get("decklist")?.toString() || "";
 
   if (!decklistText.trim()) {

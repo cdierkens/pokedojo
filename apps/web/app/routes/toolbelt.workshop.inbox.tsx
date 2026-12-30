@@ -22,8 +22,9 @@ import { useWorkspaceSession } from "~/features/workshop/useWorkspaceSession";
 import { getVerifiedIdentityStrict, IdentityVerifierLive } from "~/lib/auth/identity.server";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
+import { requireFormData } from "~/lib/request-body";
 import { runAction, runLoader } from "~/lib/run-effect";
-import { authorizeMutation } from "~/lib/workshop.server";
+import { authorizeMutation, MAX_MUTATION_BODY_BYTES } from "~/lib/workshop.server";
 
 const loadProfiles = Effect.flatMap(ArchetypeProfileQueries, (queries) => queries.listAll()).pipe(
   Effect.provide(ArchetypeProfileQueriesLayer),
@@ -39,7 +40,7 @@ export async function action({ request }: ActionFunctionArgs) {
     const refused = inboxFailure(auth.reason, auth.error);
     return data(refused, { status: inboxActionStatus(refused) });
   }
-  const form = await request.formData();
+  const form = await requireFormData(request, MAX_MUTATION_BODY_BYTES);
   const missingWindow: CurrentFormatWindow = { status: "missing", window: null };
   const currentFormatWindow =
     form.get("intent") === "assign-new-deck"

@@ -9,6 +9,7 @@ import type { ErrorStatusMap } from "./run-effect";
 
 import { getVerifiedIdentityStrict, IdentityVerifierLive } from "./auth/identity.server";
 import { isSameOrigin } from "./auth/session-handler.server";
+import { MAX_REQUEST_BODY_BYTES } from "./request-body";
 import { runAction, runLoader } from "./run-effect";
 
 export type ActionFailureReason = "forbidden" | "invalid" | "not-found" | "too-large" | "unauthenticated" | "unprocessable";
@@ -16,7 +17,7 @@ export type ActionFailureReason = "forbidden" | "invalid" | "not-found" | "too-l
 export type ActionField = "decklistText" | "format" | "rulesetId" | "rulesetLabel";
 
 /** Upper bound on a mutation body; a workshop backup is well under this. */
-export const MAX_MUTATION_BODY_BYTES = 8 * 1024 * 1024;
+export const MAX_MUTATION_BODY_BYTES = MAX_REQUEST_BODY_BYTES;
 
 /**
  * Outcome of a workshop mutation, returned as action data rather than thrown
