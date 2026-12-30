@@ -1,6 +1,6 @@
 # PokeDojo tracker notes
 
-These notes supplement [docs/agents/issue-tracker.md](issue-tracker.md). The setup-repo `init-tracker --update` path preserves frontmatter and custom label keys but rewrites the generated issue-tracker body and drops custom sections, so keep PokeDojo-specific workflow here. If setup-repo is ever run against `issue-tracker.md`, restore the link to this file afterwards.
+These notes supplement [docs/agents/issue-tracker.md](issue-tracker.md). The setup-repo `init-tracker --update` path preserves frontmatter and custom label keys but rewrites the generated issue-tracker body and drops custom sections, so keep PokeDojo-specific workflow here. If setup-repo is ever run against `issue-tracker.md`, restore the link to this file and the local `issue-tracker.md` wording updates listed there (scoped implementation-ticket closing rule and `-R`-free Operations examples).
 
 ## Agent workflow
 
@@ -14,7 +14,7 @@ When working with this repo, track all bugs, features, and chores in GitHub Issu
 
 ## Project board
 
-Open work is tracked on the **Main** project board (`gh project 4 --owner cdierkens`).
+Open work is tracked on the **Main** project board (`gh project view 4 --owner cdierkens`).
 
 Every ticket an agent publishes goes on this board. An issue that isn't on it is invisible to whoever is picking up work next. Its single-select fields are `Status` (Backlog, Ready, In progress, In review, Done), `Priority` (P0-P2), and `Size` (XS-XL).
 

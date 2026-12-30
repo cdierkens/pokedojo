@@ -59,23 +59,23 @@
   "assumptions": [
     {
       "text": "The checked artifact is the worktree copy of docs/audits/2026-12-29-pokedojo.md and the audited-content hash covers only the six rule sections, excluding frontmatter, Accepted gaps, Selection, and Assumptions and open questions.",
-      "impact": "Any edit to the six hashed sections changes the binding hash and requires a fresh challenge round; edits only to mutable sections or the excluded audit/challenge row do not stale the hash.",
-      "validation": "Recomputed SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312 matched the producer claim."
+      "impact": "low",
+      "validation": "Recomputed SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312 matched the producer claim. Impact note: Any edit to the six hashed sections changes the binding hash and requires a fresh challenge round; edits only to mutable sections or the excluded audit/challenge row do not stale the hash."
     },
     {
       "text": "Round 1 challenge returned partial/revise at confidence 86 and round 2 is this check; the existing audit report already records the round-1 outcome and round-2 pending state and is expected to be updated with this round-2 result.",
-      "impact": "The audit remains draft and its report remains partial/revise until the producer records this round and resolves the residual bookkeeping finding.",
-      "validation": "docs/reports contains challenge round 1 for key 2026-12-29-pokedojo and the audit report check row and metrics reference round 1."
+      "impact": "low",
+      "validation": "docs/reports contains challenge round 1 for key 2026-12-29-pokedojo and the audit report check row and metrics reference round 1. Impact note: The audit remains draft and its report remains partial/revise until the producer records this round and resolves the residual bookkeeping finding."
     },
     {
       "text": "pokedojo/performance.build remains not_run because no build output or bundle report is committed and static audits cannot run builds; it is not accepted under Accepted gaps.",
-      "impact": "This target gap keeps the audit draft and is a separate human supply-or-accept decision under Accepted gaps; it is not a defect in the challenge's own checklist checks.",
-      "validation": "Audit Scope, performance.build row, and Assumptions and open questions honestly record the missing source; no Accepted gaps entry exists."
+      "impact": "medium",
+      "validation": "Audit Scope, performance.build row, and Assumptions and open questions honestly record the missing source; no Accepted gaps entry exists. Impact note: This target gap keeps the audit draft and is a separate human supply-or-accept decision under Accepted gaps; it is not a defect in the challenge's own checklist checks."
     },
     {
       "text": "External GitHub branch protection settings cannot be inspected statically, so whether set-catalog-check is required independently of the ci.yml success gate is unverified.",
-      "impact": "If branch protection requires set-catalog-check directly, only that separate-requirement wording in the audit needs confirmation; the ci.yml success-gate omission itself is verified.",
-      "validation": "Requires checking repository branch protection settings outside the static worktree."
+      "impact": "medium",
+      "validation": "Requires checking repository branch protection settings outside the static worktree. Impact note: If branch protection requires set-catalog-check directly, only that separate-requirement wording in the audit needs confirmation; the ci.yml success-gate omission itself is verified."
     }
   ],
   "openQuestions": [],

@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#626 docs(audit): add 2026-12-29 audit and refresh tracker config @ 28b2be8432cf8dc865ee7974eb2b86f56368e676",
+  "outcome": "blocked",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 28b2be8432cf8dc865ee7974eb2b86f56368e676 matches PR #626 head; worktree clean."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh-context lenses ran: behavior, architecture, tests, security, tracker/public-issue contract. Security and tracker returned no findings."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate judge merged duplicate tests-F2 into B-R2-1, accepted five findings R2-F1..R2-F5, and returned blocked/escalate at confidence 86."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No findings rejected; one duplicate merged (tests-F2 into B-R2-1). All raw findings checked against files and issue bodies."
+    },
+    {
+      "id": "report-schema",
+      "status": "fail",
+      "evidence": "Challenge reports round-1/2/3 assumptions[].impact held prose sentences, not low|medium|high; ReportSchema AssumptionSchema rejects all three. R2-F1."
+    },
+    {
+      "id": "issue-source-artifact",
+      "status": "fail",
+      "evidence": "Issues #621-#625 Source artifact blocks used absolute https://github.com/... URLs; write-plan SKILL.md:67 rejects URL values and stops blocked. R2-F2."
+    },
+    {
+      "id": "tracker-notes-command",
+      "status": "fail",
+      "evidence": "docs/agents/tracker-notes.md:17 `gh project 4 --owner cdierkens` lacks required subcommand. R2-F3."
+    },
+    {
+      "id": "update-path-warning",
+      "status": "fail",
+      "evidence": "F5/F6 fixes in generated body of issue-tracker.md; init-tracker --update warning only said restore link to tracker-notes.md. R2-F4."
+    },
+    {
+      "id": "stale-referrers",
+      "status": "fail",
+      "evidence": "pokedojo-workflow SKILL.md:42,97 and docs/INDEX.md:201 still point at issue-tracker.md for moved board/blocking/workflow content; outside PR diff. R2-F5 advisory."
+    },
+    {
+      "id": "audit-row-consistency",
+      "status": "pass",
+      "evidence": "Audit status active, row 43 consistent with accepted gap and Selection #621-#625."
+    },
+    {
+      "id": "issue-tracker-contract",
+      "status": "pass",
+      "evidence": "Tracker lens verified labels, ensure-labels, sections, board fields, and link structure."
+    },
+    {
+      "id": "audit-hash",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 unchanged from passing challenge approval."
+    },
+    {
+      "id": "security",
+      "status": "pass",
+      "evidence": "Security lens found no leaks or unsafe side effects."
+    },
+    {
+      "id": "missing-auxiliary-context",
+      "status": "fail",
+      "evidence": "No linked ticket, implementation plan, approved spec, plan checker report, or spec checker report exists for PR #626."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R2-F1",
+      "severity": "high",
+      "summary": "Disposition: block. Three challenge reports put prose sentences in assumptions[].impact instead of required low|medium|high enum; ReportSchema rejects all three, including the round-3 pass report the audit source chain depends on. Fix: replace impact with enum values and preserve sentences in text/validation/uncertainty.",
+      "location": "docs/reports/challenge-artifact-audit-2026-12-29-pokedojo-round-{1,2,3}.report.json; src/core/contracts/report.ts:26-30",
+      "evidence": "python inspection found prose impact values (3, 4, 5 assumptions); AssumptionSchema impact is UncertaintyLevelSchema."
+    },
+    {
+      "id": "R2-F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. Issues #621-#625 Source artifact entries used absolute github.com URLs; write-plan rejects URLs and stops blocked, blocking planning for all five tickets. Fix: use repo-relative docs/ paths in issue bodies (optional separate clickable URL).",
+      "location": "GitHub issues #621-#625 ## Source artifact; skills/sdlc/write-plan/SKILL.md:67",
+      "evidence": "gh issue view 621-625 bodies all showed [docs/audits/2026-12-29-pokedojo.md](https://github.com/cdierkens/pokedojo/blob/main/docs/audits/2026-12-29-pokedojo.md); write-plan text rejects absolute/URL values."
+    },
+    {
+      "id": "R2-F3",
+      "severity": "low",
+      "summary": "Disposition: fix. Documented command is invalid; gh project requires a subcommand. Fix: use `gh project view 4 --owner cdierkens`.",
+      "location": "docs/agents/tracker-notes.md:17",
+      "evidence": "File line 17 read `gh project 4 --owner cdierkens`."
+    },
+    {
+      "id": "R2-F4",
+      "severity": "low",
+      "summary": "Disposition: fix. Closing-rule exception and -R template fixes live in the generated body of issue-tracker.md; setup-repo init-tracker --update rewrites it and the warning only said restore the tracker-notes link. Fix: move exceptions into tracker-notes or list every edit to restore in the warning.",
+      "location": "docs/agents/issue-tracker.md:70,116,123,125; docs/agents/README.md warning",
+      "evidence": "Diff placed F5/F6 edits inside generated body; warning text mentioned only link restoration."
+    },
+    {
+      "id": "R2-F5",
+      "severity": "low",
+      "summary": "Disposition: advisory. Stale referrers still point at issue-tracker.md for board, blocking-edge, and workflow content moved to tracker-notes.md. Fix as follow-up: update pointers/descriptions.",
+      "location": ".agents/skills/pokedojo-workflow/SKILL.md:42,97; docs/INDEX.md:201",
+      "evidence": "Referrers outside PR diff still cited issue-tracker.md for content now in tracker-notes.md; issue-tracker.md still links to tracker-notes.md."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "PR #626 still has no linked ticket, implementation plan, approved spec, plan checker report, or spec checker report; missing auxiliary context keeps the review blocked.",
+      "impact": "medium",
+      "validation": "Human decides whether to waive or supply the missing context for this audit/setup change."
+    },
+    {
+      "text": "Five fresh-context lenses and a separate judge evaluated head 28b2be8; security and tracker lenses passed, behavior/architecture/tests findings were verified against files and issue bodies.",
+      "impact": "low",
+      "validation": "Lens inputs, issue bodies, and files inspected in worktree at 28b2be8."
+    },
+    {
+      "text": "Judge did not edit, commit, push, or post comments; findings propose fixes on PR files, issue bodies, and reports.",
+      "impact": "low",
+      "validation": "Worktree clean; no tracker writes made."
+    }
+  ],
+  "openQuestions": [
+    "Should PR #626 proceed with a human waiver for the missing ticket, plan, spec, and checker reports, or should the producer supply them before round 3?",
+    "Should R2-F2 be fixed only in issue bodies #621-#625, or should the skills-repo write-plan contract also accept absolute GitHub links?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Direct inspection confirmed R2-F1..R2-F4 at head 28b2be8 (report assumptions, issue bodies, tracker-notes command, generated body warning). Missing ticket/plan/spec/checkers confirmed absent. R2-F5 advisory from referrer scan. Round 2 failed fix/check round; cap is 3.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Blocked review: mandatory linked ticket, implementation plan, approved spec, and plan/spec checker reports remain missing for PR #626.",
+      "R2-F1 high/block: three challenge reports fail ReportSchema; fix required before pass.",
+      "Issue body edits for #621-#625 and tracker updates are side effects requiring approval."
+    ]
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 5,
+    "review.findings_reported": 6,
+    "review.findings_accepted": 5,
+    "review.findings_rejected": 0,
+    "review.confidence": 86,
+    "review.audits_missing": 5,
+    "review.escalations": 1
+  }
+}

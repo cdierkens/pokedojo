@@ -51,28 +51,28 @@
   "assumptions": [
     {
       "text": "The checked artifact is the worktree copy of docs/audits/2026-12-29-pokedojo.md and the audited-content hash covers only the six rule sections (Scope, Checks excluding audit/challenge and audit/artifact rows, Cross-project comparison, Findings, Dropped and already-solved, Improvement candidates), excluding frontmatter, Accepted gaps, Selection, and Assumptions and open questions.",
-      "impact": "Any edit to the six hashed sections changes the binding hash and requires a fresh challenge round; edits only to the excluded audit/challenge row, mutable sections, or frontmatter do not stale this pass.",
-      "validation": "Recomputed SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312 matches the producer claim; the only content change since round 2 is the excluded audit/challenge row, so the hash equals the round-2 hash."
+      "impact": "low",
+      "validation": "Recomputed SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312 matches the producer claim; the only content change since round 2 is the excluded audit/challenge row, so the hash equals the round-2 hash. Impact note: Any edit to the six hashed sections changes the binding hash and requires a fresh challenge round; edits only to the excluded audit/challenge row, mutable sections, or frontmatter do not stale this pass."
     },
     {
       "text": "Rounds 1 and 2 returned partial/revise at confidence 86 and 88; this check is round 3 and verified R1-F1, R1-F2, and R2-F1 fixed in the artifact.",
-      "impact": "With no remaining challenge finding, this check returns pass/proceed, so the round cap does not apply; the producer should update the audit report to record the round-3 pass while keeping the audit draft until the performance.build gap and selection are resolved.",
-      "validation": "Verify by inspecting the artifact rows and the round-1 and round-2 challenge reports; all three fixes were confirmed against target source."
+      "impact": "low",
+      "validation": "Verify by inspecting the artifact rows and the round-1 and round-2 challenge reports; all three fixes were confirmed against target source. Impact note: With no remaining challenge finding, this check returns pass/proceed, so the round cap does not apply; the producer should update the audit report to record the round-3 pass while keeping the audit draft until the performance.build gap and selection are resolved."
     },
     {
       "text": "pokedojo/performance.build remains not_run because no build output or bundle report is committed and static audits cannot run builds; it is not accepted under Accepted gaps.",
-      "impact": "This is an honest target gap in the audit and a separate human supply-or-accept decision under Accepted gaps; it keeps the audit draft and the audit report partial/revise but is not a defect in the challenge's own eight checklist checks.",
-      "validation": "Audit Scope, performance.build row, and Assumptions and open questions record the missing source; Accepted gaps says None; report keeps the row not_run."
+      "impact": "medium",
+      "validation": "Audit Scope, performance.build row, and Assumptions and open questions record the missing source; Accepted gaps says None; report keeps the row not_run. Impact note: This is an honest target gap in the audit and a separate human supply-or-accept decision under Accepted gaps; it keeps the audit draft and the audit report partial/revise but is not a defect in the challenge's own eight checklist checks."
     },
     {
       "text": "External GitHub branch protection settings cannot be inspected statically, so whether set-catalog-check is required independently of the ci.yml success gate is unverified.",
-      "impact": "If branch protection requires set-catalog-check directly, only that separate-requirement wording in the audit needs confirmation; the ci.yml success-gate omission itself is verified from static source.",
-      "validation": "Requires checking repository branch protection settings outside the static worktree."
+      "impact": "medium",
+      "validation": "Requires checking repository branch protection settings outside the static worktree. Impact note: If branch protection requires set-catalog-check directly, only that separate-requirement wording in the audit needs confirmation; the ci.yml success-gate omission itself is verified from static source."
     },
     {
       "text": "The existing audit report records round 2 partial/revise and notes round 3 pending, and is expected to be updated by the producer after this verdict.",
-      "impact": "Its current round-2 metrics and audit/challenge fail row are consistent with the pre-round-3 state and are not defects of the audit artifact or this check.",
-      "validation": "docs/reports contains only challenge rounds 1 and 2 for key 2026-12-29-pokedojo; audit report metrics report challenge_round 2 and confidence 88."
+      "impact": "low",
+      "validation": "docs/reports contains only challenge rounds 1 and 2 for key 2026-12-29-pokedojo; audit report metrics report challenge_round 2 and confidence 88. Impact note: Its current round-2 metrics and audit/challenge fail row are consistent with the pre-round-3 state and are not defects of the audit artifact or this check."
     }
   ],
   "openQuestions": [],

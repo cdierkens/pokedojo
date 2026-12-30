@@ -66,18 +66,18 @@
   "assumptions": [
     {
       "text": "The checked artifact is the worktree copy of docs/audits/2026-12-29-pokedojo.md and the audited-content hash covers only the rule's six sections, excluding frontmatter, Accepted gaps, Selection, and Assumptions and open questions.",
-      "impact": "Any edit to the six hashed sections changes the binding hash and requires a fresh challenge round; edits only to mutable sections do not stale the hash.",
-      "validation": "Recomputed SHA-256 5792932386d2c97e49b1d4025da96d99463e03189df578c84e18b7eb88cb88ce matched the producer claim."
+      "impact": "low",
+      "validation": "Recomputed SHA-256 5792932386d2c97e49b1d4025da96d99463e03189df578c84e18b7eb88cb88ce matched the producer claim. Impact note: Any edit to the six hashed sections changes the binding hash and requires a fresh challenge round; edits only to mutable sections do not stale the hash."
     },
     {
       "text": "No docs/reports/audit-architecture-2026-12-29-pokedojo.report.json exists yet; this is accepted for a first challenge check rather than treated as a blocked artifact, and no prior 2026-12-29-pokedojo challenge reports exist.",
-      "impact": "The audit remains draft and its audit/challenge row stays not_run until this challenge result is recorded.",
-      "validation": "docs/reports listing shows only 2026-12-27-pokedojo reports and other artifact keys; the 2026-12-29 audit report destination is absent."
+      "impact": "low",
+      "validation": "docs/reports listing shows only 2026-12-27-pokedojo reports and other artifact keys; the 2026-12-29 audit report destination is absent. Impact note: The audit remains draft and its audit/challenge row stays not_run until this challenge result is recorded."
     },
     {
       "text": "External GitHub branch protection settings could require set-catalog-check independently of the ci.yml success gate job; static repository inspection cannot confirm branch protection.",
-      "impact": "If branch protection requires set-catalog-check directly, the missed gate finding is only a wording correction; if only success is required, catalog drift is unguarded and F5's CI fix scope should include it.",
-      "validation": "Requires checking repository branch protection settings outside the static worktree."
+      "impact": "medium",
+      "validation": "Requires checking repository branch protection settings outside the static worktree. Impact note: If branch protection requires set-catalog-check directly, the missed gate finding is only a wording correction; if only success is required, catalog drift is unguarded and F5's CI fix scope should include it."
     }
   ],
   "openQuestions": [],
