@@ -199,14 +199,14 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | [Domain Language](agents/domain.md) | Agent-facing domain glossary |
 | [Triage Labels](agents/triage-labels.md) | GitHub issue label taxonomy |
 | [Issue Tracker](agents/issue-tracker.md) | Tracker contract, labels, and ticket rules |
-| [Tracker Notes](agents/tracker-notes.md) | PokeDojo Main board, blocking edges, and wayfinding workflow |
+| [Tracker Notes](agents/tracker-notes.md) | PokeDojo project board, blocking edges, and wayfinding workflow |
 | [Release Contract](agents/release.md) | Release tag flow, environments, rollback and follow-up window |
 
 ---
 
 ## 🎯 Open Issues (GitHub)
 
-Open work is tracked on GitHub and the Main project board. Selected open issues as of 2026-12-21:
+Open work is tracked on GitHub and the Pokedojo project board (project 4). Selected open issues as of 2026-12-21:
 
 | # | Title | Labels |
 |---|-------|--------|

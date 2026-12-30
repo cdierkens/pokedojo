@@ -28,7 +28,7 @@ Code *patterns* live in `agent-patterns/`; these are the *facts* and *rules*.
 | `domain.md` | Domain-language contribution rules |
 | `issue-tracker.md` | Where issues live + tracker contract |
 | `triage-labels.md` | The five canonical triage labels |
-| `tracker-notes.md` | Main project board, blocking edges, claiming, and wayfinding operations |
+| `tracker-notes.md` | Pokedojo project board, blocking edges, claiming, and wayfinding operations |
 | `image-cdn.md` | Self-hosted card image CDN: key scheme, reorg, upload, adding sets |
 | `release.md` | Release contract: merge/tag deploy paths, rollback, health signals, follow-up window |
 

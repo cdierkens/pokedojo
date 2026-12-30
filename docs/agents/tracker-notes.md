@@ -23,7 +23,7 @@ When working with this repo, track all bugs, features, and chores in GitHub Issu
 
 ## Project board
 
-Open work is tracked on the **Main** project board (`gh project view 4 --owner cdierkens`).
+Open work is tracked on the **Pokedojo** project board (GitHub project 4, `gh project view 4 --owner cdierkens`).
 
 Every ticket an agent publishes goes on this board. An issue that isn't on it is invisible to whoever is picking up work next. Its single-select fields are `Status` (Backlog, Ready, In progress, In review, Done), `Priority` (P0-P2), and `Size` (XS-XL).
 
@@ -68,12 +68,12 @@ Every wayfinder ticket also carries `ready-for-agent` unless deliberately triage
 
 ### Parent / child relationship
 
-Prefer adding new child tickets with `gh issue create --parent <map-issue>` or linking them with `gh issue edit --add-sub-issue <map-issue>` on `gh` 2.103.2 or newer. Keep `**Parent:** #<map-issue>` on the first line of the body as the durable fallback. To find a map's open children from the body convention:
+Prefer adding new child tickets with `gh issue create --parent <map-issue>` or linking an existing child with `gh issue edit <child-issue> --parent <map-issue>` (or `gh issue edit <map-issue> --add-sub-issue <child-issue>`) on `gh` 2.103.2 or newer. Keep `**Parent:** #<map-issue>` on the first line of the body as the durable fallback. To find a map's open children from the body convention:
 
 ```bash
 for label in wayfinder:grilling wayfinder:research wayfinder:prototype wayfinder:task; do
-  gh issue list --label "$label" --state open --json number,title,body,labels,assignees
-done | jq -s 'add | unique_by(.number) | map(select(.body | startswith("**Parent:** #<map-number>")))'
+  gh issue list --label "$label" --state open --limit 1000 --json number,title,body,labels,assignees
+done | jq -s 'add | unique_by(.number) | map(select((.body | split("\n")[0]) == "**Parent:** #<map-number>"))'
 ```
 
 ### Blocking edges
