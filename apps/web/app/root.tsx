@@ -19,6 +19,37 @@ export default function App() {
   return <Outlet />;
 }
 
+/**
+ * React Router streams per-request hydration scripts inline and the app emits
+ * JSON-LD script blocks, so script-src keeps a documented 'unsafe-inline'
+ * allowance rather than breaking hydration. Analytics is explicitly allowlisted
+ * and object/base/frame/form origins are restricted.
+ */
+export function contentSecurityPolicy(): string {
+  const connectSrc = [
+    "'self'",
+    "https://analytics.dierkens.dev",
+    "https://identitytoolkit.googleapis.com",
+    "https://securetoken.googleapis.com",
+    ...(process.env.NODE_ENV === "production" ? [] : ["http://127.0.0.1:9099"]),
+  ];
+  return [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'self'",
+    "form-action 'self'",
+    "script-src 'self' 'unsafe-inline' https://analytics.dierkens.dev",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https://storage.googleapis.com https://assets.tcgdex.net",
+    "font-src 'self'",
+    `connect-src ${connectSrc.join(" ")}`,
+    "frame-src https://www.youtube-nocookie.com",
+    "manifest-src 'self'",
+    "worker-src 'self'",
+  ].join("; ");
+}
+
 export function ErrorBoundary() {
   const error = useRouteError();
 
@@ -48,6 +79,7 @@ export function ErrorBoundary() {
 
 export function headers() {
   return {
+    "Content-Security-Policy": contentSecurityPolicy(),
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
