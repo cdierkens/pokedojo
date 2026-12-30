@@ -17,6 +17,7 @@ import { getVerifiedIdentityStrict, IdentityVerifierLive } from "~/lib/auth/iden
 import { isSameOrigin } from "~/lib/auth/session-handler.server";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
+import { requireFormData } from "~/lib/request-body";
 import { runAction, runLoader } from "~/lib/run-effect";
 
 const ConnectLayer = Layer.merge(IdentityVerifierLive, TrackerTokenStoreLive);
@@ -29,7 +30,7 @@ export default function AccountTracker() {
 export async function action({ request }: ActionFunctionArgs) {
   await requireFlag("tracker-sync", request);
   if (!isSameOrigin(request)) return data(crossSiteRefused, { status: connectActionStatus(crossSiteRefused) });
-  const form = await request.formData();
+  const form = await requireFormData(request);
   const result = await runAction(
     getVerifiedIdentityStrict(request).pipe(
       Effect.flatMap((identity) =>

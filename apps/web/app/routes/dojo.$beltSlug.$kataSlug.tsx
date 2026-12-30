@@ -18,6 +18,7 @@ import { getProgressUid, identifyProgressWriter, KataLockedError, loadProgressFo
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { useNotify } from '~/lib/notify';
+import { requireFormData } from "~/lib/request-body";
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
@@ -30,7 +31,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
   const uid = writer.uid;
   const beltSlug = params.beltSlug!;
   const kataSlug = params.kataSlug!;
-  const formData = await request.formData();
+  const formData = await requireFormData(request);
   const graduated = formData.get('graduated') === 'true';
 
   const program = Effect.gen(function* () {

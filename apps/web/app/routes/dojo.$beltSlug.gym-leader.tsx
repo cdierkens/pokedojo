@@ -16,6 +16,7 @@ import { getProgressUid, GymLeaderLockedError, GymLeaderMissingError, identifyPr
 import { requireFlag } from '~/lib/feature-flags.server';
 import { buildMeta, SITE_URL } from '~/lib/meta';
 import { useNotify } from '~/lib/notify';
+import { requireFormData } from "~/lib/request-body";
 import { runAction, runLoader } from '~/lib/run-effect';
 
 export async function action({ params, request }: ActionFunctionArgs) {
@@ -27,7 +28,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
   if (writer.uid === null) return writer.failure;
   const uid = writer.uid;
   const beltSlug = params.beltSlug!;
-  const formData = await request.formData();
+  const formData = await requireFormData(request);
   const passed = formData.get('passed') === 'true';
 
   const program = Effect.gen(function* () {

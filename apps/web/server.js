@@ -8,9 +8,19 @@ import express from "express";
 const build = await import("./build/server/index.js");
 const port = Number(process.env.PORT ?? 3000);
 
+const MAX_REQUEST_BODY_BYTES = 8 * 1024 * 1024; // Matches MAX_REQUEST_BODY_BYTES in app/lib/request-body.ts.
+
 const app = express();
 app.set("trust proxy", true);
 app.disable("x-powered-by");
+app.use((request, response, next) => {
+  const declared = Number(request.headers["content-length"] ?? "0");
+  if (Number.isFinite(declared) && declared > MAX_REQUEST_BODY_BYTES) {
+    response.status(413).type("text/plain").send("Payload Too Large");
+    return;
+  }
+  next();
+});
 app.use(compression());
 app.use("/assets", express.static("build/client/assets", { immutable: true, maxAge: "1y" }));
 app.use(express.static("build/client", { maxAge: "1h" }));

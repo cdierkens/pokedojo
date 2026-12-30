@@ -5,6 +5,8 @@ import { Effect, Layer } from "effect";
 import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MAX_FORM_BODY_BYTES } from "~/lib/request-body";
+
 const FAKE_RESULT: DeckIdentityResult = {
   coaching: [],
   orphans: [],
@@ -72,6 +74,26 @@ afterEach(() => {
 });
 
 describe("Deck Identity Radar action", () => {
+  it("rejects an oversized chunked body with 413 before auditing", async () => {
+    const body = new Blob(["decklist=", "x".repeat(MAX_FORM_BODY_BYTES)]);
+    const request = new Request("http://localhost/toolbelt/deck-audit", {
+      body,
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      method: "POST",
+    });
+
+    await expect(
+      action({
+        context: new RouterContextProvider(),
+        params: {},
+        pattern: "/toolbelt/deck-audit",
+        request,
+        url: new URL(request.url),
+      }),
+    ).rejects.toMatchObject({ status: 413 });
+    expect(auditDeckMock).not.toHaveBeenCalled();
+  });
+
   it("rejects the loader and action with 404 and no audit when deck-radar is off", async () => {
     vi.stubEnv("POKEDOJO_ENV", "production");
     vi.stubEnv("NODE_ENV", "production");

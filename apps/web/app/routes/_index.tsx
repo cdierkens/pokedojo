@@ -25,6 +25,7 @@ import {
 import { NewsletterSignupForm } from "~/features/home/NewsletterSignupForm";
 import { parseArticleFile } from "~/lib/frontmatter";
 import { buildMeta, SITE_URL } from "~/lib/meta";
+import { requireFormData } from "~/lib/request-body";
 import { organizationJsonLd, webSiteJsonLd } from "~/lib/structured-data";
 
 interface ArticlePreview {
@@ -90,7 +91,7 @@ const SURFACE_LINKS = [
 ] as const;
 
 export async function action({ request }: ActionFunctionArgs): Promise<NewsletterSignupResult> {
-  const formData = await request.formData();
+  const formData = await requireFormData(request);
   const rawEmail = formData.get("email");
   const email = typeof rawEmail === "string" ? rawEmail : "";
   const decoded = await Effect.runPromise(
