@@ -1,7 +1,12 @@
 import type { PlatformError } from "@effect/platform/Error";
 
 import { Command as CliCommand } from "@effect/cli";
-import { FileSystem, Path, Command as PlatformCommand } from "@effect/platform";
+import {
+  CommandExecutor,
+  FileSystem,
+  Path,
+  Command as PlatformCommand,
+} from "@effect/platform";
 import { Data, Effect, Either, Stream } from "effect";
 
 import type { ScannedTrackedFile } from "../lib/browser-context-scan.js";
@@ -39,13 +44,53 @@ const runGit = (args: readonly string[]) =>
     }),
   );
 
+const parseIndexEntries = (output: string): ReadonlyMap<string, string> => {
+  const entries = new Map<string, string>();
+  for (const entry of output.split("\0")) {
+    if (entry.length === 0) continue;
+    const tab = entry.indexOf("\t");
+    if (tab === -1) continue;
+    const mode = entry.slice(0, tab).split(" ")[0];
+    const filePath = entry.slice(tab + 1);
+    if (mode !== undefined && filePath.length > 0 && !entries.has(filePath)) {
+      entries.set(filePath, mode);
+    }
+  }
+  return entries;
+};
+
 const readTrackedEntry = (
   fs: FileSystem.FileSystem,
   fullPath: string,
   displayPath: string,
-): Effect.Effect<ScannedTrackedFile, PlatformError> =>
+  mode: string,
+  divergent: boolean,
+  readIndexBlob: () => Effect.Effect<
+    string,
+    BrowserContextScanError | PlatformError,
+    CommandExecutor.CommandExecutor
+  >,
+): Effect.Effect<
+  ScannedTrackedFile,
+  BrowserContextScanError | PlatformError,
+  CommandExecutor.CommandExecutor
+> =>
   Effect.gen(function* () {
-    if (!isScannableTrackedPath(displayPath)) return { content: null, path: displayPath };
+    if (
+      !isScannableTrackedPath(displayPath) ||
+      mode === "120000" ||
+      mode === "160000"
+    ) {
+      return { content: null, path: displayPath };
+    }
+
+    if (divergent) {
+      const blob = yield* readIndexBlob();
+      if (new TextEncoder().encode(blob).byteLength > Number(MAX_SCAN_BYTES)) {
+        return { content: null, oversized: true, path: displayPath };
+      }
+      return { content: blob.includes("\0") ? null : blob, path: displayPath };
+    }
 
     const link = yield* Effect.either(fs.readLink(fullPath));
     if (Either.isRight(link)) return { content: null, path: displayPath };
@@ -65,7 +110,6 @@ const readTrackedEntry = (
     const content = yield* fs.readFileString(fullPath);
     return { content: content.includes("\0") ? null : content, path: displayPath };
   });
-
 export const scanContextsCommand = CliCommand.make("scan-contexts").pipe(
   CliCommand.withDescription("Scan tracked files for browser context and credential material without printing values"),
   CliCommand.withHandler(() =>
@@ -81,14 +125,28 @@ export const scanContextsCommand = CliCommand.make("scan-contexts").pipe(
         );
       }
 
-      const tracked = (yield* runGit(["-C", repoRoot, "ls-files", "-z"]))
-        .split("\0")
-        .filter((entry) => entry.length > 0);
+      const indexEntries = parseIndexEntries(
+        yield* runGit(["-C", repoRoot, "ls-files", "-s", "-z"]),
+      );
+      const divergent = new Set(
+        (yield* runGit(["-C", repoRoot, "diff", "--name-only", "-z", "--"]))
+          .split("\0")
+          .filter((entry) => entry.length > 0),
+      );
+      const tracked = [...indexEntries.keys()];
       const results = yield* Effect.forEach(
         tracked,
         (filePath) =>
-          Effect.flatMap(readTrackedEntry(fs, path.join(repoRoot, filePath), filePath), (entry) =>
-            Effect.sync(() => scanBrowserContextFile(entry)),
+          Effect.flatMap(
+            readTrackedEntry(
+              fs,
+              path.join(repoRoot, filePath),
+              filePath,
+              indexEntries.get(filePath) ?? "100644",
+              divergent.has(filePath),
+              () => runGit(["-C", repoRoot, "show", `:${filePath}`]),
+            ),
+            (entry) => Effect.sync(() => scanBrowserContextFile(entry)),
           ),
         { concurrency: 8 },
       );
