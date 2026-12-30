@@ -60,7 +60,7 @@ describe("scan-contexts command", () => {
   );
 
   it(
-    "skips tracked symlinks and missing files without reading targets or aborting",
+    "reads missing tracked files from the index and skips symlinks without reading targets",
     () => {
       const repo = makeRepo();
       const parent = dirname(repo);
@@ -79,7 +79,7 @@ describe("scan-contexts command", () => {
       const output = `${result.stdout}${result.stderr}`;
 
       expect(result.status).toBe(0);
-      expect(output).toContain("2 skipped");
+      expect(output).toContain("1 skipped");
       expect(output).not.toContain("EXTERNAL-SECRET");
       expect(output).not.toContain("ENOENT");
       expect(output).not.toContain("SystemError");
@@ -184,6 +184,28 @@ describe("scan-contexts command", () => {
 
       expect(result.status).toBe(1);
       expect(output).toContain("apps/ingest/browser-contexts/capture.json: browser context path");
+    },
+    30_000,
+  );
+
+  it(
+    "blocks a staged browser context even when the working-tree copy is replaced",
+    () => {
+      const repo = makeRepo();
+      writeFileSync(
+        join(repo, "capture.json"),
+        JSON.stringify({ cookies: [{ domain: "example.com", name: "session", value: "STAGED-SECRET-VALUE" }] }),
+        "utf8",
+      );
+      trackAll(repo);
+      writeFileSync(join(repo, "capture.json"), "{}", "utf8");
+
+      const result = runScan(repo);
+      const output = `${result.stdout}${result.stderr}`;
+
+      expect(result.status).toBe(1);
+      expect(output).toContain("capture.json: browser storage state (1 cookies, 0 origins)");
+      expect(output).not.toContain("STAGED-SECRET-VALUE");
     },
     30_000,
   );
