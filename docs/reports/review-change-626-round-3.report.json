@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#626 docs(audit): add 2026-12-29 audit and refresh tracker config @ 1ea25d3abfc005ea137f39632010263d5dfa1b6a",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 1ea25d3abfc005ea137f39632010263d5dfa1b6a matches PR #626 head; git status --porcelain --untracked-files=all is clean."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh-context lenses ran at head 1ea25d3: security passed at 92, tests/validation passed at 92, architecture returned 2 low findings at 82, tracker returned 1 low finding at 84, behavior returned 2 findings at 88."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate judge merged four overlapping refresh-restore findings into J3-F1, accepted J3-F1 and J3-F2, rejected none, and set outcome fail / recommendation escalate at confidence 89 because round 3 reached the fix-loop cap."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No findings rejected. Three duplicates merged: B3-1, A3-1, A3-2, and T3-F1 all describe the same refresh-restore guidance mismatch and are recorded as J3-F1."
+    },
+    {
+      "id": "fix-loop-cap",
+      "status": "fail",
+      "evidence": "Round 1 and round 2 both ended with accepted fix findings, and round 3 accepts J3-F1 (low/fix) and J3-F2 (medium/fix). This is the third failed fix-and-check round, so outcome is fail, recommendation is escalate, humanReview.required is true, and the reason is fix-loop-cap."
+    },
+    {
+      "id": "round2-fixes",
+      "status": "pass",
+      "evidence": "Challenge reports round 1-3 now use low|medium|high enum impact values and parse against ReportSchema; tracker-notes.md:17 uses gh project view; sample issue #621 Source artifact uses repo-relative docs/ paths. R2-F4 restore list was added but is incomplete, recorded as J3-F1."
+    },
+    {
+      "id": "requirement-baseline",
+      "status": "pass",
+      "evidence": "Human explicitly accepted PR #626 body and audit contract as the requirement baseline on 2026-12-29 and approved fixes and re-review without separate linked ticket, plan, spec, plan checker, or spec checker reports."
+    },
+    {
+      "id": "report-schema",
+      "status": "pass",
+      "evidence": "Python inspection of challenge-artifact-audit-2026-12-29-pokedojo-round-{1,2,3}.report.json found no non-enum assumptions[].impact values; round 3 remains pass."
+    },
+    {
+      "id": "tracker-config-contract",
+      "status": "pass",
+      "evidence": "Tracker and architecture lenses verified labels, link structure, ticket sections, and board fields; architecture and tracker findings were limited to low-severity refresh guidance consistency."
+    },
+    {
+      "id": "security",
+      "status": "pass",
+      "evidence": "Security lens returned no findings at confidence 92."
+    },
+    {
+      "id": "tests-validation",
+      "status": "pass",
+      "evidence": "Tests/validation lens returned no findings at confidence 92."
+    },
+    {
+      "id": "wayfinder-query",
+      "status": "fail",
+      "evidence": "J3-F2. Live gh check in the worktree returned 1 issue for --label wayfinder:grilling, 3 for --label wayfinder:research, and 0 for the documented comma-separated --label string in tracker-notes.md:63."
+    },
+    {
+      "id": "refresh-restore-guidance",
+      "status": "fail",
+      "evidence": "J3-F1. Restore guidance is inconsistent across issue-tracker.md:125-131, tracker-notes.md:3, docs/agents/README.md:35, audit line 226, and audit report assumptions[4].validation; in-file list is deleted by --update and surviving lists omit custom label bullets and duplicate Operations closing sentence removal."
+    }
+  ],
+  "findings": [
+    {
+      "id": "J3-F1",
+      "severity": "low",
+      "summary": "Disposition: fix. Refresh restore guidance is incomplete, circular, and inconsistent across files. The checklist in issue-tracker.md:125-131 is inside the body that init-tracker --update rewrites, so it will not exist for the next refresh; tracker-notes.md:3 points to a list 'listed there' in issue-tracker.md. Surviving guidance in README.md:35 and tracker-notes.md:3 omits restoring custom label-bullet descriptions and removing the duplicate unscoped closing-keyword sentence that the template re-adds to the Operations paragraph. Audit line 226 and the audit report validation say only to restore the tracker-notes link. Fix: keep one complete restore list outside issue-tracker.md (tracker-notes.md and README.md), include the label-bullet wording and duplicate Operations sentence removal, and align audit/report wording to point at that list.",
+      "location": "docs/agents/tracker-notes.md:3; docs/agents/issue-tracker.md:125-131; docs/agents/README.md:35; docs/audits/2026-12-29-pokedojo.md:226; docs/reports/audit-architecture-2026-12-29-pokedojo.report.json assumptions[4].validation",
+      "evidence": "issue-tracker.md:125-131 lists link, scoped closing rule, and -R-free Operations examples inside the rewritten file. tracker-notes.md:3 says restore updates 'listed there' and omits label-bullet wording. docs/agents/README.md:35 lists three items and omits label-bullet wording and duplicate Operations sentence removal. Audit line 226 and report validation only mention restoring the link. skills src/core/tracker/config.ts renders generic label bullets versus current custom descriptions and appends the unscoped closing-keyword sentence to the Operations paragraph, whereas current issue-tracker.md:70 scopes the rule and its Operations paragraph drops the duplicate."
+    },
+    {
+      "id": "J3-F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. The documented wayfinder child query at tracker-notes.md:63 uses one comma-separated --label string, which returns zero children, so anyone finding a map's open children silently gets an empty list. Fix: replace the query with one that ORs the four wayfinder child labels (for example gh search/issues query syntax or separate label queries merged in jq) and verify it live.",
+      "location": "docs/agents/tracker-notes.md:63",
+      "evidence": "Live gh check at head 1ea25d3 returned 1 issue for --label wayfinder:grilling, 3 for --label wayfinder:research, and 0 for --label 'wayfinder:grilling,wayfinder:research,wayfinder:prototype,wayfinder:task'. gh issue list --help shows repeatable --label flags for AND filtering. The text was moved from the base issue-tracker.md into the new canonical tracker-notes.md without correcting the command."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Human explicitly accepted PR #626 body and audit contract as the requirement baseline on 2026-12-29 and approved fixes and re-review without separate linked ticket, plan, spec, plan checker, or spec checker reports; those artifacts are waived, not missing.",
+      "impact": "low",
+      "validation": "Recorded from the human's 2026-12-29 acceptance and the round-1 report open question resolution."
+    },
+    {
+      "text": "Round 3 lenses and judge evaluated only head 1ea25d3abfc005ea137f39632010263d5dfa1b6a; the 3-round fix cap applies because rounds 1 and 2 both ended with accepted fix findings.",
+      "impact": "low",
+      "validation": "git rev-parse HEAD matched the requested SHA, worktree clean, and prior round reports contain accepted findings."
+    },
+    {
+      "text": "Refresh-guidance behavior was verified against the installed setup-repo template generator in the skills repo, not by running init-tracker --update on the worktree, to keep the review read-only.",
+      "impact": "low",
+      "validation": "Template strings in src/core/tracker/config.ts show generated generic label bullets, unscoped Ticket rules closing sentence, and appended unscoped Operations closing sentence."
+    },
+    {
+      "text": "The wayfinder comma-label bug predates this PR in moved text, but it is now documented in the new canonical tracker-notes.md added by this PR and was verified live as returning zero results.",
+      "impact": "low",
+      "validation": "Diff shows the query moved from base docs/agents/issue-tracker.md to docs/agents/tracker-notes.md; live gh counts confirm failure."
+    }
+  ],
+  "openQuestions": [
+    "Round 3 reached the three-round fix cap. Should the human authorize one targeted documentation-only fix for J3-F1 and J3-F2, or accept them as follow-up and close PR #626?",
+    "Should restored custom label descriptions be required verbatim after a future init-tracker --update, or is pointing operators to reapply them sufficient?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Direct file inspection verified J3-F1 at head 1ea25d3, including the circular in-file restore list and inconsistent surviving warnings. J3-F2 verified with a live gh query returning 0 for the comma label versus 1 and 3 for single labels. Round 2 fixes verified for challenge report schema, gh project view command, and sample issue #621 Source artifact paths. Cap status follows from accepted fix findings in rounds 1, 2, and 3.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "fix-loop-cap: round 3 accepts fix findings after rounds 1 and 2 also had accepted fix findings, so the three-round fix cap is reached and outcome is fail with recommendation escalate.",
+      "J3-F2 medium/fix: documented wayfinder child query returns zero results; fix query or accept as follow-up.",
+      "J3-F1 low/fix: refresh restore guidance is incomplete and circular across tracker-notes, issue-tracker, README, audit, and audit report; fix list or accept as follow-up.",
+      "Human decides whether to authorize another targeted fix round or close with follow-up candidates under the accepted PR #626 baseline."
+    ]
+  },
+  "metrics": {
+    "review.round": 3,
+    "review.lenses": 5,
+    "review.findings_reported": 5,
+    "review.findings_accepted": 2,
+    "review.findings_rejected": 0,
+    "review.findings_merged": 3,
+    "review.confidence": 89,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}

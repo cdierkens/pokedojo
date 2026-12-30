@@ -1,6 +1,15 @@
 # PokeDojo tracker notes
 
-These notes supplement [docs/agents/issue-tracker.md](issue-tracker.md). The setup-repo `init-tracker --update` path preserves frontmatter and custom label keys but rewrites the generated issue-tracker body and drops custom sections, so keep PokeDojo-specific workflow here. If setup-repo is ever run against `issue-tracker.md`, restore the link to this file and the local `issue-tracker.md` wording updates listed there (scoped implementation-ticket closing rule and `-R`-free Operations examples).
+These notes supplement [docs/agents/issue-tracker.md](issue-tracker.md). The setup-repo `init-tracker --update` path preserves frontmatter and custom label keys but rewrites the generated issue-tracker body and drops custom sections, so keep PokeDojo-specific workflow here.
+
+## Restore checklist after setup-repo update
+
+If setup-repo `init-tracker --update` is ever run against `issue-tracker.md`, restore these local updates there afterwards:
+
+1. Restore the `## PokeDojo tracker notes` section linking to this file.
+2. Restore the scoped implementation-ticket closing rule in `## Ticket rules`, and remove the unscoped closing-keyword sentence that the template appends to the `## Operations` paragraph.
+3. Restore the `-R`-free examples for `gh pr view`, `gh pr diff`, and `gh pr checks`, keeping the qualified-reference paragraph.
+4. Restore custom label-bullet descriptions in `## Labels` if you want the repo-specific wording instead of generic template text.
 
 ## Agent workflow
 
@@ -60,7 +69,9 @@ Every wayfinder ticket also carries `ready-for-agent` unless deliberately triage
 Child tickets carry `**Parent:** #<map-issue>` on the first line of the body. To find a map's open children:
 
 ```bash
-gh issue list --label "wayfinder:grilling,wayfinder:research,wayfinder:prototype,wayfinder:task" --state open --json number,title,body,labels,assignees | jq '[.[] | select(.body | contains("Parent: #<map-number>"))]'
+for label in wayfinder:grilling wayfinder:research wayfinder:prototype wayfinder:task; do
+  gh issue list --label "$label" --state open --json number,title,body,labels,assignees
+done | jq -s 'add | unique_by(.number) | map(select(.body | contains("Parent: #<map-number>")))'
 ```
 
 ### Blocking edges

@@ -205,9 +205,9 @@
       "validation": "The human can select them or request a revised ranking."
     },
     {
-      "text": "Tracker setup: docs/agents/issue-tracker.md was rebuilt on 2026-12-29 by manually merging the setup-repo default template with existing PokeDojo notes because the base file lacked frontmatter and init-tracker --update does not preserve custom body sections. PokeDojo board, blocking, claiming, and wayfinding notes live in docs/agents/tracker-notes.md; do not run setup-repo --update without restoring the link from issue-tracker.md. Required labels and wayfinder/triage labels are declared and created (#621-#625 captured with no stage labels).",
+      "text": "Tracker setup: docs/agents/issue-tracker.md was rebuilt on 2026-12-29 by manually merging the setup-repo default template with existing PokeDojo notes because the base file lacked frontmatter and init-tracker --update does not preserve custom body sections. PokeDojo board, blocking, claiming, and wayfinding notes plus the canonical restore checklist live in docs/agents/tracker-notes.md. Required labels and wayfinder/triage labels are declared and created (#621-#625 captured with no stage labels).",
       "impact": "low",
-      "validation": "ensure-labels reports no missing config keys, sections, or labels; future refreshes must restore the link to tracker-notes.md."
+      "validation": "ensure-labels reports no missing config keys, sections, or labels; apply the restore checklist in docs/agents/tracker-notes.md after any setup-repo update."
     }
   ],
   "openQuestions": [],

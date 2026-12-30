@@ -32,7 +32,7 @@ Code *patterns* live in `agent-patterns/`; these are the *facts* and *rules*.
 | `image-cdn.md` | Self-hosted card image CDN: key scheme, reorg, upload, adding sets |
 | `release.md` | Release contract: merge/tag deploy paths, rollback, health signals, follow-up window |
 
-> Do not run setup-repo `init-tracker --update` against `issue-tracker.md` without restoring the link to `tracker-notes.md`, the scoped implementation-ticket closing rule, and the `-R`-free Operations examples; update rewrites the generated body and drops custom sections.
+> Do not run setup-repo `init-tracker --update` against `issue-tracker.md` without applying the restore checklist in `tracker-notes.md`; update rewrites the generated body and drops custom sections.
 
 ## Sibling indexes
 
