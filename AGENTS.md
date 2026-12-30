@@ -389,4 +389,4 @@ Available root commands:
 
 ## Agent skills
 
-Read [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) for tracker config, labels, and ticket rules.
+Read [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) for tracker config, labels, and ticket rules, and [docs/agents/tracker-notes.md](docs/agents/tracker-notes.md) for the PokeDojo Main board, blocking edges, and wayfinding workflow.

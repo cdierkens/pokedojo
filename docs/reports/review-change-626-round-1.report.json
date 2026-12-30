@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#626 docs(audit): add 2026-12-29 audit and refresh tracker config @ e4f112b7482c24ffdab17c0d30e2286aa8322583",
+  "outcome": "blocked",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "PR #626 head is e4f112b7482c24ffdab17c0d30e2286aa8322583, matching worktree HEAD on branch docs/audit-2026-12-29. PR diff has 7 changed files: AGENTS.md, docs/agents/issue-tracker.md, docs/audits/2026-12-29-pokedojo.md, audit report, and challenge rounds 1-3. Worktree clean before this report."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh-context lenses ran: behavior and plan conformance, architecture and maintainability, tests and edge cases, security and data safety, and risk-specific tracker/public-issue contract. No lens received implementer defense."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate judge merged duplicates, scored confidence and impact, assigned severity/disposition, and returned blocked/escalate at confidence 85 because mandatory ticket/plan/spec/checker context is missing; on diff content it found six fix findings and no block or escalate finding."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected S1 at location scripts/commands/scan-contexts.ts:83-98 because the file is unchanged in PR #626 and was introduced on base commit 7a475fc by #620. The divergent index-blob read pattern is a separate follow-up, recorded as a follow-up candidate."
+    },
+    {
+      "id": "pr-ci",
+      "status": "pass",
+      "evidence": "GitHub checks on PR #626 at head e4f112b: Type Check, Lint, Unit Tests, Set Catalog Drift, E2E Tests, and Success succeeded; Detect Changes and Deploy Infra/Web/Ingest skipped."
+    },
+    {
+      "id": "missing-auxiliary-context",
+      "status": "fail",
+      "evidence": "No linked ticket, implementation plan, approved spec, plan checker report, or spec checker report exists for PR #626. Requirement context is limited to the PR body and audit contract. Review-change requires these to be pass/proceed; missing context maps to blocked/escalate."
+    },
+    {
+      "id": "issue-body-rendering",
+      "status": "fail",
+      "evidence": "GitHub GraphQL bodyHTML for issue #621 contains relative hrefs under ## Source artifact (docs/audits/2026-12-29-pokedojo.md and docs/reports/...); the same pattern exists in issues #622-#625 and resolves under /issues/docs/... to 404. Finding F2."
+    },
+    {
+      "id": "tracker-config-contract",
+      "status": "fail",
+      "evidence": "Base docs/agents/issue-tracker.md has no YAML frontmatter so setup-repo --update fails on base; on current file --update rewrites the default body and drops PokeDojo notes. YAML labels omit wayfinder, ready-for-agent, and triage labels used by the same file and triage-labels.md; needs-triage and needs-info labels do not exist on GitHub. Findings F1 and F3, plus F5/F6 text inconsistencies."
+    },
+    {
+      "id": "audit-row-consistency",
+      "status": "fail",
+      "evidence": "Audit line 43 audit/artifact row still says draft status, accepted gap pending, and Selection pending; file frontmatter line 3 is status: active, accepted gap and Selection #621-#625 are recorded, and the report row already describes the active complete state. Finding F4."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Trigger: running documented setup-repo --update after merge or reading the tracker preservation claim. Consequence: audit, report, and PR body claim update-path refresh preserved PokeDojo notes, but base had no frontmatter so update failed on base, and on the committed file update rewrites the default body and drops project board, blocking, wayfinding, and agent workflow notes; line 101 ## PokeDojo tracker notes is an empty heading followed by sibling ## Agent workflow at line 103. Fix: correct provenance wording in audit/report/PR body, nest or move PokeDojo notes so future refreshes preserve them or warn against running --update, and separately update setup-repo to preserve custom body sections.",
+      "evidence": "Base 7a475fc docs/agents/issue-tracker.md starts with # Issue tracker: GitHub and has no frontmatter. src/core/tracker/config.ts writeTrackerConfigFile update branch rebuilds body from renderTrackerConfigMarkdown; temp runs reproduced failure on base and loss of PokeDojo sections on current file. Claimed in docs/audits/2026-12-29-pokedojo.md:212,226 and report assumption 5.",
+      "location": "docs/agents/issue-tracker.md:101-174; docs/audits/2026-12-29-pokedojo.md:212,226; docs/reports/audit-architecture-2026-12-29-pokedojo.report.json assumption 5; PR #626 body"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. Trigger: clicking Audit, Audit report, or Passing challenge report links from issues #621-#625. Consequence: relative Markdown targets resolve under /issues/docs/... on GitHub and 404, breaking downstream planning source verification. Fix: edit all five issue bodies to use absolute GitHub blob URLs pinned to main or reviewed commit.",
+      "evidence": "GraphQL bodyHTML for issue #621 contains href=\"docs/audits/2026-12-29-pokedojo.md\", href=\"docs/reports/audit-architecture-2026-12-29-pokedojo.report.json\", and href=\"docs/reports/challenge-artifact-audit-2026-12-29-pokedojo-round-3.report.json\"; same relative links exist in #622-#625.",
+      "location": "GitHub issues #621-#625, ## Source artifact sections"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. Trigger: running ensure-labels or creating/triaging wayfinder tickets while following the configured-labels-only rule. Consequence: YAML labels list only blocked, bug, and seven stage keys; wayfinder labels, ready-for-agent, and triage labels from triage-labels.md are absent from config so ensure-labels cannot verify or create them, and needs-triage and needs-info labels are missing from GitHub. Fix: declare wayfinder, ready-for-agent, and triage labels in the YAML config or documented additional label source; create missing labels through approved setup path.",
+      "evidence": "docs/agents/issue-tracker.md:3-12,45,146-154; docs/agents/triage-labels.md:5-9; ensure-labels reads config labels map; gh label list has wayfinder:*, ready-for-agent, ready-for-human, wontfix but lacks needs-triage and needs-info.",
+      "location": "docs/agents/issue-tracker.md:3-12,45,146-154; docs/agents/triage-labels.md:5-9"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Disposition: fix. Trigger: reading or automating checks against the audit artifact after selection and gap acceptance. Consequence: audit/artifact row says draft status and pending accepted gaps/selection while frontmatter is active, accepted performance.build gap is recorded, and Selection lists #621-#625; artifact contradicts its own report. Fix: update audit/artifact row to match report state. Row is excluded from audited-content hash.",
+      "evidence": "docs/audits/2026-12-29-pokedojo.md:3 status active; line 43 stale row; accepted gap lines 185-187; Selection lines 210-218; report audit/artifact evidence describes active complete state.",
+      "location": "docs/audits/2026-12-29-pokedojo.md:43"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Disposition: fix. Trigger: following the tracker closing rule or resolving a wayfinder child ticket. Consequence: rule says production-follow-up closes a ticket (and only production-follow-up at line 96) while wayfinding resolution instructs closing child tickets with gh issue close --reason completed; duplicate text can drift. Fix: keep one closing rule scoped to implementation tickets and PR closing keywords and explicitly allow wayfinder child ticket closure on resolution.",
+      "evidence": "docs/agents/issue-tracker.md:50,96,170-171.",
+      "location": "docs/agents/issue-tracker.md:50,96,170-171"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Disposition: fix. Trigger: copying a PR command template from Operations. Consequence: lines 90-92 templates include -R owner/repo while line 96 says commands in this repo omit -R, so copied commands use a placeholder; readers cannot tell canonical form. Fix: remove -R owner/repo from default templates or rewrite line 96 to say those are qualified-reference forms.",
+      "evidence": "docs/agents/issue-tracker.md:90-92 contain -R owner/repo; line 96 says commands in this repo omit -R.",
+      "location": "docs/agents/issue-tracker.md:90-92,96"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "PR #626 is a docs/audit/setup change with no linked ticket, implementation plan, approved spec, plan checker, or spec checker; missing auxiliary context caused the blocked verdict, while the judge's substantive content verdict is revise with six fix findings.",
+      "impact": "medium",
+      "validation": "Human decides whether the PR body and audit contract are acceptable requirement baseline or supplies the missing ticket/plan/spec/checkers."
+    },
+    {
+      "text": "Five fresh-context lenses ran without implementer defense; judge merged duplicate raw findings (B2/A1/T3/K1 into F1; B1/A5/T2 into F4), accepted six distinct findings, and rejected one out-of-scope base-code finding S1.",
+      "impact": "low",
+      "validation": "Lens reports and judge evidence are recorded in this report and issue/PR references."
+    },
+    {
+      "text": "Review-change did not edit code, commit, push, post PR comments, approve, or merge. Report file was written after review; status changes to issue bodies and tracker labels are proposed fixes for human approval.",
+      "impact": "low",
+      "validation": "Worktree was clean before this report; only this report file is new."
+    }
+  ],
+  "openQuestions": [
+    "Should the PR #626 body and audit contract be accepted as the requirement baseline so findings F1-F6 can be fixed and re-reviewed without a separate ticket, implementation plan, and approved spec?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Five fresh-context lenses and a separate judge evaluated PR #626 at head e4f112b with all PR CI checks passing and audit challenge round 3 passing at confidence 90. Judge returned blocked/escalate at confidence 85: missing required ticket/plan/spec/plan-checker/spec-checker context is procedural, while six diff/tracker/issue findings F1-F6 are accepted fix findings and S1 was rejected out of scope. Residual risks: future setup-repo update overwrites PokeDojo notes; issue #621-#625 links 404; wayfinder/triage labels unmanaged and needs-triage/needs-info missing; stale audit/artifact row; conflicting tracker close/-R guidance; base scanner buffering risk. Missing audits: linked ticket, implementation plan, approved spec, plan checker, spec checker. What would raise confidence: waive/supply missing context, fix F1-F6, verify issue links and tracker refresh preservation, and run a focused fresh review at the new head.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Blocked review: mandatory linked ticket, implementation plan, approved spec, and plan/spec checker reports are missing for PR #626.",
+      "Human must decide whether PR body plus audit contract is acceptable as the requirement baseline for this audit/setup change.",
+      "Six accepted findings F1-F6 require fixes and a fresh review; issue body edits and missing triage label creation are side effects requiring approval."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 5,
+    "review.findings_reported": 12,
+    "review.findings_accepted": 6,
+    "review.findings_rejected": 1,
+    "review.confidence": 85,
+    "review.audits_missing": 5,
+    "review.escalations": 1
+  }
+}

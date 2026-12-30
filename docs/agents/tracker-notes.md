@@ -1,0 +1,76 @@
+# PokeDojo tracker notes
+
+These notes supplement [docs/agents/issue-tracker.md](issue-tracker.md). The setup-repo `init-tracker --update` path preserves frontmatter and custom label keys but rewrites the generated issue-tracker body and drops custom sections, so keep PokeDojo-specific workflow here. If setup-repo is ever run against `issue-tracker.md`, restore the link to this file afterwards.
+
+## Agent workflow
+
+When a skill needs to read or write issues, it will use the `gh` CLI, assuming it has been properly authenticated (`gh auth login`).
+
+It will default to the remote repository associated with the current branch.
+
+## Human workflow
+
+When working with this repo, track all bugs, features, and chores in GitHub Issues.
+
+## Project board
+
+Open work is tracked on the **Main** project board (`gh project 4 --owner cdierkens`).
+
+Every ticket an agent publishes goes on this board. An issue that isn't on it is invisible to whoever is picking up work next. Its single-select fields are `Status` (Backlog, Ready, In progress, In review, Done), `Priority` (P0-P2), and `Size` (XS-XL).
+
+Look field and option IDs up rather than hardcoding them; they differ per board and change when a field is edited:
+
+```bash
+gh project field-list 4 --owner cdierkens --format json \
+  | jq -r '.fields[] | select(.type=="ProjectV2SingleSelectField") | "\(.name)|\(.id)|" + ([.options[] | "\(.name)=\(.id)"] | join(","))'
+```
+
+`Status` encodes the frontier: a ticket whose blockers are all closed is **Ready**; a ticket still waiting on a blocker stays in **Backlog**. Set `Priority` and `Size` at publish time; leaving them empty defers triage onto a human.
+
+## Blocking edges and the frontier
+
+These apply to every ticket on this tracker, not just wayfinder ones.
+
+A ticket that depends on another lists `**Blocked by:** #<n>` in its body. GitHub's native blocking and sub-issue relationships are not fully exposed in `gh` today, so body text plus the board's `Status` field is the convention. Do not reach for a native relationship instead.
+
+The **frontier** is the set of tickets that are open, unblocked, and unclaimed. Read it off the board's `Ready` column; the body text is the durable record behind it.
+
+### Claiming a ticket
+
+`gh issue edit <n> --add-assignee @me` before any work. That assignment IS the claim. Move the item to `In progress` on the board at the same time.
+
+## Wayfinding operations
+
+Wayfinder produces a **map** (a root issue) plus **child tickets** on this tracker. GitHub's native sub-issue and blocking relationships are not fully exposed in `gh` CLI today, so we use a body-text convention that mirrors what wayfinder's local-tracker fallback expects.
+
+### Labels
+
+The wayfinder skill assumes these labels exist:
+
+- `wayfinder:map`: root map issue
+- `wayfinder:research`: AFK research ticket, resolved by a `/research` subagent
+- `wayfinder:prototype`: HITL prototype ticket, resolved via `/prototype`
+- `wayfinder:grilling`: HITL grilling ticket, resolved via `/grilling` and `/domain-modeling`
+- `wayfinder:task`: manual work that unblocks a decision
+
+Every wayfinder ticket also carries `ready-for-agent` unless deliberately triaged elsewhere.
+
+### Parent / child relationship
+
+Child tickets carry `**Parent:** #<map-issue>` on the first line of the body. To find a map's open children:
+
+```bash
+gh issue list --label "wayfinder:grilling,wayfinder:research,wayfinder:prototype,wayfinder:task" --state open --json number,title,body,labels,assignees | jq '[.[] | select(.body | contains("Parent: #<map-number>"))]'
+```
+
+### Blocking edges
+
+Per the tracker-wide convention above. To find a **map's** frontier specifically, filter its child list for tickets whose Blocked-by references are all closed and whose `assignees` is empty.
+
+### Resolving a ticket
+
+1. Post the answer as a comment: `gh issue comment <n> --body "..."`
+2. Close the child ticket on resolution: `gh issue close <n> --reason completed`. This is the wayfinder resolution path; the implementation-ticket closing rule in `issue-tracker.md` applies to pull request closing keywords and production follow-up.
+3. Append a one-line context pointer to the map's `## Decisions so far` section: `gh issue edit <map> --body "$(gh issue view <map> --json body -q .body | sed ...)"`, or edit the map body in an editor if the edit is large.
+
+Assets created while resolving a ticket (a research file, a prototype branch) are linked from the ticket comment, not pasted inline.

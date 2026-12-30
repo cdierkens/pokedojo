@@ -124,7 +124,7 @@
     {
       "id": "audit/artifact",
       "status": "pass",
-      "evidence": "Frontmatter has title, active status, date 2026-12-29; slug pokedojo is lowercase ASCII kebab-case; audit path docs/audits/2026-12-29-pokedojo.md and report path docs/reports/audit-architecture-2026-12-29-pokedojo.report.json do not collide; all required sections are present; accepted gap pokedojo/performance.build is recorded with approver/date/reason; Selection records all five selected candidates and ticket URLs #621-#625; tracker config refresh and labels are recorded; outputs are contained and no dated record was overwritten."
+      "evidence": "Frontmatter has title, active status, date 2026-12-29; slug pokedojo is lowercase ASCII kebab-case; audit path docs/audits/2026-12-29-pokedojo.md and report path docs/reports/audit-architecture-2026-12-29-pokedojo.report.json do not collide; all required sections are present; accepted gap pokedojo/performance.build is recorded with approver/date/reason; Selection records all five selected candidates and ticket URLs #621-#625; tracker config merge, docs/agents/tracker-notes.md, and required labels are recorded; outputs are contained and no dated record was overwritten."
     },
     {
       "id": "audit/challenge",
@@ -205,9 +205,9 @@
       "validation": "The human can select them or request a revised ranking."
     },
     {
-      "text": "Tracker setup: docs/agents/issue-tracker.md was refreshed through the setup-repo update path on 2026-12-29 with YAML label contract, ## Ticket body contract, AGENTS.md pointer, and required labels blocked plus all seven stage:* labels; existing PokeDojo tracker notes were preserved and five selected candidates were captured as backlog tickets #621-#625 with no stage labels.",
+      "text": "Tracker setup: docs/agents/issue-tracker.md was rebuilt on 2026-12-29 by manually merging the setup-repo default template with existing PokeDojo notes because the base file lacked frontmatter and init-tracker --update does not preserve custom body sections. PokeDojo board, blocking, claiming, and wayfinding notes live in docs/agents/tracker-notes.md; do not run setup-repo --update without restoring the link from issue-tracker.md. Required labels and wayfinder/triage labels are declared and created (#621-#625 captured with no stage labels).",
       "impact": "low",
-      "validation": "Future ticket capture can now follow the shared tracker contract; setup-repo recheck reports no missing config keys, sections, or labels."
+      "validation": "ensure-labels reports no missing config keys, sections, or labels; future refreshes must restore the link to tracker-notes.md."
     }
   ],
   "openQuestions": [],
