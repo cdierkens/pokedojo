@@ -21,20 +21,49 @@ describe("feature-flags.server", () => {
       expect(await isEnabled("card-search")).toBe(true);
     });
 
-    it("returns true when request hostname is localhost", async () => {
-      process.env.POKEDOJO_ENV = "production";
+    it("does not treat localhost or dev hostnames as dev in production", async () => {
+      process.env.POKEDOJO_ENV = "prod";
       process.env.NODE_ENV = "production";
       const { isEnabled } = await import("./feature-flags.server");
-      const request = new Request("http://localhost:3000/dojo");
-      expect(await isEnabled("dojo", request)).toBe(true);
+      expect(await isEnabled("dojo", new Request("http://localhost:3000/dojo"))).toBe(false);
+      expect(await isEnabled("dojo", new Request("https://dev.pokedojo.pro/dojo"))).toBe(false);
+      expect(await isEnabled("deck-radar", new Request("https://dev.pokedojo.pro/toolbelt/deck-audit"))).toBe(false);
     });
 
-    it("returns true when request hostname starts with dev.", async () => {
-      process.env.POKEDOJO_ENV = "production";
+    it("does not treat request hosts as dev when NODE_ENV is production", async () => {
+      process.env.POKEDOJO_ENV = "";
       process.env.NODE_ENV = "production";
       const { isEnabled } = await import("./feature-flags.server");
-      const request = new Request("https://dev.pokedojo.com/academy");
-      expect(await isEnabled("academy", request)).toBe(true);
+      expect(await isEnabled("dojo", new Request("https://dev.pokedojo.pro/dojo"))).toBe(false);
+    });
+
+    it("treats POKEDOJO_ENV as authoritative over NODE_ENV", async () => {
+      process.env.POKEDOJO_ENV = "prod";
+      process.env.NODE_ENV = "development";
+      const { isEnabled } = await import("./feature-flags.server");
+      expect(await isEnabled("dojo", new Request("https://dev.pokedojo.pro/dojo"))).toBe(false);
+
+      process.env.POKEDOJO_ENV = "dev";
+      process.env.NODE_ENV = "production";
+      expect(await isEnabled("dojo", new Request("https://pokedojo.pro/dojo"))).toBe(true);
+    });
+
+    it("blocks production spelling without NODE_ENV production", async () => {
+      process.env.POKEDOJO_ENV = "production";
+      process.env.NODE_ENV = "test";
+      const { isEnabled } = await import("./feature-flags.server");
+      expect(await isEnabled("dojo", new Request("http://localhost:3000/dojo"))).toBe(false);
+      expect(await isEnabled("dojo", new Request("https://dev.pokedojo.pro/dojo"))).toBe(false);
+    });
+
+    it("keeps the unset-environment host fallback local-only and exact", async () => {
+      process.env.POKEDOJO_ENV = "";
+      process.env.NODE_ENV = "test";
+      const { isEnabled } = await import("./feature-flags.server");
+      expect(await isEnabled("dojo", new Request("http://localhost:3000/dojo"))).toBe(true);
+      expect(await isEnabled("dojo", new Request("https://dev.pokedojo.pro/dojo"))).toBe(true);
+      expect(await isEnabled("dojo", new Request("https://dev.pokedojo.pro.evil.test/dojo"))).toBe(false);
+      expect(await isEnabled("dojo", new Request("https://notlocalhost/dojo"))).toBe(false);
     });
 
     it("returns false for gated flags in production", async () => {
@@ -55,12 +84,12 @@ describe("feature-flags.server", () => {
       expect(await isEnabled("card-search", request)).toBe(true);
     });
 
-    it("enables tracker-sync in production and on dev hosts", async () => {
+    it("enables tracker-sync in production without host-based dev bypass", async () => {
       process.env.POKEDOJO_ENV = "production";
       process.env.NODE_ENV = "production";
       const { isEnabled, requireFlag } = await import("./feature-flags.server");
       expect(await isEnabled("tracker-sync", new Request("https://pokedojo.pro/api/battle-logs"))).toBe(true);
-      expect(await isEnabled("tracker-sync", new Request("https://dev.pokedojo.pro/api/battle-logs"))).toBe(true);
+      expect(await isEnabled("dojo", new Request("https://dev.pokedojo.pro/api/battle-logs"))).toBe(false);
       await expect(requireFlag("tracker-sync", new Request("https://pokedojo.pro/account/tracker"))).resolves.toBeUndefined();
     });
   });

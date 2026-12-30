@@ -1,8 +1,9 @@
 import type { LoaderFunctionArgs } from "react-router";
 
+import { isDevContext } from "~/lib/feature-flags.server";
+
 export function loader({ request }: LoaderFunctionArgs) {
-  const url = new URL(request.url);
-  const isDev = url.hostname.startsWith("dev.");
+  const isDev = isDevContext(request);
 
   if (isDev) {
     return new Response("User-agent: *\nDisallow: /", {

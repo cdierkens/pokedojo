@@ -38,17 +38,40 @@ afterEach(() => {
 });
 
 describe("Toolbelt index", () => {
-  it("enables deck-radar on dev hosts", async () => {
-    const localUrl = new URL("http://localhost/toolbelt");
+  it("enables deck-radar when POKEDOJO_ENV is dev", async () => {
+    vi.stubEnv("POKEDOJO_ENV", "dev");
+    const devUrl = new URL("https://dev.pokedojo.pro/toolbelt");
     const result = await loader({
+      context: new RouterContextProvider(),
+      params: {},
+      pattern: "/toolbelt",
+      request: new Request(devUrl),
+      url: devUrl,
+    });
+
+    expect(result).toEqual({ deckRadarEnabled: true });
+  });
+
+  it("keeps deck-radar hidden on localhost and dev hosts in production", async () => {
+    const localUrl = new URL("http://localhost/toolbelt");
+    const local = await loader({
       context: new RouterContextProvider(),
       params: {},
       pattern: "/toolbelt",
       request: new Request(localUrl),
       url: localUrl,
     });
+    expect(local).toEqual({ deckRadarEnabled: false });
 
-    expect(result).toEqual({ deckRadarEnabled: true });
+    const devUrl = new URL("https://dev.pokedojo.pro/toolbelt");
+    const dev = await loader({
+      context: new RouterContextProvider(),
+      params: {},
+      pattern: "/toolbelt",
+      request: new Request(devUrl),
+      url: devUrl,
+    });
+    expect(dev).toEqual({ deckRadarEnabled: false });
   });
 
   it("hides deck-radar in production while the flag is off", async () => {
