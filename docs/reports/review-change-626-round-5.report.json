@@ -33,7 +33,7 @@
     },
     {
       "id": "round4-fixes",
-      "status": "fail",
+      "status": "pass",
       "evidence": "Head 597721b fixes the round-4 findings: tracker-notes.md:10 restores the full closing-rule bullet including the wayfinder child clause (J4-F4 fixed); tracker-notes.md:43-55 and 71 now prefer native parent/sub-issue and blocking relationships with gh 2.103.2 and body-text fallback (J4-F3 fixed); tracker-notes.md:76 now matches the **Parent:** convention (J4-F1 fixed for the asterisks, with new delimiter and limit defects captured in J5-F3); PR #626 Verification now lists round-4 report (J4-F2 fixed for round 4). The new parent/sub-issue guidance introduced J5-F1, and board-name, link, and query defects remain."
     },
     {
