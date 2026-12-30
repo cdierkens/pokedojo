@@ -100,13 +100,13 @@ Link the source artifact and its report when one exists: a discovery under `docs
 
 SDLC skills describe tracker operations. The GitHub adapter maps them to `gh`:
 
-- List issues: `gh issue list --json number,title,state,labels,url,body`
+- List issues: `gh issue list --limit 1000 --json number,title,state,labels,url,body`
 - Read an issue: `gh issue view <number> --json number,title,state,labels,url,body`
 - Create an issue: `gh issue create --title <title> --body-file - --label <label>`
 - Comment on an issue: `gh issue comment <number> --body-file -`
 - Edit labels or body: `gh issue edit <number> --add-label <label> --body-file -`
 - Close an issue: `gh issue close <number>`
-- List open pull requests: `gh pr list --state open --json number,title,state,body,baseRefName,headRefName,url,closingIssuesReferences`
+- List open pull requests: `gh pr list --state open --limit 1000 --json number,title,state,body,baseRefName,headRefName,url,closingIssuesReferences`
 - Read a pull request: `gh pr view <number> --json number,title,state,body,baseRefName,headRefName,url,closingIssuesReferences,mergeable,mergeStateStatus,mergedAt,mergeCommit,headRefOid`
 - Read a PR diff: `gh pr diff <number>`
 - Read PR checks: `gh pr checks <number> --json name,state,link`

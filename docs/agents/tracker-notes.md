@@ -10,6 +10,7 @@ If setup-repo `init-tracker --update` is ever run against `issue-tracker.md`, re
 2. Restore the full closing-rule bullet in `## Ticket rules` (implementation-ticket production-follow-up scope plus the wayfinder child closure clause), and remove the unscoped closing-keyword sentence that the template appends to the `## Operations` paragraph.
 3. Restore the `-R`-free examples for `gh pr view`, `gh pr diff`, and `gh pr checks`, keeping the qualified-reference paragraph.
 4. Restore custom label-bullet descriptions in `## Labels` if you want the repo-specific wording instead of generic template text.
+5. Restore `--limit 1000` on the `List issues` and `List open pull requests` examples in `## Operations`.
 
 ## Agent workflow
 
