@@ -10,6 +10,15 @@ export { DEFAULT_WEIGHTS, fuseScore, weightsForTilt } from "./fusion.js";
 export type { FusionWeights, ModalityScores } from "./fusion.js";
 export { FACET_KEYS, facetMemberText, facetValueText, isFacetAsserted, isFacetRange, resolveFacets, shadowedKeys } from "./precedence.js";
 export type { FacetKey } from "./precedence.js";
+export {
+  CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR,
+  CARD_SEARCH_QUOTA_RETENTION_MS,
+  CARD_SEARCH_QUOTA_UID_LIMIT_PER_HOUR,
+  CardSearchQuotaExceededError,
+  CardSearchQuotaStore,
+  CardSearchQuotaStoreError,
+} from "./quota.js";
+export type { CardSearchQuotaBucket, CardSearchQuotaContext, CardSearchQuotaStoreService } from "./quota.js";
 export { sparseTokenScore, tokenize } from "./sparse.js";
 export { CARD_FUNCTION_DEFINITIONS, isSourceAllowedForVerb, isTargetAllowedForVerb, renderTaxonomyPrompt } from "./taxonomy.js";
 export type { CardFunctionDefinition } from "./taxonomy.js";
