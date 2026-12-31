@@ -699,6 +699,10 @@ describe("workflow boundaries", () => {
       ].join("\n"),
     );
 
+    const manualDeployInfra = parseWorkflow("deploy-infra.yml");
+    const pulumiUp = jobMap(manualDeployInfra, "pulumi-up");
+    expect(normalizeCondition(pulumiUp.if)).toBe("github.ref == 'refs/heads/main'");
+
     const deployInfra = jobMap(main, "deploy-infra");
     expect(normalizeShell(stepByName(deployInfra, "Install Pulumi CLI").run)).toBe(
       'curl -fsSL https://get.pulumi.com | sh && echo "$HOME/.pulumi/bin" >> "$GITHUB_PATH"',
