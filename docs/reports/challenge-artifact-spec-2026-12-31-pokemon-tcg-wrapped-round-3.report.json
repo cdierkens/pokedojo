@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a5c1b56af5646db1013f19afba9dce2497a9addb0d0a55664078bb00d1b9e549",
+  "subject": "docs/specs/2026-12-31-pokemon-tcg-wrapped.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "Revised spec docs/specs/2026-12-31-pokemon-tcg-wrapped.md (SHA-256 640d5dbc876e192e4d6019022144ebba7705fd90be6d4b177ef396721fd6f079) traces active plan docs/plans/2026-12-31-pokemon-tcg-wrapped.md (SHA-256 dbae3c878d200e3a3c3787c03bc30494d007051cb41e9b2905e243a0e53e80c6) and issue #637 for the F1-F4 fixes: shared Stat/StatGrid primitives and story/tests, workshop route migration, shared MDXComponents extraction imported by route and test, article metadata/sections/facts, Hedrick Top 8 table, 1,500-2,000 word target, exact Callout copy, explicit YouTube embed, Method and sources appendix, docs/INDEX.md count 13 to 15, and link/discovery/responsive/post-deploy verification. However, spec lines 50-51 add a shared `table` override to MDXComponents that wraps every article table in `<div className=\"my-6 w-full overflow-x-auto\">` and explicitly says existing articles with wide tables benefit from the same wrapper. The approved plan limits Slice 2 MDXComponents additions to Stat, StatGrid, and Callout (plan lines 127 and 148), says the route-local Stat migration is the only existing-screen change (plan line 34), and says to keep route behavior unchanged for existing articles (plan line 166). Seven existing articles already contain markdown tables. See F6."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "fail",
+      "evidence": "The spec translates plan mechanics concretely for Stat/StatGrid, Callout, YouTube, Method and sources, and the article test, with no new route, API, data store, or runtime fetch. But spec line 51 makes a scope and behavior decision to change existing article screens by adding a shared table override to MDXComponents, rather than scoping table containment to the new article or routing the shared-override change to planning. Plan lines 34 and 166 exclude existing-screen changes beyond the workshop Stat migration and require existing article route behavior to remain unchanged. See F6."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Primary touchpoints resolve at HEAD: packages/ui/src/index.ts exports components and has no Stat/StatGrid; Panel.tsx/Panel.test.tsx/Panel.stories.tsx establish the token/Storybook pattern; apps/web/app/routes/toolbelt.workshop.$deckId.$gameId.tsx imports Button at line 4, renders the four local Stat cards at lines 62-73, and defines local function Stat at lines 175-182; apps/web/app/routes/articles.$slug.tsx has private MDXComponents at lines 32-70 and ArticleCard/ArticleCardStripFromLoader at lines 87-99; frontmatter parsing accepts the four fields at apps/web/app/lib/frontmatter.ts lines 8-13 and 53-58; worlds-2026-tcg-recap.mdx lines 39 and 520 contain the KQ-32rHXKM8&t=13s links and the file has no YouTube embed; docs/INDEX.md:54 has the exact stale 13 MDX text and 14 .mdx files are tracked. The added shared table override is feasible in markdown-to-jsx 9.8.0: node probes with React renderToStaticMarkup confirmed the override wraps standard tables and tables nested inside `<details>` in `<div class=\"my-6 w-full overflow-x-auto\">`, passes children/table props correctly, and renders single-line StatGrid children. The override's scope conflict with the plan is recorded in F6."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec lines 99-114 give concrete exported shapes: StatProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> with required label/value and optional detail; StatGridProps extends React.HTMLAttributes<HTMLDListElement> with required children; render markup, token classes, blank-input null return, and className merge are stated at lines 23-31. MDXComponents is a named export from apps/web/app/features/articles/mdx-components.tsx using the minimal loader shape `{ readonly decklistCards: Record<string, CardFace> }`; Callout.tsx lines 6-12 accepts title string and variant including positive; YouTubeEmbed.tsx lines 3-23 accepts id/start/title and builds the nocookie URL with ?start=13. Article frontmatter values are exact at lines 59-65; appendix columns and aggregate definitions are stated at lines 82 and 92; no Effect service, schema, Firestore, BigQuery, migration, or compatibility change is introduced."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Test placement and expectations are exact and can fail before implementation: packages/ui/src/components/Stat.test.tsx covers default/detail/blank label and value/className/StatGrid cases (test cases 1-4 lines 118-121); Stat.stories.tsx covers the grid and detail story (case 5 line 122); apps/web/app/features/articles/pokemon-tcg-wrapped.test.ts imports the shared MDXComponents from ~/features/articles/mdx-components, renders via markdown-to-jsx and renderToStaticMarkup, and asserts all four Stat labels/values, exact Callout title 'Player of the Year' and body, YouTube embed URL https://www.youtube-nocookie.com/embed/KQ-32rHXKM8?start=13 and title, StatGrid dl, and that every rendered `<table>` is wrapped by a div with class my-6 w-full overflow-x-auto (lines 91 and 125); probe confirmed the override output supports that assertion. Case 9 lines 92-94 and 126 covers 37 event rows, 37 unique Limitless URLs and hostname/path pattern, player sum 67,973, 19 host countries, Hedrick 3 and Matricardi 2, rank-1 decks Dragapult 7/Basic Box 3/Mega Absol Box 3/Gholdengo Lunatone 3, Hedrick Top 8 four rows 1st/6th/1st/1st all Dragapult, 1,500-2,000 word body before ## Method and sources, required headings, and no runtime fetch/import markers. Live Limitless re-check 2026-12-31 independently confirmed the aggregate numbers, deck counts, and Top 8 counts. The table override scope itself is recorded as F6 under plan fit/design/scope."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All commands exist in package.json: @pokedojo/ui has test, typecheck, lint, build-storybook (packages/ui/package.json lines 9-13); web has test, typecheck, lint, build (apps/web/package.json lines 7-13). Baseline counts 27 files/92 tests and 99 files/832 tests were confirmed in spec round 1 and no code files changed in this worktree (only untracked docs). Spec lines 140-144 include the rg no-local-Stat check, link audit of every https URL including 37 Limitless pages and YouTube watch/embed URLs expecting 200 (live checks 2026-12-31 returned 200 for YouTube watch/embed and /515/SR and /515/JR), discovery checks for /articles, /, /sitemap.xml and the article route, 375px/1280px responsive check naming the overflow-x-auto wrapper and scrollWidth assertions, and post-deploy live article/sitemap check. The responsive check should expand the closed `<details>` appendix before measuring its table wrapper scroll containment; this is an implementation note, not a missing command."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec line 148 matches plan line 153 and verified docs/INDEX.md:54: current text is 'Articles (13 MDX files, full rendering)', 14 .mdx files are tracked in apps/web/app/content/articles, and adding the wrapped article makes 15. Spec line 149 states no generated files, migrations, release notes, glossary, or ADR changes; plan line 141 requires no ui-guidelines inventory row because Panel/Typography are absent. Rollback/stop points lines 153-155 mirror plan lines 143 and 155 and include stop on markdown-to-jsx dropping Stat children, Limitless Top 8 disagreement, or a new route/data contract."
+    },
+    {
+      "id": "spec-scope",
+      "status": "fail",
+      "evidence": "Scope stays inside plan Slices 1-2 for Stat/StatGrid, the workshop route migration, shared mdx-components extraction, the MDX article, content test, and docs/INDEX count. However, spec lines 50-51 add a shared `table` override that changes rendered article tables across all article pages. `grep -l -E '^\\|' apps/web/app/content/articles/*.mdx` matches seven existing articles (baltimore-2027-tcg-recap.mdx, brisbane-2027-tcg-recap.mdx, frankfurt-2027-tcg-recap.mdx, league-vs-cup.mdx, louisville-2027-tcg-recap.mdx, n-s-zoroark-ex-deck-guide.mdx, worlds-2026-tcg-recap.mdx), so the wrapper changes existing-screen output and enters beyond the approved plan's non-goal and shared-override constraint (plan lines 34 and 166). See F6."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 159 says Open gaps: None, matching active plan line 171. The F1-F4 fixes are concrete in the spec. F6 is a scope/route-to-planning conflict rather than an unstated product gap: the implementer can either narrow table containment to the new article or return the shared override to planning for approval; no new product requirement or unresolved data question is hidden."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-5 has title matching the plan/topic, status draft for the new pre-approval spec, and date 2026-12-31 matching filename docs/specs/2026-12-31-pokemon-tcg-wrapped.md. Plan remains status active. Spec is a new dated file, so no earlier dated record was rewritten. Prior spec reports round 1 and round 2 remain intact; this is round 3. docs/reports resolves to the exact real directory under the repo with no symlink redirect; destination round-3 path did not exist and is not a symlink; the report was written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F6",
+      "severity": "medium",
+      "summary": "Location: spec lines 50-51, with dependent assertions at lines 91, 125, and 143. Trigger: the spec adds a shared `table` override to MDXComponents that wraps every article table in `<div className=\"my-6 w-full overflow-x-auto\">` and explicitly says existing articles with wide tables benefit from the same wrapper, while the approved plan says the route-local Stat migration is the only existing-screen change (plan line 34), lists only Stat, StatGrid, and Callout as MDXComponents additions (plan lines 127 and 148), and requires keeping route behavior unchanged for existing articles (plan line 166). Seven existing articles already contain markdown tables, so accepting this touchpoint changes rendered DOM and vertical spacing (my-6 wrapper plus existing prose table margins) on seven existing article pages beyond plan scope. Consequence: implementation would violate an approved plan non-goal and existing-screen constraint without planning approval, causing scope drift or a stop/rework at review. Fix direction: either scope table containment to the new article only so existing article routes render unchanged (for example an article-only override/CSS scope keyed to the new article, or an explicit wrapper in the new MDX), or route the shared table-override decision back to planning to amend plan lines 34, 127, 148, and 166 before implementation; update the dependent render-test and responsive-check expectations to match the chosen scope.",
+      "evidence": "Spec line 51: 'Add a `table` override in `MDXComponents` that renders <div className=\"my-6 w-full overflow-x-auto\"><table {...props}>{children}</table></div>. This gives all article tables a horizontal scroll container within the existing prose column without changing table markup or existing prose styles; existing articles with wide tables benefit from the same wrapper.' Plan line 34: 'No editorial changes to existing articles or the worlds recap; the route-local Stat migration is the only existing-screen change.' Plan line 166: 'Extract MDXComponents into apps/web/app/features/articles/mdx-components.tsx and import it from both the route and the article render test; keep route behavior unchanged for existing articles.' Plan lines 127 and 148 enumerate MDXComponents additions as Stat, StatGrid, and Callout only. `grep -l -E '^\\|' apps/web/app/content/articles/*.mdx` returns seven existing articles with markdown tables. Node probes of markdown-to-jsx 9.8.0 confirmed the table override wraps standard and `<details>`-nested tables and emits the my-6 wrapper div. The F5 mechanical fix itself is verified: the override renders, the test assertion is feasible, and the responsive check names the wrapper.",
+      "location": "docs/specs/2026-12-31-pokemon-tcg-wrapped.md lines 50-51 (and dependent lines 91, 125, 143)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "BigQuery was not queried in this round; plan line 62's reconciliation (30 official 2026 rows from 2026-02-28 plus 7 early missing events equals 37) was not independently re-executed.",
+      "impact": "low",
+      "validation": "Run the source=limitless, content_type=tournament_result calendar-2026 distinct-event check during Slice 2 and record exact filters as plan line 62 requires."
+    },
+    {
+      "text": "Baseline test counts (web 99 files/832 tests; @pokedojo/ui 27 files/92 tests) were not re-executed this round; they were verified in spec round 1 and `git status --porcelain` shows only untracked docs files, no code changes.",
+      "impact": "low",
+      "validation": "Run pnpm --filter web test and pnpm --filter @pokedojo/ui test before relying on the baseline."
+    },
+    {
+      "text": "Live Limitless verification used 2026-12-31 list pages 1-2 and all 37 tournament pages; source list content and standings could change after extraction.",
+      "impact": "low",
+      "validation": "The committed 37-event appendix table and content test freeze the facts, and Method and sources records extraction date, list URL, filter, and cutoff per plan lines 58 and 64."
+    },
+    {
+      "text": "F5's scroll-containment assertions are based on markdown-to-jsx 9.8.0 server-render probes and static Tailwind Typography table rules; actual 375px/1280px browser rendering was not run. The appendix table sits inside a closed `<details>` element, so its wrapper cannot be measured for scroll width until details is opened.",
+      "impact": "medium",
+      "validation": "After implementing the chosen scoped table containment and the article, run the 375px and 1280px responsive check in Playwright/devtools, expanding the appendix `<details>` to verify the wrapper scrolls while documentElement.scrollWidth remains <= window.innerWidth."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context challenge read the full revised spec (SHA-256 640d5dbc876e192e4d6019022144ebba7705fd90be6d4b177ef396721fd6f079), active plan (SHA-256 dbae3c878d200e3a3c3787c03bc30494d007051cb41e9b2905e243a0e53e80c6; plan round-3 pass 86), plan challenge round-3 report, prior spec round-1 and round-2 reports, issue #637 via gh, and all cited repo files (articles route/index/sitemap/home-articles/frontmatter, workshop route, UI exports, Panel pattern, TextLink, Callout, YouTubeEmbed, worlds recap lines 39/520/530, docs/INDEX.md:54, package scripts, Tailwind Typography table rules, markdown-to-jsx 9.8.0). Verified F5 mechanics: markdown-to-jsx 9.8.0 node probes confirm the table override renders `<div class=\"my-6 w-full overflow-x-auto\"><table>...` for standard tables and tables nested in `<details>`, spreads props/children correctly, and single-line StatGrid renders all Stat children; spec lines 50-51, 91, 125, and 143 name the shared override, render-test assertion, and responsive wrapper check. Verified previous F1-F4 fixes remain present: link audit, discovery surfaces, responsive and post-deploy checks; exact Callout title/variant/body; Hedrick Top 8 table and 1,500-2,000 word target; explicit YouTube embed with worlds recap lines 39 and 520 cited as link-only sources. Verified live 2026-12-31 Limitless list pages 1-2 and all 37 tournament pages: 37 calendar-2026 events from 2026-01-17 to 2026-12-03, 19 host countries, 67,973 player entries, winners Hedrick 3 and Matricardi 2 with 34 distinct champions, rank-1 decks Dragapult 7/Basic Box 3/Mega Absol Box 3/Gholdengo Lunatone 3, Top 8 Dragapult 55 and Dragapult Dusknoir 29; YouTube watch and nocookie embed URLs plus /515/SR and /515/JR return 200. Not verified: BigQuery reconciliation (not queried), baseline test execution this round (not rerun), final article prose/links (not drafted), actual 375px/1280px rendering, full final link audit, and post-deploy live URL. Risks left open: F6 shared table override scope conflict affecting seven existing article pages; Limitless source drift after extraction; BigQuery reconciliation assumption; downstream responsive/closed-details and live-URL verification. Missing audits: none required for a spec checklist. What would raise confidence: resolve F6 by scoping table containment to the new article or routing the shared override to planning for plan amendment, then run a fresh challenge check; during implementation run the link audit, responsive checks with appendix details expanded, typecheck/lint/build, and post-deploy live check.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: this is the third consecutive revise round for this spec (round 1 partial, round 2 partial, round 3 would be revise), so the result maps to outcome fail and escalate",
+      "Medium finding F6: the shared table MDX override changes seven existing article pages, contradicting approved plan lines 34 and 166",
+      "Confidence 78 is below the default 80 threshold",
+      "All checklist checks were evaluated and no required audits are missing"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 78,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

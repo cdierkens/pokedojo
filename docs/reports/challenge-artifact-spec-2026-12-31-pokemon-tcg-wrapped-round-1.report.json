@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a5c1b56af5646db1013f19afba9dce2497a9addb0d0a55664078bb00d1b9e549",
+  "subject": "docs/specs/2026-12-31-pokemon-tcg-wrapped.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "Spec docs/specs/2026-12-31-pokemon-tcg-wrapped.md (SHA-256 da1012414fb4affb2b3c038efb883ee5e65e885f05cf7f4b36357c0208d2d31c) traces active plan docs/plans/2026-12-31-pokemon-tcg-wrapped.md (SHA-256 dbae3c878d200e3a3c3787c03bc30494d007051cb41e9b2905e243a0e53e80c, round-3 pass/proceed confidence 86) and issue #637 for most scope: shared Stat/StatGrid primitives, workshop route migration, shared MDXComponents extraction, article sections/metadata/data facts, event table, and docs/INDEX count update. Two plan items are dropped or blurred: plan line 149 requires the Player of the Year section to include a Top 8 table, while spec line 75 says only 'with verified top-8/player context'; plan line 82 records a human-approved outline target length of 1,500 to 2,000 words, which spec lines 74-80 omit. See F3. Missing verification coverage is recorded under spec-verification as F1."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Spec lines 69-82 and 96-111 translate the approved plan decisions into concrete presentation and content mechanics without adding a route, API, data store, award component, or new behavior. Behaviour matches plan lines 45-52 and 87-93: Stat returns null for blank label/value, optional detail renders nothing when absent/blank, StatGrid uses dl/dt/dd semantics and workshop styling, article stays static MDX, single-line StatGrid authoring contract retained, no runtime Limitless calls, and Method and sources records calendar window, extraction date, list URL/pages, Top 8 definition, host-country definition, and 37-event appendix. Exact frontmatter description and stat labels are editorial detail inside the existing outline. No design gap is hidden as a decision; the missing Callout expected text is a test-exactness defect under spec-tests (F2)."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "All primary touchpoints resolve at worktree HEAD: apps/web/app/routes/toolbelt.workshop.$deckId.$gameId.tsx has import { Button } from '@pokedojo/ui' at line 4, the four-card grid at lines 62-73, and local function Stat at lines 175-182; apps/web/app/routes/articles.$slug.tsx has private MDXComponents at lines 32-70, ArticleCard at lines 87-94, ArticleCardStripFromLoader at lines 96-99, loader/Markdown at lines 105-228; packages/ui/src/index.ts exports existing components; Panel.stories.tsx uses title 'Atoms/Panel' with Panel.test.tsx as pattern; parseArticleFile at apps/web/app/lib/frontmatter.ts lines 53-58 and ArticleFrontmatterSchema at lines 8-13 accept the four frontmatter fields; YouTubeEmbed.tsx lines 3-10 accept id/start/title and lines 18-23 build the nocookie URL; docs/INDEX.md:54 contains the exact stale 'Articles (13 MDX files, full rendering)' text; apps/web/app/content/articles has 14 tracked .mdx files; articles._index.tsx, sitemap[.]xml.ts, and home-articles.ts discover files automatically; useLoaderData<T>() in react-router 8.3.1 returns SerializeFrom<T>, so the spec's minimal loader shape typechecks. One cited source is wrong: worlds-2026-tcg-recap.mdx contains no YouTube embed or YouTubeEmbed import; lines 39 and 520 are markdown links only. See F4."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec lines 96-111 give concrete exported prop shapes: StatProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> with required label/value and optional detail; StatGridProps extends React.HTMLAttributes<HTMLDListElement> with required children; render markup, exact token classes, blank-value behavior, and className merge are stated at lines 23-31. MDXComponents stays an overrides map named-exported from apps/web/app/features/articles/mdx-components.tsx; the minimal useLoaderData shape { readonly decklistCards: Record<string, CardFace> } matches the loader's decklistCards return and React Router's SerializeFrom<T> behavior. Article frontmatter values are exact at lines 58-65. Event appendix columns and aggregate definitions are stated at lines 80 and 90. No Effect service, schema, Firestore, BigQuery, migration, or compatibility change is introduced."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Test placement and most expectations are concrete: packages/ui/src/components/Stat.test.tsx covers default/detail/blank/className cases in test cases 1-4; packages/ui/src/components/Stat.stories.tsx is covered by case 5; apps/web/app/features/articles/pokemon-tcg-wrapped.test.ts imports the shared MDXComponents from ~/features/articles/mdx-components (vitest uses tsconfigPaths in apps/web/vite.config.ts, and existing tests import ~/), renders via markdown-to-jsx and renderToStaticMarkup, and case 9 asserts exact event-table counts and live-verified deck/winner/player/country totals. But case 8 and spec lines 89 and 122 assert the Callout title/content while spec line 75 gives no expected title, variant, or body text, so the assertion is not exact and cannot fail on omission without inventing copy. See F2. Required content claims '34 distinct champions' and Top 8 counts 55/29 are not asserted in case 9, though case 9's listed assertions match plan line 152's stated coverage."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "All listed commands exist and baseline counts are exact at current HEAD: packages/ui/package.json defines test, typecheck, lint, and build-storybook; apps/web/package.json defines test, typecheck, lint, and build. Ran pnpm --filter @pokedojo/ui test: 27 files, 92 tests passed; ran pnpm --filter web test: 99 files, 832 tests passed. Dev-server route smoke and rg command are concrete. However plan verification line 150 requires verifying links return 200 where practical, line 151 acceptance requires mobile/desktop no horizontal overflow plus index/home inclusion and sitemap slug inclusion, and line 152 requires link/content audit plus after-deploy live article URL check of stat cards and video; issue #637 Manual QA asks desktop and mobile review and Follow-up asks live URL confirmation after deploy. Spec lines 125-138 omit all of these checks. See F1. Live Limitless re-check on 2026-12-31 confirmed the spec's data assertions: 37 events, 67,973 players, 19 host countries, 34 distinct champions, Hedrick 3, Matricardi 2, rank-1 deck labels Dragapult 7, Basic Box 3, Mega Absol Box 3, Gholdengo Lunatone 3, and Top 8 counts Dragapult 55 and Dragapult Dusknoir 29."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 140-143 match plan line 153: update docs/INDEX.md:54 from 'Articles (13 MDX files, full rendering)' to 'Articles (15 MDX files, full rendering)' because 14 .mdx files exist now and the new article makes 15. Verified docs/INDEX.md:54 text and 14 files in apps/web/app/content/articles (plus .gitkeep). Plan says no ui-guidelines inventory row is required because Panel/Typography are also absent; spec states no generated files, migrations, release notes, glossary, or ADR changes. Rollback and stop points at spec lines 145-149 mirror plan lines 143 and 155 and include stop on markdown-to-jsx dropping Stat cards, Limitless Top 8 disagreement, or a new route/data contract."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays inside plan Slices 1-2: packages/ui Stat/StatGrid plus story/test, workshop route import swap and local Stat deletion, shared mdx-components extraction, one MDX article, one content test, and docs/INDEX count. No new route, runtime data system, award component, chart, newsletter, ingest, or unrelated cleanup appears. Touchpoints are mechanical and small; no code or config outside the plan is named. The only ambiguities are omissions/inexactness captured in F1-F4, not scope smuggling."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 153 says Open gaps: None, matching plan line 171 Open questions: None and ticket #637's direct-feature scope. The defects found (dropped Top 8 table and word target, missing verification checks, unspecified Callout expected copy, wrong embed alternative) are solvable in the spec from the approved plan and current sources; none requires a new product decision to route back to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-5: title matches plan/topic, status draft is the recent pre-approval spec convention (prior dated specs carry draft or active/shipped after gates), date 2026-12-31 matches filename docs/specs/2026-12-31-pokemon-tcg-wrapped.md. Spec is a new dated file, so no earlier dated record was rewritten; plan remains status active at HEAD. No prior reports exist for spec key 2026-12-31-pokemon-tcg-wrapped, so this is round 1. docs/reports resolves to the exact real directory with no symlink, destination is not a symlink and does not exist, and the report was written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Location: spec Verification commands lines 125-138. Trigger: the approved plan and ticket require link auditing, desktop/mobile no-overflow review, article index/home/sitemap inclusion checks, and an after-deploy live URL check (plan lines 150-152, issue #637 Manual QA and Follow-up), but the spec lists only filter tests, typecheck, lint, builds, dev-server route smoke, and rg. Consequence: implementation can satisfy every listed check while skipping link validation, responsive verification, discovery-surface checks, and live post-deploy verification, leaving ticket done criteria unverified. Fix direction: add explicit verification entries and expected outcomes for a link audit of all article URLs (200 where practical), index/home and sitemap inclusion of the new slug, desktop and mobile viewport rendering with no horizontal overflow, and a post-deploy live article load confirming stat cards and the Worlds video embed.",
+      "evidence": "Spec lines 125-138 list only pnpm filter tests/typecheck/lint, ui build-storybook, web build, dev-server route smoke, and rg. Plan lines 150-152 require link 200 checks, mobile/desktop no horizontal overflow, index/home inclusion by publishedAt, sitemap slug, link/content audit, and after-deploy live URL check of stat cards and video. Issue #637 body: 'Works on mobile and desktop, passes web tests and build, and renders live on the articles URL after deploy'; Manual QA checkboxes for desktop and mobile; Follow-up checkbox to confirm live article URL after deploy. Repo facts: apps/web/app/routes/articles._index.tsx reads directory, apps/web/app/routes/sitemap[.]xml.ts lines 29-39 enumerates MDX files, apps/web/app/features/home/home-articles.ts selects by publishedAt.",
+      "location": "docs/specs/2026-12-31-pokemon-tcg-wrapped.md lines 125-138 (Verification commands)"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Location: spec lines 75, 89, and test cases line 122. Trigger: the article requirement says Player of the Year uses 'a Callout using existing title/variant props' without naming the title, variant, or body text, while the content test and test case 8 require asserting the Callout title/content. Consequence: the implementer must invent user-facing copy to write an exact assertion, and the test can only match whatever copy was invented, so it does not fail on missing or drifting Callout content. Fix direction: specify exact Callout title, variant, and text in the article content section (single-line), then assert those exact values in the content test and test case 8.",
+      "evidence": "Spec line 75: 'with verified top-8/player context and a Callout using existing title/variant props (single-line content to avoid markdown-to-jsx multiline child loss)'. Spec line 89: 'assert all four Stat labels and values, the Callout title/content, the YouTube embed URL'. Spec line 122 test case 8 repeats Callout presence. packages/ui/src/components/Callout.tsx lines 6-12 shows title/string and variant 'caution' | 'critical' | 'info' | 'positive'; no default title text exists.",
+      "location": "docs/specs/2026-12-31-pokemon-tcg-wrapped.md lines 75, 89, 122"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Location: spec Article content lines 74-80. Trigger: plan line 149 requires the Player of the Year section to include a Top 8 table, but spec line 75 replaces it with ambiguous 'verified top-8/player context'; plan line 82 records a human-approved outline target length of 1,500 to 2,000 words, omitted from the spec. Consequence: implementation can omit the planned Top 8 table or miss the approved length without violating the spec, creating rework or an incomplete article against plan content structure. Fix direction: state the Top 8 table requirement explicitly (which Hedrick rows/columns appear) and restore the 1,500 to 2,000 word target (or a concrete acceptance check) in the article content section.",
+      "evidence": "Plan lines 82: 'Target length 1,500 to 2,000 words.' Plan line 149 Content structure: 'Player of the Year with Andrew Hedrick's 3-win case and Top 8 table'. Spec line 74-75: The year in numbers plus 'Player of the Year: Andrew Hedrick: three first-place finishes in 2026 ..., with verified top-8/player context and a Callout ...'. No Top 8 table or length target appears in spec lines 54-92 or test cases 113-123.",
+      "location": "docs/specs/2026-12-31-pokemon-tcg-wrapped.md lines 74-80"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Location: spec line 78 (Moment of the Year). Trigger: the spec allows either the explicit YouTube component or 'the exact Worlds final embed from worlds-2026-tcg-recap.mdx (lines around the Finals section)', but that article has no YouTube embed component or embed import; it only has markdown watch links. Consequence: the alternative path cannot be followed, and following it would leave no embed for the content test's YouTube embed URL assertion. Fix direction: require the explicit <YouTube id=\"KQ-32rHXKM8\" start={13} title=\"...\" /> form and cite worlds-2026-tcg-recap.mdx lines 39 and 520 only as the source of the video id and timestamp.",
+      "evidence": "grep -rn '<YouTube' apps/web/app/content/articles/*.mdx matches only n-s-zoroark-ex-deck-guide.mdx lines 134 and 150. worlds-2026-tcg-recap.mdx lines 39 and 520 contain markdown links https://www.youtube.com/watch?v=KQ-32rHXKM8&t=13s, and lines 514-530 are the Finals prose. apps/web/app/routes/articles.$slug.tsx line 69 maps YouTube to YouTubeEmbed, so only <YouTube ... /> produces the embed the test expects.",
+      "location": "docs/specs/2026-12-31-pokemon-tcg-wrapped.md line 78"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "BigQuery was not queried in this challenge; plan line 62's 37-event reconciliation against 30 official 2026 rows plus 7 early missing events was not independently re-executed.",
+      "impact": "low",
+      "validation": "Run the source=limitless, content_type=tournament_result calendar-2026 distinct-event check during Slice 2 and record exact filters, as plan line 62 requires."
+    },
+    {
+      "text": "Final article prose, exact Callout copy, links, and all numeric claims are not drafted yet; the spec's fact-check gate and live URL checks remain implementation work.",
+      "impact": "medium",
+      "validation": "During implementation, verify every numeric claim against the committed event table or linked Limitless/repo source and run the added link audit and mobile/desktop smoke."
+    },
+    {
+      "text": "Live Limitless verification reflects 2026-12-31 pages 1-2 and 37 tournament pages; source list content could change after extraction.",
+      "impact": "low",
+      "validation": "The committed 37-event appendix table and content test freeze the facts; the Method and sources section records extraction date and list URL per plan lines 58 and 64."
+    },
+    {
+      "text": "Spec status draft is treated as correct for a new pre-approval spec based on the recent spec convention and the plan still showing active.",
+      "impact": "low",
+      "validation": "After spec approval, update only the spec frontmatter status per the repo workflow if required."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context challenge read the full spec, active plan, plan challenge round-3 report, issue #637, and cited repo files; verified live Limitless list pages 1-2 and all 37 tournament Top 8 pages on 2026-12-31 (37 events, 67,973 players, 19 host countries, 34 distinct champions, Hedrick 3, Matricardi 2, rank-1 deck labels Dragapult 7, Basic Box 3, Mega Absol Box 3, Gholdengo Lunatone 3, Top 8 Dragapult 55 and Dragapult Dusknoir 29); ran the baseline test commands 27 files/92 tests for @pokedojo/ui and 99 files/832 tests for web; confirmed paths, scripts, discovery files, Storybook pattern, frontmatter parsing, and report containment. Findings: three medium (F1 missing plan/ticket verification, F2 unspecified Callout expected copy against an exact assertion, F3 dropped Top 8 table and word target) and one low (F4 nonexistent Worlds recap embed alternative). Not verified: BigQuery reconciliation (not queried), final article prose and links (not drafted), proposed components/route migration/tests (not implemented), link 200 audit, desktop/mobile rendering, and post-deploy live URL. Risks left open: article drafting fidelity against the fact ledger, implementation verification coverage after the spec fix, and Limitless source stability after extraction. Missing audits: none required for a spec checklist. What would raise confidence: resolve F1-F4 in the spec, then re-run a fresh challenge check; during implementation run the added link audit, viewport smoke, route/provider tests, typecheck/lint/build, and post-deploy live URL check.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Outcome is revise with three medium findings and one low finding; the spec must be revised and passed through a fresh challenge check before spec approval.",
+      "Confidence 78 is below the default 80 threshold.",
+      "No required audits are missing, no check is not_run, and this is round 1, not a consecutive-revise round cap."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 78,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}
