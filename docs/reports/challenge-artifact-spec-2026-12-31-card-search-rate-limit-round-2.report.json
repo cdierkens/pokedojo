@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-card-search-rate-limit.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 16-24, 26-175 trace approved plan slices 1-3 and decisions lines 84-101: 60/hour uid and 600/hour IP limits, uid-first precedence, charge once per search on parser or embed cache miss, final X-Forwarded-For token with unknown fallback, 429 with Retry-After/Cache-Control/friendly statusText, 503 fail closed, count=1 NO_COUNT degradation, route headers starting from parentHeaders, hashed quota docs with TTL, and log redaction. Ticket #630 via gh issue view has labels area:web, bug, stage:spec and asks for a shared quota before paid work, 429 with Retry-After, pre-cookie handling, count=1 decision, tests, and documented limits. CA-S1 fix verified: scripts/commands/cards.ts line 310 is the only non-test CardFunctionSearch.search caller outside the route and is now pinned at spec line 127 with context { ip: 'cli', now: Date.now(), uid: null }; scripts package is @pokedojo/scripts with typecheck tsc --noEmit and is included in pnpm-workspace.yaml and root turbo typecheck, and spec line 198 adds the targeted scripts typecheck. Baseline counts verified statically: card-function-search-live.test.ts has 34 it() tests, integration test has 5 it() tests, card-search-route.test.ts has 10 it() tests. Plan challenge round-4 report matches cited pass/proceed, confidence 87, 0 findings, 0 missing audits. Required plan behavior is not dropped; remaining gaps are concrete test-fixture and test-exactness defects under spec-tests."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision outside the approved plan. The exact 429 statusText wording, hash prefix format `${bucket}_${sha256(bucket:subject)}`, quota-subject helper placement in a .server module, scripts CLI context ip 'cli', and header merge implementation are routine reversible choices consistent with plan decisions lines 92-101 and stop points lines 176-183. Spec stop points lines 212-219 route unresolved trust, header, transaction, and provider-fallback cases back to planning. No hidden product branches; Open gaps is None."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited touchpoints verify against current code: route loader toolbelt.card-search.tsx lines 28-108 and ErrorBoundary line 21 and run-effect.ts lines 14-63; CardFunctionSearch interface card-function-search.ts lines 5-9; live deps lines 63-71, caches 165-184, debug logs 219-221 and 267-269, catchIf 370-379, cachedSearch/Live 410-444; tracker helpers tracker-token-store.ts lines 20-21 and class Context.Tag pattern line 67; Firestore transaction pattern tracker-token-store-firestore.ts lines 68-91; db index exports 48-52; infra/index.ts lines 19-23 and Field pattern infra/ingest.ts lines 346-360; root headers root.tsx lines 80-89. CA-S1 fix verified for scripts/commands/cards.ts line 310. CA-S3 fix verified: spec line 102 no longer imports unused quota error classes and says to catch tags from the inferred search failure union; route currently imports only type LoaderFunctionArgs and values Effect etc, and adding Option, HeadersFunction type, identity helpers, and clientIpForQuota matches used symbols. Layer import for Layer.merge at line 109 is implied by the named call. CA residual server-only fix verified: quota-subject.server.ts is a .server module like identity.server.ts, so node:net stays server-side. Route and router test setup omissions are recorded under spec-tests."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Quota document shape (uid_<sha256(uid:uid)>, ip_<sha256(ip:ip)>, fields count/expireAt/windowKey, 24h expireAt, 60/600 limits, uid-before-ip precedence, retryAfterSeconds), CardSearchQuotaContext, both error shapes, Firestore maxAttempts 10, and HTTP mapping are consistent across spec lines 28-55 and 167-175. CA-S2 fix verified: spec line 39 now uses `export class CardSearchQuotaStore extends Context.Tag(\"CardSearchQuotaStore\")<CardSearchQuotaStore, CardSearchQuotaStoreService>() {}` matching TrackerTokenStore at tracker-token-store.ts line 67 and IdentityVerifier at identity.server.ts lines 45-48; this is valid TypeScript with Effect 3.21.2. Context.Tag class is exported from logic card-function index and root logic index. db runTransaction accepts { maxAttempts: 10 } in installed @google-cloud/firestore 8.6.0/9.1.0. Route headers shape and header preservation are consistent with React Router 8.3.1 HeadersFunction/HeadersArgs."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Round-1 fixes CA-S4 through CA-S8 are largely verified. CA-S4/S5: spec line 48 pins maxAttempts 10, line 135 seeds limit-minus-one states with direct Firestore docs and gives each emulator test explicit 30_000 ms timeout; line 141 concurrency test 6 uses two Effect.either calls under Effect.all concurrency 2; installed firestore default maxAttempts 5 supports the 10 override; packages/db/vitest.emulator.config.ts and default config separate emulator tests correctly. CA-S6: spec line 145 names Logger.replace plus Logger.withMinimumLogLevel(LogLevel.Debug), matching installed Effect 3.21.2 Logger.withMinimumLogLevel and existing tests such as packages/ingest-framework/src/zero-output.test.ts lines 112-113 and apps/web/app/features/workshop/loaders.test.ts lines 128-137; however the test assertions remain too weak (CA-S11). CA-S7: line 160 pins facet-only URL /toolbelt/card-search?fn=gust&ruleset=standard which has q='' so loader redirect condition at route line 80 is false and returns 200; line 161 keeps redirect 302 as its own case. CA-S8: fixture fields match react-router 8.3.1 ServerBuild types and entry stub signature matches HandleDocumentRequestFunction (fewer parameters and sync Response are assignable). Remaining failures: CA-S9 router document 429 fixture omits child ErrorBoundary so route headers are skipped and quota headers are lost; CA-S10 router response test omits node environment and required firebase.client/db mocks so it cannot import root or stub search; CA-S11 live log-redaction test can still pass before implementation with the existing default parser fixture; CA-S12 emulator test 5 contains a contradictory 14:30 after 15:00 reset sequence. Logic constants/assertions, quota-subject cases, route 10-test update and quota cases, headers direct tests, integration 5 calls, and manual QA cases are otherwise present."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands resolve to repo scripts: root package.json has lint/typecheck/test via turbo; packages/logic name @pokedojo/logic has test; packages/db name @pokedojo/db has test, test:integration, typecheck with vitest.config.ts excluding **/*.emulator.test.ts and vitest.emulator.config.ts including **/*.emulator.test.ts; scripts/with-firebase-emulators.sh exists; web package name is web with vitest and vite.config.ts default jsdom; each listed web test path exists or is specified as new; @pokedojo/scripts has typecheck tsc --noEmit and tsconfig include **/*.ts; infra package name is infra with typecheck tsc --noEmit. Root verification includes full pnpm lint/typecheck/test and manual dev readback gate at line 201. Expected baseline counts 34 + 5 and 10 match static counts. Literal outcomes for the targeted web router test and db tests currently depend on fixing CA-S9 through CA-S12; this static check did not execute target commands."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 203-207 state no glossary or ADR change, no generated files, and ticket #630 body records plan/spec/implementation/review/release/follow-up gate records, chosen limits, tuning notes, and manual QA/readback evidence. This matches plan docs updates lines 148, 159, 170 and ticket constraints. Rollback and stop points lines 209-219 are present and consistent with plan. No migration or accepted ADR requires update."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec scope stays inside plan slices 1-3: pure quota contract in logic, Firestore quota store and TTL field, CardFunctionSearch charging/propagation, Card Search loader wiring and headers, log redaction, tests. No edge infrastructure, tracker throttle change, builder search change, or shared capped reader dedupe. apps/web/app/routes/api.card-search.ts uses CardBuilderSearch, not CardFunctionSearch, so builder route remains untouched as planned. Updating scripts/commands/cards.ts for the new required context argument is mechanical fallout from the approved signature change, not scope smuggling; tests and fixture fixes required by the spec stay within slice acceptance criteria."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None and plan Open questions is None. No hidden product, scope, or behavior gap requires routing to planning; remaining items CA-S9 through CA-S12 are concrete mechanical test-spec defects with fix directions inside implementation/spec revision, not product branches. Stop conditions preserve plan-level trust, header, transaction, and fallback branches."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-5 has title Rate-limit paid Card Search queries across Cloud Run instances, status draft, date 2026-12-31 matching docs/specs/2026-12-31-card-search-rate-limit.md. Source cites active approved plan and existing round-4 plan challenge report with matching fields. Worktree base is c1ed8f6 with plan commit 043ba49. docs/reports resolves to a real directory inside the worktree with no symlink redirect, round-1 report exists intact, and the round-2 destination was absent and written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CA-S9",
+      "severity": "high",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:153-161 (router-level test ServerBuild fixture and document 429 case)",
+      "summary": "Location: spec line 155 child route fixture module has only default, headers, and loader and omits ErrorBoundary. Trigger: React Router 8.3.1 createStaticHandlerDataRoutes assigns an ErrorBoundary automatically to the root route (`route.id === \"root\"`) and to a child route only when `route.module.ErrorBoundary != null` (routes.js line 47). For the document 429 request, staticHandler.query error bubbling calls findNearestBoundary(matches, childId), which skips the child because it has no ErrorBoundary and returns the root route (router.js lines 2655-2680 and 2731-2733). processRouteLoaderData stores the error under root id while storing the thrown Response headers under child id in loaderHeaders. getDocumentHeadersImpl then sets boundaryIdx to root index 0, slices matches to the root route only, and runs only the root headers function (headers.js lines 21-60). The Card Search route headers function is never called, so Retry-After and Cache-Control from the thrown 429 Response are dropped and the document 429 test assertion for both headers fails, even though root security headers remain. Consequence: the pinned router test cannot pass as specified and the material claim that document 429 responses carry quota headers is not proven by that case. Fix direction: include ErrorBoundary in the child route fixture module (import the actual exported ErrorBoundary from ~/routes/toolbelt.card-search or supply `ErrorBoundary: () => null`); then the 429 error stays on the route that exports headers, matches include both root and child, and route headers receives errorHeaders=loaderHeaders and merges quota headers over parent root headers. Optionally assert root security headers remain present on the document 429 response too.",
+      "evidence": "spec lines 153-161; apps/web/node_modules/react-router/dist/development/lib/server-runtime/routes.js line 47 (ErrorBoundary: route.id === 'root' || route.module.ErrorBoundary != null ? () => null : void 0); react-router router.js lines 2655-2680 and 2731-2733; headers.js lines 21-60; apps/web/app/routes/toolbelt.card-search.tsx line 21 exports ErrorBoundary; plan/report requirement that route headers preserve root headers and quota headers on document and .data 429 responses."
+    },
+    {
+      "id": "CA-S10",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:152-161 (new card-search-route-response.test.ts setup)",
+      "summary": "Location: spec lines 152-161 define the router test fixture and cases but omit the test environment and module mocks needed to import and run it. Trigger: the fixture imports `rootHeaders` from ~/root; root.tsx imports AccountMenu (lines 11-13), which imports useAuth, which imports ~/lib/firebase.client; firebase.client calls getAuth(initializeApp(...)) at module load (lines 13-28), and installed Firebase Auth registerAuth asserts apiKey is present. apps/web has no .env file and Vite test has no VITE_FIREBASE_API_KEY, so the test module fails at import with auth/invalid-api-key unless ~/lib/firebase.client is mocked, as existing route tests do. The route loader also needs the @pokedojo/db CardFunctionSearchLive search stub pinned, and the sibling card-search-route.test.ts runs with `// @vitest-environment node` while this new file does not state an environment. Consequence: implementing the router test file literally fails before assertions; implementer must discover and add unstated harness mocks. Fix direction: pin the test harness in the spec: `// @vitest-environment node`; `vi.mock(\"~/lib/firebase.client\", () => ({ auth: {}, ensureUser: vi.fn(), resetAuthBootstrap: vi.fn() }))`; partial `vi.mock(\"@pokedojo/db\", ...)` replacing CardFunctionSearchLive with `Layer.succeed(actual.CardFunctionSearch, { search: searchMock })`; and any identity/feature-flag mocks needed for the four requests, with vi.mock hoisting before root and route imports.",
+      "evidence": "spec lines 152-161; apps/web/app/root.tsx lines 11-13; apps/web/app/features/auth/AccountMenu.tsx lines 1-5; apps/web/app/features/auth/useAuth.ts line 22; apps/web/app/lib/firebase.client.ts lines 13-28; node_modules/.pnpm/@firebase+auth@1.13.4_@firebase+app@0.16.0/node_modules/@firebase/auth/dist/node-esm/totp-C7PFgVcO.js lines 7290-7297; apps/web/app/features/card-search/card-search-route.test.ts lines 1, 70-94; apps/web/vite.config.ts line 32 default jsdom; apps/web app has no .env file."
+    },
+    {
+      "id": "CA-S11",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:145 (live log-redaction test)",
+      "summary": "Location: spec line 145 describes the live log-redaction test as searching 'secret query' and asserting the cardSearch parsed debug line is captured and no captured line contains 'secret query'. Trigger: the existing fixture parser at card-function-search-live.test.ts lines 108-118 ignores the input text and returns parsed freeTextForVector 'heal damage'. Before implementation, the existing debug log at card-function-search-live.ts lines 219-221 logs freeText derived from that parser output ('heal damage' or a stripped fragment), not the query text; the cardSearch parsed line is still emitted and no line contains 'secret query'. Therefore the described assertions pass on the unmodified code even if freeText stays in the debug log, and they also do not assert the new tokens=<n> format or absence of freeText=. Consequence: the log privacy regression test is still vacuous and violates the spec-tests requirement that tests fail before implementation. Fix direction: pin the test to make before-state observable: configure the parser fixture so freeTextForVector contains 'secret query' (or use a materialized query with freeTextForVector 'secret query') so the old freeText log contains the searched text, and assert the captured cardSearch parsed line contains 'tokens=2' and no captured line contains 'secret query' or 'freeText='. Evidence: spec lines 87 and 145; live.ts lines 219-221; live.test.ts lines 108-118 and 258-265.",
+      "evidence": "spec lines 87, 145; packages/db/src/queries/card-function-search-live.ts lines 213-221; packages/db/src/queries/card-function-search-live.test.ts lines 108-118; test baseline cache test lines 258-265."
+    },
+    {
+      "id": "CA-S12",
+      "severity": "low",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:140 (emulator test 5 window reset and retry)",
+      "summary": "Location: spec line 140 emulator test 5. Trigger: the sentence pins a consume at 2026-10-12T15:00:00Z resetting a seeded 14:00 doc to count 1 and windowKey 2026101215, then asks 'consume again at 14:30 with uid limit 60 after reset?' and then says to seed count 59 at the new hour and have the limit call return 1800. A call at 14:30 is in the previous window and would reset the doc back to windowKey 2026101214; retryAfterSeconds 1800 at the new hour requires a call at 15:30 UTC, not 14:30. Consequence: the question mark and inconsistent timestamps leave the test sequence ambiguous and invite wrong window/retry assertions or rework. Fix direction: rewrite test 5 as an explicit deterministic sequence: seed uid doc count 60 windowKey 2026101214 (and state ip doc seeding/expectation); consume at 2026-10-12T15:00:00Z and assert count 1 and windowKey 2026101215; seed uid count 59 at windowKey 2026101215; consume at 2026-10-12T15:30:00Z and assert count 60; consume again at 15:30 and assert Left CardSearchQuotaExceededError bucket uid retryAfterSeconds 1800 with counts unchanged. Evidence: spec line 140; packages/logic/src/tracker-sync/tracker-token-store.ts lines 20-21 secondsUntilWindowEnd and rateWindowKey; emulator default timeout context line 135.",
+      "evidence": "spec line 140; packages/logic/src/tracker-sync/tracker-token-store.ts lines 20-21 (UTC hour key and ceil seconds until window end: 15:30 gives 1800, 14:30 gives 1800 in 14:00 window, 15:00 gives 3600); packages/db/vitest.emulator.config.ts."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "This challenge was static and read-only. No target lint, typecheck, unit tests, integration tests, emulator tests, build, Pulumi preview, or deployment commands were executed.",
+      "impact": "low",
+      "validation": "Fix CA-S9 through CA-S12 and run the spec verification commands after implementation."
+    },
+    {
+      "text": "Installed React Router 8.3.1, Effect 3.21.2, @google-cloud/firestore 8.6.0/9.1.0, and Firebase Auth source under node_modules was inspected statically; react-router matchRoutes was invoked in a one-line read-only node check only to confirm root path '' matches /toolbelt/card-search.",
+      "impact": "low",
+      "validation": "Implement and run the route, router-level, live unit, and emulator suites."
+    },
+    {
+      "text": "Cloud Run appends the real peer address as the final valid X-Forwarded-For entry for direct Cloud Run traffic.",
+      "impact": "medium",
+      "validation": "Pre-release dev header readback gate in spec line 201 must confirm final entry and 429 headers on document and .data responses before production release."
+    },
+    {
+      "text": "scripts/commands/cards.ts using context ip 'cli' with uid null consumes the shared CLI IP quota bucket (600/hour) rather than bypassing quota; this was treated as routine mechanical caller fallout.",
+      "impact": "low",
+      "validation": "Run scripts typecheck and confirm CLI Card Search behavior during implementation or accept a separate operator no-op layer if desired later."
+    },
+    {
+      "text": "Router-level createRequestHandler behavior was verified in installed React Router source but not executed; route modules import browser Firebase SDK and tests rely on vi.mock the same way sibling route tests do.",
+      "impact": "medium",
+      "validation": "Add the pinned mocks and ErrorBoundary fixture field, then run card-search-route-response.test.ts."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check read the full revised spec, approved plan, plan challenge round-4 report, ticket #630 via gh issue view, round-1 spec report, all cited route, root, identity, db, logic, infra, test, config, and script files, and installed React Router 8.3.1, Effect 3.21.2, @google-cloud/firestore, and Firebase Auth source. Round-1 findings CA-S1 through CA-S8 are verified fixed: scripts caller and scripts typecheck, class-extends Context.Tag CardSearchQuotaStore, route imports and .server quota-subject module, emulator limit-minus-one seeding with 30_000 ms timeouts and two-call concurrency with maxAttempts 10, Logger Debug setup, facet-only 200 URL and separate redirect 302, and exact ServerBuild fixture fields. Four concrete test-spec defects remain: CA-S9 router document 429 fixture omits child ErrorBoundary so React Router bubbles the error to root and never calls the route headers function, losing Retry-After/Cache-Control; CA-S10 router test lacks pinned node environment and firebase.client/db mocks so it fails at import; CA-S11 live log-redaction test can still pass before implementation because the default parser fixture logs 'heal damage', not 'secret query'; CA-S12 emulator test 5 has a contradictory 14:30 after 15:00 reset sequence and question mark. Residual risks open: pre-release dev X-Forwarded-For and 429 readback not run; Pulumi TTL field preview and infra/index.ts coordination with #605 unverified; router-level createRequestHandler behavior verified in installed source but not executed; Firestore transaction contention with maxAttempts 10 not measured in emulator; scripts CLI shared 'cli' bucket accepted. Missing audits: none required (challenge.audits_missing=0). What would raise confidence: fix CA-S9 through CA-S12 with the stated concrete edits, then run a fresh-context spec challenge round 3 (note this is the second consecutive partial/revise round; a further revise round would hit the third-round cap), then during implementation run scripts typecheck, route and router-level tests, db unit and emulator suites, lint/typecheck/test, Pulumi preview, and the dev X-Forwarded-For/429 readback.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Round 2 revise with CA-S9 high and CA-S10 through CA-S12 medium/low mechanical test-spec findings; confidence 78 below the 80 threshold",
+      "Fix CA-S9 through CA-S12 and re-run a fresh-context spec challenge round 3 before human spec approval; round 3 is the last revise round before the three-round cap"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 78,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-card-search-rate-limit.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 16-24, 26-177 trace approved plan slices 1-3 and decisions lines 84-101: 60/hour uid and 600/hour IP limits, uid-first precedence, charge once per search on parser or embed cache miss, final X-Forwarded-For token with unknown fallback, 429 with Retry-After/Cache-Control/friendly statusText, 503 fail closed, count=1 NO_COUNT degradation, route headers starting from parentHeaders, hashed quota docs with TTL, and log redaction. Ticket #630 via gh issue view remains labeled area:web, bug, stage:spec and asks for a shared quota before paid work, 429 with Retry-After, pre-cookie handling, count=1 decision, tests, and documented limits. Plan challenge round-4 report matches cited pass/proceed, confidence 87, 0 findings, 0 missing audits. Baseline counts remain 34 live tests, 5 integration tests, and 10 route tests. Required plan scope is present; the dense-index fallback regression recorded in CA-S13 is a concrete code-touchpoint and test contradiction against plan's existing-34-tests-pass and unchanged-behavior claims rather than dropped scope."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision outside the approved plan. The 429 statusText wording, hash prefix format `${bucket}_${sha256(bucket:subject)}`, quota-subject helper placement in a `.server` module, scripts CLI context ip 'cli', and header merge implementation are routine reversible choices consistent with plan decisions lines 92-101 and stop points lines 174-183. Spec stop points lines 211-221 route unresolved trust, header, transaction, provider-fallback, and infra-conflict cases back to planning. No hidden product branches; Open gaps is None."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Most cited touchpoints verify against current code: route loader toolbelt.card-search.tsx lines 21-108; run-effect.ts lines 14-63; CardFunctionSearch interface card-function-search.ts lines 5-9; live deps lines 63-71, caches 165-184, debug log 219-221, catchIf 370-379, cachedSearch/Live 410-444; tracker helpers tracker-token-store.ts lines 20-21 and class Context.Tag line 67; Firestore transaction pattern tracker-token-store-firestore.ts lines 64-91; db index exports lines 48-52; infra/index.ts lines 19-23 and Field pattern infra/ingest.ts lines 346-360; root headers root.tsx lines 80-89; scripts/commands/cards.ts line 310; quota-subject `.server` placement; CardSearchQuotaStore class-extends tag; route imports without unused quota classes. Failure CA-S13: spec line 86 replaces the current dense branch at card-function-search-live.ts lines 230-238 with an Effect.gen that catches embed provider failure through cachedEmbed null but leaves `index.search` failing with EmbeddingIndexError, and line 88 wraps all non-Ruleset/non-quota errors into CardFunctionSearchError. The existing baseline test at live.test.ts lines 273-281 expects dense index failure to degrade to sparse results; the pinned code makes it fail as CardFunctionSearchError, contradicting spec line 143 baseline-34-pass and plan lines 49, 156-157 unchanged-behavior claims."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Quota document shape (uid_<sha256(uid:uid)>, ip_<sha256(ip:ip)>, fields count/expireAt/windowKey, 24h expireAt, 60/600 limits, uid-before-ip precedence, retryAfterSeconds), CardSearchQuotaContext, both error shapes, Firestore maxAttempts 10, and HTTP mapping remain consistent across spec lines 28-55 and 169-177. CA-S2 fix verified: spec line 39 keeps `export class CardSearchQuotaStore extends Context.Tag(\"CardSearchQuotaStore\")<CardSearchQuotaStore, CardSearchQuotaStoreService>() {}` matching TrackerTokenStore and IdentityVerifier. db runTransaction accepts { maxAttempts: 10 } in installed @google-cloud/firestore; route headers shape matches React Router 8.3.1 HeadersFunction returning Headers."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Round-2 findings CA-S9 through CA-S12 are verified fixed. CA-S9: spec line 157 now includes routeErrorBoundary imported from the Card Search route module in the child ServerBuild fixture; installed react-router 8.3.1 routes.js line 47 sets child ErrorBoundary when module.ErrorBoundary != null, router.js processRouteLoaderData lines 2664-2676 bubbles the thrown 429 to child id via findNearestBoundary, and headers.js getDocumentHeadersImpl lines 21-60 slices matches at the child boundary, passes child loader/error headers as errorHeaders, and runs child route headers over parent root security headers for both document and single-fetch responses. CA-S10: spec line 153 pins `// @vitest-environment node`, line 154 pins AccountMenu mock, firebase client mock, and partial @pokedojo/db CardFunctionSearchLive replacement matching sibling card-search-route.test.ts and root.test.tsx patterns. CA-S11: spec line 145 now configures parser fixture freeTextForVector \"secret query\" for search text \"secret query\", which makes old line 220 log freeText=\"secret query\"; tokenize(\"secret query\") returns [\"secret\",\"query\"] length 2, so new line 87 emits tokens=2 without secret/freeText= and the test fails before implementation and passes after; Logger.replace plus Logger.withMinimumLogLevel(LogLevel.Debug) matches repo patterns. CA-S12: spec line 140 is deterministic (seed count 60 hour 2026101214; consume 15:00 resets to count 1 windowKey 2026101215; seed 59 at 2026101215; consume 15:30 reaches 60; repeat 15:30 fails uid retryAfterSeconds 1800). Remaining failures: CA-S13 dense index failure fallback baseline test breaks under pinned line 86/88 code; CA-S14 live test memory layer omission at lines 461-472 not covered by line 143 update instructions. Logic constants/assertions, emulator cases 1-7, route 10-test update, quota-subject cases, headers direct tests, integration 5 calls, and manual QA cases are otherwise present."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands resolve to repo scripts: root package.json has lint/typecheck/test via turbo; @pokedojo/logic has test; @pokedojo/db has test, test:integration, typecheck with vitest.config.ts excluding emulator tests and vitest.emulator.config.ts including **/*.emulator.test.ts; scripts/with-firebase-emulators.sh exists; web has vitest/vite.config default jsdom and explicit node env on route tests; @pokedojo/scripts has typecheck tsc --noEmit; infra has typecheck tsc --noEmit. Targeted baseline counts 34 + 5 and 10 match static counts. Expected outcomes for live db tests and full pnpm typecheck currently depend on fixing CA-S13 and CA-S14; this static check did not execute target commands."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 205-209 state no glossary or ADR change, no generated files, and ticket #630 body records plan/spec/implementation/review/release/follow-up gate records, chosen limits/operator tuning notes, and manual QA/readback evidence, matching plan docs updates and ticket constraints. Rollback and stop points lines 211-221 are present and consistent with plan. No migration or accepted ADR requires update."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec scope stays inside plan slices 1-3: pure quota contract in logic, Firestore quota store and TTL field, CardFunctionSearch charging/propagation, Card Search loader wiring and headers, log redaction, tests. No edge infrastructure, tracker throttle change, builder search change, or shared capped reader dedupe. apps/web/app/routes/api.card-search.ts uses CardBuilderSearch, not CardFunctionSearch. Updating scripts/commands/cards.ts for the required context argument is mechanical caller fallout, not scope smuggling; test fixture fixes stay within slice acceptance criteria."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None and plan Open questions is None. No hidden product, scope, or behavior gap requires routing to planning; remaining items CA-S13 and CA-S14 are concrete mechanical code-snippet and test-fixture defects with fix directions, not product branches. Stop conditions preserve plan-level trust, header, transaction, fallback, and infra branches."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-5 has title Rate-limit paid Card Search queries across Cloud Run instances, status draft, date 2026-12-31 matching docs/specs/2026-12-31-card-search-rate-limit.md. Source cites active approved plan and existing round-4 plan challenge report with matching fields. Worktree base is c1ed8f6 with plan commit 043ba49. docs/reports resolves to a real directory inside the worktree with no symlink redirect; round-1 and round-2 reports exist intact and this round-3 destination was absent and written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CA-S13",
+      "severity": "high",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:84-88, 143 (dense branch index error handling vs baseline live test)",
+      "summary": "Location: spec line 86 pins the phase-1 dense branch as `Effect.gen(function* () { const vec = yield* cachedEmbed(freeText); if (vec === null) return []; return yield* index.search(vec, DENSE_TOPK); })` and says not to wrap the branch in Effect.either; line 88 then wraps all non-Ruleset/non-quota failures into CardFunctionSearchError. Trigger: index.search fails with EmbeddingIndexError (for example the existing baseline test 'degrades gracefully when the dense index fails' at card-function-search-live.test.ts lines 273-281). The old code at live.ts lines 230-238 wrapped the whole branch in Effect.either and mapped any failure to [], so a dense index failure degraded to sparse/facet results. The pinned snippet no longer catches index.search failure, so the failure reaches catchIf and becomes CardFunctionSearchError; the test expecting results fails and allowed requests now return an error when the dense index is unavailable. Consequence: the spec's claim that existing 34 tests stay passing and search responses/fallback remain unchanged is false, and implementation following the snippet literally breaks a baseline test and regresses dense-index failure handling. Fix direction: keep the narrow quota-safe structure but catch only the dense-index failure around `index.search(vec, DENSE_TOPK)`, for example `.pipe(Effect.catchTag(\"EmbeddingIndexError\", () => Effect.succeed([])))` or wrap only index.search in Effect.either mapping Left to []; keep cachedEmbed's quota errors outside that catch so quota failures propagate, and state in the spec that the baseline dense-index fallback test remains passing.",
+      "evidence": "spec lines 80, 84, 86, 88, 143; packages/db/src/queries/card-function-search-live.ts lines 230-238 (current Effect.either around cachedEmbed and index.search), lines 370-379 catchIf; packages/db/src/queries/card-function-search-live.test.ts lines 273-281 (dense index failure expects results); packages/db/src/embeddings/embedding-index.ts lines 14-40 EmbeddingIndexError; plan lines 49, 156-157 existing responses and provider fallback unchanged, baseline 34 tests keep passing."
+    },
+    {
+      "id": "CA-S14",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:89, 143-145 (live test update omits CardSearchQuotaStore layer in memoizes test)",
+      "summary": "Location: spec line 143 updates the live test fixture with a quota fake in deps and says to update every `.search(query)` call, but does not update the existing 'memoizes the search service across separate provides' test at card-function-search-live.test.ts lines 461-472. Trigger: spec line 89 makes makeCachedSearch fetch CardSearchQuotaStore from Effect context, so exported CardFunctionSearchLayer now requires CardSearchQuotaStore. That existing test builds a local Layer.mergeAll with cards, functions, index, profiles, parser, vertex, and pool only, then provides it to CardFunctionSearchLayer and runs Effect.runPromise; without a quota layer, TypeScript leaves CardSearchQuotaStore in the required environment and runtime fails with a missing-service error. Consequence: one of the baseline 34 live tests fails and typecheck reports the missing layer unless the implementer adds an unstated fixture line, causing rework and contradicting the baseline-34-pass claim. Fix direction: state in spec line 143 that the memoizes test's mergeAll layer also includes `Layer.succeed(CardSearchQuotaStore, deps.quota)` (or equivalent quota fake layer), and keep the `ships CardFunctionSearchLive with every dependency already provided` test unchanged since CardFunctionSearchLive provides CardSearchQuotaStoreLive.",
+      "evidence": "spec lines 89, 143-145; packages/db/src/queries/card-function-search-live.test.ts lines 461-491 (memoizes test mergeAll services and Effect.runPromise; ships test CardFunctionSearchLive type); packages/db/src/queries/card-function-search-live.ts lines 412-444 makeCachedSearch and CardFunctionSearchLive; packages/db/src/queries/card-function-search-live.ts lines 63-71 CardFunctionSearchDeps."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "This challenge was static and read-only. No target lint, typecheck, unit tests, integration tests, emulator tests, build, Pulumi preview, or deployment commands were executed.",
+      "impact": "low",
+      "validation": "Fix CA-S13 and CA-S14, then run the spec verification commands after implementation and the pre-release dev readback during release."
+    },
+    {
+      "text": "Installed React Router 8.3.1, Effect 3.21.2, @google-cloud/firestore, and Firebase Auth/Admin source under node_modules was inspected statically; no runtime handler or test harness was executed.",
+      "impact": "low",
+      "validation": "Implement and run the route, router-level, live unit, integration, and emulator suites, including existing jsdom card-search layout/render tests after route imports identity.server and quota-subject.server."
+    },
+    {
+      "text": "Cloud Run appends the real peer address as the final valid X-Forwarded-For entry for direct Cloud Run traffic.",
+      "impact": "medium",
+      "validation": "Pre-release dev header/429 readback gate in spec line 203 must confirm final entry and quota headers on document and .data responses before production release."
+    },
+    {
+      "text": "scripts/commands/cards.ts using context ip 'cli' with uid null consumes the shared CLI IP quota bucket (600/hour) rather than bypassing quota; this is routine mechanical caller fallout accepted by the spec.",
+      "impact": "low",
+      "validation": "Run scripts typecheck and confirm CLI Card Search behavior during implementation or accept a separate operator no-op layer later."
+    },
+    {
+      "text": "Router-level createRequestHandler behavior and the pinned AccountMenu/firebase/db mocks were verified against installed server-runtime source and sibling tests but not executed; node environment for the router test avoids browser Firebase load and identity.server imports remain lazy for cookie-less requests.",
+      "impact": "medium",
+      "validation": "Run card-search-route-response.test.ts, card-search-route.test.ts, and existing card-search-layout/render tests under pnpm --filter web test."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check read the full revised draft spec, approved plan, plan challenge round-4 report, ticket #630 via gh issue view, round-1 and round-2 spec reports, all cited route, root, identity, db, logic, infra, test, config, and script files, and installed React Router 8.3.1, Effect 3.21.2, @google-cloud/firestore, and Firebase source. Round-2 findings CA-S9 through CA-S12 are verified fixed: router fixture child module includes the route ErrorBoundary so thrown 429 errors stay on the child route and route headers merge over parent security headers; router test pins node environment and AccountMenu/firebase.client/partial @pokedojo/db mocks; log-redaction fixture returns freeTextForVector 'secret query' and asserts tokens=2 plus no secret/freeText=; emulator test 5 has a deterministic 15:00 reset then 15:30 count-60 and 429 retry 1800 sequence. Two concrete mechanical findings remain: CA-S13 the pinned dense branch and catch-all leave index.search EmbeddingIndexError uncaught, breaking the existing dense-index fallback test and changing allowed-request behavior; CA-S14 the live test update omits adding a quota layer to the existing memoizes test's Layer.mergeAll, so baseline tests/typecheck fail if followed literally. This is the third consecutive revise round (round 1 partial, round 2 partial, round 3 findings), so the skill round cap maps the result to fail/escalate and requires human review. Residual risks open: pre-release dev X-Forwarded-For/429 readback not run; Pulumi TTL preview and infra/index.ts coordination with #605 unverified; router-level createRequestHandler harness and existing jsdom card-search tests now loading identity.server/quota-subject.server not executed; Firestore transaction contention with maxAttempts 10 not measured in emulator; scripts CLI shared 'cli' bucket accepted. Missing audits: none required (challenge.audits_missing=0). What would raise confidence: fix CA-S13 with a narrow index.search EmbeddingIndexError catch and CA-S14 with the quota layer line, then have the human either authorize a fresh-context cap-exception round or approve after human review; implement and run route, router-level, live, integration, emulator, lint, typecheck, and full test suites, Pulumi preview, and the dev X-Forwarded-For/429 readback.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap",
+      "Third consecutive revise round: rounds 1 and 2 returned partial/revise and round 3 has supported CA-S13 high and CA-S14 medium findings, so the skill maps the result to fail/escalate",
+      "Confidence 76 below the 80 threshold; CA-S13 dense-index regression and CA-S14 live memoizes-test quota layer omission remain before human spec approval"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 76,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80
+  }
+}
