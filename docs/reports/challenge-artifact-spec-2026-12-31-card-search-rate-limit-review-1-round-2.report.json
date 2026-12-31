@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-card-search-rate-limit-review-1.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 10-17 cite ticket #630, active plan docs/plans/2026-12-31-card-search-rate-limit-review-1.md, review-change-630-round-1 report (fail/revise 87, F5 escalate), and human approval \"Follow recommendations\". Plan done criteria lines 28-32 map to spec sections: canonicalizeCardSearchQuotaIp in logic with IPv4 exact, IPv4-mapped folding, IPv6 /64, non-IP fallback; db hash canonicalizes bucket ip only; shared /64, IPv4 separation, mapped folding tests; clientIpForQuota verbatim unchanged; verification commands match plan line 32. Prior base plan/spec frontmatter status superseded in worktree. Plan round-1 challenge report was partial/revise with low findings F1 (missing Planning lenses) and F2 (stale emulator count 79/8); both appear addressed in the current plan file (Planning lenses section lines 95-99 present; line 93 now says db emulator 81 including 10 quota-store tests), with plan round 2 not yet run. No required plan scope dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Core behavior is the human-approved F5 fix: IPv6 /64 aggregation and IPv4-mapped folding applied at quota subject hashing, not route parsing (plan lines 52-55, 76-77). Spec adds routine implementation boundaries only: trimmed input, strict dotted-quad normalized output, `${first four groups}::/64` key format, exact hash formula, route unchanged. Non-goals preserve 60/600 limits, uid precedence, TTL, collection shape, 429/503, headers, logging, paid-call charging. The choice to treat leading-zero IPv4 as invalid is a parser boundary consistent with plan line 53, not a new product decision."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified against HEAD f9333a6: packages/logic/src/card-function/quota.ts lines 1-34 has quota constants, context, service, errors, tag, no canonicalizer yet; packages/logic/src/card-function/index.ts exports quota values/types and packages/logic/src/index.ts line 4 re-exports it; packages/logic main/types and exports point to ./src/index.ts so db import needs no new dependency. packages/db/src/queries/card-search-quota-firestore.ts lines 22-28 hash `${bucket}:${subject}` raw and lines 47-48 call it for uid and ip; @pokedojo/db already depends on @pokedojo/logic. apps/web/app/features/card-search/quota-subject.server.ts lines 5-13 matches unchanged claim. Target test files packages/logic/src/card-function/quota.test.ts, packages/db/src/queries/card-search-quota-firestore.emulator.test.ts, and web quota-subject/route/route-response test paths exist; emulator file currently has 10 tests (1 subject-hash plus 9 emulator-gated), matching spec line 64."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Main shapes are exact: signature canonicalizeCardSearchQuotaIp(ip: string): string; strict IPv4 rules with leading-zero rejection pinned at line 29; IPv6 excludes zone identifiers and brackets at line 30; mapped bytes[0..9] zero plus bytes[10..11] ff ff returns dotted bytes 12..15; other IPv6 returns lower-case minimal first four groups plus `::/64`; fallback returns trimmed input; hash returns `${bucket}_${sha256(`${bucket}:${canonicalSubject}`)}`; doc fields and signature unchanged. Failure F1: line 33 lists `9999::1` as malformed and requires it to fall back unchanged, but `9999::1` is a valid IPv6 address (four hex digits, node isIP returns 6) and under line 30-32 must canonicalize to `9999:0:0:0::/64`."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Round-1 F1/F2 fixes are present and exact: line 59 pins leading-zero IPv4, zone, bracket, malformed IPv6, and out-of-range IPv4 fallbacks with trimmed examples; line 61 pins exact digests. Independently computed sha256 values match all three: sha256(\"uid:raw-uid\")=8f8c3e3578e2f3c62dbf3938812bb5ee16683941918bf3b267edecb9de1ed52e, sha256(\"ip:203.0.113.9\")=c22db0284eb367261a5817173dc93d13d025906eea0d5268877045392e124049, sha256(\"uid:::ffff:203.0.113.9\")=836a18f7457edf65b890dc86e1f8fcaa4eaba14c685ca1e33706c9c8f7fffe1d. Hash identity cases for IPv6 /64, mapped IPv4, and different buckets are present, plus emulator shared-/64 599->600->limited and IPv4/mapped bucket tests. Failure F1: line 59 requires `9999::1` to return unchanged, which contradicts the valid-IPv6 rule and would pin a wrong assertion; implementation cannot satisfy both the rule and the test."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All commands exist in repo. Reran read-only at HEAD f9333a6: pnpm --filter @pokedojo/logic test -> 91 files/679 tests pass; pnpm --filter @pokedojo/db exec vitest run src/queries/card-function-search-live.test.ts src/queries/card-function-search.integration.test.ts -> 2 files/49 tests pass; pnpm --filter web exec vitest run app/features/card-search/quota-subject.server.test.ts app/features/card-search/card-search-route.test.ts app/features/card-search/card-search-route-response.test.ts -> 3 files/30 tests pass, matching spec lines 69-73. Emulator suite and full workspace lint/typecheck/test were not rerun by this check."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 77-79 state active review-1 plan/spec, base plan/spec marked superseded, ticket #630 records decision/fix and next review round, no generated files, matching plan scope line 40 and rollback lines 103-104. Base spec/plan frontmatter status superseded; review-1 spec/plan status active. Rollback and stop points lines 81-84 cover reverting canonicalization and stopping on IPv4/uid/route/emulator failures."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays inside human-approved F5 amendment: pure canonicalizer plus export, db hash canonicalization for bucket ip only, logic and emulator test additions, docs/ticket records. No route, limits, charging, TTL, collection fields, infra, scripts, dependencies, or unrelated test changes. No work smuggled beyond plan review-1 lines 36-47. F1 is a wrong test vector inside the intended scope, not added scope."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None and plan review-1 Open gaps is None. The human-approved decision resolves the prior F5 escalation; no hidden product, scope, or architecture gap remains. F1 is a mechanical test-vector contradiction with a concrete fix, not a decision needing planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Review-1 spec frontmatter lines 1-6 has title Rate-limit paid Card Search queries across Cloud Run instances (review 1), status active, date 2026-12-31, Supersedes docs/specs/2026-12-31-card-search-rate-limit.md; content hash sha256 e044722860a0a1c31b7f4854cc4d54655838b7b07e22d13de7dc046a9f2d37de. Worktree at f9333a6 with only expected uncommitted docs files; implementation not started. docs/reports resolves to real path inside worktree with no symlink redirect, round-2 destination was absent, and report was written through a new exclusive temporary file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit-review-1.md:33,59",
+      "summary": "The spec lists `9999::1` as malformed IPv6 whose trimmed input is returned unchanged, but `9999::1` is a valid IPv6 address (four hex digits, `node:net` isIP returns 6) and the spec's own line 30-32 rule requires it to canonicalize to `9999:0:0:0::/64`. Trigger: an implementer following line 33/59 special-cases or rejects `9999::1` so the test passes, or follows the RFC parser rule and fails the spec test. Consequence: implementation either contradicts its own test or leaves valid IPv6 addresses in `9999::/16` unaggregated, reintroducing the per-address /64 bypass the amendment exists to close, and review round 2 fails on a trivial fixable vector. Fix direction: replace `9999::1` in the invalid list at lines 33 and 59 with a genuinely invalid form such as `10000::1` or `gggg::1`; optionally add `9999::1` as a valid case asserting `9999:0:0:0::/64`."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Worktree is at f9333a6 with review-1 plan/spec untracked and base plan/spec modified only by status: superseded; implementation has not started.",
+      "impact": "low",
+      "validation": "git rev-parse HEAD returned f9333a6fa46f6c4a463ae3b32d6ff0808a761cc5; git status --porcelain --untracked-files=all showed only the expected uncommitted docs files."
+    },
+    {
+      "text": "Human approval \"Follow recommendations\" for the IPv6 /64 canonicalization amendment is taken as given from plan line 17 and spec line 15; ticket #630 was not rechecked this round.",
+      "impact": "low",
+      "validation": "Cross-checked review-change-630-round-1 F5 escalation and plan review-1 Decisions lines 76-77."
+    },
+    {
+      "text": "Plan review-1 challenge round 2 has not run yet; the current plan file appears to address round-1 low findings F1 and F2 but this spec check did not validate the plan against the plan checklist.",
+      "impact": "medium",
+      "validation": "Run the plan challenge round 2 before or alongside acting on spec fixes; both artifacts should pass before implementation."
+    },
+    {
+      "text": "Targeted tests were rerun by this check (logic 91/679, db live+integration 49, web targeted 30); the Firestore emulator suite and full workspace lint/typecheck/test were not rerun.",
+      "impact": "medium",
+      "validation": "Run the full spec verification commands, including the emulator suite, during implementation and fresh review."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round-2 check read the review-1 spec and plan in full, base plan/spec status, review-change-630-round-1 report, plan round-1 challenge report, and cited logic/db/web files and tests; verified all three exact digest assertions independently with sha256; verified `9999::1` validity with node:net isIP; reran targeted logic, db, and web suites matching spec counts. Round-1 spec findings F1 and F2 are fixed except for the one wrong invalid test vector (F1). No required audit is missing (challenge.audits_missing=0). Residual risks open (5): implementation not started and the new IPv6 parser unexercised; Firestore emulator suite and full workspace lint/typecheck/test not rerun by this check; plan review-1 challenge round 2 pending; IPv6 clients with routed /56 or /48 can still rotate across multiple /64 buckets, accepted as non-goal in plan lines 42-47; old exact-address IPv6 quota docs become unreachable and rely on 24h TTL with no migration, accepted in plan rollback line 103. What would raise confidence: replace the `9999::1` vector with a truly invalid hextet, rerun spec challenge round 3, complete plan challenge round 2, then implement and run logic, db live/integration, emulator, web targeted, lint, typecheck, and full test verification.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 84,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80
+  }
+}

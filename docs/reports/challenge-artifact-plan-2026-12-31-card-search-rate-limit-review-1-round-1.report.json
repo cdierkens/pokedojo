@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-card-search-rate-limit-review-1.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket cdierkens/pokedojo#630 (OPEN, labels bug, area:web, blocked, stage:review) asks for a bounded shared quota before paid work, 429 with Retry-After, anonymous first-query and pre-cookie handling, tests, and documented limits. Review round 1 report docs/reports/review-change-630-round-1.report.json (fail/revise, confidence 87) accepted F1-F5; F1-F4 are fixed at HEAD f9333a6/b213fc1 and F5 escalated IPv6 exact-address /64 rotation. Plan review-1 lines 17-66 record the human-approved 2026-12-31 F5 fix, canonicalize IP subjects before hashing, keep clientIpForQuota verbatim, keep limits/charging/windows/TTL/429/503/headers/logs unchanged, and scope plan/spec/ticket updates. No ticket outcome or done criterion is dropped; non-goals match the approval (no IPv4 /24 aggregation, no edge or schema changes)."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Chosen approach is grounded in repo code: apps/web/app/features/card-search/quota-subject.server.ts:5-13 returns the final validated X-Forwarded-For token verbatim or unknown, and packages/db/src/queries/card-search-quota-firestore.ts:22-28 hashes exact `${bucket}:${subject}` for both uid and ip documents. Canonicalizing in a pure logic helper and applying it inside hashCardSearchQuotaSubject for bucket ip only covers store and direct hash callers without changing route extraction, logging, or Firestore schema. Alternatives and tradeoffs are recorded at lines 68-85: /64 sharing for one subscriber, zone-scoped fallback, no new dependency, no schema change. Planning lenses omission is tracked under plan-reuse."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Material citations resolve: quota-subject.server.ts:5-13 matches plan line 89 and its test quota-subject.server.test.ts:35-39 expects 2001:DB8::1; card-search-quota-firestore.ts:22-28 matches line 90; review report F5 records medium/escalate confidence 70; dig resolves AAAA for pokedojo.pro (2001:4860:4802:32::15 etc.) and dev.pokedojo.pro (ghs.googlehosted.com, 2607:f8b0:4009:80d::2013), matching line 92. One repo fact is wrong: plan line 93 says current quota tests pass with db emulator 79 including 10 quota-store tests. Implement report docs/reports/implement-ticket-630.report.json recorded 79 emulator tests including 8 quota-store tests at f5c6dfe, and f9333a6 added two emulator tests (reports the ip limit without incrementing uid; resets the ip window in the next UTC hour); card-search-quota-firestore.emulator.test.ts now contains 10 tests in that file, so the current emulator total is 81, not 79. See finding F2."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Plan lines 76-77 record the human-approved 2026-12-31 decision to fix F5 by IPv6 /64 aggregation and IPv4-mapped folding, explicitly superseding the base spec verbatim IPv6 subject behavior for hashing while preserving verbatim clientIpForQuota extraction. Routine choices are recorded: pure helper in packages/logic/src/card-function/quota.ts, apply inside hashCardSearchQuotaSubject for bucket ip only, trimmed unchanged fallback for non-IP values, no new IP dependency, no Firestore schema/TTL change. These match review report F5 fixDirection and do not contradict settled limits or charging decisions in the superseded base plan/spec. Verification against tests is pinned in review-1 spec."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "F5 was escalated by review round 1 as a plan/spec scope decision because the approved spec required verbatim IPv6 return. Plan line 17 and 76 and review-1 spec line 15 record the human decision on 2026-12-31 ('Follow recommendations') approving the canonicalization amendment. The /64 sharing tradeoff is documented at line 70, IPv4 /24 aggregation is explicitly rejected at line 82 and excluded as a non-goal at line 45, and no product or hard-to-reverse branch is silently assumed. Uncommitted plan/spec edits only mark the prior records superseded and add review-1 records; ticket update is in scope."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Behavior model lines 51-55 covers route final-XFF validation and unknown fallback unchanged, canonicalization at quota subject hashing, IPv4 exact dotted decimal, IPv4-mapped IPv6 folding including equivalent hex groups, other valid IPv6 lower-case minimal /64 prefix (for example 2001:db8:0:0::/64), trimmed unchanged fallback for unknown/cli/invalid, shared /64 quota document, separate IPv4 and /64 buckets, raw uid hashing unchanged, and unchanged transaction, limits, retry, TTL, and route behavior. Edge paths for mapped forms and zone-scoped link-local fallback are noted at lines 53 and 71. Existing exact-IPv6 quota documents become orphaned and expire by 24h TTL, as covered in rollback at line 97."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "The amendment is a single atomic vertical change (pure helper plus export/tests, then db hash plus emulator tests) with observable value in lines 22-32 and independently verifiable logic and emulator checks. The helper must be exported before db imports it, and the plan's done criteria and scope impose that dependency order; no cross-layer slice ordering or horizontal-only layer problem exists, and the existing base slices remain implemented at HEAD."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Plan done criteria lines 26-32 and scope lines 38-40 require pure logic tests for canonicalization and Firestore emulator tests for /64 sharing, IPv4 separation, and IPv4-mapped folding, plus preserved clientIpForQuota route tests and unchanged existing suites. Verification commands resolve: @pokedojo/logic test, targeted db tests, scripts/with-firebase-emulators.sh pnpm --filter @pokedojo/db test:integration, targeted web vitest, pnpm lint, pnpm typecheck, pnpm test, scripts/infra typecheck. Review-1 spec lines 51-75 pins exact cases including uppercase, whitespace, trailing IPv4, hex mapped, unknown/cli/empty/malformed, hash identity, and store count assertions. Static check only; this round did not execute target commands."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Tradeoffs at lines 68-72 disclose /64 subscriber sharing and zone-scoped fallback. Rollback at lines 95-98 reverts canonicalization commits, notes IPv4 docs remain valid and old IPv6 docs stop matching and expire by TTL, and stop points cover IPv4 identity change, uid hashing change, route XFF test breakage, and emulator /64 sharing failure. Residual non-blocking risk: during a mixed old/new Cloud Run rollout an IPv6 client could briefly hash to both exact and /64 buckets until old revisions drain and TTL removes stale docs; plan does not state rollout sequencing, but this is bounded and does not undermine the steady-state fix."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan lines 40 and 77 scope plan/spec amendment records and ticket updates. Base plan and spec statuses are changed to superseded in the worktree, and review-1 plan/spec records are added with Supersedes links; ticket #630 is the operator record for the quota change and already carries the round-1 review history. No glossary, ADR, migration, or generated-file change is required for this quota subject policy change, and historical report/plan content is not rewritten."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "fail",
+      "evidence": "The active plan docs/plans/2026-12-31-card-search-rate-limit-review-1.md has no `## Planning lenses` section, although the plan checklist requires every plan to include it (the superseded base plan at docs/plans/2026-12-31-card-search-rate-limit.md:133-137 is not the active record). The plan proposes a new exported shared helper `canonicalizeCardSearchQuotaIp` from packages/logic/src/card-function/quota.ts and root logic index. Lines 59-66 and 79-85 give approach justification and reject a new IP dependency, but there is no lens selection with trigger paths or reasons and no reuse/missing-shared-piece inventory citing existing pieces (quota contract module quota.ts, hashCardSearchQuotaSubject, clientIpForQuota, emulator harness). Fix: add `## Planning lenses` with selected lenses and reasons (for example API/Data, or None with a reason), cite reused paths, and map the new exported logic helper to its implementation step with recorded justification."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Review-1 plan frontmatter lines 1-6 has title Rate-limit paid Card Search queries across Cloud Run instances (review 1 plan amendment), status active, date 2026-12-31, and Supersedes docs/plans/2026-12-31-card-search-rate-limit.md. Base plan frontmatter is status superseded and base spec likewise; only status lines changed, no earlier dated record content rewritten. Worktree branch fix/630-card-search-rate-limit at HEAD f9333a6 matches ticket; review-1 plan/spec are untracked amendments plus two status edits. No earlier challenge-artifact-plan-2026-12-31-card-search-rate-limit-review-1 report exists, so this is round 1. docs/reports resolves to a real directory inside the worktree with no symlink redirect; destination was absent and report written through an exclusive temp file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Missing `## Planning lenses` section in the active review-1 plan. Trigger: docs/plans/2026-12-31-card-search-rate-limit-review-1.md supersedes the base plan, introduces a new exported shared logic helper `canonicalizeCardSearchQuotaIp`, and contains no Planning lenses section, lens triggers/reasons, or reuse/missing-piece inventory. Consequence: plan-reuse checklist check fails and the new shared helper's placement, reuse of existing quota/route/emulator pieces, and missing-piece mapping are not recorded in the plan record the gate reviews. Fix: add `## Planning lenses` with selected lenses and reasons (API/Data or None with reason), cited reused paths (packages/logic/src/card-function/quota.ts and index, packages/db/src/queries/card-search-quota-firestore.ts, apps/web/app/features/card-search/quota-subject.server.ts, emulator test harness), and the new exported helper mapped to its implementation step with justification.",
+      "evidence": "docs/plans/2026-12-31-card-search-rate-limit-review-1.md lines 1-102 headings contain Ticket, Intended outcome, Done criteria, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Rollback and stop points, Open gaps, with no Planning lenses section; superseded base plan does have one at lines 133-137. New helper files: packages/logic/src/card-function/quota.ts and index.ts:13-21; hash call site packages/db/src/queries/card-search-quota-firestore.ts:22-28.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit-review-1.md (missing section after Repo facts / before Rollback and stop points)"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Stale and internally inconsistent emulator test count in Repo facts. Trigger: plan line 93 states 'Current quota tests pass: logic 679, db unit 372, db emulator 79 including 10 quota-store tests', but commit f9333a6 added two emulator quota tests to the prior 79-test suite that included 8 quota-store tests. Consequence: the current repo fact does not resolve to the worktree state and weakens confidence in the verification evidence recorded in the plan. Fix: update line 93 to the current verified counts (db emulator 81 including 10 quota-store tests) and cite the commit/run that verified them, or drop unverified counts.",
+      "evidence": "docs/plans/2026-12-31-card-search-rate-limit-review-1.md:93; docs/reports/implement-ticket-630.report.json records db emulator 7 files/79 tests including 8 quota-store tests at code head f5c6dfe; git show f9333a6 adds 'reports the ip limit without incrementing uid when uid has room' and 'resets the ip window in the next UTC hour for uid and pre-cookie requests' to packages/db/src/queries/card-search-quota-firestore.emulator.test.ts; current file has 10 it() tests (grep -c 'it(' = 10).",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit-review-1.md:93 (Repo facts)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The human decision 'Follow recommendations' on 2026-12-31 approving the IPv6 /64 and IPv4-mapped canonicalization amendment is supplied by the caller and recorded in the review-1 plan/spec; the original conversation is outside the repo.",
+      "impact": "low",
+      "validation": "Matches review report F5 fixDirection options and plan line 17/76 and spec review-1 line 15; ticket body still shows blocked/stage:review pending update."
+    },
+    {
+      "text": "This challenge was static and read-only. No target lint, typecheck, unit tests, integration tests, emulator suite, or code changes were executed; HEAD f9333a6 and working-tree docs status were inspected and the report was written atomically as the only file change.",
+      "impact": "low",
+      "validation": "Run the listed logic, db, emulator, web, lint, typecheck, and full test commands during implementation and fresh review before release."
+    },
+    {
+      "text": "Existing emulator tests use synthetic non-IP subject strings such as 198.51.100.x-name-suffix that will fall back unchanged through canonicalization; new valid IPv4/IPv6 cases in the review-1 spec are required to exercise /64 sharing and mapped folding.",
+      "impact": "low",
+      "validation": "Review-1 spec test cases 1-2 require valid IPv4, IPv6, mapped, uppercase, whitespace, and fallback inputs; implementation must add them."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check read the full review-1 plan, superseded base plan/spec, review-1 spec, ticket #630 via gh, review-change round-1 report, implement report, quota logic contract, Firestore quota store and emulator tests, quota-subject route helper and test, card-function logic exports, and commit diffs b213fc1/f9333a6; verified citations, commit fixes, test counts, and DNS AAAA records. Two low findings remain: missing `## Planning lenses` section (plan-reuse fail) and stale emulator test count in Repo facts. Residual risks open: mixed old/new Cloud Run rollout can briefly split IPv6 subjects between exact and /64 buckets until old revisions drain and TTL removes old docs; the change is not implemented or exercised by tests yet. Missing audits: none required (challenge.audits_missing=0). What would raise confidence: add the Planning lenses section with cited reuse and helper justification, correct the emulator test count, then implement in a fresh context with the listed logic and emulator tests and run full lint/typecheck/test before a fresh challenge.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80
+  }
+}

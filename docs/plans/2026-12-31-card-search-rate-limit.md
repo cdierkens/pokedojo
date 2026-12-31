@@ -1,6 +1,6 @@
 ---
 title: Rate-limit paid Card Search queries across Cloud Run instances
-status: active
+status: superseded
 date: 2026-12-31
 ---
 
