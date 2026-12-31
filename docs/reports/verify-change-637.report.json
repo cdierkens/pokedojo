@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "skill": "verify-change",
-  "subject": "cdierkens/pokedojo#637 feat(web): publish 2026 Pokemon TCG Wrapped article @ 90cf3cce24ff0a7afbe4cc047d445dc993735ad2",
+  "subject": "cdierkens/pokedojo#637 feat(web): publish 2026 Pokemon TCG Wrapped article @ 5e135c15ac77dc5da7fd6742a1e4834c664c0b16",
   "outcome": "pass",
   "recommendation": "proceed",
   "checks": [
     {
       "id": "head-match",
       "status": "pass",
-      "evidence": "Worktree clean at HEAD 90cf3cce24ff0a7afbe4cc047d445dc993735ad2 on branch feat/637-pokemon-tcg-wrapped. Latest review report round 3 passed at confidence 94 with no findings and no missing audits on reviewed commit 6632d75e4bbef02c2c21a0471137a4717e12bdf3; only docs/reports/review-change-637-round-3.report.json commit 90cf3cce sits after that reviewed code head."
+      "evidence": "Worktree clean at HEAD 5e135c15ac77dc5da7fd6742a1e4834c664c0b16 on branch feat/637-pokemon-tcg-wrapped. Verification commands ran at 90cf3cce and were committed in fadb41ef; branch then merged origin/main (c1ed8f6c release reports and e01a8181 infra docs/Pulumi secrets only, no apps/packages/docs/INDEX changes). Latest review report round 3 passed at confidence 94 with no findings and no missing audits on reviewed commit 6632d75e4bbef02c2c21a0471137a4717e12bdf3."
     },
     {
       "id": "command-ui-test",
@@ -134,9 +134,9 @@
       "validation": "Recorded as Manual QA checklist on ticket #637 and run in production-follow-up."
     },
     {
-      "text": "All local automated verification ran against reviewed code head 6632d75e with only review report commit 90cf3cce after it; no code changed during verification.",
+      "text": "All local automated verification ran against reviewed code head 6632d75e with only report commits after it; merging origin/main added docs/release reports and infra/Pulumi secrets rotation with no application, UI, article, or docs/INDEX changes.",
       "impact": "low",
-      "validation": "git status clean; head 90cf3cce; commands and browser checks executed against that checkout."
+      "validation": "git diff 90cf3cce..5e135c15 -- apps packages docs/INDEX.md is empty; worktree clean."
     }
   ],
   "openQuestions": [],
