@@ -4,6 +4,11 @@ set -euo pipefail
 # Usage: pnpm release [patch|minor|major] or pnpm release vX.Y.Z
 # Defaults to patch if no argument given.
 
+if [[ $# -gt 1 || ( $# -eq 1 && -z "$1" ) ]]; then
+  echo "Usage: pnpm release [patch|minor|major|vX.Y.Z]" >&2
+  exit 1
+fi
+
 BUMP="${1:-patch}"
 
 if [[ "$(git symbolic-ref --short HEAD 2>/dev/null || true)" != "main" ]]; then

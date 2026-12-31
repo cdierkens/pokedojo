@@ -220,13 +220,29 @@ describe("release.sh", () => {
 
   it("rejects invalid bump and tag arguments without creating tags", () => {
     const fixture = makeFixture();
-    for (const arg of ["bogus", "v1.2", "v1.02.3"]) {
-      const result = runRelease([arg], fixture.repo);
-      expect(result.status, arg).toBe(1);
-      expect(result.stderr, arg).toContain("Usage: pnpm release [patch|minor|major|vX.Y.Z]");
-      expect(localTags(fixture.repo), arg).toEqual([]);
-      expect(remoteTags(fixture.origin), arg).toEqual([]);
+    for (const args of [["bogus"], ["v1.2"], ["v1.02.3"], [""], ["patch", "extra"]]) {
+      const label = JSON.stringify(args);
+      const result = runRelease(args, fixture.repo);
+      expect(result.status, label).toBe(1);
+      expect(result.stderr, label).toContain("Usage: pnpm release [patch|minor|major|vX.Y.Z]");
+      expect(localTags(fixture.repo), label).toEqual([]);
+      expect(remoteTags(fixture.origin), label).toEqual([]);
     }
+  });
+
+  it("fails closed when the latest matching tag is not valid vX.Y.Z", () => {
+    const fixture = makeFixture();
+    tagOnOrigin(fixture, "v1.2.3");
+    const advanced = commitAndPush(fixture.repo, "advanced.txt", "advanced\n");
+    git(["tag", "v1.2.4-rc1", advanced], fixture.repo);
+    git(["push", "origin", "refs/tags/v1.2.4-rc1"], fixture.repo);
+
+    const result = runRelease(["patch"], fixture.repo);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("latest release tag is not valid vX.Y.Z: v1.2.4-rc1");
+    expect(localTags(fixture.repo).sort()).toEqual(["v1.2.3", "v1.2.4-rc1"]);
+    expect(remoteTags(fixture.origin).length).toBe(2);
   });
 
   it("ignores arbitrary non-release tags when computing the next version", () => {

@@ -67,13 +67,37 @@ gh api /repos/cdierkens/pokedojo/environments/production/deployment-branch-polic
 
 The ruleset targets `refs/tags/v*` with active `creation`, `update`, and
 `deletion` rules. Outside the freeze its bypass actor is only `RepositoryRole`
-`actor_id: 5` (repository admin); during the freeze the bypass list is empty so
-no one can push `v*` tags, and the admin bypass is restored only after the
-restricted WIF positive/negative checks pass. The `production` environment
+`actor_id: 5` (repository admin). During the freeze its `bypass_actors` is empty
+(so `current_user_can_bypass` is `never` and no one can push `v*` tags) and the
+`.github/workflows/release.yml` workflow is disabled (`disabled_manually`) so
+existing pre-patch Release runs cannot be re-run. The `production` environment
 requires reviewer `cdierkens` (user id `4812409`), has
 `can_admins_bypass: false` and `prevent_self_review: false`, and has a custom
 deployment tag policy with name `v*` and type `tag`, with protected branches
 disabled.
+
+Freeze and bypass transition commands:
+
+```bash
+# Enforce freeze: clear bypass actors and verify
+gh api -X PUT /repos/cdierkens/pokedojo/rulesets/30985572 --input - <<'EOF'
+{"name":"Release tag protection","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*"],"exclude":[]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}],"bypass_actors":[]}
+EOF
+gh api /repos/cdierkens/pokedojo/rulesets/30985572 --jq '{bypass_actors,current_user_can_bypass}'
+
+# Block reruns of pre-patch Release runs (disabling does not cancel existing runs, but blocks reruns)
+gh workflow disable release.yml --repo cdierkens/pokedojo
+gh workflow list --repo cdierkens/pokedojo --all | grep 'Release (Production)'
+
+# Restore admin bypass only for the documented throwaway-tag test window / freeze lift
+gh api -X PUT /repos/cdierkens/pokedojo/rulesets/30985572 --input - <<'EOF'
+{"name":"Release tag protection","target":"tag","enforcement":"active","conditions":{"ref_name":{"include":["refs/tags/v*"],"exclude":[]}},"rules":[{"type":"creation"},{"type":"update"},{"type":"deletion"}],"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"always"}]}
+EOF
+gh api /repos/cdierkens/pokedojo/rulesets/30985572 --jq '{bypass_actors,current_user_can_bypass}'
+
+# Re-enable Release workflow only after restricted WIF positive/negative checks pass
+gh workflow enable release.yml --repo cdierkens/pokedojo
+```
 
 - Pause a broken ruleset: `gh api -X PUT /repos/cdierkens/pokedojo/rulesets/<id> -F enforcement=disabled`.
 - Remove a broken ruleset: `gh api -X DELETE /repos/cdierkens/pokedojo/rulesets/<id>`.
@@ -91,28 +115,43 @@ EOF
 **Release freeze:** from the moment the tag ruleset is active until the
 restricted WIF condition is live and its positive `workflow_dispatch`-from-`main`
 dev deploy and negative branch/tag WIF tests pass, do not push any `v*` tag and
-do not re-run any pre-patch Release workflow. While the old `main` Release
-workflow is in place it triggers on any `v*` tag and has no `production`
-environment gate, so non-`vX.Y.Z` tags are also blocked. The only exception is
-the temporary non-release `v*` test tag for the negative WIF test: it must point
-at a throwaway branch commit with `.github/workflows/release.yml` removed, never
-at `main`, a real release commit, or any commit containing a Release workflow.
-Confirm no `release.yml` workflow exists on that commit and no Release run
-starts, and delete the tag and branch immediately after the test. The `v0.22.1`
-tag on `f9f1b775` (2026-12-31T16:37Z) breached this freeze before the ruleset
-admin bypass was removed; do not push any further `v*` tags and re-check
-`gh run list --workflow=release.yml` before Phase B. Resume the admin bypass
-setting only after Phase B WIF checks pass and the freeze is lifted.
+do not re-run any pre-patch Release workflow. Enforce both technical controls:
+ruleset `bypass_actors: []` with `current_user_can_bypass: never`, and
+`release.yml` workflow disabled (`disabled_manually`) so existing pre-patch runs
+cannot be re-run. While the old `main` Release workflow is in place it triggers
+on any `v*` tag and has no `production` environment gate, so non-`vX.Y.Z` tags
+are also blocked.
+
+Required negative-test order after Phase B applies: first run positive
+`workflow_dispatch` checks and the branch-only negative throwaway workflow (no
+`v*` tag) while bypass is empty and `release.yml` is disabled. Then restore the
+`RepositoryRole` 5 admin bypass with the command above, verify it, confirm the
+throwaway commit has `.github/workflows/release.yml` removed and no Release run
+exists, push the temporary non-release `v*` test tag to that throwaway commit,
+and confirm only the throwaway workflow triggers, fails at auth with
+provider-condition denial, and no `release.yml` run starts or waits for a
+production environment. Delete the tag and branch immediately after. If any
+production Release run triggers or auth succeeds, stop, clear bypass and
+disable the workflow again, revert WIF, and reinstate the freeze. After the tag
+test passes and the freeze is lifted, re-enable the Release workflow; keep the
+admin bypass restored for Slice 5. The `v0.22.1` tag on `f9f1b775`
+(2026-12-31T16:37Z) breached this freeze before the ruleset admin bypass was
+cleared; do not push any further `v*` tags and re-check
+`gh run list --workflow=release.yml` before Phase B.
 
 **Break-glass WIF recovery:** if the restricted WIF condition denies `main` CI,
-do not use gcloud IAM mutations. Merge a revert of the WIF provider change to
-`main` (a PR merge itself does not require WIF), then from a clean `main`
-checkout in a `doctor.sh`-passing operator shell with the pokedojo profile run
-`cd infra && pulumi login gs://pokedojo-pulumi-state-pokemon-496719 && pulumi up
---yes --stack dev` using operator credentials. Reinstate the release freeze
-immediately and keep it until an environment-claim-aware WIF condition is
-applied, its negative tests pass, and normal `main` CI auth is green. Record the
-recovery run.
+do not use gcloud IAM mutations. Reinstate the release freeze first: clear
+ruleset `bypass_actors` with the command above, verify
+`current_user_can_bypass: never`, disable `release.yml` with
+`gh workflow disable release.yml --repo cdierkens/pokedojo`, and check
+`gh run list --workflow=release.yml` shows no new Release run after recovery
+starts. Merge a revert of the WIF provider change to `main` (a PR merge itself
+does not require WIF), then from a clean `main` checkout in a `doctor.sh`-passing
+operator shell with the pokedojo profile run `cd infra && pulumi login
+gs://pokedojo-pulumi-state-pokemon-496719 && pulumi up --yes --stack dev` using
+operator credentials. Keep the freeze and both controls until an
+environment-claim-aware WIF condition is applied, its boundary tests pass, and
+normal `main` CI auth is green. Record the recovery run.
 
 **Rollback coupling:** if the WIF provider condition is reverted, reinstate the
 freeze immediately and block all `v*` tags and legacy release reruns until an

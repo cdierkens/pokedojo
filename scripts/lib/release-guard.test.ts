@@ -19,6 +19,12 @@ const GIT_ENV = {
 
 const tempDirs: string[] = [];
 
+function cloneFixture(origin: string, root: string, name: string): string {
+  const path = join(root, name);
+  git(["clone", origin, path], root);
+  return path;
+}
+
 function commitAndPush(repo: string, file: string, content: string): string {
   writeFileSync(join(repo, file), content);
   git(["add", file], repo);
@@ -77,10 +83,10 @@ describe("release-guard.sh", () => {
     expect(git(["ls-remote", "--tags", fixture.origin], fixture.repo)).toBe("");
   });
 
-  it("fetches origin/main before checking ancestry", () => {
+  it("accepts a commit after origin/main advances in another clone", () => {
     const fixture = makeFixture();
-    const advanced = commitAndPush(fixture.repo, "advanced.txt", "advanced\n");
-    git(["update-ref", "refs/remotes/origin/main", fixture.head], fixture.repo);
+    const other = cloneFixture(fixture.origin, fixture.root, "other");
+    const advanced = commitAndPush(other, "advanced.txt", "advanced\n");
 
     const result = runGuard(["v1.2.4", advanced], fixture.repo);
 

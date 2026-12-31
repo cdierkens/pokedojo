@@ -14,13 +14,13 @@ if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
   exit 1
 fi
 
-if ! RESOLVED_SHA=$(git rev-parse --verify "${SHA}^{commit}" 2>/dev/null); then
-  echo "Release sha '$SHA' does not resolve to a commit" >&2
+if ! git fetch --no-tags origin main:refs/remotes/origin/main >/dev/null 2>&1; then
+  echo "failed to fetch origin main" >&2
   exit 1
 fi
 
-if ! git fetch --no-tags origin main:refs/remotes/origin/main >/dev/null 2>&1; then
-  echo "failed to fetch origin main" >&2
+if ! RESOLVED_SHA=$(git rev-parse --verify "${SHA}^{commit}" 2>/dev/null); then
+  echo "Release sha '$SHA' does not resolve to a commit" >&2
   exit 1
 fi
 
