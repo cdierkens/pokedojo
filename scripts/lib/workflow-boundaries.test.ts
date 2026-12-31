@@ -77,8 +77,8 @@ const normalizeShell = (value: unknown): string =>
   String(value ?? "")
     .replace(/\r\n/gu, "\n")
     .split("\n")
-    .filter((line) => !/^\s*#/u.test(line))
-    .map((line) => line.replace(/^\s+/u, ""))
+    .filter((line) => !/^[ \t]*#/u.test(line))
+    .map((line) => line.replace(/^[ \t]+/u, ""))
     .join("\n")
     .replace(/^\n+|\n+$/gu, "");
 
