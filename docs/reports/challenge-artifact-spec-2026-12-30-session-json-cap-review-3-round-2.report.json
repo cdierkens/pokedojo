@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-30-session-json-cap-review-3.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec docs/specs/2026-12-30-session-json-cap-review-3.md (SHA-256 883c230bc5efc6ea6da9c54f428110af3b3bc0a1e1cbff427fab327b45a3efcb) supersedes active review-2 spec and traces active approved plan docs/plans/2026-12-30-session-json-cap-review-2.md (plan challenge round 3 outcome pass/proceed, confidence 90, 0 findings, 0 missing audits; review-change-621-round-3.report.json fail/escalate 90 accepted R3-F1 medium/fix; human Chris authorized the fourth cycle with server-layer early-response handling on 2026-12-30). Plan lines 19-26, 32-35, 47-53, 69-89, 114 require bounded 5-second drain/discard in both readers, optional drainDeadlineMs seams, extracted server guard draining declared >8 MiB before 413, continuing 2 MiB chunked and declared adapter writers, short-deadline timeout tests for all three paths, stopped-without-end close behavior, fresh follow-up, docs None, and green checks. Spec lines 21-23, 27-68, 79-98, 100-107 cover every item and all five round-1 findings. No plan scope is dropped or broadened."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The revision translates the human-authorized fourth cycle and active review-2 plan into mechanical code touchpoints, defaults, tests, and stop points without a new product, scope, or behavior decision. Source lines 13-17 record the active plan, review-3 report R3-F1, and Chris's 2026-12-30 server-layer authorization. Drain-before-failure, MAX_BODY_DRAIN_MS 5000, discard without buffering, reader cancel on expiry without releasing a locked pending reader, guard destroy on deadline/error, optional drainDeadlineMs test seams, exact 2 MiB continuing-writer bodies, and default >8 MiB guard coverage all trace to plan lines 15, 19-26, 32-35, 47-53, 77-89, 113-114. Drain-time read errors now map to the existing too-large error (spec lines 31, 37, 48-53, 75) as a mechanical error-contract pin, not a new behavior choice. Caps, errors, headers, cookies, schema, verifier ordering, and fresh-connection boundary stay unchanged."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited paths and current behavior resolve at worktree HEAD 552eff40d9d5af81ef8ee7e4b9f3778bd9cd58c6 on branch fix/621-session-json-cap. apps/web/app/lib/request-body.ts:15-35 readChunks releases lock at 25-30 and fails too-large, readCappedBytes declared check is 42-45, form callers 56-83; apps/web/app/features/tracker-sync/envelope.ts:86-106 releases lock at 96-101 and declared check is 114-115; apps/web/server.js:16-23 is the inline 8 MiB declared guard and 24-27 installs compression/static/createRequestHandler; session-handler.server.ts maps too-large to 413 with Cache-Control no-store and no Set-Cookie. Existing tests resolve at HEAD and targeted vitest ran 4 files 57/57 pass (request-body 6, envelope 23, identity 27, adapter 1). New apps/web/server-request-guard.js and apps/web/app/lib/server-request-guard.test.ts paths resolve; import ../../server-request-guard.js maps to apps/web/server-request-guard.js; apps/web/tsconfig.json has allowJs true and includes server.js and app/**/*.ts; vite.config.ts sets testTimeout 15_000 ms; installed effect 3.21.2 exposes Effect.timeoutOption and Duration.millis. Existing adapter helper timeout 2000 ms is explicitly replaced by pinned 10_000 ms per spec lines 56, 84."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes are concrete and compatible. New exports are MAX_BODY_DRAIN_MS = 5_000 in both readers (duplicate until #625), MAX_DECLARED_BODY_BYTES = 8 * 1024 * 1024, MAX_GUARD_DRAIN_MS = 5_000, and createDeclaredLengthGuard({ maxBytes, drainDeadlineMs } = {}) in plain ESM apps/web/server-request-guard.js. Optional third parameters on readCappedBytes and readCappedBody keep existing callers unchanged; form/requireFormData inherit the default. Error contracts stay exact: RequestBodyError reason too-large message 'Request body is too large', PayloadTooLargeError({ limit }), session 413 'Payload Too Large' with Cache-Control no-store and no Set-Cookie and verifier calls 0, exact-limit 204 cookie, malformed/schema 400, form/tracker mappings unchanged. Post-overflow outcomes are pinned: drained releases lock and fails too-large; timeout cancels without releasing a locked pending reader and fails too-large; read error after overflow fails too-large rather than unreadable/not-json; guard end sends 413 text/plain 'Payload Too Large', deadline/error/abort destroys req/res without response. Adapter body arithmetic is exact: node evaluation confirms JSON.stringify({ idToken: 'x'.repeat(2 * 1024 * 1024 - 14) }) has 2,097,152 UTF-8 bytes, matching declared Content-Length String(2 * 1024 * 1024) for test 2. Stopped-without-end close/reset and fresh-connection follow-up boundaries remain explicit."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "All five round-1 test findings are fixed. S3-F1: both adapter tests use the exact 2 MiB valid JSON body verified at 2,097,152 bytes, written in 512-byte chunks to end(); test 1 omits Content-Length, test 2 declares String(2 * 1024 * 1024) equal to total bytes written, both use fresh agent:false connections and pinned 10_000 ms client timeout under the 15_000 ms test timeout (spec lines 55-59, 84). S3-F2: closed-stream helper updates are explicitly labeled adaptations/regression guards, not fail-first, because current releaseLock code already passes them (lines 46, 52, 81-83); fail-first claims are limited to declared-overflow timeout scenario 1 where old declared shortcut leaves cancelled false (lines 48, 53, 82-83), continuing adapter writers that pre-fix hit EPIPE (line 84), and new guard module tests that cannot exist before implementation. S3-F3: guard test 1 asserts MAX_DECLARED_BODY_BYTES 8 * 1024 * 1024 and MAX_GUARD_DRAIN_MS 5_000 with default guard passing 512 bytes; test 2 uses default guard to drain declared 8 MiB + 1 streaming body to 413 text/plain with nextCalls 0 and no EPIPE; test 3 injects maxBytes 1024 and drainDeadlineMs 50 for open declared 4096 body (lines 63-65). S3-F4: timing bounds are generous or exact where expiry matters: adapter 10_000 ms, guard success default 5_000 ms, guard expiry 50 ms with exact 1_000 ms wait, helper expiry 20 ms or 100 ms with no tight success margin (lines 47-53, 56, 64-65, 84-85). S3-F5: drain read errors map to too-large/PayloadTooLargeError and are covered in second scenarios of both helper timeout tests (lines 31, 37, 47-53, 75, 82-83). Counts are consistent: verified baseline 57/57 (6+23+27+1) plus 1 request-body, 1 envelope, 1 net adapter, 3 guard = 7+24+27+2+3 = 63; full web 98 files/825 tests to 99 files/831 tests and repo 3475 to 3481 match baseline records and +1 file/+6 tests."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands are repo-derived and feasible: apps/web/package.json names package web and script test as vitest run; all five targeted paths resolve relative to apps/web, including new app/lib/server-request-guard.test.ts; targeted command ran successfully at HEAD for the four existing files (4 files, 57/57 pass); root package.json defines pnpm lint (turbo lint), pnpm typecheck (turbo typecheck), and pnpm test (turbo test). Spec expects 63 targeted tests, full web 99 files/831 tests, and repo 3481, matching baseline implement-ticket-621-review-2.report.json (57 targeted, green lint and typecheck, full 3475 with web 98/825) plus 6 new tests and 1 new test file. Guard JS and test import fit allowJs apps/web tsconfig and default vitest discovery; prior read-only tsc probe reported 0 diagnostics; no deploy, migration, E2E, or compiled server build is required, and Manual QA remains release-stage. Lint, typecheck, and full tests are implementation verification, not run by this spec challenge."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs and generated updates is None at spec lines 100-102, matching plan line 116 and the change scope: no current-state docs, generated files, glossary terms, ADRs, migrations, or release notes change; ADR-0008 remains unchanged. Rollback at lines 104-107 reverts review-3 reader/guard/test commits with no data, migration, config, flag, or deployment change. Stop points route failure of the 5-second drain for continuing writers, non-deterministic timeout seams, or broader server.js/adapter changes back to planning; stopped/over-deadline close behavior is explicit and not a stop point. Spec contains 0 em dash or en dash characters; double hyphens appear only in frontmatter and the pnpm --filter flag."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays inside plan Slice 1 (plan lines 30-36, 109-118): bounded drain/discard and optional deadline seams in request-body.ts and envelope.ts, new apps/web/server-request-guard.js and server.js import/wiring, updates to request-body.test.ts and envelope.test.ts, replacement of the incomplete-stopped adapter test with two continuing-writer tests, new server-request-guard.test.ts, and identity.server.test.ts kept at 27 tests unchanged. Spec explicitly excludes cap, error, cookie, schema, verifier, dependency, migration, flag, generated-file, reader dedupe #625, and Cloud Run/proxy changes (lines 23, 72-77, 102). No unrelated cleanup is included; read-error mapping and default >8 MiB guard tests stay inside the plan's contract and acceptance criteria."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None at spec lines 109-111, matching plan Open questions None. No hidden product, scope, or behavior gap needs routing to planning: server-layer drain and guard extraction are the human-approved direction; stopped-without-end waits for deadline then closes/resets without guaranteed 413; same-socket keep-alive reuse after early 413 is out of contract and fresh follow-up is required; drain-time read error outcome is now explicitly pinned to existing too-large errors; stop points at line 107 route runtime or broader adapter failures to planning. All round-1 findings are resolved in the spec body and tests."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-6 has title with review 3, status draft, date 2026-12-30, Supersedes docs/specs/2026-12-30-session-json-cap-review-2.md. Prior review-2 spec remains status active at HEAD 552eff4 and its body was not rewritten; review-3 is a new dated revision file that remains draft pending this pass and the post-pass supersede/link step. Review-fix contract holds: R3-F1 medium/fix was routed write-plan and human, Chris authorized the fourth cycle, active review-2 plan challenge round 3 is pass/proceed confidence 90 with 0 missing audits, and the revision stays within approved plan behavior and scope. Worktree is branch fix/621-session-json-cap at 552eff4; git status shows only untracked review-3 spec and round-1 report, with no code or existing docs modified. Existing challenge reports for key 2026-12-30-session-json-cap-review-3 contain only round 1 (partial/revise 78), so this is round 2. docs/reports realpath is the exact worktree docs/reports directory with no symlink, destination did not exist and was not a symlink, and the report is written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Chris authorized the fourth cycle with server-layer early-response handling on 2026-12-30, and active review-2 plan plus review-change-621-round-3 R3-F1 medium/fix settle the drain-before-response direction and guard extraction scope.",
+      "impact": "low",
+      "validation": "docs/reports/review-change-621-round-3.report.json accepted R3-F1 and routed write-plan and human; docs/plans/2026-12-30-session-json-cap-review-2.md is status active and records the human decision; plan challenge round 3 report is pass/proceed confidence 90 with 0 findings and 0 missing audits; review-3 spec Source lines 13-17 match."
+    },
+    {
+      "text": "The review-3 spec is a new draft revision of active review-2 spec and becomes active only after a passing challenge and any required review-fix handoff; the prior review-2 spec body remains unchanged.",
+      "impact": "low",
+      "validation": "Review-3 frontmatter status draft and Supersedes review-2; review-2 frontmatter still status active at HEAD 552eff4; write-spec review-fix contract permits a new dated revision with Supersedes and keeps draft until pass."
+    },
+    {
+      "text": "Baseline targeted tests were verified by running the four existing files (57 passed at HEAD); new test counts and full-suite deltas (99 files/831 tests and 3481) were checked statically against plan and implement report records, but full pnpm lint, pnpm typecheck, and pnpm test were not run by this spec challenge.",
+      "impact": "medium",
+      "validation": "Command pnpm --filter web exec vitest run app/lib/request-body.test.ts app/features/tracker-sync/envelope.test.ts app/lib/auth/identity.server.test.ts app/lib/auth/session-handler.adapter.test.ts exited 0 with 57 tests; static counts request-body 6 to 7, envelope 23 to 24, identity 27, adapter 1 to 2, guard 0 to 3 equal 63; implement-ticket-621-review-2.report.json records full 3475 tests with web 98/825 and green lint/typecheck; implementation must run full checks."
+    },
+    {
+      "text": "New test timing and plain JS guard feasibility were checked from repo source, config, installed Effect 3.21.2 types, and arithmetic, without implementing or running the proposed new tests, guard module, or adapter 2 MiB continuing writers.",
+      "impact": "medium",
+      "validation": "vite.config.ts testTimeout 15_000 ms exceeds pinned adapter client timeout 10_000 ms; guard success path uses default 5_000 ms deadline for 8 MiB + 1 local write and expiry test uses 50 ms deadline with exact 1_000 ms wait; helper timeout tests use 20 ms/100 ms short deadlines; node verified the 2 MiB JSON body length; apps/web tsconfig allowJs true and prior read-only tsc probe reported 0 diagnostics; full lint/typecheck/test and fresh review round 4 remain implementation verification."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh round-2 spec challenge read the revised review-3 spec (SHA-256 883c230bc5efc6ea6da9c54f428110af3b3bc0a1e1cbff427fab327b45a3efcb), active review-2 plan, review-change round-3 report, round-1 spec challenge report, prior review-2 spec, current readers, server.js, adapter and helper tests, tsconfig, vite config, ESLint config, package scripts, installed Effect 3.21.2 types, plan challenge round 3 report, and implement-ticket-621-review-2 report; ran targeted vitest 4 files 57/57 at HEAD 552eff4 and verified exact 2 MiB JSON byte length with node. All five round-1 findings are resolved: declared adapter body/header exact and consistent, closed-stream tests correctly labeled adaptations not fail-first, guard constants and default >8 MiB+1 drain covered, timing margins generous and pinned, and drain read errors mapped to too-large with tests. All 10 spec checks pass with 0 findings and 0 missing audits. Risks open: adapter 2 MiB continuing writers and guard default 8 MiB drain test were not executed in this spec challenge; streamed-overflow deadline expiry shares the drain helper and is not separately timed from declared-overflow expiry; full pnpm lint, pnpm typecheck, and pnpm test were not run here; production proxy/Cloud Run behavior and compiled build remain outside spec scope and release Manual QA. Missing audits: none. What would raise confidence: implement the guarded drain and new tests, run targeted 63 tests plus full lint/typecheck/test during implementation, and pass fresh review round 4.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Clean pass with confidence 92 at or above the default 80 threshold: all 10 spec checklist checks pass, 0 findings remain, no audit is missing, no check is not_run, uncertainty is low, openQuestions is empty, and this is round 2 with one prior revise round, below the round cap.",
+      "Review-fix contract: the prior behavior and scope change was approved through the active review-2 plan and human authorization on 2026-12-30, and this revision stays within that approved plan, so write-spec review-fix rules require no separate human spec approval; this challenge does not edit or activate the spec and hands it back for the post-pass supersede/link step and implementation."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 92,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

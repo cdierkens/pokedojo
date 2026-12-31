@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-30-session-json-cap-review-3.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-30-session-json-cap-review-2.md active approved by Chris 2026-12-30; prior plan superseded. Prior spec review-2 was active and is now superseded; review-3 spec active with Supersedes pointing to review-2. Ticket #621 worktree matches fix/621-session-json-cap at .worktrees/fix-621-session-json-cap. Review round3 report R3-F1 medium/fix lies within human-authorized amended plan scope."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan amendment challenge round1 revise81 5 findings fixed, round2 revise88 1 low count finding fixed, round3 pass/proceed confidence90 0 findings/0 missing audits. Review-3 spec challenge round1 revise78 (5 findings fixed), round2 pass/proceed confidence92 0 findings/0 missing audits (docs/reports/challenge-artifact-spec-2026-12-30-session-json-cap-review-3-round-2.report.json)."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Read review round3 report, plan amendment, review-2 spec, request-body.ts, envelope.ts, server.js, adapter/helper tests, tsconfig/allowJs, vite/eslint/packages, Effect 3.21.2 timeoutOption/Duration APIs, installed adapter. Baseline targeted vitest 4 files 57/57. Read-only tsc probe for guard JS import under allowJs passed 0 diagnostics. Counts reconcile: helper update+timeout keeps test count 7/24, adapter adds 1 (2), guard adds 3, identity 27 => 63 targeted; web 99 files/831 tests; total 3481."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec pins request-body.ts and envelope.ts MAX_BODY_DRAIN_MS=5000, optional drainDeadlineMs params, drain/discard with timeout cancel and drain read-error to existing too-large; new server-request-guard.js exports constants and createDeclaredLengthGuard({maxBytes=8MiB,drainDeadlineMs=5000}) draining raw req to 413 or destroying on deadline/error; server.js imports guard before compression/static/routing. Tests update request-body.test.ts, envelope.test.ts, session-handler.adapter.test.ts (exact 2MiB chunked/declared continuing writers, 10s client timeout), new server-request-guard.test.ts (3 tests with defaults/constants and exact timeout bound); identity tests unchanged."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec lists exact tests: closed-stream helper adaptations not fail-first; declared-overflow short 20ms timeout tests fail-first with cancel true and read-error drain scenario maps too-large; adapter exact 2MiB JSON body (idToken length 2*1024*1024-14) in 512B chunks ending within window, chunked no CL and declared CL equal total, assert 413/no-store/no cookie/calls0 plus fresh 204/cookie/calls1; guard tests assert constants, default under-limit 204, default >8MiB+1 streaming drain 413 text/plain, injected 50ms deadline open body closes within exact 1000ms; counts 7+24+27+2+3=63."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Exact targeted command lists all 5 files and expects 63 passing; then pnpm lint, pnpm typecheck (guard JS import), pnpm test all pass; expected full web 99 files/831 tests and repo 3481. No deploy/migration/E2E/compiled server build required; ticket Manual QA remains release-stage."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Spec implements human-approved review-2 plan: 5s bounded drain-before-413, timeout seams and cancellation, drain read-error to too-large, stopped-without-end close behavior, guard module extraction; no new product/scope/behavior decision; Open gaps None; review-fix revision within approved plan no separate human approval."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Drain/default >8MiB and continuing-writer tests are not yet implemented/run; implementation must show fail-first adapter/helper timeout/guard behavior then pass 63 targeted tests.",
+      "impact": "medium",
+      "validation": "Targeted 63 test run, full lint/typecheck/test, fresh review round4."
+    },
+    {
+      "text": "Streamed-overflow deadline expiry shares drain helper with declared-overflow timeout; separate streamed deadline timing test not added; helper timeout test covers deadline cancel behavior.",
+      "impact": "low",
+      "validation": "Same drain helper path; timeout test uses declared header path and cancel hook true."
+    },
+    {
+      "text": "Guard JS module tested via Express/raw HTTP module tests, not compiled server integration or Cloud Run proxy; manual dev QA remains release item.",
+      "impact": "low",
+      "validation": "Module tests plus full checks and review round4; ticket Manual QA."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-3 spec challenge round2 passed at confidence92 with 0 findings and 0 missing audits; plan challenge passed 90; baseline and count/type feasibility verified. Residual risk is pending fail-first implementation tests and full checks. Missing audits: none; what would raise confidence: 63 targeted tests red before fix and green after, full checks, fresh review round4.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "spec.test_cases": 63,
+    "spec.touchpoints": 8,
+    "spec.confidence": 92,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}
