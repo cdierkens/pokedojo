@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import {
+  MAX_BODY_DRAIN_MS,
   MAX_FORM_BODY_BYTES,
   MAX_REQUEST_BODY_BYTES,
   MAX_SNAPSHOT_BYTES,
@@ -65,12 +66,43 @@ describe("request body caps", () => {
       },
       start(controller) {
         controller.enqueue(new TextEncoder().encode("x".repeat(100)));
+        controller.close();
       },
     });
     const result = await Effect.runPromise(Effect.either(readCappedBytes({ body, headers: new Headers() }, 50)));
     expect(result).toMatchObject({ _tag: "Left", left: { reason: "too-large" } });
     expect(cancelled).toBe(false);
     expect(body.locked).toBe(false);
+  });
+
+  it("bounds declared-overflow drain at the deadline and keeps too-large on drain read errors", async () => {
+    let cancelled = false;
+    const open = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      cancel() {
+        cancelled = true;
+      },
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("x".repeat(51)));
+      },
+    });
+    const timedOut = await Effect.runPromise(
+      Effect.either(readCappedBytes({ body: open, headers: new Headers({ "content-length": "51" }) }, 50, 20)),
+    );
+    expect(timedOut).toMatchObject({ _tag: "Left", left: { reason: "too-large" } });
+    expect(cancelled).toBe(true);
+
+    const failing = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("x".repeat(51)));
+        setTimeout(() => {
+          controller.error(new Error("read failed"));
+        }, 5);
+      },
+    });
+    const readFailed = await Effect.runPromise(
+      Effect.either(readCappedBytes({ body: failing, headers: new Headers({ "content-length": "51" }) }, 50, 100)),
+    );
+    expect(readFailed).toMatchObject({ _tag: "Left", left: { reason: "too-large" } });
   });
 
   it("rejects malformed form data as unreadable", async () => {
@@ -81,6 +113,7 @@ describe("request body caps", () => {
   });
 
   it("keeps the expected limits", () => {
+    expect(MAX_BODY_DRAIN_MS).toBe(5_000);
     expect(MAX_FORM_BODY_BYTES).toBe(262_144);
     expect(MAX_REQUEST_BODY_BYTES).toBe(8_388_608);
     expect(MAX_SNAPSHOT_BYTES).toBe(65_536);

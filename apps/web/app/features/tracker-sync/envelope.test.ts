@@ -2,7 +2,7 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { decodeDeckHint, decodeEnvelope, MAX_BODY_BYTES, readCappedBody } from "./envelope";
+import { decodeDeckHint, decodeEnvelope, MAX_BODY_BYTES, MAX_BODY_DRAIN_MS, readCappedBody } from "./envelope";
 
 const envelope = {
   appVersion: "1.4.0",
@@ -124,12 +124,47 @@ describe("readCappedBody", () => {
       },
       start(controller) {
         controller.enqueue(new TextEncoder().encode("x".repeat(10)));
+        controller.close();
       },
     });
     const result = await Effect.runPromise(Effect.either(readCappedBody({ body, headers: new Headers() }, 5)));
     expect(result).toMatchObject({ _tag: "Left", left: { _tag: "PayloadTooLargeError" } });
     expect(cancelled).toBe(false);
     expect(body.locked).toBe(false);
+  });
+
+  it("bounds declared-overflow drain at the deadline and keeps PayloadTooLargeError on drain read errors", async () => {
+    let cancelled = false;
+    const open = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      cancel() {
+        cancelled = true;
+      },
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("x".repeat(MAX_BODY_BYTES + 1)));
+      },
+    });
+    const timedOut = await Effect.runPromise(
+      Effect.either(
+        readCappedBody({ body: open, headers: new Headers({ "content-length": String(MAX_BODY_BYTES + 1) }) }, MAX_BODY_BYTES, 20),
+      ),
+    );
+    expect(timedOut).toMatchObject({ _tag: "Left", left: { _tag: "PayloadTooLargeError" } });
+    expect(cancelled).toBe(true);
+
+    const failing = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("x".repeat(MAX_BODY_BYTES + 1)));
+        setTimeout(() => {
+          controller.error(new Error("read failed"));
+        }, 5);
+      },
+    });
+    const readFailed = await Effect.runPromise(
+      Effect.either(
+        readCappedBody({ body: failing, headers: new Headers({ "content-length": String(MAX_BODY_BYTES + 1) }) }, MAX_BODY_BYTES, 100),
+      ),
+    );
+    expect(readFailed).toMatchObject({ _tag: "Left", left: { _tag: "PayloadTooLargeError" } });
   });
 
   it("counts bytes, not characters", async () => {
@@ -159,5 +194,6 @@ describe("readCappedBody", () => {
 
   it("caps at 256 KiB", () => {
     expect(MAX_BODY_BYTES).toBe(262_144);
+    expect(MAX_BODY_DRAIN_MS).toBe(5_000);
   });
 });

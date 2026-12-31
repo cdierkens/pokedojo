@@ -8,7 +8,7 @@ import { createServer, request as httpRequest } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { IdentityVerifier } from "./identity.server";
-import { handleSessionRequest, MAX_SESSION_BODY_BYTES } from "./session-handler.server";
+import { handleSessionRequest } from "./session-handler.server";
 
 type ClientOutcome =
   | {
@@ -20,6 +20,10 @@ type ClientOutcome =
   | { readonly error: string; readonly ok: false };
 
 type DuplexRequestInit = RequestInit & { readonly duplex: "half" };
+
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+const CHUNK_SIZE = 512;
+const CLIENT_TIMEOUT_MS = 10_000;
 
 const buildRequest = (req: IncomingMessage): Request => {
   const headers = new Headers();
@@ -58,11 +62,7 @@ const closeServer = (httpServer: Server): Effect.Effect<void> =>
     });
   });
 
-const send = (
-  port: number,
-  headers: Record<string, string>,
-  writeBody: (request: ClientRequest) => void,
-): Effect.Effect<ClientOutcome> =>
+const send = (port: number, headers: Record<string, string>, body: Buffer): Effect.Effect<ClientOutcome> =>
   Effect.async<ClientOutcome, never>((resume) => {
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -71,13 +71,6 @@ const send = (
       clearTimeout(timer);
       activeTimers.delete(timer);
       timer = undefined;
-    };
-    const settle = (outcome: ClientOutcome) => {
-      if (settled) return;
-      settled = true;
-      finish();
-      request.destroy();
-      resume(Effect.succeed(outcome));
     };
     const request = httpRequest(
       {
@@ -103,15 +96,38 @@ const send = (
         });
       },
     );
+    const settle = (outcome: ClientOutcome) => {
+      if (settled) return;
+      settled = true;
+      finish();
+      request.destroy();
+      activeRequests.delete(request);
+      resume(Effect.succeed(outcome));
+    };
     activeRequests.add(request);
     request.on("error", (error) => {
       settle({ error: error.message, ok: false });
     });
     timer = setTimeout(() => {
       settle({ error: "timeout", ok: false });
-    }, 2000);
+    }, CLIENT_TIMEOUT_MS);
     activeTimers.add(timer);
-    writeBody(request);
+    let offset = 0;
+    const writeNext = () => {
+      if (settled) return;
+      if (offset >= body.byteLength) {
+        request.end();
+        return;
+      }
+      const next = body.subarray(offset, Math.min(offset + CHUNK_SIZE, body.byteLength));
+      offset += next.byteLength;
+      if (request.write(next)) {
+        writeNext();
+      } else {
+        request.once("drain", writeNext);
+      }
+    };
+    writeNext();
   });
 
 afterEach(async () => {
@@ -125,31 +141,42 @@ afterEach(async () => {
   server = undefined;
 });
 
-describe("session handler Node adapter", () => {
-  it("returns 413 for an incomplete chunked upload and serves a fresh follow-up request", async () => {
-    let calls = 0;
-    const SpyVerifier = Layer.succeed(IdentityVerifier, {
-      createSession: () => {
-        calls += 1;
-        return Effect.succeed("session:alice");
-      },
-      verifySession: () => Effect.succeed({ email: null, isAnonymous: false, uid: "spy" }),
-    });
+const uploadBody = (): Buffer => {
+  const raw = JSON.stringify({ idToken: "x".repeat(MAX_UPLOAD_BYTES - 14) });
+  const bytes = Buffer.from(raw);
+  assert.equal(bytes.byteLength, MAX_UPLOAD_BYTES);
+  return bytes;
+};
 
-    server = createServer(async (req, res) => {
-      const response = await Effect.runPromise(
-        handleSessionRequest(buildRequest(req)).pipe(Effect.provide(SpyVerifier)),
-      );
-      res.statusCode = response.status;
-      response.headers.forEach((value, key) => {
-        res.setHeader(key, value);
-      });
-      res.end(await response.text());
+const startSessionServer = async (): Promise<{ readonly calls: () => number; readonly port: number }> => {
+  let calls = 0;
+  const SpyVerifier = Layer.succeed(IdentityVerifier, {
+    createSession: () => {
+      calls += 1;
+      return Effect.succeed("session:alice");
+    },
+    verifySession: () => Effect.succeed({ email: null, isAnonymous: false, uid: "spy" }),
+  });
+  const startedServer = createServer(async (req, res) => {
+    const response = await Effect.runPromise(
+      handleSessionRequest(buildRequest(req)).pipe(Effect.provide(SpyVerifier)),
+    );
+    res.statusCode = response.status;
+    response.headers.forEach((value, key) => {
+      res.setHeader(key, value);
     });
-    await Effect.runPromise(listen(server));
-    const address = server.address();
-    assert(address !== null && typeof address !== "string");
-    const port = address.port;
+    res.end(await response.text());
+  });
+  server = startedServer;
+  await Effect.runPromise(listen(startedServer));
+  const address = startedServer.address();
+  assert(address !== null && typeof address !== "string");
+  return { calls: () => calls, port: address.port };
+};
+
+describe("session handler Node adapter", () => {
+  it("returns 413 for a continuing chunked upload that ends within the drain window and serves a fresh follow-up request", async () => {
+    const { calls, port } = await startSessionServer();
     const origin = `http://127.0.0.1:${port}`;
     const headers = {
       "Content-Type": "application/json",
@@ -157,29 +184,41 @@ describe("session handler Node adapter", () => {
       "Sec-Fetch-Site": "same-origin",
     };
 
-    const firstOutcome = await Effect.runPromise(
-      send(port, headers, (request) => {
-        request.write('{"idToken":"');
-        request.write("x".repeat(MAX_SESSION_BODY_BYTES));
-      }),
-    );
+    const firstOutcome = await Effect.runPromise(send(port, headers, uploadBody()));
     assert(firstOutcome.ok, "expected the chunked overflow request to receive an HTTP response");
     expect(firstOutcome.status).toBe(413);
     expect(firstOutcome.body).toBe("Payload Too Large");
     expect(firstOutcome.headers["cache-control"]).toBe("no-store");
     expect(firstOutcome.headers["set-cookie"]).toBeUndefined();
-    expect(calls).toBe(0);
+    expect(calls()).toBe(0);
 
     const secondOutcome = await Effect.runPromise(
-      send(port, headers, (request) => {
-        request.end(JSON.stringify({ idToken: "good-token" }));
-      }),
+      send(port, headers, Buffer.from(JSON.stringify({ idToken: "good-token" }))),
     );
     assert(secondOutcome.ok, "expected the follow-up request to receive an HTTP response");
     expect(secondOutcome.status).toBe(204);
     expect(secondOutcome.headers["set-cookie"]).toEqual(
       expect.arrayContaining([expect.stringContaining("session:alice")]),
     );
-    expect(calls).toBe(1);
+    expect(calls()).toBe(1);
+  });
+
+  it("returns 413 for a declared streaming upload that ends within the drain window", async () => {
+    const { calls, port } = await startSessionServer();
+    const origin = `http://127.0.0.1:${port}`;
+    const headers = {
+      "Content-Length": String(MAX_UPLOAD_BYTES),
+      "Content-Type": "application/json",
+      Origin: origin,
+      "Sec-Fetch-Site": "same-origin",
+    };
+
+    const outcome = await Effect.runPromise(send(port, headers, uploadBody()));
+    assert(outcome.ok, "expected the declared overflow request to receive an HTTP response");
+    expect(outcome.status).toBe(413);
+    expect(outcome.body).toBe("Payload Too Large");
+    expect(outcome.headers["cache-control"]).toBe("no-store");
+    expect(outcome.headers["set-cookie"]).toBeUndefined();
+    expect(calls()).toBe(0);
   });
 });
