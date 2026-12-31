@@ -54,12 +54,20 @@ jobs:
   deploy-web:
     name: Deploy Web (prod)
     needs: [typecheck, lint, unit-test]
+    environment: production
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Verify release tag and main ancestry
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+          TAG_SHA: ${{ github.sha }}
+        run: bash scripts/release-guard.sh "$TAG_NAME" "$TAG_SHA"
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ vars.WIF_PROVIDER }}

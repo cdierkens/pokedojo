@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-30-release-deploy-protection.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #605 is OPEN, assigned to cdierkens, labeled ready-for-human, priority:P1, area:infra, stage:plan. Its Intended outcome bullets cover the release.yml production environment gate, v* tag ruleset, WIF and deploy service-account review, Firestore key rotation/scoping and role documentation, #591 release-command and docs alignment, and one real tag release pausing for approval. Plan Scope items 1-8 and Slice 1-4 map to those outcomes, including the stale #605 claim that release.yml already targets environment: production and the #591 overlap. Non-goals correctly exclude #604's full gate, #631's fork-safe PR CI split, replacing the Firestore key with WIF now, further splitting github-deploy, and production ingest/infra releases. No ticket outcome is dropped or broadened without ticket language."
+    },
+    {
+      "id": "plan-approach",
+      "status": "fail",
+      "evidence": "The chosen minimal release.yml patch, main-ref guards, safe release script, WIF condition, split web runtime identity, key rotation, and live GitHub settings are mostly grounded. However, the approach has two decision-changing gaps: R1-F1, the WIF condition allows any push to refs/tags/v* without requiring the production environment claim, so legacy tag workflow runs can still bypass approval; and R1-F3, Slice 3 proposes creating/scoping a GCP service account and IAM roles as live GCP operations even though plan line 83 says Pulumi owns GCP resources and IAM and .agents/skills/infrastructure-changes/SKILL.md bans gcloud mutations and requires Pulumi for all infrastructure changes."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Most cited repo facts resolve: release.yml:3-6,54-84 has v* tag trigger and no environment; ci.yml:8-19,71-146,176-292 matches dispatch, Firestore secret, and deploy jobs; deploy-infra.yml:3-4,10-48 is dispatch-only with WIF; infra/cicd.ts:47-66,69-204,199-204 matches WIF mappings and github-deploy roles/binding; infra/web.ts:27-49,61-69 uses deploySaEmail and bucket objectViewer; identity.server.ts:91-118 uses createSessionCookie/verifySessionCookie; embedding-index.ts:127-145 downloads the blob; infra/ingest.ts:201-207,283-295 shows the separate ingest runtime SA pattern; scripts/release.sh:7-29 tags HEAD; docs/agents/release.md:12-34 and checking-deploy-status SKILL.md:22-29 match. Live gh checks confirm rulesets [], environments ['copilot'], branch protection requiring only Success, repo public with 0 forks and one admin collaborator, #591 OPEN P2, #631 OPEN, #604/#602 OPEN CONFLICTING/DIRTY base 7b306101, and existing release run 52881835851 for v0.22.0. The unsupported material claim is R1-F2: line 181's minimum runtime role list omits roles/aiplatform.user required by the live web Card Search path (packages/db/src/llm/vertex.ts, card-function-search-live.ts, apps/web/app/routes/toolbelt.card-search.tsx, and infra/ingest.ts:413-418 precedent) and treats roles/cloudtrace.agent as optional even though apps/web/app/lib/tracing.server.ts:15-36 always enables Cloud Trace export on Cloud Run. R1-F6 also records the declared worktree artifact path missing."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Plan Decisions lines 108-112 records the five human-settled choices accepted for this planning round: minimal release.yml patch instead of #604, include #591, restrict WIF and split the web runtime SA while keeping github-deploy for Pulumi/CI, keep main-only manual dispatch without a second environment, and rotate/scope the Firestore key while deferring WIF replacement until after #631. Routine choices at lines 116-121 are recorded for visibility. Rejected alternatives at lines 127-134 name the tradeoffs. No settled answer is contradicted in the plan text; the defects in R1-F1 and R1-F3 are implementation-approach and repo-rule gaps rather than reversals of the accepted decisions."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The five product, scope, behavior, and one-way-rotation tradeoffs were accepted by the human and recorded in Decisions. The plan does not silently settle a new product or hard-to-reverse branch: repository settings are routine application of the accepted tag/environment decisions, the owner reviewer and v* policy are recorded, and the unknown Firestore key owner and exact runtime roles are framed as implementation-time verification rather than as new human-owned product decisions. The missing roles in R1-F2 still require plan correction, but they do not create a new human choice. Prevent-self-review and administrator bypass details are not settled here; they remain a verification question."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "The plan covers happy path and several failures: invalid or non-ancestor tags fail before WIF auth, environment rejection blocks deploy, non-main dispatch removes WIF auth, WIF mismatch fails auth, and key rotation keeps the old key until the new key passes. Two important paths are missing or wrong. R1-F1: pre-change commits still carry the legacy release.yml without environment: production or a tag guard; re-running one of their successful release workflows (for example v0.22.0 run 52881835851 at 2952e34a) or pushing a new tag on an old commit from an admin still yields a refs/tags/v* push OIDC token that the proposed WIF condition accepts, so the deploy runs without approval. R1-F4: Slice 1 adds environment: production before Slice 4 creates the protected production environment, and GitHub auto-creates a referenced nonexistent environment with no protection rules, leaving an unprotected window. R1-F2 also makes the runtime permission-gap path under-specified because known Vertex and Cloud Trace permissions are absent and Card Search can silently fall back after Vertex failures."
+    },
+    {
+      "id": "plan-slices",
+      "status": "fail",
+      "evidence": "The four slices are outcome-oriented and mostly vertically verifiable: Slice 1 covers release workflow/script/docs, Slice 2 covers GCP identity isolation, Slice 3 covers key rotation, and Slice 4 covers live GitHub settings and release proof. Ordering and scope break the slice contract in two places. R1-F4: Slice 4's production environment setup occurs after Slice 1 is merged and deployed, so merging Slice 1 first creates an unprotected environment window and the slices are not safe in the stated order. R1-F3: Slice 3's scope excludes infra/ and puts service-account and IAM creation/scoping in live gcloud operations, so the slice is not independently reviewable or reproducible as Pulumi infrastructure and contradicts the repo infra rule."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Slice 1 verifies release.sh with script tests, actionlint, bash -n, shellcheck, and lint/typecheck/test. Slice 2 gives concrete Pulumi preview/apply and smoke commands; Slice 3 gives gcloud key/IAM readbacks and a manual CI run; Slice 4 gives gh api, run, image, and live-site checks. However, R1-F5: the security-sensitive release.yml tag format/ancestry guard and the WIF negative cases have no concrete automated or controlled negative test. actionlint only parses YAML; the release.sh tests do not exercise the inline release guard; the single real release exercises only the valid positive path; and the controlled WIF run in line 185 does not name a workflow or safe test mechanism. R1-F2 also means the card-search smoke may pass via sparse fallback while Vertex parse/embedding and Cloud Trace fail with 403s. R1-F3's verification confirms live IAM but never verifies committed Pulumi matches it."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Risks and stop points cover unavailable GCP credentials, Pulumi diff surprises, runtime permission gaps, single-owner environment approval, tag ruleset bypass mistakes, key rotation failure, #631 overlap, and residual broad deploy SA risk. They omit R1-F1's legacy workflow bypass, including old successful release runs and pre-change rollback guidance; omit R1-F4's unprotected environment creation window; and understate R1-F2 by treating runtime roles as a generic smoke-time gap instead of naming the known Vertex and Cloud Trace dependencies. The risk section also does not require a plan stop if legacy release runs can still obtain prod WIF credentials."
+    },
+    {
+      "id": "plan-docs",
+      "status": "fail",
+      "evidence": "The plan updates docs/agents/release.md, .agents/skills/checking-deploy-status/SKILL.md, and docs/infrastructure.md, and no glossary, ADR, migration, or generated file is required. Two documentation contradictions remain. R1-F1: docs/agents/release.md:55-56 currently recommends re-running the previous tag's Release workflow for rollback, which for pre-change tags uses the legacy no-environment workflow; the plan does not explicitly replace that rollback guidance or document why old tag runs are no longer valid. R1-F2: the planned docs/infrastructure.md runtime SA role list would inherit the incomplete role inventory and omit the Vertex and Cloud Trace roles actually used by the web app. R1-F3 also leaves the documented CI key IAM ownership outside Pulumi, contradicting the current-state infrastructure boundary."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Plan lines 154-156 include the mandatory ## Planning lenses section with 'Lenses: None' and a concrete reason: the change touches GitHub workflows, Pulumi/IAM, a shell release script, and operator documentation, with no UI, API contract, or data schema/migration surface. No shared primitive, component, schema, contract, handler, or store is proposed. Existing established pieces are cited where relevant (infra/ingest.ts runtime SA pattern, infra/cicd.ts WIF provider, scripts/release.sh, docs/infrastructure.md)."
+    },
+    {
+      "id": "plan-status",
+      "status": "fail",
+      "evidence": "Frontmatter has the expected title, status: draft, and date: 2026-12-30, and the plan is a new dated plan with no earlier dated record rewritten; no prior challenge report for key 2026-12-30-release-deploy-protection exists, so round 1 is correct. However R1-F6: the artifact is absent from the declared ticket worktree at .worktrees/fix-605-release-deploy-protection/docs/plans/2026-12-30-release-deploy-protection.md. It exists only untracked in the primary checkout at docs/plans/2026-12-30-release-deploy-protection.md (sha256 7765cfe2b1117e96dba4b805517da057313cc13319b30d0c69b5ee5f328e0fd3). Both checkouts are at baseline 2952e34a, and write-plan requires plan writing, checks, and reports inside the ticket worktree."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1-F1",
+      "severity": "critical",
+      "summary": "The plan's production approval gate is bypassable through legacy tag workflows. Location: Scope item 1, Behavior and systems model lines 61-75, Decisions line 43, Slice 2 line 180, and Slice 4. Trigger: re-run an existing successful Release workflow whose workflow definition predates the patch (for example v0.22.0 run 52881835851 at main 2952e34a), or push a new v* tag on an old commit as repository admin. Old commits carry the current release.yml with no environment: production and no tag guard. The proposed WIF condition accepts any push to refs/tags/v* with repository cdierkens/pokedojo, so authentication succeeds and production deploys without approval; the v* tag ruleset only restricts tag creation/update/deletion and does not block workflow reruns or admin bypass. Consequence: the plan's claim that production releases require the production environment is false for existing release history, and the rollback path in docs/agents/release.md still points operators at re-running old tag workflows. Fix direction: require the production environment claim on the tag-deploy WIF path, or split a production deploy WIF provider/service account that only accepts environment=production, while keeping main/dev auth separate; update rollback docs to use Cloud Run image rollback for pre-gate tags; add a negative verification that an old tag workflow rerun and a non-production-environment tag token cannot authenticate.",
+      "evidence": ".github/workflows/release.yml:54-84 has no environment declaration; current release run 52881835851 is v0.22.0 push at 2952e34a and has a successful legacy workflow; gh issue view 605 comment 8124868078 warns that pre-migration main commits still carry legacy push-tag release workflow and recommends production environment claim or dedicated prod deploy SA; plan line 43 allows push to v* tags without environment claim; GitHub OIDC reference includes environment claim when a job references an environment (https://docs.github.com/en/actions/reference/security/oidc); docs/agents/release.md:55-56 recommends rerunning previous tag release.",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md (Scope item 1; Behavior and systems model; Decisions item 3; Slice 2 WIF condition; Slice 4; Risks)"
+    },
+    {
+      "id": "R1-F2",
+      "severity": "high",
+      "summary": "The dedicated web runtime service account role inventory omits roles the running web app already uses. Location: Behavior and systems model line 64, Slice 2 line 181, acceptance and verification lines 184-185, Risks line 224. Trigger: apply Slice 2 with only roles/datastore.user, a custom firebaseauth.users.createSession role, bucket objectViewer, and optional cloudtrace.agent. The public Card Search path loads CardFunctionSearchLive and VertexAiLive, which call aiplatform.googleapis.com with runtime ADC for Gemini query parsing and embeddings; infra/ingest.ts:413-418 already grants the same Vertex client roles/aiplatform.user. Cloud Run always sets K_SERVICE, so tracing.server.ts always constructs a Cloud Trace exporter and exports spans, requiring roles/cloudtrace.agent rather than treating it as conditional. Card Search catches parse/embed failures and falls back to sparse retrieval, so a page-level smoke can pass while Vertex calls log 403 and dense/LLM behavior is degraded. Consequence: the slice's minimum-role claim is incomplete and the identity split can silently break production Card Search behavior and Cloud Trace telemetry. Fix direction: add roles/aiplatform.user and roles/cloudtrace.agent (or justified narrower custom permissions) to the runtime SA, document them, and make verification exercise a free-text Card Search query with logs proving parser and embedding calls succeed and Cloud Trace exports without permission errors.",
+      "evidence": "packages/db/src/llm/vertex.ts:14-17,167-171,182-207 uses Google ADC against aiplatform.googleapis.com; packages/db/src/queries/card-function-search-live.ts:44,199-238,435-443 wires VertexAiLive and catches failures; apps/web/app/routes/toolbelt.card-search.tsx:28-74 invokes CardFunctionSearchLive; infra/ingest.ts:413-418 grants roles/aiplatform.user to ingest SA for the shared client; apps/web/app/lib/tracing.server.ts:15-36 enables TraceExporter whenever K_SERVICE is set; plan line 181 lists only datastore.user, custom createSession role, bucket objectViewer, and conditional cloudtrace.agent.",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md (Slice 2: Restrict WIF and split the web runtime identity)"
+    },
+    {
+      "id": "R1-F3",
+      "severity": "high",
+      "summary": "Slice 3 mutates GCP IAM outside Pulumi and omits the committed infrastructure changes. Location: Slice 3 Scope and Behavior lines 190-203, while System boundaries line 83 says Pulumi infra owns GCP resources and IAM bindings. Trigger: implementer follows Slice 3 and uses an operator gcloud session to create or switch a dedicated Firestore CI service account, grant Firestore roles, and remove unrelated roles. That violates .agents/skills/infrastructure-changes/SKILL.md, which requires all GCP infrastructure changes to go through Pulumi and bans gcloud mutations. The slice's file scope lists only live GCP IAM/key operation, GitHub secret update, and docs, so the IAM state is not reviewed in repo, not reproducible, and drifts from the Pulumi dev stack. Consequence: the plan cannot be implemented within repo rules as written, and a later Pulumi update or rebuild would not preserve the CI identity. Fix direction: add committed Pulumi resources for a dedicated CI Firestore service account and its least-privilege project IAM bindings (or the scoped existing-account bindings) in infra/cicd.ts or the owning infra module, include pulumi preview/up verification, and keep only the service-account key material and GitHub secret update as an explicit operator secret step if it cannot be safely managed in Pulumi.",
+      "evidence": "Plan lines 190-203 describe live GCP IAM/key creation and role removal with no infra/ scope; plan line 83 says Pulumi owns GCP resources and IAM; .agents/skills/infrastructure-changes/SKILL.md says ALL infrastructure changes go through Pulumi, lists gcloud mutation bans, and names infra/cicd.ts for IAM; infra/cicd.ts is the only current home of deploy/WIF IAM and has no CI Firestore SA/role resources.",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md (Slice 3: Rotate and scope the Firestore CI key; System boundaries)"
+    },
+    {
+      "id": "R1-F4",
+      "severity": "medium",
+      "summary": "The slice order exposes an unprotected production environment window. Location: Slice 1 line 165 adds environment: production; Slice 4 lines 210-213 creates and protects production only after Slice 1 and Slice 2 merge; Slice 4 depends line 217 requires Slice 1 first. Trigger: merge Slice 1, then push a tag release before Slice 4's gh api environment configuration runs. GitHub auto-creates an environment referenced by a workflow when it does not exist, with no protection rules or secrets, so the deploy job can run without required reviewers or a tag policy. Consequence: the exact protection the plan intends can be absent during rollout. Fix direction: split Slice 4 into live setup before Slice 1 merge (create and verify production required reviewers and v* tag policy plus tag ruleset, or apply them atomically with the workflow rollout) and post-merge release verification; add an explicit stop condition that no release tag is pushed until the production environment is verified protected.",
+      "evidence": "Plan Slice 1 line 165 adds environment: production; Slice 4 lines 210-213 creates environment and ruleset after code slices merge; GitHub docs state a workflow referencing a nonexistent environment creates it with no protection rules (https://docs.github.com/en/enterprise-server@3.8/actions/deployment/targeting-different-environments/using-environments-for-deployment); live environments API currently lists only copilot and rulesets [].",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md (Slice 1; Slice 4; Depends on)"
+    },
+    {
+      "id": "R1-F5",
+      "severity": "medium",
+      "summary": "The release tag guard and WIF restriction lack negative verification. Location: Slice 1 Verification line 170 and behavior line 165; Slice 2 Verification line 185. Trigger: merge the inline release.yml tag-format/ancestry guard and WIF condition with only actionlint syntax checks, release.sh tests, one valid tag release, and an unspecified controlled WIF run. There is no test that an invalid vX.Y.Z format, a tag whose commit is not an ancestor of origin/main, a non-main dispatch, or a legacy tag workflow run is rejected before GCP auth. Consequence: a logic or expression mistake in a core security control can ship without detection and the only proof is the positive happy path. Fix direction: extract the tag guard into a testable shell script or add a workflow-guard test harness covering valid semver, malformed tag, non-ancestor tag, and fetch/main-ancestry failure; define the controlled WIF negative test with a safe non-deploy workflow or OIDC token exchange that proves PR/non-main/other-tag rejection and legacy tag rejection; run these in Slice 1/2 verification.",
+      "evidence": "Plan Slice 1 verification line 170 lists actionlint, bash -n, shellcheck, targeted release-script test, pnpm lint/typecheck/test, and YAML inspection; Slice 1 tests cover release.sh preconditions only; Slice 4 line 213 exercises one valid tag release; Slice 2 line 185 says verify WIF denies a non-main ref and accepts main/tag refs through a controlled workflow run without naming the workflow or expected commands.",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md (Slice 1 Verification; Slice 2 Verification)"
+    },
+    {
+      "id": "R1-F6",
+      "severity": "low",
+      "summary": "The plan is missing from the declared ticket worktree. Location: Ticket Worktree lines 29-32 versus the filesystem; artifact path requested for this check. Trigger: open docs/plans/2026-12-30-release-deploy-protection.md inside .worktrees/fix-605-release-deploy-protection. The file is absent there and exists only untracked in the primary checkout at /Users/chris/Code/Personal/pokemon/pokedojo.pro/docs/plans/2026-12-30-release-deploy-protection.md (both checkouts at 2952e34a). Consequence: the plan gate artifact is not on the worktree branch where spec and implementation will run, and later edits could diverge from the copy challenged here. Fix direction: move or copy the exact plan into the ticket worktree docs/plans path before approval and run subsequent plan edits and checks there; keep the worktree copy as the single reviewed artifact.",
+      "evidence": "test -e on the worktree plan path failed while a file existed in the primary checkout; git ls-files showed no tracked plan at either path; write-plan requires plan writing, checkers, and reports inside the ticket worktree; primary plan SHA-256 is 7765cfe2b1117e96dba4b805517da057313cc13319b30d0c69b5ee5f328e0fd3.",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md (Ticket / Worktree block)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The artifact evaluated is the only matching plan copy, located in the primary checkout at the same relative path because the declared worktree copy is absent; both checkouts are at baseline 2952e34ac511a73bc79ac40063055bd829ec1c88 and the checked copy has SHA-256 7765cfe2b1117e96dba4b805517da057313cc13319b30d0c69b5ee5f328e0fd3.",
+      "impact": "medium",
+      "validation": "Place the plan in the ticket worktree and re-check the worktree copy before approval."
+    },
+    {
+      "text": "GitHub live metadata inspected on 2026-12-30 local time (2026-12-31 UTC) matches the plan snapshot: rulesets [], environments ['copilot'], branch protection Success only, public repo with 0 forks, one admin collaborator cdierkens, open issue/PR states as cited.",
+      "impact": "low",
+      "validation": "Re-run the gh api and gh issue/pr checks immediately before applying Slice 4 or releasing a tag."
+    },
+    {
+      "text": "Live GCP IAM, the deployed WIF provider, and the service account owning FIRESTORE_SERVICE_ACCOUNT_KEY_B64 were not inspected because the operator GCP profile is unavailable in this environment; repo code and public GitHub/GCP documentation were used.",
+      "impact": "medium",
+      "validation": "Inspect live WIF/IAM and key owner in a pokedojo-configured operator shell before Slice 2 or Slice 3 apply."
+    },
+    {
+      "text": "This check treats the five decisions recorded in the plan as human-accepted because the caller stated the human accepted the five recommended decisions; no ticket transcript was present beyond the plan and ticket metadata.",
+      "impact": "low",
+      "validation": "Record the plan approval and accepted decisions on ticket #605 at the gate."
+    }
+  ],
+  "openQuestions": [
+    "How will the plan make production tag WIF reject legacy tag workflows, for example via a production environment claim, a separate production deploy service account/provider, or another mechanism, while keeping main and dev deploy auth working?",
+    "Which live service account owns FIRESTORE_SERVICE_ACCOUNT_KEY_B64, and should Slice 3 add a dedicated Pulumi-managed CI Firestore service account or scope the existing one through Pulumi?",
+    "For the sole reviewer cdierkens, should production allow self-review and administrator bypass, or should the plan record a different reviewer arrangement before enabling the environment?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round-1 check read the full plan and ticket #605, discovery and discovery challenge round 3, discovery report, release/workflow files, infra/cicd.ts, infra/web.ts, infra/ingest.ts, scripts/release.sh, docs/agents/release.md, checking-deploy-status and infrastructure-changes skills, docs/infrastructure.md, identity/tracing/Vertex/embeddings/Card Search code, package and replay evidence, and read-only gh repo/ruleset/environment/branch-protection/issue/PR/run metadata. Findings: R1-F1 critical legacy tag workflow approval bypass; R1-F2 high missing roles/aiplatform.user and roles/cloudtrace.agent; R1-F3 high Slice 3 GCP IAM outside Pulumi; R1-F4 medium unprotected environment rollout window; R1-F5 medium missing negative guard/WIF verification; R1-F6 low plan absent from ticket worktree. Risks left open: live GCP WIF/IAM and Firestore key owner not inspected because operator credentials are unavailable; existing legacy release runs and old tags remain executable; runtime role gaps may degrade Card Search or tracing after apply; sole-owner environment approval and admin bypass settings are not exercised; #631 may change workstreams before Slice 3/4. Missing audits: no required plan audit is missing, but the live GCP IAM/WIF and Firestore key-owner audit remains deferred to an operator shell. What would raise confidence: revise the plan to close the legacy workflow bypass and environment-claim design, include all runtime roles, move CI SA/IAM changes into Pulumi, reorder environment setup before Slice 1 merge, add negative guard/WIF tests, place the plan in the ticket worktree, then re-check with live operator-read IAM/WIF evidence and a controlled approval-gate test.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "R1-F1 is critical and leaves a production release approval bypass for legacy tag workflows.",
+      "R1-F2 and R1-F3 are high and leave the runtime role inventory and GCP IAM implementation incomplete.",
+      "Live GCP WIF/IAM and Firestore key-owner state were not inspected and operator credentials are unavailable."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 55,
+    "challenge.findings_total": 6,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0
+  }
+}

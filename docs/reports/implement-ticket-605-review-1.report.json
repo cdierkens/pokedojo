@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#605 Production follow-ups review fix round 1",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Revised plan docs/plans/2026-12-30-release-deploy-protection.md and spec docs/specs/2026-12-31-release-deploy-protection.md are active and record the 2026-12-31 human-approved decisions: break-glass WIF recovery and combined Slice 3+4 rollout in three sequential main applies (Phase A prep, key rotation after Phase A, Phase B WIF/custom role, Phase C web cutover). Original plan challenge round 8 passed confidence 86 and spec challenge round 4 passed confidence 87; review-change round 1 report docs/reports/review-change-605-round-1.report.json recorded the remediation input. Security rotation merged via PR #639 (e01a8181) and the #605 branch was rebased onto it; conflict with #636 in docs/agents/release.md was resolved preserving #636 release-notes flow."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Original plan/spec challenge reports remain the approved baseline; the 2026-12-31 revision follows human decisions in the review remediation conversation and updates phases, freeze wording, break-glass recovery, key-rotation retention, actionlint cleanup allowance, and state-authoritative resource count. No required plan/spec check remains open for the revised scope."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Expanded scripts/lib/release-guard.test.ts with strict ancestor/no-tag-creation and refreshed origin/main coverage, and scripts/lib/release-script.test.ts with default patch, invalid argument/tag, and arbitrary non-release tag cases. The non-release tag test failed before the script fix with v9.9.10 instead of v1.2.4; the refreshed-origin fixture was adjusted to have the commit object locally before guard resolution. After fixes, targeted suites passed 19/19."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "Targeted Vitest: 2 files, 19 tests passed. Full pnpm test passed 11 tasks: @pokedojo/scripts now 12 files/106 tests; config node test 1; all other Vitest packages passed (types 120, ui 92, logic 675, db 362, email 12, ingest-framework 78, ingest 1226, web 832), total 3504."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint passed 9 tasks; pnpm typecheck passed 11 tasks; pnpm test passed 11 tasks. actionlint passed all three changed workflows; bash -n and shellcheck passed scripts/release.sh and scripts/release-guard.sh; pnpm --filter infra typecheck passed. Read-only Pulumi preview of the final tree exited 0 with 11 creates (web-runtime/github-ci-firestore SAs, their project roles, runtime bucket binding, custom role/binding, deploy SA workload-identity/role admin bindings), 1 delete (old deploy-SA embeddings bucket binding), 5 updates (WIF provider, pokedojo-web-dev/prod, two semantically equal monitoring dashboards), and 120 same. Live production environment verified can_admins_bypass false, reviewer cdierkens, v* tag policy. Break-glass command path validated by an operator-credential read-only pulumi preview with no WIF."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Resolved accepted findings: F1 security rotation via PR #639 and doc literal removed; F2 break-glass WIF recovery documented in release/infrastructure docs and plan/spec; F3 revised plan/spec combine Slice 3+4 with three sequential applies; F4 handoff corrected to pre-merge preview per phase and updated report/ticket; F5 freeze now blocks all v* tags and requires throwaway commit with release.yml removed; F6 production environment can_admins_bypass set false live and verified; F7/F8 Phase A/B/C sequencing, comments, and docs require IAM propagation before consumers/cutover; F9 key rotation procedure preserves the previous secret value or documents replacement-key recovery; F10 branch rebased and release.md conflict resolved; F11 guard tests cover strict ancestor/refreshed origin/no tag creation; F12 release.sh uses semver tag match with fail-closed validation; F13 spec authorizes actionlint cleanup; F14 spec uses state-authoritative resource count; F15 skill notes malformed tag failure; F16 removed new duplicate web per-SA actAs binding and corrected docs; F17 release docs use concrete freeze/recovery wording without undefined slice references; F18 tests cover default patch and invalid arguments/tags."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Combined Slice 3+4 must land as three separate PRs/main applies in order: Phase A prep, key rotation after Phase A, Phase B WIF/custom role, Phase C web cutover. The current branch contains the final combined tree and its preview confirms expected resource scope, but it must not be merged as one apply.",
+      "impact": "high",
+      "validation": "Split landing into Phase A/B/C PRs; run each phase-specific read-only preview before merge; wait for IAM propagation between phases; rotate the CI Firestore key after Phase A and verify manual CI before Phase B."
+    },
+    {
+      "text": "Production environment can_admins_bypass false was applied live through gh api and verified; release freeze remains active until Phase B WIF positive/negative checks pass and the production tag policy/reviewer remain intact.",
+      "impact": "medium",
+      "validation": "Re-check gh api environments/production and rulesets before each phase; keep no v* tags except the documented throwaway WIF negative-test tag on a release.yml-free commit."
+    },
+    {
+      "text": "Per-phase previews and post-merge operator checks (Phase A/B/C applies, Firestore key rotation, WIF positive/negative workflows, runtime smoke, and Slice 5 approval-gated release) remain deployment gates after review and merge; the current preview was run read-only against the combined final tree and no live infra was applied.",
+      "impact": "medium",
+      "validation": "Run the verification commands in the revised spec in a doctor.sh-passing pokedojo operator shell at each phase stop point."
+    },
+    {
+      "text": "The pre-existing deploy-sa-actas-ingest binding remains unchanged; the new web-runtime per-SA serviceAccountUser binding was removed because project-level roles/iam.serviceAccountUser on github-deploy covers actAs. Docs document this as the single source of truth plus the pre-existing ingest binding.",
+      "impact": "low",
+      "validation": "Review Phase A preview confirms no unintended ingest IAM changes; if future cleanup removes deploy-sa-actas-ingest, verify Cloud Run ingest deploy actAs first."
+    },
+    {
+      "text": "The old passphrase remains in public git history, but the passphrase and all protected provider credentials were rotated and the old YouTube key, MailerSend token, and Google OAuth secret revoked; old ciphertext is no longer usable.",
+      "impact": "low",
+      "validation": "Optional history rewrite if a pristine public history is desired."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "All review-fix code/docs/tests pass and the final tree preview matches expected resources; production environment protection verified live. Remaining uncertainty is operational: phase-specific landing/previews, IAM propagation waits, key rotation, WIF positive/negative checks, runtime smoke, and approval-gated release remain post-merge gates in the revised plan.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 1,
+    "implement.tests_passed": 3504,
+    "implement.files_changed": 12,
+    "implement.fix_round": 1,
+    "implement.confidence": 88,
+    "implement.audits_missing": 0
+  }
+}

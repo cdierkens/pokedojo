@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "skill": "discover",
+  "skillVersion": "940c128cd3158f0dc692289a056ba2c19ad6f0b9",
+  "subject": "docs/discoveries/2026-12-30-post-public-next-work.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "repo-context",
+      "status": "pass",
+      "evidence": "Baseline origin/main and HEAD at 2952e34ac511a73bc79ac40063055bd829ec1c88; repo is public with 0 forks; 306 remote branches and 54 unique remote tags; 43 open issues and 8 open PRs reviewed via gh. Read AGENTS.md, docs/INDEX.md, docs/agents/issue-tracker.md, docs/agents/tracker-notes.md, docs/agents/release.md, docs/audits/2026-12-27-pokedojo.md, docs/audits/2026-12-29-pokedojo.md, prior discoveries through 2026-12-24, workflow files, release.sh, feature flags, card search and tracker-sync routes, CardFunctionSearchLive, E2E configs, content counts, and live public pages."
+    },
+    {
+      "id": "issue-scan",
+      "status": "pass",
+      "evidence": "gh authenticated on 2026-12-30. Open issues include #605 (ready-for-human, P1, area:infra), #591 (release command/docs mismatch), #496 (content E2E/Auth follow-ups), #113 (Ready from 2026-12-23), #587/#594/#595 assigned, #621/#622/#623/#624/#625 assigned with #621 stage:review and #622-#625 stage:plan, plus older backlog. Open PRs: #604 and #602 conflicting/dirty against main base 7b306101; #552 conflicting/dirty against main; #560/#561 stacked on #552 with no checks; #563/#564 and draft #520 clean with green checks against main. Searches for sample results and Card Search rate limiting returned no matching open issue."
+    },
+    {
+      "id": "pattern-matching",
+      "status": "pass",
+      "evidence": "Audited four public comparables on 2026-12-30 from public HTML: Limitless TCG https://limitlesstcg.com/ (live top decks, featured decklist, tool menu), Training Court https://trainingcourt.app/ (sample tournament run, battle log, turn list, prize map before sign-in), Full Bench https://fullbench.gg/ (paste-one-game try path, sample replay/stats, no account needed), and Scryfall API https://scryfall.com/docs/api/rate-limits (documented endpoint limits, 429 behavior, cache/bulk guidance). PokemonCard.io returned Cloudflare 403 to curl and was excluded. Dynamic widgets were not operated and no logins were used."
+    },
+    {
+      "id": "evidence",
+      "status": "pass",
+      "evidence": "Verified live repo/ruleset/environment state: rulesets [], environments ['copilot'], branch protection requires Success. release.yml triggers on v* tag push, deploy-web uses vars.WIF_PROVIDER/vars.WIF_SERVICE_ACCOUNT and no environment; ci.yml workflow_dispatch deploy_target drives dev Pulumi/web/ingest deploys with WIF and PULUMI_CONFIG_PASSPHRASE; PR jobs decode FIRESTORE_SERVICE_ACCOUNT_KEY_B64. Verified scripts/release.sh:7-29 tags current HEAD and pushes; docs/agents/release.md:29-34 prescribes explicit main SHA. Verified #496 mismatch in ci.yml:141 and scripts/with-firebase-emulators.sh:7-10,84-91; guest-only content specs; toolbelt.card-search.tsx:28-74 calls CardFunctionSearch with no rate limit; card-function-search-live.ts:151-233 has per-process caches and Gemini/Vertex calls. Live pnpm ops status: 16 healthy, 0 failing, 0 stale, 1 zero-output tcgplayer-articles; indexer legal 3244, zero-entry 2010, low-confidence 5. Live routes all 200; release notes 16 published entries through v0.22.0; newsletter 29 issues through 2026-12-24. First-run states verified in source and live HTML; content links absent. Fresh 2026-12-30 security scan is not cited as evidence because no saved report exists; open validation items remain. Independent challenge rounds 1-3: round 3 passed all discovery checklist checks at confidence 88 with no findings."
+    },
+    {
+      "id": "ranking",
+      "status": "pass",
+      "evidence": "Ranked five candidates with outcome, evidence, impact, uncalibrated confidence, effort, risk, reversibility, unknowns, and what would change the ranking: (1) complete production release/deploy protection (#605 plus mandatory release.yml environment edit and #591 coordination); (2) rate-limit /toolbelt/card-search before Gemini/Vertex calls; (3) salvage fork-safe PR CI subset of #604 and retire #602; (4) show rendered example results on Card Search and Deck Check; (5) make content E2E cover a signed-in session (#496). Ordering reflects security/cost impact, confidence, effort, risk, and reversibility, with reorder triggers stated."
+    },
+    {
+      "id": "artifact",
+      "status": "pass",
+      "evidence": "Wrote docs/discoveries/2026-12-30-post-public-next-work.md with frontmatter title, status: active after selection, date: 2026-12-30 and all template sections. Challenge round 1 partial/revise confidence 72 (F1-F7), round 2 partial/revise confidence 84 (R2-F1-R2-F3), round 3 pass/proceed confidence 88 with no findings and no missing discovery audits. Human selected all five candidates on 2026-12-30. Tickets: candidate 1 updated existing #605 (Ready/P1/M); candidate 2 created #630 (Ready/P1/M); candidate 3 created #631 (Ready/P2/M); candidate 4 created #632 (Ready/P2/S); candidate 5 updated and retitled existing #496 (Ready/P2/M). No stage labels were applied and no planning started."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Production release and dev dispatch deploys are not protected by repository or GCP settings, and the production environment would not gate anything until release.yml declares environment: production. Current live state has no rulesets, no production environment, and only Success required on main, while release.yml deploys pokedojo-web-prod with WIF on any v* tag and ci.yml dispatch can deploy dev resources from a non-main ref. #605 lists the manual checklist but its claim that release.yml already targets production is stale. Fix direction: patch release.yml or land #604's release gate, add tag ruleset and production environment protection, restrict WIF and service accounts, rotate/scope the Firestore key, align with #591, and verify one real tag release pauses for reviewers.",
+      "evidence": "gh api rulesets [] and environments ['copilot']; .github/workflows/release.yml:3-6,54-84; .github/workflows/ci.yml:8-19,176-292; issue #605; issue #591 and scripts/release.sh:7-29.",
+      "location": "docs/discoveries/2026-12-30-post-public-next-work.md (Signals; Candidate 1)"
+    },
+    {
+      "id": "F2",
+      "severity": "high",
+      "summary": "/toolbelt/card-search is a public, default-on route that invokes Gemini and Vertex on non-materialized queries without auth, rate limit, quota, 429, or Retry-After; caches are per process only. Fix direction: add a bounded shared limiter keyed on anonymous session uid and/or IP or edge policy, return 429 Retry-After, test burst and first-query behavior, and decide handling for count=1 and pre-cookie requests.",
+      "evidence": "apps/web/app/routes/toolbelt.card-search.tsx:28-74; packages/db/src/queries/card-function-search-live.ts:151-183,199-233; apps/web/app/lib/feature-flags.server.ts:5-11; tracker consumeRate precedent at apps/web/app/features/tracker-sync/receive-battle-log.ts:109-124 and receive-response.ts:13-20; prior discovery 2026-12-24 explicitly deferred this; live /toolbelt/card-search 200.",
+      "location": "docs/discoveries/2026-12-30-post-public-next-work.md (Signals; Candidate 2)"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Public-repo PR CI still requires repository secrets: set-catalog-check and real-dev content E2E decode FIRESTORE_SERVICE_ACCOUNT_KEY_B64 on pull_request, so fork PRs on the now-public repo cannot pass. Open PRs #604 and #602 are conflicting/dirty; #602 is cost-only and obsolete, while #604 holds the hardening model. Fix direction: land a narrowed/replaced #604 that moves secret-backed checks to main/schedule and keeps PR E2E emulator-only, close #602, and test with a fork PR.",
+      "evidence": ".github/workflows/ci.yml:6-7,71-146; gh pr view 604/#602 state base 7b306101, CONFLICTING, DIRTY, updated 2026-12-27; public repo with 0 forks; issue #605 separate; #591 overlapping.",
+      "location": "docs/discoveries/2026-12-30-post-public-next-work.md (Signals; Candidate 3)"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Card Search and Deck Check land empty until a visitor invents a query or pastes a deck, while comparable free tools show sample output before sign-in. Fix direction: add a labeled example result or deterministic sample query/deck flow without triggering LLM calls on load, follow UI primitive rules, and add tests.",
+      "evidence": "apps/web/app/routes/toolbelt.card-search.tsx:36-47,210; apps/web/app/routes/toolbelt.deck-check.tsx:200,301-305; live HTML for both 200 pages; Training Court and Full Bench public pages 2026-12-30; prior 2026-12-23 discovery candidate 3 unselected; no open issue found.",
+      "location": "docs/discoveries/2026-12-30-post-public-next-work.md (Candidate 4)"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Content E2E runs with --client-only, leaving server Auth on real dev while the browser uses the Auth emulator, so session exchange returns 401 and the content project only covers guests. Fix direction: set FIREBASE_AUTH_EMULATOR_HOST for the content server while keeping Firestore on real dev, add a signed-in content assertion, and cover cleanup/isolation.",
+      "evidence": ".github/workflows/ci.yml:141; scripts/with-firebase-emulators.sh:7-10,84-91; issue #496; apps/web/playwright.config.ts:9-20; apps/web/tests/e2e/account.spec.ts:4,20,31; scenario-player.spec.ts has no sign-in/session assertion; prior 2026-12-23 discovery candidate 2 unselected.",
+      "location": "docs/discoveries/2026-12-30-post-public-next-work.md (Signals; Candidate 5)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Focus is an open-ended post-public pass on safety, public-repo readiness, and first-use quality, not a specific feature prompt; ranking should change if the user wants only product or only infrastructure work.",
+      "impact": "medium",
+      "validation": "Confirm focus and selections at the human gate."
+    },
+    {
+      "text": "Baseline is origin/main at 2952e34a; local main has pre-existing uncommitted files; implementation should start from a fresh worktree on latest origin/main.",
+      "impact": "low",
+      "validation": "Fetch and branch from origin/main before implementation."
+    },
+    {
+      "text": "Live checks reflect 2026-12-30 local time (some GitHub timestamps are 2026-12-31 UTC) and are point-in-time.",
+      "impact": "low",
+      "validation": "Re-run gh state, live routes, ops status, and release-notes checks before ticket capture."
+    },
+    {
+      "text": "Fork PR failure is inferred from GitHub's rule that repository secrets are not passed to pull_request workflows from forks plus the ci.yml secret usage; no fork PR exists to exercise it.",
+      "impact": "medium",
+      "validation": "Create a controlled fork PR test before relying on the fix."
+    },
+    {
+      "text": "No production traffic, Vertex billing, or abuse telemetry exists in the repo; Card Search cost/abuse impact is inferred from the code path.",
+      "impact": "medium",
+      "validation": "Inspect infrastructure metrics or logs if candidate 2 proceeds."
+    },
+    {
+      "text": "Live GCP WIF attributeCondition and deploy service-account role bindings were not read; candidate 1 relies on live GitHub settings and workflow evidence for that part.",
+      "impact": "medium",
+      "validation": "Inspect WIF/IAM before implementing candidate 1."
+    },
+    {
+      "text": "A fresh 2026-12-30 security scan was run but not saved as a report, so only earlier audits and CI scan-contexts are cited and fresh secret verification remains open.",
+      "impact": "medium",
+      "validation": "Produce and commit a reproducible security scan report before treating fresh secret verification as closed."
+    },
+    {
+      "text": "Pattern matching used four public HTML pages on 2026-12-30; PokemonCard.io returned Cloudflare 403 and was excluded; dynamic widgets were not operated.",
+      "impact": "medium",
+      "validation": "Use browser checks if a selected candidate needs parity detail."
+    }
+  ],
+  "openQuestions": [
+    "Which candidates should become tickets, and should candidate 1 update #605 rather than create a new issue?",
+    "Should #604 be rebased and narrowed for candidate 3, or should the fork-safe CI change be a fresh smaller PR? Should #602 be closed now?",
+    "Is outside contribution expected on the public repo, or is the repo public only for free Actions minutes?",
+    "For candidate 2, should the limiter key on anonymous session uid, IP, or both, what burst and hourly limits fit shared networks, and should the first request always pass?",
+    "For candidate 1, should the release.yml environment edit and tag ruleset land before or with #604 and #591, and who owns the GCP IAM review and Firestore key rotation?",
+    "Should a persisted security scan report be written before closing fresh public-repo secret verification?",
+    "For candidate 4, should the example be static or a live deterministic sample, which example card query and deck should it show, and where should it sit?",
+    "For candidate 5, which content flow should assert a signed-in session, and can the content server use emulated Auth without disturbing real dev Firestore?",
+    "Should public-repo polish (README, LICENSE, About, topics, docs/INDEX refresh, branch cleanup) be done as a separate small ticket after these five?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Verified against origin/main 2952e34a, cited repository and workflow files, live gh repo/issue/PR/environment/ruleset/protection state, pnpm ops status and release-notes data, 12 live routes, four public comparables, and independent challenge rounds 1-3. Round 3 passed all discovery checklist checks at confidence 88 with no findings and no missing discovery audits. Open validation items remain for later implementation: Card Search traffic/Vertex billing/abuse telemetry, live WIF attributeCondition and deploy service-account roles, a real fork PR test, and a saved reproducible secret-scan report. These gaps could change candidate thresholds or scope but do not invalidate the ranking structure.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "discovery.candidates": 5,
+    "discovery.comparables": 4,
+    "discovery.tickets_created": 5,
+    "discovery.confidence": 88,
+    "discovery.audits_missing": 0
+  }
+}

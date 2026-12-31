@@ -178,9 +178,11 @@ jobs:
     name: Deploy Infra
     needs: [typecheck, lint, unit-test, detect-changes]
     if: |
-      needs.detect-changes.outputs.infra == 'true' ||
-      github.event.inputs.deploy_target == 'infra' ||
-      github.event.inputs.deploy_target == 'all'
+      github.ref == 'refs/heads/main' && (
+        needs.detect-changes.outputs.infra == 'true' ||
+        github.event.inputs.deploy_target == 'infra' ||
+        github.event.inputs.deploy_target == 'all'
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -199,7 +201,7 @@ jobs:
           service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v2
       - name: Install Pulumi CLI
-        run: curl -fsSL https://get.pulumi.com | sh && echo "$HOME/.pulumi/bin" >> $GITHUB_PATH
+        run: curl -fsSL https://get.pulumi.com | sh && echo "$HOME/.pulumi/bin" >> "$GITHUB_PATH"
       - name: Record live Cloud Run images
         id: images-before
         run: scripts/cloud-run-images.sh > /tmp/images-before.txt && cat /tmp/images-before.txt
@@ -225,6 +227,7 @@ jobs:
     name: Deploy Web
     needs: [typecheck, lint, unit-test, e2e-test, detect-changes, deploy-infra]
     if: |
+      github.ref == 'refs/heads/main' &&
       always() &&
       (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') &&
       (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
@@ -263,6 +266,7 @@ jobs:
     name: Deploy Ingest
     needs: [typecheck, lint, unit-test, detect-changes, deploy-infra]
     if: |
+      github.ref == 'refs/heads/main' &&
       always() &&
       (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') &&
       (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
@@ -308,9 +312,6 @@ jobs:
             exit 1
           fi
           # Deploy jobs are optional — only fail if they ran and failed
-          for job in deploy-infra deploy-web deploy-ingest; do
-            result="${{ needs[job].result }}" 2>/dev/null || result="skipped"
-          done
           if [[ "${{ needs.deploy-infra.result }}" == "failure" ]] || \
              [[ "${{ needs.deploy-web.result }}" == "failure" ]] || \
              [[ "${{ needs.deploy-ingest.result }}" == "failure" ]]; then

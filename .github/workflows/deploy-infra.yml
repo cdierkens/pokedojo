@@ -10,6 +10,7 @@ concurrency:
 jobs:
   pulumi-up:
     name: Pulumi Up (dev)
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -28,7 +29,7 @@ jobs:
           service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v2
       - name: Install Pulumi CLI
-        run: curl -fsSL https://get.pulumi.com | sh && echo "$HOME/.pulumi/bin" >> $GITHUB_PATH
+        run: curl -fsSL https://get.pulumi.com | sh && echo "$HOME/.pulumi/bin" >> "$GITHUB_PATH"
       - name: Record live Cloud Run images
         id: images-before
         run: scripts/cloud-run-images.sh > /tmp/images-before.txt && cat /tmp/images-before.txt

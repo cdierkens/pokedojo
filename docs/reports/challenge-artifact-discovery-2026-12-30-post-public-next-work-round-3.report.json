@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/discoveries/2026-12-30-post-public-next-work.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "discovery-goal-fit",
+      "status": "pass",
+      "evidence": "The artifact frames an open-ended post-public pass around public safety, public-repo readiness, and first-use quality (lines 9-21). All five candidates advance that goal: release/deploy protection (#605), Card Search LLM cost/abuse limits, fork-safe PR CI plus stale PR cleanup, rendered first-run examples on Card Search and Deck Check, and signed-in content E2E (#496). Verified origin/main and HEAD are 2952e34ac511a73bc79ac40063055bd829ec1c88; gh repo view returns isPrivate false, forkCount 0, stargazerCount 0, empty description/homepage/topics, null license; feature-flag defaults match apps/web/app/lib/feature-flags.server.ts:5-11; #113, #587/#594/#595, and #621-#625 are open and excluded as existing/assigned work; flag-off and future workstreams are excluded at line 176. No AGENTS.md constraint or unrelated cleanup is ranked."
+    },
+    {
+      "id": "discovery-evidence",
+      "status": "pass",
+      "evidence": "All material claims were re-verified against origin/main at 2952e34a and live sources. Round-2 findings are fixed: Signals line 29 now calls #602 the cost-only split with no unique hardening and #604 the hardening carrier with unresolved review findings (PR #602 body says cost-only; #604 branch contains blocked review reports including review-change-604-followup-round-1); line 31 now says /newsletter shows 29 issues from May through December 2026 with 2026-12-24 latest (live HTML 29 unique links, earliest 2026-05-28, latest 2026-12-24); line 17 now says #621 is stage:review and #622-#625 are stage:plan (gh labels match). Other cited evidence verified: README 38 lines; release.yml v* trigger lines 3-6, deploy-web lines 54-84 with vars.WIF_* and no environment/secrets; ci.yml workflow_dispatch lines 8-19, scan-contexts line 52, FIRESTORE secret lines 83-92 and 110-146, deploy targets lines 176-292; branch protection requires Success; rulesets []; environments only copilot; 0 Action artifacts; 306 remote branches, 54 unique tags (65 refs with 11 peeled); 43 open issues, 8 open PRs; #591 release.sh/docs mismatch (scripts/release.sh tags current HEAD, docs/agents/release.md:32 requires explicit main SHA); PR statuses (#604/#602 base 7b306101 CONFLICTING/DIRTY updated 2026-12-27; #552 CONFLICTING/DIRTY; #560/#561 stacked CLEAN with no checks; #563/#564/#520 CLEAN with green checks); card-search route lines 28-107 and placeholder line 210; CardFunctionSearchLive 1000-entry FIFO parse/embed caches and parser/embed call sites; deck-check placeholder line 200 and empty state lines 301-305; tracker consumeRate 120/hour in packages/logic tracker-token-store.ts and 429 Retry-After in receive-response.ts; with-firebase-emulators.sh --client-only exports and playwright.config.ts projects; account.spec guest-only assertions and scenario-player.spec with no sign-in/session assertion; #496 body and comments record the 401 session exchange and unknown-token Firestore read; pnpm ops status exact (16 healthy, 0 failing, 0 stale, 0 running, 1 zero-output tcgplayer-articles last output 7d ago; indexer legal 3244, classified +0, embedded +0, unclassified 0, zero-entry 2010, low-confidence 5); all 12 cited live routes return 200; /release-notes shows v0.22.0 and pnpm ops release-notes list shows 16 published entries; latest Release (Production) v0.22.0 success on 2026-12-31 UTC and latest main CI runs green except cancellations; docs/INDEX.md last updated 2026-12-25, 4 open issues, analytics listed as launch blocker; docs/ops-runbook.md missing; ingest-operations skill has a partial/malformed schedule table; no /academy or /articles to Toolbelt links and no /academy or /articles matches in Toolbelt route files; issue searches found no open issue covering Card Search rate limiting or rendered sample results (#114/#190/#231 do not cover those outcomes)."
+    },
+    {
+      "id": "discovery-duplicates",
+      "status": "pass",
+      "evidence": "Round-1 finding F2 is fixed: #591 is listed in Signals line 28, Candidate 1 line 94, Candidate 3 line 115, and Duplicates line 161, with the release.sh/docs mismatch and overlap with PR #604 and candidate 1 stated. Verified #591 OPEN, unassigned, priority:P2 area:infra; scripts/release.sh tags current HEAD; docs/agents/release.md prescribes explicit main SHA; PR #604 modifies release.sh. Other existing work checked: #113 open unassigned and Ready on the Pokedojo project board, unshipped; #496 open with content E2E, unknown-token, hydration, session-body, and Vite dep-scan items; #232 open and docs/ops-runbook.md absent; #605 open unassigned ready-for-human priority:P1 area:infra with stale release.yml/production-environment checklist noted at line 91; #587/#594/#595/#621-#625 open and assigned; #604/#602 cover candidate 3; #592 merged builder search work. No open issue/PR covers Card Search rate limiting or rendered sample results."
+    },
+    {
+      "id": "discovery-patterns",
+      "status": "pass",
+      "evidence": "Four accessible comparables are named with URLs, 2026-12-30 access dates, observed facts, what works, gap here, do-not-copy, and differentiation, with a synthesis of table stakes. Re-fetched on 2026-12-31 UTC: Limitless TCG 200 with Top Decks, TEF-DLR, and Tools menu items (Deck Builder, Proxy Printer, Swiss Calculator, Image Generator, Deck Comparison, DrawCalc, Match Finder, Tabletop); Training Court redirects (308) to a 200 page with 'Share your tournament run, round by round.', Louisville Regionals, 'Paste a battle log. See every turn.', prize map, and 'Log rounds from the venue floor.'; Full Bench 200 with 'Not ready to install? Paste one game and watch it back', live weekly counter 1,705 games (point-in-time vs 1,703 in the artifact), 103 players, no ads, and game limit copy; Scryfall rate-limits page 200 documenting 2 requests/second, 10/minute for manifest, 429 30-second penalties, temporary/permanent bans, cache guidance, and daily bulk data. PokemonCard.io returned 403 to curl and is recorded as excluded. Dynamic widgets, logins, and form submissions were not operated, as stated."
+    },
+    {
+      "id": "discovery-ranking",
+      "status": "pass",
+      "evidence": "Every candidate states outcome, evidence, impact, confidence (marked uncalibrated), effort, risk, reversibility, unknowns, and what would change the ranking, followed by explicit order at lines 150-154 and reorder triggers at line 156. Round-1 concerns are addressed: candidate 1 states the write-access threat model and separates production tag deploys from PR CI secrets (lines 26, 91-92), and names the mandatory release.yml environment edit and stale #605 checklist (lines 90-91). Ranking weighs impact, confidence, effort, risk, and reversibility with stated reorder evidence."
+    },
+    {
+      "id": "discovery-hidden-cost",
+      "status": "pass",
+      "evidence": "Candidate 1 covers the mandatory release.yml (or #604) environment declaration, tag ruleset, production environment reviewers/policy, WIF and deploy service-account scoping, one-way Firestore key rotation with secret/workflow coordination, #591/#604 release-command coordination, and a real tag release verification. Candidate 2 covers limiter choice (Firestore/session/IP/in-memory/Cloud Armor), cross-instance or edge enforcement, 429 mapping, tests, burst/first-query behavior, shared-network risk, and count=1. Candidate 3 covers workflow trust boundaries, reduced PR feedback, rebase/review risk, and stale #602 retirement. Candidate 4 covers static-vs-live sample ambiguity, avoiding LLM cost on load, and Standard rotation for sample decks. Candidate 5 covers emulated Auth with real dev Firestore isolation/cleanup and CI wiring risk. Verified current release.yml and ci.yml have no environment declarations and live environments list only copilot."
+    },
+    {
+      "id": "discovery-alternatives",
+      "status": "pass",
+      "evidence": "Alternatives and non-goals (lines 170-179) cover public-repo front door polish, ops runbook #232, unknown tracker-token throttle from #496, other #496 follow-ups, tcgplayer-articles zero output adjacent to #594, #113 content links, flag-off/future workstreams (#440, #111, #12/#262/#264, #110, #109, #116, #197/#198/#199, #172), release-notes edits, and branch/tag cleanup, each with a reason. No candidate bundles unrelated outcomes beyond the coherent #605 release checklist, #604 salvage plus #602 retirement, and the two first-run query tools."
+    },
+    {
+      "id": "discovery-unknowns",
+      "status": "pass",
+      "evidence": "Assumptions (lines 184-192) and open questions (lines 196-204) record the assumed focus, baseline drift, local-vs-UTC live-check timing, public-only comparables (PokemonCard 403), missing traffic/Vertex billing/abuse telemetry, unread WIF attribute condition/service-account roles, the unsaved fresh secret scan kept open, fork-PR behavior inferred from GitHub docs with no fork yet, and issue-scan timing. The production threat model is stated at lines 26 and 92 (write access required; anonymous users/fork PRs cannot invoke tag/dispatch; separate PR secret path). Unverified constraints are not presented as settled facts; confidence labels are uncalibrated."
+    },
+    {
+      "id": "discovery-status",
+      "status": "pass",
+      "evidence": "docs/discoveries/2026-12-30-post-public-next-work.md is a new untracked dated record with valid frontmatter (title, status: draft, date: 2026-12-30), matching pre-selection discovery convention. No duplicate 2026-12-30 discovery exists; older dated discovery records are untouched; Selection says Pending human selection. Existing challenge reports for key 2026-12-30-post-public-next-work are rounds 1 and 2 only, so round 3 is correct. Destination docs/reports resolved inside the repo with no symlink and the round-3 file did not exist; report was written through a temp file renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Live pokedojo.pro, GitHub, and pnpm ops snapshots reflect the 2026-12-31 UTC audit time (2026-12-30 local); comparable-product figures are point-in-time (Full Bench counter read 1,705 games vs 1,703 in the artifact).",
+      "impact": "low",
+      "validation": "Re-run live route, issue/PR/run, and production status checks before human selection or ticket creation."
+    },
+    {
+      "text": "No GCP IAM/WIF attribute conditions, service-account role bindings, GitHub secret values, or production billing/traffic telemetry were inspected; these remain acknowledged unknowns for candidate implementation.",
+      "impact": "medium",
+      "validation": "Review live WIF policy, service-account roles, and Vertex/Firestore traffic or billing before implementing candidates 1 or 2."
+    },
+    {
+      "text": "The claimed 2026-12-30 security scan has no saved repository report and is not relied on as evidence; fresh secret-scanning verification remains open as stated in the artifact.",
+      "impact": "medium",
+      "validation": "Commit a reproducible scan report or exact read-only commands with aggregate counts before closing fresh verification."
+    },
+    {
+      "text": "Comparable-product observations are public HTML snapshots only; dynamic widgets, logins, and app binaries were not operated.",
+      "impact": "low",
+      "validation": "Hands-on browser checks only if a selected candidate needs parity detail beyond static page text."
+    }
+  ],
+  "openQuestions": [
+    "Should a persisted, reproducible security scan report be written before closing fresh public-repo secret verification?",
+    "Should #591 and PR #604's release.sh changes be coordinated with #605 and candidate 3, and which should land first?",
+    "What is candidate 1's intended threat model under write-access requirements: mistaken tag/dispatch, compromised write token, or over-broad WIF/service-account permissions?",
+    "Should stale PR #552 and stacked #560/#561 be folded into stale-PR cleanup or handled separately?",
+    "Should public-repo front-door polish (README, LICENSE, About, topics, docs/INDEX refresh) be a separate small ticket after these five?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "All nine discovery checklist ids were evaluated against the artifact in full, origin/main at 2952e34ac511a73bc79ac40063055bd829ec1c88 (also HEAD), cited repo files and line numbers, git remote branch/tag refs, gh repo/issue/PR/run/environment/ruleset/branch-protection metadata, PR #602/#604 bodies/files/review reports, issue #496 body/comments, pnpm ops status, pnpm ops release-notes list, pnpm ops newsletter list, 12 live pokedojo.pro routes and HTML, and four comparable public pages plus PokemonCard.io 403 fetched 2026-12-30/31. Prior round-1 findings F1-F7 and round-2 findings R2-F1 through R2-F3 are fixed and re-verified; no supported finding remains. No required discovery audits are missing. Risks left open for later implementation: Card Search traffic, Vertex billing, and abuse volume are unmeasured; WIF attribute condition and deploy service-account roles are not visible in the repo; no fork PR exists to exercise fork CI; fresh secret-scan verification has no saved report; live pages/counters are point-in-time. What would raise confidence further: produce a saved security scan report, inspect WIF/IAM and exercise a real tag release with the approval gate, test a real fork PR, and add traffic/billing telemetry before implementing candidates 1 and 2.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

@@ -98,7 +98,7 @@ new gcp.firestore.Index("katas-slug-index", {
 
 // --- CI/CD ---
 
-const { deploySa, firebaseRulesAdmin, repository, wifProvider } = createCiCd({ githubRepo, project, region });
+const { ciFirestoreSa, deploySa, firebaseRulesAdmin, repository, webRuntimeSa, wifProvider } = createCiCd({ githubRepo, project, region });
 
 // --- GCS: card embeddings blob (dense search modality) ---
 
@@ -116,6 +116,7 @@ const { bucketName: cardImagesBucketName } = createImageCdn({ project });
 
 const { devService, prodService } = createWebServices({
     deploySaEmail: deploySa.email,
+    webRuntimeSaEmail: webRuntimeSa.email,
     embeddingsBucketName: embeddingsBucket.name,
     project,
     region,
@@ -160,6 +161,8 @@ export const devUrl = devService.uri;
 export const prodUrl = prodService.uri;
 export const wifProviderName = wifProvider.name;
 export const deployServiceAccount = deploySa.email;
+export const webRuntimeServiceAccount = webRuntimeSa.email;
+export const ciFirestoreServiceAccount = ciFirestoreSa.email;
 export const ingestServiceUrl = ingestService.uri;
 export const analyticsDatasetId = analyticsDataset.datasetId;
 export const billingDatasetId = billingExportDatasetId;

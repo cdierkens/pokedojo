@@ -2,7 +2,8 @@
 
 How PokeDojo changes reach running environments, how to roll them back, and
 what to watch afterward. Written 2026-12-22 from the actual GitHub Actions
-workflows (`.github/workflows/ci.yml`, `release.yml`, `deploy-infra.yml`).
+workflows (`.github/workflows/ci.yml`, `release.yml`, `deploy-infra.yml`);
+updated 2026-12-31 with release protection and safe tagging.
 
 ## How this repo releases
 
@@ -12,16 +13,19 @@ production web release.
 | Change | Path | Workflow | Target |
 |---|---|---|---|
 | Any merged PR | Push to `main` | CI (`ci.yml`) with change detection | `pokedojo-web-dev`, `pokedojo-ingest`, Pulumi infra when touched |
-| Production web | Push `v*` tag on a `main` commit | Release (Production) (`release.yml`) | `pokedojo-web-prod` |
-| Infrastructure | Manual dispatch | Deploy Infrastructure (Manual) (`deploy-infra.yml`) | Pulumi stack `dev` in `infra/` |
+| Production web | Push `vX.Y.Z` tag on a `main` commit | Release (Production) (`release.yml`) with `production` environment approval | `pokedojo-web-prod` |
+| Infrastructure | Manual dispatch from `main` | Deploy Infrastructure (Manual) (`deploy-infra.yml`) | Pulumi stack `dev` in `infra/` |
 
 - CI on `main` runs typecheck, lint, unit tests, E2E, then change-detected
   deploy jobs: `Deploy Web` (`pokedojo-web-dev`), `Deploy Ingest`
   (`pokedojo-ingest`), `Deploy Infra` (`pulumi up --stack dev`). Deploy jobs
-  only run on `main` pushes or a forced `deploy_target` dispatch.
+  and manual deploy dispatch only run on `refs/heads/main`.
 - The Release workflow runs typecheck, lint, and unit tests on the tag, then
-  builds the web image tagged with the tag name and updates
-  `pokedojo-web-prod`. It does not deploy ingest or infra.
+  waits for `production` environment approval before WIF authentication. A
+  pre-auth guard requires the tag to be valid `vX.Y.Z` and its commit to be an
+  ancestor of freshly fetched `origin/main`. It builds the web image tagged
+  with the tag name and updates `pokedojo-web-prod`. It does not deploy ingest
+  or infra.
 - Release notes are manual after the tag exists. Run `pnpm ops release-notes draft <tag>`
   locally (requires local Vertex ADC and Firestore access), review with
   `pnpm ops release-notes show <tag>`, and publish with
@@ -30,24 +34,93 @@ production web release.
   written and nothing is published. Publishing writes the `release_notes`
   Firestore document; the Release workflow does not generate notes
   automatically.
-- Tags are lightweight semver-ish tags on `main` commits, cut by a human:
-  patch bumps for fixes, minor bumps for feature sets. Example: `v0.19.3` on
-  `a7e41f01`. Never retag or move a pushed tag; cut a new one instead.
+- Tags are lightweight semver tags on `main` commits, cut by a human: patch
+  bumps for fixes, minor bumps for feature sets. Example: `v0.19.3` on
+  `a7e41f01`. Never retag or move a pushed tag; cut a new one instead. The
+  `v*` tag ruleset allows creation, update, and deletion only through the
+  repository admin role bypass.
+- WIF is restricted to repository `cdierkens/pokedojo` with `push` on
+  `refs/heads/main`, `push` of a `refs/tags/v*` tag with
+  `environment == "production"`, or `workflow_dispatch` from
+  `refs/heads/main`. PR refs, non-main branches, non-`v` tags, and legacy tag
+  workflows without the production environment claim fail WIF auth.
 
 ## Commands
 
 - Merge: `gh pr merge <number> --repo cdierkens/pokedojo --squash` after checks pass.
-- Production web release: `git tag vX.Y.Z <main-sha> && git push origin vX.Y.Z`.
+- Production web release: `pnpm release patch` (or `minor|major|vX.Y.Z`) from a clean `main` that equals freshly fetched `origin/main`. The script rejects dirty, stale, or non-main checkouts and existing local or remote tags, and the release guard rejects malformed `vX.Y.Z` tags and commits not on `origin/main` before WIF auth.
+- Explicit fallback: `git tag vX.Y.Z <main-sha> && git push origin vX.Y.Z` only after confirming clean `main` equals `origin/main` and `<main-sha>` is that commit; the push triggers the same `production` environment approval.
 - Release notes: `pnpm ops release-notes draft vX.Y.Z`, then `show vX.Y.Z`, then
   `publish vX.Y.Z` only if the draft is non-empty and player-facing.
-- Infra: `gh workflow run deploy-infra.yml --repo cdierkens/pokedojo`.
-- Inspect: `gh pr checks <number>`, `gh run list --branch main`, `gh run watch <run-id>`.
-- Roll back production web: re-run the previous tag's Release workflow
-  (`gh run rerun <prior-release-run-id> --repo cdierkens/pokedojo`), or update
-  the service image directly:
-  `gcloud run services update pokedojo-web-prod --project pokemon-496719 --region us-central1 --image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web:<prior-tag>`.
-  Local gcloud defaults to another project, so always pass
-  `--project pokemon-496719 --region us-central1`.
+- Infra: `gh workflow run deploy-infra.yml --repo cdierkens/pokedojo --ref main`.
+- Inspect: `gh pr checks <number>`, `gh run list --branch main`, `gh run watch <run-id>`, `gh run list --workflow=release.yml --limit=1`.
+
+## Release protection settings and recovery
+
+The settings are applied with the GitHub API. Inspect them before a release:
+
+```bash
+gh api /repos/cdierkens/pokedojo/rulesets
+gh api /repos/cdierkens/pokedojo/environments/production
+gh api /repos/cdierkens/pokedojo/environments/production/deployment-branch-policies
+```
+
+The ruleset targets `refs/tags/v*` with active `creation`, `update`, and
+`deletion` rules. Outside the freeze its bypass actor is only `RepositoryRole`
+`actor_id: 5` (repository admin); during the freeze the bypass list is empty so
+no one can push `v*` tags, and the admin bypass is restored only after the
+restricted WIF positive/negative checks pass. The `production` environment
+requires reviewer `cdierkens` (user id `4812409`), has
+`can_admins_bypass: false` and `prevent_self_review: false`, and has a custom
+deployment tag policy with name `v*` and type `tag`, with protected branches
+disabled.
+
+- Pause a broken ruleset: `gh api -X PUT /repos/cdierkens/pokedojo/rulesets/<id> -F enforcement=disabled`.
+- Remove a broken ruleset: `gh api -X DELETE /repos/cdierkens/pokedojo/rulesets/<id>`.
+- Update the production environment reviewer and tag policy:
+
+```bash
+gh api -X PUT /repos/cdierkens/pokedojo/environments/production --input - <<'EOF'
+{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true},"reviewers":[{"type":"User","id":4812409}],"can_admins_bypass":false,"prevent_self_review":false}
+EOF
+```
+
+- Re-add the custom tag policy if missing:
+  `gh api -X POST /repos/cdierkens/pokedojo/environments/production/deployment-branch-policies -f name='v*' -f type=tag`.
+
+**Release freeze:** from the moment the tag ruleset is active until the
+restricted WIF condition is live and its positive `workflow_dispatch`-from-`main`
+dev deploy and negative branch/tag WIF tests pass, do not push any `v*` tag and
+do not re-run any pre-patch Release workflow. While the old `main` Release
+workflow is in place it triggers on any `v*` tag and has no `production`
+environment gate, so non-`vX.Y.Z` tags are also blocked. The only exception is
+the temporary non-release `v*` test tag for the negative WIF test: it must point
+at a throwaway branch commit with `.github/workflows/release.yml` removed, never
+at `main`, a real release commit, or any commit containing a Release workflow.
+Confirm no `release.yml` workflow exists on that commit and no Release run
+starts, and delete the tag and branch immediately after the test. The `v0.22.1`
+tag on `f9f1b775` (2026-12-31T16:37Z) breached this freeze before the ruleset
+admin bypass was removed; do not push any further `v*` tags and re-check
+`gh run list --workflow=release.yml` before Phase B. Resume the admin bypass
+setting only after Phase B WIF checks pass and the freeze is lifted.
+
+**Break-glass WIF recovery:** if the restricted WIF condition denies `main` CI,
+do not use gcloud IAM mutations. Merge a revert of the WIF provider change to
+`main` (a PR merge itself does not require WIF), then from a clean `main`
+checkout in a `doctor.sh`-passing operator shell with the pokedojo profile run
+`cd infra && pulumi login gs://pokedojo-pulumi-state-pokemon-496719 && pulumi up
+--yes --stack dev` using operator credentials. Reinstate the release freeze
+immediately and keep it until an environment-claim-aware WIF condition is
+applied, its negative tests pass, and normal `main` CI auth is green. Record the
+recovery run.
+
+**Rollback coupling:** if the WIF provider condition is reverted, reinstate the
+freeze immediately and block all `v*` tags and legacy release reruns until an
+environment-claim-aware condition is restored and its negative test passes.
+After WIF is restricted, do not revert the release workflow alone: restoring a
+workflow without `environment: production` breaks tag deploys while WIF requires
+that claim. Revert it only together with the WIF rollback and freeze, or after
+restoring the environment gate.
 
 ## Feature flags and rollout
 
@@ -68,12 +141,9 @@ separate PR before the release. Rollback is the previous revision or image.
 ## Rollback path
 
 - Code: revert the merge commit on `main`; CI redeploys the affected services.
-- Production web: re-run the previous tag's Release workflow with
-  `gh run rerun <prior-release-run-id> --repo cdierkens/pokedojo`, or update
-  `pokedojo-web-prod` back to the previous image tag with
-  `gcloud run services update pokedojo-web-prod --project pokemon-496719 --region us-central1 --image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web:<prior-tag>`.
+- Production web: update `pokedojo-web-prod` back to the previous image tag with an operator `gcloud run services update --project pokemon-496719 --region us-central1 --image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web:<prior-tag>`, or cut a forward-fix release from `main` with `pnpm release`. Do not re-run an old tag's Release workflow: legacy tag workflows lack the required `production` environment claim and WIF will reject them.
 - Ingest: update `pokedojo-ingest` back to the previous commit-SHA image tag, or revert and let CI redeploy.
-- Infra: revert the infra commit and run the manual Pulumi workflow.
+- Infra: revert the infra commit through a normal `main` merge and let CI apply it; do not run `pulumi up` from a feature branch.
 - Data: there is no automatic data rollback; migrations and writes must be reversible by design or restored from backup. A published `release_notes` document is a manual Firestore write and has no automatic unpublish command; correct an exceptional bad entry by manual Firestore edit while retaining the tag history.
 
 ## Observability and health signals

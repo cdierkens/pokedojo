@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#605 fix/605-release-deploy-protection round-2 @ b11343195f09fd194b29f4410e4acfc597ae5657",
+  "outcome": "blocked",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed HEAD b11343195f09fd194b29f4410e4acfc597ae5657 on branch fix/605-release-deploy-protection in worktree fix-605-release-deploy-protection; clean tree; planning and spec active; remediation report docs/reports/implement-ticket-605-review-1.report.json reviewed."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh lenses ran: behavior/plan conformance, architecture/maintainability, tests/edge cases, security/data safety, and risk-specific release/IAM boundaries. Findings passed to an independent judge."
+    },
+    {
+      "id": "judge",
+      "status": "fail",
+      "evidence": "Judge merged duplicate phase-bundling reports into F1, accepted F1-F5 (2 high block, 2 medium fix, 1 low fix), rejected none, verdict blocked/escalate confidence 88. Tests lens returned no findings."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "fail",
+      "evidence": "F1 branch HEAD is the final Phase C tree and contains no Phase A/B code state or branches; F3 ticket/report still place phase previews after merge."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "F1 phase split only exists in prose; commit bce2f06d bundles Phase A grants, Phase B WIF/custom role, and Phase C service cutover/old binding removal; prior F16/F12/F17/F18 fixed."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "No findings. Targeted guard/script Vitest 19/19 passed; tests cover strict ancestor, refreshed origin/main, no tag creation, default patch, invalid args/tags, and non-release tags."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "F1 phase bundling and F5 legacy `FIRESTORE_SERVICE_ACCOUNT_KEY` GitHub secret omitted from rotation cleanup."
+    },
+    {
+      "id": "concern-release-iam",
+      "status": "fail",
+      "evidence": "F2 release freeze already breached: tag v0.22.1 at f9f1b775 triggered Release run 53001046732 at 16:37:38Z after ruleset/environment creation at 16:26:27Z; Deploy Web (prod) had environment null and succeeded. F1 combined-tree apply; F4 key rotation backup instruction impossible when secret exists only in GitHub."
+    },
+    {
+      "id": "missing-audits",
+      "status": "fail",
+      "evidence": "No Phase A/B/C branches/trees existed for per-phase previews; live freeze breach not recorded; post-merge gates unrun; current Firestore key owner identity not audited."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Disposition: block. Branch HEAD contains the final combined Phase C tree; no Phase A or Phase B branch/tree exists and commit bce2f06d bundles all three phases. Merging it applies self-granted IAM roles and switches services before propagation; required per-phase previews cannot be produced from this tree. Fix: split into three stacked branches/PRs with exact Phase A/B/C code states, run a read-only preview from each phase branch before merge, and do not merge the combined branch as landable.",
+      "evidence": "infra/cicd.ts:54-64,75-95,106-135; infra/web.ts:33,67-71; infra/index.ts:101,117-122,163-164; plan:207,260; spec:87,99-105,115-135; report:37,43,53; commit bce2f06d; git branch -a shows only fix/605-release-deploy-protection.",
+      "location": "infra/cicd.ts:54-64,75-95,106-135; infra/web.ts:33,67-71; infra/index.ts:101,117-122,163-164"
+    },
+    {
+      "id": "F2",
+      "severity": "high",
+      "summary": "Disposition: block. Release freeze was already breached and is unenforced until Phase B. Tag v0.22.1 at f9f1b775 triggered release run 53001046732 at 16:37:38Z after ruleset 30985572 and production environment creation at 16:26:27Z; old release.yml has no environment gate or guard, Deploy Web (prod) had environment null, and production deployed without approval. Ruleset admin bypass and repository-only WIF remain. Fix: record the breach, remove ruleset admin bypass during freeze or apply WIF restriction through break-glass/earlier phase, and re-audit v* tags/runs before Phase B. Reordering phase sequence needs human approval if chosen.",
+      "evidence": "gh api ruleset 30985572 bypass RepositoryRole 5 always/current_user_can_bypass always; run 53001046732 details; docs/agents/release.md:88-98; plan:177,181,218-228; spec:104,236,243-245.",
+      "location": "docs/agents/release.md:88-98; live ruleset 30985572 and release run 53001046732"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. Ticket #605 and review-1 report place phase previews post-merge, contradicting plan/spec pre-merge preview requirement. Merging an infra phase triggers CI deploy-infra automatically. Fix ticket/report wording to require each phase's read-only preview from that phase branch before merge; only applies, key rotation, WIF checks, runtime smoke, and Slice 5 follow merge.",
+      "evidence": "Ticket #605 Implementation text 'post-merge phase previews'; docs/reports/implement-ticket-605-review-1.report.json:37,53; plan:212,226,233,260; spec:87.",
+      "location": "Ticket #605 Implementation; docs/reports/implement-ticket-605-review-1.report.json:37,53"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Disposition: fix. Key rotation backup step is not executable when current secret exists only in GitHub. Instructions say copy current FIRESTORE_SERVICE_ACCOUNT_KEY_B64 into operator store and note GitHub secrets cannot be read back; fallback assumes old owner known but enumeration is candidate-only. Fix: explicit precondition to stop unless current secret value or old owner/key id is already recorded in operator store before Phase A; remove impossible copy-from-GitHub instruction; document enumeration as candidate-only unless single unambiguous owner/key.",
+      "evidence": "docs/infrastructure.md:126-132; spec:113,244; plan:218; implementation report has no live old key owner key id.",
+      "location": "docs/infrastructure.md:126-132; plan:218; spec:113,244"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Disposition: fix. Legacy GitHub secret FIRESTORE_SERVICE_ACCOUNT_KEY is omitted from rotation cleanup. No workflow consumes it, but if it holds a different active key, revoking only old _B64 key id leaves credential active; if identical, stale material remains. Fix: add explicit step to review/delete legacy secret after confirming no consumers and verify no other user-managed keys remain on old owner.",
+      "evidence": "gh secret list shows FIRESTORE_SERVICE_ACCOUNT_KEY, FIRESTORE_SERVICE_ACCOUNT_KEY_B64, PULUMI_CONFIG_PASSPHRASE; grep .github shows only _B64 consumed; docs/infrastructure.md:120-132 omits legacy name.",
+      "location": "docs/infrastructure.md:120-132"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The live v0.22.1 freeze breach is a historical unauthorized-by-policy deployment event; no live rollback was attempted without human decision. The tag ruleset admin bypass was removed after this review round to enforce the freeze pending fix.",
+      "impact": "high",
+      "validation": "Record the breach in ticket/report, keep admin bypass removed until restricted WIF positive/negative checks pass, and restore bypass only after freeze lift."
+    }
+  ],
+  "openQuestions": [
+    "Freeze breach remediation used ruleset admin-bypass removal instead of reordering phases; if reordering is preferred, human approval is required."
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Five fresh lenses and a separate judge verified HEAD b1134319 against ticket, revised plan/spec, remediation report, repo files, and live GitHub state; judge accepted 5 findings (2 block high, 2 medium fix, 1 low fix), rejected none, verdict blocked/escalate confidence 88. Phase branches/previews and freeze compliance remain unresolved at report time."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Blocked review with high block findings F1 and F2.",
+      "Live production freeze breach already occurred: unapproved pokedojo-web-prod deploy from tag v0.22.1.",
+      "Reordering approved phase sequence would need human approval; bypass removal used instead."
+    ]
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 5,
+    "review.findings_reported": 5,
+    "review.findings_accepted": 5,
+    "review.findings_rejected": 0,
+    "review.confidence": 88,
+    "review.audits_missing": 4,
+    "review.escalations": 1
+  }
+}

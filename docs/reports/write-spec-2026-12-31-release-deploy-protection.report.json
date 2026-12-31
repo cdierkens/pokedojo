@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "unknown",
+  "subject": "docs/specs/2026-12-31-release-deploy-protection.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #605 read; Worktree record requires branch fix/605-release-deploy-protection at .worktrees/fix-605-release-deploy-protection and session was moved into that worktree. Plan docs/plans/2026-12-30-release-deploy-protection.md is status active, approved by Chris on 2026-12-31. Latest plan challenge docs/reports/challenge-artifact-plan-2026-12-30-release-deploy-protection-round-8.report.json is pass/proceed, confidence 86, no findings, no missing audits. Ticket stage label is stage:spec."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Read plan challenge round 8 pass report; all plan checklist ids passed at confidence 86 with no missing audits. No blocking plan open questions; live GCP IAM/WIF/key-owner audit remains an implementation stop point in the plan and spec."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Read current inventory/workflows (release.yml, ci.yml, deploy-infra.yml), infra/cicd.ts, infra/web.ts, infra/index.ts, infra/ingest.ts, infra package manifest, scripts/release.sh, scripts/package.json, docs/agents/release.md, docs/infrastructure.md, checking-deploy-status and infrastructure-changes skills, auth identity/Vertex/embeddings call sites, and live gh issues/PR/settings. Baseline on worktree: pnpm lint 9 tasks, pnpm typecheck 11 tasks, pnpm test 11 tasks passed (cached). Worktree fast-forwarded to 3b614853 before spec challenge."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lists exact touchpoints: new scripts/release-guard.sh, release.yml environment/fetch-depth/guard step, ci.yml deploy main-ref guards, deploy-infra.yml main-ref guard, scripts/release.sh precondition/tag logic and distinctive errors, infra/cicd.ts IAMCustomRole/IAMMember/WIF/runtime SA/CI Firestore SA in one file, infra/web.ts runtime SA switch, infra/index.ts exports, and docs/skills updates. Uses installed @pulumi/gcp 9.23.0 projects.IAMCustomRole rather than nonexistent iam.CustomRole."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec defines 21 numbered tests/checks: 5 release-guard tests including empty args, fetch fail-closed, malformed tags, non-ancestor; 10 release-script tests with distinctive error assertions, remote-tag test ordering, fresh/clean main success output, bump tests, push-failure cleanup; 6 workflow/infrastructure checks covering guard order, main-ref dispatch skip, WIF negative throwaway branch/tag with release.yml removed and stop condition, positive WIF dispatches, runtime smoke including signed-in session bootstrap, and Slice 4 merge-push apply/auth check."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec lists actionlint, bash -n, shellcheck, targeted Vitest for both new script tests, pnpm --filter infra typecheck, pnpm lint/typecheck/test, exact gh API verification endpoints including deployment-branch-policies, Slice 4 branch preview and merge-push apply match, old-key owner/key-id read-only identification without printing secrets, CI key verification, and Slice 3/5 operator checks with exact smoke routes. Challenge round 4 passed all 10 spec checks at confidence 87."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Spec mechanically translates the approved plan and approved decisions; no new product, scope, or behavior decisions. Routine implementation details are concrete but within plan scope. No glossary or ADR required."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Live GCP IAM, deployed WIF condition, deploy-SA role bindings, runtime SA apply behavior, sole-owner environment approval, and current Firestore key owner were not inspected because operator credentials are unavailable in this shell.",
+      "impact": "medium",
+      "validation": "Run read-only operator-shell IAM/WIF/key-owner inspection and preview before Slice 3 and Slice 4 apply."
+    },
+    {
+      "text": "Remote main advanced by unrelated commits after the spec baseline; worktree was fast-forwarded before spec writing. Rebase/merge latest main again before implementation if main moves.",
+      "impact": "low",
+      "validation": "Fetch and fast-forward ticket worktree before implementation and before opening the PR."
+    },
+    {
+      "text": "The spec challenge ran human-authorized rounds beyond the original three-round cap; round 4 passed all checklist ids at confidence 87 with no findings.",
+      "impact": "medium",
+      "validation": "Proceed to spec approval; no further spec check required."
+    },
+    {
+      "text": "docs/infrastructure.md:13 contains a literal PULUMI_CONFIG_PASSPHRASE example; its value was not read or printed and its match to the live repo secret is unknown.",
+      "impact": "high",
+      "validation": "Route separately: verify whether it is live material and rotate/remove if needed; do not copy or print it in this work."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Independent spec challenge round 4 passed all 10 spec checklist ids at confidence 87 with no findings and no missing audits. Rounds 1-3 found and spec fixed S1-F1..S1-F6, S2-F1..S2-F4, and S3-F1..S3-F3. Spec is grounded in the approved active plan, current repository files, installed @pulumi/gcp 9.23.0 types, and live GitHub state. Live operator GCP IAM/WIF/deploy-SA roles/key owner remain unaudited until implementation stop points. Separate risk: docs/infrastructure.md:13 contains a literal PULUMI_CONFIG_PASSPHRASE example requiring a separate human/security decision.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Spec approved by Chris on 2026-12-31 and handed off to implement-ticket.",
+      "Live GCP audit remains an implementation stop point."
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 21,
+    "spec.touchpoints": 9,
+    "spec.confidence": 87,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

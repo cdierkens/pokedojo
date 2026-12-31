@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-30-release-deploy-protection.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #605 re-verified OPEN, assigned cdierkens, labels ready-for-human, priority:P1, area:infra, blocked, stage:plan; body, comment, and planning metadata match the plan. Plan Scope items 1-8 and Slices 1-5 cover each ticket outcome: v* tag ruleset, protected production environment, release.yml environment gate, main-only manual dispatch guards, restricted WIF, web runtime SA split with documented roles, FIRESTORE_SERVICE_ACCOUNT_KEY_B64 rotation/scoping and documentation, #591 release/docs/skill alignment, and one approval-gated real release. Non-goals lines 49-56 exclude #604's gate, #631 fork-safe PR CI, WIF replacement of the Firestore key, further github-deploy splitting, and production ingest/infra deploys. No ticket outcome is dropped or broadened without evidence."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Chosen approach is grounded in repo and accepted decisions: minimal release.yml patch with environment: production and pre-auth release-guard.sh; live tag ruleset and protected production environment applied first with release freeze; main-ref guards on ci.yml and deploy-infra.yml deploy jobs; safe scripts/release.sh preconditions; WIF condition on repository plus push main, tag push with environment production, and workflow_dispatch main; dedicated least-privilege web runtime SA (datastore.user, custom firebaseauth.users.createSession role, embeddings bucket objectViewer, aiplatform.user, cloudtrace.agent); Pulumi-managed CI Firestore SA with operator key rotation; explicit Pulumi-managed roles/iam.workloadIdentityPoolAdmin and roles/iam.roleAdmin bindings with live inspection and sequencing. Verified infra/cicd.ts:47-66 maps only google.subject and attribute.repository and infra/cicd.ts:69-204 lacks the two admin roles; infra/ingest.ts:283-295 shows the runtime-SA plus deploy-SA actAs pattern; infra/web.ts:27-49,61-69 uses deploySaEmail for both services and embeddings read."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Re-verified live GitHub state on 2026-12-30/31 UTC: rulesets []; environments only copilot with 0 protection_rules and deployment_branch_policy null; main branch protection requires Success only (required_approving_review_count 0, enforce_admins false); repo public with 0 forks; secret names include FIRESTORE_SERVICE_ACCOUNT_KEY_B64, legacy FIRESTORE_SERVICE_ACCOUNT_KEY, and PULUMI_CONFIG_PASSPHRASE (only _B64 is consumed in workflows; no values printed); PR #604 and #602 OPEN CONFLICTING/DIRTY at base 7b306101 (heads 4fb49e0f, 1316c137); issues #591 OPEN P2, #631 OPEN, #605 metadata match. Repo citations resolve: release.yml:3-6,13-52,54-84; ci.yml:8-19,71-92,110-146,148-174,176-292; deploy-infra.yml:3-4,10-50; infra/cicd.ts:47-66,69-204,199-204; infra/web.ts:27-49,61-69; infra/ingest.ts:201-207,283-295,413-418; infra/index.ts:101,117-122; identity.server.ts:91-118; embedding-index.ts:127-145; card-function-search-live.ts:199-233; tracing.server.ts:15-36; apps/web/package.json includes @google-cloud/opentelemetry-cloud-trace-exporter and firebase-admin; scripts/release.sh:7-29; docs/agents/release.md:12-34,52-56; checking-deploy-status SKILL.md:22-29; docs/infrastructure.md:32-70; infrastructure-changes SKILL.md gcloud read-only rule. Baseline pnpm checks and doctor.sh output were not re-run because this is a static read-only challenge; actionlint, shellcheck, pulumi, gcloud, and bash are on PATH."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Decisions lines 106-112 record the five human-settled choices: minimal release.yml patch without #604, include #591, restrict WIF and split the web runtime SA while keeping github-deploy for Pulumi/CI, keep main-only manual dispatch without a second environment, and provision/rotate a Pulumi-managed CI Firestore SA while deferring WIF replacement. Routine choices lines 116-122 record gh api settings with no new IaC, owner reviewer with v* deployment policy, admin-only tag ruleset bypass, testable release-guard.sh, main-ref guards, pnpm release canonical path with explicit fallback, and operator key material/GitHub secret exception with GCP IAM kept in Pulumi. Rejected alternatives lines 126-137 state tradeoffs. No settled decision is contradicted; R6-F1 and R6-F2 are Slice 3 procedure/acceptance contradictions, not changed or rejected decisions."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The five product, scope, behavior, and one-way key rotation decisions are the human-accepted decisions recorded in the plan and ticket grilling record. The temporary v* test-tag freeze exception and deployment-branch-policies verification are operator procedure details inside the accepted model. Unknown live key owner, exact runtime roles, live deploy-SA grants, and sole-owner environment approval remain explicit implementation-time verification facts with read-only inspection and stop conditions rather than silently assumed choices."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Behavior and failure paths cover malformed/non-ancestor tag failing guard before WIF auth; failed fetch or missing origin/main failing closed rather than skipping ancestry; environment approval pending/rejected/timeout blocking deploy before GCP auth; non-main dispatch skipping deploy jobs with no auth; WIF claim mismatch including legacy no-environment tag workflows and old run reruns; runtime permission gaps and Card Search fallback masking with smoke/log verification and rollback; key rotation retaining the old key until manual CI verification; and release rollback via operator image update or forward-fix release without old tag reruns. Freeze behavior is present; the Slice 3 acceptance/verification ordering gaps are recorded as R6-F1 and R6-F2 under plan-slices and plan-verification."
+    },
+    {
+      "id": "plan-slices",
+      "status": "fail",
+      "evidence": "Slices 1, 2, 4, and 5 are vertical and ordered with observable value, rollback, and dependencies. R5-F1 is fixed: freeze-lift condition now consistently requires Slice 3's WIF restriction plus positive workflow_dispatch-from-main dev deploy and negative no-environment branch/tag tests (lines 171, 190, 206, 244, 247), and push-main confirmation is deferred to the Slice 4 merge push (lines 205, 219, 237). However Slice 3 still cannot be accepted and verified independently as written: R6-F2 (Slice 3 acceptance requires deploy SA still deploys dev and prod, but verification only exercises dev and prod deploy is not until Slice 5, blocked by the freeze) and R6-F1 (`gh workflow run deploy-infra.yml --ref main` is only a no-op if main contains the Slice 3 infra code; applying from the Slice 3 branch then running it before merge reverts the applied WIF/runtime changes, and applying before merge makes the Slice 3 merge push itself a push-main check that contradicts the deferral to Slice 4)."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Most verification is concrete: actionlint, bash -n, shellcheck, targeted release-guard.sh and release.sh tests including fail-closed fetch and local bare remote, pnpm checks, non-main dispatch guard checks, Pulumi preview/apply, runtime smoke with Card Search parser/embeddings and Cloud Trace checks, manual CI after key rotation, and a real tag release. R3-F1, R3-F2, and R4-F1 fixes verified. R6-F1: Slice 3 line 206 labels `gh workflow run deploy-infra.yml --ref main` a no-op Pulumi apply without requiring Slice 3's infra code to be on main; running it after a branch apply before Slice 3 merges runs old main infra code against new state and reverts the WIF condition/runtime SA. R6-F2: Slice 3 line 205 acceptance says deploy SA still deploys dev and prod, but line 206 verification has no production deploy command; production web deploy is only release.yml tag push in Slice 5."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risk and stop points cover unavailable GCP credentials and wrong project identity, unprotected environment auto-creation, release freeze window and test-tag exception, legacy tag bypass, Pulumi IAM prerequisite gaps, Pulumi diff surprises, runtime SA permission gaps and Card Search fallback masking, sole-owner environment approval, tag ruleset bypass mistakes, Firestore key rotation failure, #631 overlap, residual broad deploy SA risk, and missing live GCP audit. Rollback and stop points are explicit for every slice, and the release-freeze lift condition is now consistent across Slices 1-3, Slice 5, and Risks. The Slice 3 merge/apply ordering hazard and prod-deploy acceptance gap are recorded as R6-F1 and R6-F2 under plan-slices and plan-verification."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan updates docs/agents/release.md with live repository settings, approval expectations, inspection including /environments/production/deployment-branch-policies, recovery, release freeze and test-tag exception, pnpm release preconditions and explicit fallback, main-only dispatch, and rollback without old workflow reruns; updates .agents/skills/checking-deploy-status/SKILL.md to agree on pnpm release and fallback preconditions; and updates docs/infrastructure.md with WIF claims/condition, deploy SA roles including new bindings, web runtime SA roles, CI Firestore SA/key rotation, and residual deploy SA risk. No glossary term, migration, or generated file is needed; line 124 records no ADR and records decisions in the plan. R6-F1 and R6-F2 need only Slice 3 plan wording changes."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Line 34 and ## Planning lenses lines 158-160 record Lenses: None with a concrete reason: workflows, Pulumi/IAM, a shell release script, and operator docs, with no UI, HTTP API contract, or database schema/migration surface. No new shared primitive, component, schema, contract, handler, or store is proposed; scripts/release-guard.sh is a workflow-specific guard. Existing pieces are cited and resolve: infra/cicd.ts, infra/web.ts, infra/ingest.ts runtime-SA/actAs pattern, scripts/release.sh, docs/agents/release.md, docs/infrastructure.md, and checking-deploy-status skill."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Frontmatter has title, status: draft, date: 2026-12-30. The plan is a new dated record with no earlier dated record rewritten. It exists in the declared ticket worktree at docs/plans/2026-12-30-release-deploy-protection.md with SHA-256 156309b26a024882060449f5a86b985532341341a321909208446d1a91423eeb, branch fix/605-release-deploy-protection, HEAD and origin/main 2952e34ac511a73bc79ac40063055bd829ec1c88. Existing challenge reports for key 2026-12-30-release-deploy-protection are rounds 1-5, so round 6 is correct and the pre-write destination was absent and not a symlink. docs/reports resolves inside the worktree with no symlink redirect. The human explicitly authorized fixing the round-5 finding and running this sixth check after the three-round cap; report was written through a new temp file renamed into place without overwriting an earlier round."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R6-F1",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md (Slice 3 Acceptance/Verification lines 205-206; Slice 3 Scope line 198; Slice 4 Acceptance line 219)",
+      "summary": "Slice 3's positive WIF verification runs `gh workflow run deploy-infra.yml --ref main` as a '(no-op Pulumi apply)' without stating that Slice 3's infra changes must be merged to main first, and its apply/merge ordering conflicts with deferring the push-to-main check to Slice 4. Trigger: follow Slice 3 verification literally from the Slice 3 branch: run operator `pulumi preview --stack dev` and `pulumi up --stack dev` (which shows and applies the intended IAM bindings, WIF provider, runtime SA, custom role, and Cloud Run template changes), then run `gh workflow run deploy-infra.yml --ref main`. Main still carries pre-Slice-3 infra code because Slice 3 is not merged, so that workflow runs `pulumi up --yes --stack dev` with the old program against the new state, reverting the WIF provider condition and deleting the runtime SA/custom role. The following `ci.yml --ref main -f deploy_target=web` dev deploy then authenticates under the old provider and passes, so the positive check does not prove the new provider. Conversely, if Slice 3 is merged before applying, the merge push's CI deploy-infra already runs `pulumi up` with the new infra code under the old provider, making the operator preview/apply a no-op; and if applied before merge, the Slice 3 merge push itself is a real push-to-main authentication under the new provider, contradicting line 205's statement that push-to-main confirmation is deferred to the Slice 4 merge push. Consequence: a literal operator can revert the applied release protection during verification and get a false positive, or rework the apply/merge sequence; the '(no-op Pulumi apply)' claim is unsupported unless main contains the Slice 3 code. Fix direction: state the exact apply/merge order and run the `--ref main` verification only after main contains the Slice 3 infra code. For example: apply from the Slice 3 branch, merge Slice 3 (recording its push-to-main CI deploy-infra as the push-main check), then run the `--ref main` no-op `deploy-infra.yml` dispatch and `ci.yml` dev deploy; or merge Slice 3 first, let CI apply, and change the operator preview/apply acceptance to match. Align lines 205, 219, and the Risks wording to the chosen order.",
+      "evidence": "Plan lines 205-206: operator shell `pulumi preview --stack dev` then `pulumi up --stack dev`; positive WIF verification `gh workflow run deploy-infra.yml --ref main` '(no-op Pulumi apply)'; line 205 'Push-to-main confirmation is deferred to the Slice 4 merge push and is not part of this slice or freeze lift.' Slice 3 Scope line 198 changes infra/cicd.ts and infra/web.ts. Slice 4 Acceptance line 219 names the Slice 4 merge push as the push-main check. ci.yml:148-174 detects infra/** changes on push to main and ci.yml:177-221 runs `pulumi up --yes --stack dev` via WIF; deploy-infra.yml:11-50 runs `pulumi up --yes --stack dev` from the selected ref. infra/index.ts:101,117-122,126 wires createCiCd/createWebServices/createIngestInfra into the dev stack; running the old main program against state containing the new WIF provider condition, runtime SA, custom role, and bucket binding updates/deletes those resources."
+    },
+    {
+      "id": "R6-F2",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md (Slice 3 Acceptance line 205; Slice 3 Verification line 206; Slice 5 Acceptance/Depends lines 234-237; Risks line 244)",
+      "summary": "Slice 3 acceptance still requires 'deploy SA still deploys dev and prod', but Slice 3 verification only exercises a dev deploy (`ci.yml --ref main -f deploy_target=web`) and Pulumi dev-stack applies; no production web deploy is exercised until Slice 5's real tag release. Trigger: attempt to accept Slice 3 as written. Production web deploy is only `release.yml` on a `v*` tag, and the Slice 1 release freeze forbids any `v*` release tag until Slice 3's positive workflow_dispatch dev check and negative WIF tests pass, so Slice 3 cannot prove a prod deploy without violating its own freeze or waiting for Slice 5. Consequence: Slice 3's acceptance criterion is not independently verifiable; an operator either blocks freeze lift/Slice 4 waiting for a prod deploy or marks Slice 3 accepted without the prod proof, causing rework or a false acceptance claim. Fix direction: scope Slice 3 acceptance to the dev deploy it verifies and explicitly defer prod deploy confirmation to Slice 5 (or a named post-freeze pre-Slice-5 check with its own command), then align Slice 5 Depends/Acceptance and the Risks freeze wording.",
+      "evidence": "Plan line 205: 'An allowed positive workflow_dispatch from main deploy authenticates with the new provider and succeeds; deploy SA still deploys dev and prod' and 'Push-to-main confirmation is deferred to the Slice 4 merge push and is not part of this slice or freeze lift.' Line 206 verification runs only `gh workflow run deploy-infra.yml --ref main` and `gh workflow run ci.yml --ref main -f deploy_target=web` (dev deploy) plus negative tests. Lines 171 and 244 freeze all v* release tags until Slice 3's positive dev check and negative tests pass. release.yml:3-6 triggers only on v* tag push and release.yml:80-84 updates pokedojo-web-prod; ci.yml:224-259 updates only pokedojo-web-dev. Slice 5 lines 225-238 is the first production release."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The human explicitly authorized fixing the round-5 finding and running a sixth challenge check after the three-round cap; this is that authorized sixth round and does not reset the cap automatically.",
+      "impact": "medium",
+      "validation": "Record the human decision on whether to correct R6-F1 and R6-F2 and run another check beyond the cap or accept the residual findings."
+    },
+    {
+      "text": "Live GitHub metadata checked on 2026-12-30/31 UTC matches the plan snapshot: rulesets [], environments only copilot, main branch protection requires only Success, repo public with 0 forks, #604/#602 OPEN CONFLICTING/DIRTY at base 7b306101, #591 OPEN P2, #631 OPEN, #605 assigned with worktree/planning metadata.",
+      "impact": "low",
+      "validation": "Re-run the gh api and issue/PR checks immediately before Slice 1 settings apply or Slice 5 release."
+    },
+    {
+      "text": "Live GCP IAM, the deployed WIF attribute condition, live github-deploy role bindings for roles/iam.workloadIdentityPoolAdmin and roles/iam.roleAdmin, runtime SA apply behavior, and the current FIRESTORE_SERVICE_ACCOUNT_KEY_B64 owner were not inspected because operator credentials are unavailable in this environment; repo infra/cicd.ts and docs were used as the role source.",
+      "impact": "medium",
+      "validation": "In an operator shell with doctor.sh passing, read live WIF provider mappings/condition, deploy-SA IAM policy, runtime service account role apply behavior, and Firestore key ownership before Slice 3 or Slice 4 apply."
+    },
+    {
+      "text": "The five decisions in the plan are treated as human-accepted based on the plan grilling record and ticket update; no additional ticket transcript is present beyond issue #605 metadata, body, and comments.",
+      "impact": "low",
+      "validation": "Record plan approval and accepted decisions on ticket #605 at the gate."
+    },
+    {
+      "text": "Baseline lint/typecheck/test commands and doctor.sh output from the plan were not re-run because this challenge is static read-only; the pasted cached baseline is not decision-critical to the findings.",
+      "impact": "low",
+      "validation": "Run pnpm lint, typecheck, and test in the implementation worktree before spec and code."
+    }
+  ],
+  "openQuestions": [
+    "Should Slice 3's prod deploy confirmation move to Slice 5 (limiting Slice 3 acceptance to the dev deploy it verifies), or should a separate post-freeze prod deploy check be added before Slice 5?",
+    "Should Slice 3 apply Pulumi from the branch and merge before the `--ref main` verification (counting the merge push as the push-main check), or merge first and let CI apply before the operator verification?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context Round-6 check read the full current plan (SHA-256 156309b26a024882060449f5a86b985532341341a321909208446d1a91423eeb) in the ticket worktree, ticket #605 including body, comment, labels, and worktree/planning metadata, discovery 2026-12-30-post-public-next-work and discovery challenge round 3/report, write-plan report, all five prior plan challenge reports, and the cited workflow/infra/script/doc/skill/app files. Live gh repo/ruleset/environment/branch-protection/secret-name/issue/PR state was re-read without printing secret values. Prior findings re-verified fixed: R1-F1..R1-F6, R2-F1..R2-F3, R3-F1..R3-F2, R4-F1, and R5-F1 (freeze-lift condition now consistently requires WIF restriction + positive workflow_dispatch-from-main dev deploy + negative WIF tests; push-main confirmation moved to Slice 4 merge push). New supported findings: R6-F1 medium (Slice 3 `deploy-infra.yml --ref main` no-op verification ordering/merge state can revert applied WIF/runtime changes and conflicts with push-main deferral) and R6-F2 medium (Slice 3 acceptance still claims deploy SA deploys dev and prod while verification only exercises dev and prod deploy is Slice 5, blocked by the freeze). Risks left open: live GCP IAM/WIF/deploy-SA role grants and FIRESTORE key ownership not inspected; runtime SA role set and custom role apply/IAM propagation depend on operator apply; sole-owner environment approval and tag ruleset admin bypass not exercised; #631 may change Firestore secret consumers before Slices 4-5; Slice 3 verification ordering and prod-deploy confirmation unresolved. Missing audits: no required plan-stage audit is missing, but the live operator GCP IAM/WIF/deploy-SA/key-owner audit remains deferred to an operator shell. What would raise confidence: fix R6-F1 and R6-F2 with a clear Slice 3 apply/merge/verification order and prod-deploy boundary, then re-check; obtain operator-read live IAM/WIF/key-owner evidence plus controlled approval-gate, ruleset, and WIF positive/negative exercises. The human authorized this sixth check after the three-round cap; because supported findings remain, the plan remains not passable and further revise rounds exceed the cap. Calibration remains uncalibrated because no calibration records exist for this skill version, model, and harness.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: this human-authorized sixth check after the three-round cap still has supported findings, so the plan remains not passable and further revise rounds exceed the cap.",
+      "Medium finding R6-F1: Slice 3's `gh workflow run deploy-infra.yml --ref main` '(no-op Pulumi apply)' requires Slice 3 infra code on main; running it after a branch apply before merge reverts the applied WIF condition and runtime SA, and the merge/apply ordering conflicts with deferring the push-main check to Slice 4.",
+      "Medium finding R6-F2: Slice 3 acceptance requires deploy SA still deploys dev and prod, but Slice 3 verification only deploys dev and prod deploy is not exercised until Slice 5, blocked by the release freeze.",
+      "Live GCP IAM, WIF provider condition, deploy-SA role bindings, runtime SA apply behavior, and FIRESTORE_SERVICE_ACCOUNT_KEY_B64 ownership were not inspected because operator credentials are unavailable; the plan defers them to operator shells before Slices 3-4.",
+      "Confidence 68 is below the default 80 threshold."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 6,
+    "challenge.confidence": 68,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "sha256:a5c1b56af5646db1013f19afba9dce2497a9addb0d0a55664078bb00d1b9e549",
+  "subject": "docs/specs/2026-12-31-release-deploy-protection.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "Spec source lines 9-14 trace to ticket #605, active approved plan docs/plans/2026-12-30-release-deploy-protection.md (SHA-256 323b81006789127f01daf728cc6c0488d70abb279e0883fd10908b8d4de66dbe), and plan challenge round 8 pass report (outcome pass, confidence 86, findings [], audits_missing 0). All round-1 findings S1-F1..S1-F6 and round-2 findings S2-F1..S2-F4 were re-verified fixed: test 13 removes release.yml on the throwaway branch, asserts only the throwaway run exists, stops/reverts WIF on any release run or auth success, and deletes the temp tag/branch; section 6 uses gcp.projects.IAMCustomRole, gcp.projects.IAMMember with webSessionRole.name, gcp.serviceaccount.IAMMember, and the explicit reviewers body; section 5 defines distinctive errors and tests 6-10 lock them; section 7 is fixed to infra/cicd.ts; test 5 now covers empty tag/sha arguments; Slice 1 stop/block before merging release.yml without a verified protected environment is present; Slice 3 preview/apply commands and live WIF read are present; Slice 4 old-key identification commands and keys-list verification are described. Remaining plan-fit gaps: S3-F1 drops the plan-required Slice 4 branch `pulumi preview --stack dev` review and merge-push apply-matches-preview confirmation (plan lines 217, 221-222); S3-F2 still does not say how to identify the current FIRESTORE_SERVICE_ACCOUNT_KEY_B64 owner before listing/deleting its key (plan lines 219, 222, 258); S3-F3 drops the plan's signed-in session bootstrap runtime smoke (plan line 206)."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The spec makes no new product, behavior, or policy choice beyond the approved plan decisions lines 106-122: minimal release.yml patch with environment production and pre-auth guard, #591 safe release command and docs alignment, WIF restriction plus dedicated web runtime SA, main-only dispatch guards, and Pulumi-managed CI Firestore SA with operator key rotation. Implementation-time facts (live deploy-SA roles, current Firestore key owner, sole-owner environment approval, runtime role gaps, WIF claim behavior) are routed to operator checks and stop points rather than decided in the spec. The remaining findings are missing verification/traceability steps, not new design decisions."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited touchpoints resolve against worktree HEAD 3b614853: release.yml:3-6 triggers v* tags and deploy-web :54-84 lacks environment/guard; ci.yml:8-19 has workflow_dispatch input, deploy-infra :176-221, deploy-web :223-259, deploy-ingest :261-292 lack main-ref guards, and secret consumers are :71-146; deploy-infra.yml:10-50 lacks main guard; scripts/release.sh:7-31 tags current HEAD; infra/cicd.ts:47-66 maps only subject/repository and :69-204 lacks workloadIdentityPoolAdmin/roleAdmin; infra/web.ts:27-49,61-69 uses deploySaEmail and embeddings viewer; infra/index.ts:101,117-122 wires createCiCd/createWebServices and exports, and createWebServices has only this caller; infra/ingest.ts:201-207,283-295 shows the dedicated runtime SA plus deploy serviceAccountUser pattern; apps/web/app/lib/auth/identity.server.ts:91-118 uses Firebase Admin createSessionCookie/verifySessionCookie; packages/db/src/embeddings/embedding-index.ts:127-149 downloads the GCS blob; packages/db/src/queries/card-function-search-live.ts:199-249 calls parser/embed; apps/web/app/lib/tracing.server.ts:10-36 uses the Cloud Trace exporter; apps/web/package.json has firebase-admin ^14.4.0, Firestore, and @google-cloud/opentelemetry-cloud-trace-exporter ^3.0.0. Installed @pulumi/gcp 9.23.0 exposes projects.IAMCustomRole with project/roleId/title/permissions and name output, projects.IAMMember, and serviceaccount.IAMMember; scripts/package.json is @pokedojo/scripts with vitest and test script; infra/package.json has typecheck. Live user cdierkens id is 4812409 as the spec uses. docs/infrastructure.md:23 has the stale Resources (38 total) count the spec requires updating."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "release-guard.sh args, exit codes 0/1/2, exact vX.Y.Z regex, fail-closed fetch refspec, ancestry check, and output/error contracts are explicit. release.sh CLI shape, precondition order, explicit/bump tag computation, distinctive error messages, remote-before-local tag rejection, push fallback deleting only the local tag, and success message are explicit. WIF mapped attributes and exact CEL attributeCondition, web runtime IAM roles/custom role/binding shapes, github-deploy actAs binding, CI Firestore SA/role, GitHub ruleset fields, and environment PUT reviewers/deployment policy shapes are explicit and valid for installed provider versions. No Firestore schema, app data, or API migration is involved."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Guard tests 1-5 cover valid ancestry, malformed tag loop, non-ancestor rejection, fail-closed missing/broken origin, and 0/1/2-empty/3 arg usage. Release-script tests 1-10 cover non-main, dirty, stale, ahead, failed fetch, existing local tag, existing remote tag, explicit/bump happy paths, and push-failure local-tag cleanup, asserting distinctive messages that fail against current scripts/release.sh:27-31. Workflow/infra verification cases 11-16 cover guard order, main-ref guards, WIF negative with release.yml removal, positive dispatches, runtime smoke, and Slice 4 merge push. Remaining gaps: S3-F1 test 16 line 203 expects 'the previewed CI Firestore SA Pulumi diff' but no test/operator step creates a Slice 4 preview; S3-F3 test 15 line 202 covers only anonymous /auth/session exchange and Workshop read/write, omitting the plan's signed-in session bootstrap."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Repository verification commands are valid: actionlint on the three workflows, bash -n and shellcheck on both scripts, targeted vitest under @pokedojo/scripts, pnpm --filter infra typecheck, and root lint/typecheck/test. Live GitHub commands match live state (rulesets [], environments only copilot, main branch protection Success only, deployment-branch-policies path currently 404 because production does not exist yet). Slice 1 settings commands, Slice 3 pre-merge preview/merge-push apply/live WIF read, Slice 3 positive/negative WIF checks, Slice 4 old-owner key list/delete/verify commands, and Slice 5 exact routes and image/SHA checks are present. Remaining gaps: S3-F1 line 230 omits the Slice 4 branch preview review and does not confirm the merge-push apply matches the reviewed preview (only 'applies the Pulumi diff'); S3-F2 line 230's old-owner step depends on an undefined 'known old owner'; S3-F3 lines 202 and 228 omit signed-in session bootstrap smoke."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Section 8 covers release.md command/preconditions/fallback, environment approval, v* ruleset, main-only dispatch, rollback without old tag workflow reruns, inspection/recovery endpoints including temporarily disable or delete broken ruleset and update environment reviewers, freeze, single throwaway test-tag exception, and Slice 2/3 rollback coupling. checking-deploy-status skill updates command block/notes. infrastructure.md updates cover WIF condition/claims, actual deploy SA roles including workloadIdentityPoolAdmin/roleAdmin, web runtime SA roles and separation from deploy SA, CI Firestore SA email/role/secret consumers/key rotation/old-account cleanup/#631 note/WIF follow-up, apply order (branch preview, merge-push CI apply, no branch pulumi up, no pre-merge main dispatch), stale Resources (38 total) count/table derived from preview/state, residual deploy SA risk, and recovery/rollback details. Slice 5 docs confirmation/operator note and stop-and-return-to-planning rule are present. No generated files or release notes needed."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "The spec stays within the approved plan: new scripts/release-guard.sh, release.yml/ci.yml/deploy-infra.yml guards, release.sh rewrite, infra/cicd.ts and infra/web.ts/index.ts identity changes, operator key steps, docs, and tests. It excludes #604's main-defined workflow_run gate, #631 fork-safe PR CI, WIF replacement of the Firestore key, deploy-SA split, and production ingest/infra deploys. Section 7 places the CI Firestore SA in infra/cicd.ts with index.ts output, matching plan Slice 4 scope, and no open file-placement choice remains. No smuggled work or unclear mechanical scope found."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps are explicitly None at line 250, matching plan open questions None, and implementation-time facts (live GCP IAM/WIF/key owner, runtime role gaps, sole-owner environment approval) are routed to operator checks/stop points rather than hidden. No hidden design decision is made in the spec. The adjacent committed literal PULUMI_CONFIG_PASSPHRASE example in docs/infrastructure.md:13 remains an open security question outside this plan's scope; its value was not copied or printed and its equality to the GitHub secret is unknown."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "docs/specs/2026-12-31-release-deploy-protection.md is a new dated record (untracked at worktree HEAD 3b614853) with title, status: draft, date: 2026-12-31, appropriate before spec approval; plan is status: active dated 2026-12-30 approved by Chris on 2026-12-31 per ticket metadata; ticket #605 is OPEN, assigned cdierkens, labels ready-for-human, priority:P1, area:infra, stage:spec, with planning metadata matching. No earlier dated record was rewritten. Existing spec reports for key 2026-12-31-release-deploy-protection are rounds 1 and 2 only, both outcome partial/revise, so round 3 is correct and is the third consecutive revise round. docs/reports realpath resolves inside the worktree at /Users/chris/Code/Personal/pokemon/pokedojo.pro/.worktrees/fix-605-release-deploy-protection/docs/reports with no symlink redirect; destination did not exist and was not a symlink; report was written through a new temp file renamed into place without overwriting any earlier round."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S3-F1",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-release-deploy-protection.md:230 (also :203, :145)",
+      "summary": "Slice 4 operator verification never runs the plan-required branch preview or checks that the merge-push apply matches it. Trigger: an operator follows line 230 after Slice 3 and merges Slice 4, confirming only that the merge-push CI deploy-infra job succeeds and 'applies the Pulumi diff'; no `pulumi preview --stack dev` from the Slice 4 worktree is run or reviewed, yet test 16 line 203 expects 'the previewed CI Firestore SA Pulumi diff'. Consequence if accepted: the plan's review gate before an automatic main-push apply is missing, unexpected or destructive Pulumi changes cannot be caught against a reviewed diff, and test 16 references a preview that the spec never instructs producing. Fix direction: add to Slice 4 operator checks before merge: with a doctor.sh-passing operator shell run read-only `pulumi preview --stack dev` from the Slice 4 worktree, review that the diff contains only the `github-ci-firestore-sa` service account and `ci-firestore-datastore-user` binding (and no image or unrelated changes), and stop if preview shows unintended/destructive changes; after merge confirm the merge-push CI `deploy-infra` job applies exactly that previewed diff and record its run URL; keep the no-branch-pulumi-up, no-pre-merge-main-dispatch, and avoid-unrelated-infra-pushes-between-Slices-3-and-4 cautions."
+    ,
+      "evidence": "Plan docs/plans/2026-12-30-release-deploy-protection.md:217 requires 'run read-only `pulumi preview --stack dev` from the Slice 4 worktree for review only; do not apply from the branch and do not dispatch main before merge'; plan :221 acceptance requires 'the Slice 4 merge push CI `deploy-infra` apply matches the reviewed preview'; plan :222 verification requires running the Slice 4 preview, reviewing the diff, and confirming the merge-push job 'applies the previewed change'; plan :225 stop if Pulumi preview shows unintended changes. Spec line 203 test 16 expects a 'previewed CI Firestore SA Pulumi diff', line 230 only confirms merge-push 'applies the Pulumi diff' with no Slice 4 preview command or matches-preview check, and line 145 only asks docs to document the apply order. The only explicit preview command in the spec is Slice 3 line 227, whose diff list does not include the Slice 4 CI Firestore SA."
+    },
+    {
+      "id": "S3-F2",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-release-deploy-protection.md:230 (also :23, :144)",
+      "summary": "Old Firestore key owner identification remains circular. Line 230 tells the operator to list candidate service accounts and then list user-managed keys for 'the known old owner' with `--iam-account=<old-sa-email>` and to record 'the old owner email', but no step derives which candidate account owns the current secret; the GitHub secret value is write-only (`gh secret list` exposes names only) and no repo doc records the current owner. Trigger: the operator does not already know the old owner; `keys list --iam-account=<old-sa-email>` cannot be run or uses a guessed account, so the old key is not revoked or the wrong key is targeted. Consequence if accepted: old long-lived key material can remain active or deletion can target the wrong key, missing the ticket's rotation/revocation done criterion. Fix direction: add an explicit read-only owner-identification step that never prints secret material: inspect the current key's `client_email` from the operator secret store holding the current value (or enumerate `--managed-by=user` keys across the candidate service accounts and identify the old key by creation time/usage), record the old owner email and old key id, then use those exact values for the keys-list, delete, and re-verify commands; document the same owner-identification procedure in docs/infrastructure.md."
+    ,
+      "evidence": "Plan docs/plans/2026-12-30-release-deploy-protection.md:219 requires removing/revoking old service account key material after verification; plan :222 requires `gcloud iam service-accounts keys list` to confirm the old key removed; plan :258 states the current Firestore key service account was not inspected and Slice 3/4 verification must read live state before applying changes. Spec line 230 says list candidate service accounts with `gcloud iam service-accounts list ...` and list user-managed keys for 'the known old owner' with `<old-sa-email>`, then 'record the old owner email', without a step mapping the secret to that owner. Live `gh secret list` exposes only names (FIRESTORE_SERVICE_ACCOUNT_KEY, FIRESTORE_SERVICE_ACCOUNT_KEY_B64, PULUMI_CONFIG_PASSPHRASE; no values read or printed), and repository docs/code do not record the current owner."
+    },
+    {
+      "id": "S3-F3",
+      "severity": "low",
+      "location": "docs/specs/2026-12-31-release-deploy-protection.md:202, :228 (also :143)",
+      "summary": "Slice 3 runtime smoke drops the plan's signed-in session bootstrap check. Trigger: operator performs only the anonymous `/auth/session` exchange and Workshop read/write after switching the web runtime SA; the signed-in non-anonymous session bootstrap path named in plan Slice 3 acceptance is not exercised. Consequence if accepted: runtime identity validation is narrower than the approved plan and a signed-in session/workspace permission regression could pass the smoke checks. Fix direction: add signed-in session bootstrap to test 15 and Slice 3 post-merge smoke: establish a signed-in session (test account or signed-in Firebase ID token), confirm `/auth/session` returns a session cookie that is accepted, perform signed-in Workshop read/write, and check Cloud Run logs/Cloud Trace for permission errors; or explicitly state that the Workshop smoke uses a signed-in session and assert that."
+    ,
+      "evidence": "Plan docs/plans/2026-12-30-release-deploy-protection.md:206 Slice 3 acceptance requires 'anonymous session exchange, signed-in session bootstrap, Firestore reads/writes, card-search embeddings load, and a free-text Card Search query that exercises parser plus embeddings work; Cloud Trace exports without permission errors.' Spec line 202 test 15 says only 'dev `/auth/session` anonymous exchange works, Workshop read/write works'; spec line 228 says 'smoke `/`, `/toolbelt/card-search` free-text parser/embedding query, `/auth/session` anonymous flow, Workshop read/write'; neither names signed-in bootstrap. apps/web/app/lib/auth/identity.server.ts:91-118 handles both anonymous and signed-in tokens through createSessionCookie/verifySessionCookie, so both providers share the route but the non-anonymous bootstrap is not specified."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Live GitHub settings re-read on 2026-12-31 UTC match the plan snapshot: rulesets [], environments only copilot with no protection and deployment_branch_policy null, production environment endpoints 404, main branch protection requires only Success, repo public with 0 forks, secret names include FIRESTORE_SERVICE_ACCOUNT_KEY, FIRESTORE_SERVICE_ACCOUNT_KEY_B64, and PULUMI_CONFIG_PASSPHRASE (names only; no values read or printed), #604 and #602 OPEN, #591 OPEN priority:P2/area:infra, #631 OPEN, latest release run 52881835851 success at 2952e34a.",
+      "impact": "low",
+      "validation": "Re-run gh settings, secret-name, and issue/PR checks immediately before Slice 1 apply and Slice 5 release."
+    },
+    {
+      "text": "Ticket #605 is OPEN, assigned cdierkens, labels ready-for-human, priority:P1, area:infra, stage:spec; body records plan approval, plan challenge round 8 pass, worktree path .worktrees/fix-605-release-deploy-protection, and no code/settings/deployments changed yet.",
+      "impact": "low",
+      "validation": "Keep ticket stage and metadata current through spec gate and implementation."
+    },
+    {
+      "text": "Worktree HEAD 3b614853 is two commits behind remote main 6a6b5a9e (#634/#635 ingest summarize files and docs/reports/release-change-621.report.json). GitHub compare shows those commits do not touch spec-cited workflow, infra, script, or release doc files; the worktree should be synced to latest origin/main before implementation per AGENTS.md.",
+      "impact": "low",
+      "validation": "Sync the worktree to latest origin/main and re-run baseline checks before implementation."
+    },
+    {
+      "text": "Installed @pulumi/gcp 9.23.0 exposes gcp.projects.IAMCustomRole with project/roleId/title/permissions and name output projects/{project}/roles/{role_id}, gcp.projects.IAMMember, and gcp.serviceaccount.IAMMember; firebaseauth.users.createSession is the session-cookie permission per plan round 8; live user cdierkens id is 4812409.",
+      "impact": "medium",
+      "validation": "Run pnpm --filter infra typecheck and Slice 3/Slice 4 branch-only pulumi previews during implementation."
+    },
+    {
+      "text": "Live GCP operator state (WIF provider mappings/condition, deploy-SA roles/iam.workloadIdentityPoolAdmin and roleAdmin grants, current FIRESTORE_SERVICE_ACCOUNT_KEY_B64 owner and key IDs, runtime role gaps, sole-owner environment self-approval, ruleset admin bypass API behavior) was not inspected because operator credentials are unavailable in this shell; plan and spec route read-only inspection to Slice 3/4 operator checks and stop points.",
+      "impact": "medium",
+      "validation": "In an operator shell with doctor.sh passing on project pokemon-496719, read live WIF provider, deploy-SA policy, current key owner keys, and exercise approval/ruleset/WIF positive and negative checks during Slices 1-5."
+    },
+    {
+      "text": "The docs/infrastructure.md:13 literal PULUMI_CONFIG_PASSPHRASE example was treated as potential secret-bearing material; it was not copied into this report and was not compared against the GitHub secret. Its equality to live stack encryption material is unknown.",
+      "impact": "medium",
+      "validation": "Human/security review should decide whether that example is live material and rotate/remove it in a separate change if needed."
+    }
+  ],
+  "openQuestions": [
+    "Does the committed PULUMI_CONFIG_PASSPHRASE example at docs/infrastructure.md:13 match the repo secret? The value was not copied or printed; if it is live stack encryption material in a public repo, it needs a separate rotation/removal decision outside plan #605.",
+    "Will the WIF attribute mappings and condition using attribute.environment map and evaluate correctly for non-environment push-main and workflow_dispatch jobs as well as production-environment tag pushes, and will the Pulumi-added workloadIdentityPoolAdmin/roleAdmin bindings propagate quickly enough for the same Slice 3 apply? Controlled positive and negative WIF tests plus the preview/apply check are required before lifting the release freeze."
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round-3 spec challenge read the full revised spec docs/specs/2026-12-31-release-deploy-protection.md (SHA-256 40811c356040b23641b5c9a774253d3b5828250a49323f7a378b972615055eed), approved active plan docs/plans/2026-12-30-release-deploy-protection.md (SHA-256 323b81006789127f01daf728cc6c0488d70abb279e0883fd10908b8d4de66dbe), plan challenge round 8 pass report, round-1 and round-2 spec challenge reports, discovery 2026-12-30-post-public-next-work and its report/round-3 challenge, write-plan report, ticket #605 body/comments/labels/planning metadata, cited workflows, infra/cicd.ts, infra/web.ts, infra/index.ts, infra/ingest.ts pattern, scripts/release.sh, scripts/package.json, infra/package.json, docs/agents/release.md, docs/infrastructure.md, checking-deploy-status skill, infrastructure-changes skill, auth/Vertex/embeddings/tracing/package files, installed @pulumi/gcp 9.23.0 exports, and live GitHub repo/ruleset/environment/branch-protection/secret-name/issue/PR/release-run/compare state without printing secret values. Round-1 S1-F1..S1-F6 and round-2 S2-F1..S2-F4 were re-verified fixed. Three supported findings remain: S3-F1 medium (Slice 4 branch preview and merge-push apply-matches-reviewed-preview verification missing, while test 16 relies on a previewed diff), S3-F2 medium (old Firestore key owner identification still assumes a 'known old owner' with no mapping from the write-only secret to the service account), and S3-F3 low (signed-in session bootstrap smoke omitted). Because rounds 1 and 2 were both partial/revise, this third consecutive revise round maps to outcome fail/escalate with humanReview reason challenge-round-cap per the skill. Risks left open: live GCP IAM/WIF/deploy-SA role grants and current Firestore key owner not inspected; runtime SA role set, custom role apply, and IAM propagation timing; sole-owner environment approval and ruleset admin bypass not exercised; #631 may move Firestore secret consumers; remote main two unrelated commits ahead; adjacent PULUMI_CONFIG_PASSPHRASE example question. Missing audits: no required spec-stage audit is missing; the live operator GCP IAM/WIF/key-owner audit remains an implementation-time verification with explicit stop points. What would raise confidence: fix S3-F1 through S3-F3, re-run this spec challenge in a fresh authorized round, verify actionlint/shellcheck/vitest/infra typecheck after implementation, and obtain operator-read live WIF/deploy-SA/key-owner evidence plus controlled approval-gate, ruleset, and WIF positive/negative checks during Slices 1-5. Calibration remains uncalibrated because no calibration records exist for this skill version, model, and harness.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap",
+      "Third consecutive revise round (rounds 1 and 2 were partial/revise); report outcome is fail and recommendation is escalate per round cap.",
+      "Medium finding S3-F1 (Slice 4 preview and merge-push apply-matches-preview verification missing while test 16 expects a previewed diff).",
+      "Medium finding S3-F2 (old Firestore key owner identification remains circular and can leave old key material active or delete the wrong key).",
+      "Low finding S3-F3 (signed-in session bootstrap runtime smoke omitted from test 15 and operator checks).",
+      "Unresolved open question about the committed PULUMI_CONFIG_PASSPHRASE example at docs/infrastructure.md:13 (value not copied or printed).",
+      "Live operator GCP IAM/WIF/key-owner audit remains deferred to implementation stop points."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 76,
+    "challenge.findings_total": 3,
+    "challenge.risks_open": 7,
+    "challenge.audits_missing": 0
+  }
+}

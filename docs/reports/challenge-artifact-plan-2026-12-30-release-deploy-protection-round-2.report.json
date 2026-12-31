@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-30-release-deploy-protection.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #605 (OPEN, assigned cdierkens, labels ready-for-human, priority:P1, area:infra, stage:plan) asks for the v* tag ruleset, protected production environment, release.yml environment gate, main-only manual dispatch guards, restricted WIF, web runtime identity split, Firestore key rotation/scoping and role documentation, #591 release command and docs alignment, and one real approval-gated release. Plan Scope items 1-8 and Slices 1-5 cover each outcome and done criterion. Non-goals at lines 49-56 correctly exclude #604's full gate, #631's fork-safe PR CI, WIF replacement for the Firestore key, further github-deploy splitting, and production ingest/infra releases, matching the accepted decisions. No ticket outcome is dropped or broadened without evidence."
+    },
+    {
+      "id": "plan-approach",
+      "status": "fail",
+      "evidence": "The minimal release.yml patch, tag ruleset and environment setup, main-only dispatch guards, safe release command, environment-claim WIF condition, dedicated web runtime SA, and Pulumi-managed CI Firestore SA are grounded in current repo files and accepted decisions. One decision-changing gap remains: R2-F1, Slice 3 relies on Pulumi updating the WIF provider and creating a custom runtime role, but the github-deploy SA role list in infra/cicd.ts:69-204 and plan line 148 lacks roles/iam.workloadIdentityPoolAdmin and roles/iam.roleAdmin, which GCP requires for those operations. Live GCP IAM was not inspected, so either apply fails or live state relies on undocumented out-of-band grants."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "All material repo and live claims were re-verified. Live gh on 2026-12-30: rulesets [], environments only copilot, main branch protection requires only Success, repo public with 0 forks; #604/#602 OPEN CONFLICTING/DIRTY at base 7b306101, #591 OPEN P2, #631 OPEN, #605 assigned. Repo citations resolve: release.yml:3-6,54-84 (v* trigger, no environment); ci.yml:8-19,71-92,110-146,176-292 (dispatch, Firestore secret, deploy jobs); deploy-infra.yml:3-4,10-50 (dispatch-only WIF); infra/cicd.ts:47-66,69-204,199-204 (WIF mapping repository-only, deploy SA roles, binding); infra/web.ts:27-49,61-69 (both services as deploy SA, embeddings objectViewer); identity.server.ts:91-118 (createSessionCookie/verifySessionCookie); embedding-index.ts:127-145 (GCS download); card-function-search-live.ts:161-184,199-238 (parser/embed call and fallback); tracing.server.ts:15-36 (Cloud Trace when K_SERVICE set); infra/ingest.ts:22-39,283-295,413-418 (runtime SA pattern and aiplatform.user precedent); scripts/release.sh:7-29; docs/agents/release.md:12-34,55-56; checking-deploy-status SKILL.md:22-29; docs/infrastructure.md:32-70; infrastructure-changes SKILL.md:8-21,58-65. Baseline tool paths and doctor.sh failure with project riseworksprod were reproduced. The unsupported Slice 3 permission prerequisite is recorded as R2-F1."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Plan Decisions lines 104-124 records the five human-accepted choices: minimal release.yml patch without #604, include #591, restrict WIF and split web runtime SA while keeping github-deploy, keep main-only manual dispatch without a second environment, and provision/rotate the Pulumi-managed CI Firestore SA while deferring WIF replacement. Routine choices (gh api settings, owner reviewer and v* policy, admin-only ruleset bypass, release-guard.sh, main-ref guards, pnpm release, operator key-material exception) are recorded. Rejected alternatives lines 126-137 name tradeoffs. No accepted decision is contradicted in plan text."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The product, scope, behavior, and one-way rotation tradeoffs are the five accepted decisions. Unknowns such as the current Firestore key owner, exact runtime roles, and sole-owner self-approval are framed as implementation-time verification facts and risks, not silently settled product decisions. The missing deploy SA permissions in R2-F1 are an omitted implementation prerequisite inside the accepted Pulumi/github-deploy model, not a new product or scope decision, though revision should record any added role bindings transparently."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "The plan covers invalid/non-ancestor tags failing before auth, environment rejection/timeout, non-main dispatch skipping deploy, WIF claim mismatch including legacy no-environment tags, runtime permission gaps, key rotation failure, and release rollback. Two paths remain incomplete. R2-F1 has no failure path for missing deploy-SA IAM permissions when Pulumi updates WIF or creates the runtime custom role. R2-F2 leaves a rollout window from after Slice 1 settings (and after Slice 2 for old commits/reruns) until Slice 3 WIF restriction where a v* tag can still use the legacy no-environment release workflow and deploy without approval; the plan has no stop condition covering that interval."
+    },
+    {
+      "id": "plan-slices",
+      "status": "fail",
+      "evidence": "Slices are vertical outcomes in the intended order after the Round-1 fix: Slice 1 protected repository settings, Slice 2 guarded workflow and safe release command, Slice 3 WIF and runtime identity, Slice 4 CI Firestore identity/key rotation, Slice 5 real release. Two slice defects remain. R2-F1: Slice 3's file scope omits the deploy-SA IAM bindings needed for Pulumi to manage the WIF provider and a custom role, so the slice cannot apply as written through the repo deploy identity and is not independently reproducible. R2-F2: Slice ordering leaves tags unprotected until Slice 3 completes because Slice 1 only configures settings and Slice 2 only changes workflow on new commits; the slice contract has no freeze or reorder to prevent a release in that interval."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Slices now include concrete verification: actionlint, shellcheck, bash -n, script tests, pnpm checks, Pulumi preview/apply, live Cloud Run smoke and WIF negative test, gcloud IAM/key readbacks, manual CI, gh run/release checks. Round-1 R1-F5 is mostly addressed with scripts/release-guard.sh and a throwaway no-environment WIF workflow test. R2-F3 still records three missing security-negative verifications: no guard test for failed fetch/fresh origin/main ancestry (fail-closed path), no controlled non-main dispatch of the real ci.yml or deploy-infra.yml main-ref guards (only YAML inspection), and the temporary WIF tag test does not specify a v*-matching tag and handling of the parallel release.yml environment run, so it may not prove the environment-claim branch rejection. R2-F1 also lacks a preflight check of live deploy-SA roles before Slice 3 apply."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Risks lines 238-250 cover unavailable GCP credentials, unprotected environment auto-creation, legacy release bypass after WIF change, Pulumi diff surprises, runtime permission gaps, sole-owner approval, tag ruleset bypass, key rotation failure, #631 overlap, residual broad deploy SA risk, and missing live GCP audit. Two risks or stop points are missing. R2-F1 does not record that the deploy SA lacks IAM Role Admin and Workload Identity Pool Admin permissions needed for Slice 3 or that live roles were never audited. R2-F2 does not require stopping release tags during the Slice 1 to Slice 3 rollout while the legacy no-environment workflow can still authenticate."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan updates docs/agents/release.md (settings, approval, inspection, recovery, commands, rollback without old workflow reruns), .agents/skills/checking-deploy-status/SKILL.md (canonical command/preconditions), and docs/infrastructure.md (WIF claims/condition, service accounts, roles, residual deploy SA risk, CI Firestore SA/key rotation). No glossary term, migration, or generated file is required; plan line 124 explicitly records no ADR and records decisions in the plan. Repo guidance does not require an ADR for this infra change. The docs role list will need to include the R2-F1 permission bindings when revised."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Plan line 34 and ## Planning lenses lines 158-160 record Lenses: None with the concrete reason that the change touches workflows, Pulumi/IAM, a shell release script, and operator docs, with no UI, API contract, or data schema/migration surface. No new shared UI/API/schema primitive is proposed. Existing pieces are cited where relevant: infra/cicd.ts WIF and deploy SA, infra/web.ts services and bucket binding, infra/ingest.ts:22-39,283-295 runtime SA and serviceAccountUser pattern, scripts/release.sh, docs/agents/release.md, docs/infrastructure.md."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Frontmatter has title, status: draft, date: 2026-12-30. The plan is present as an untracked new file in the ticket worktree at docs/plans/2026-12-30-release-deploy-protection.md (SHA-256 44dd4bfc8a4ec2223bee3dd5f1016c3b4425509564603c5b30da9396787b4a80), and the stale primary-checkout copy is absent, fixing R1-F6. Worktree branch fix/605-release-deploy-protection and HEAD 2952e34a match origin/main. No earlier dated record was rewritten. Only the Round-1 report existed for this key, so Round 2 is correct. docs/reports resolved inside the worktree with no symlink and the round-2 destination was absent."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R2-F1",
+      "severity": "high",
+      "summary": "Slice 3's Pulumi changes need deploy-SA IAM permissions that are absent from the plan and repo code. Location: Slice 3 Behavior lines 199-200, Routine decisions line 122, Repo facts line 148, Slice 4 line 214, Risks line 250. Trigger: apply Slice 3 through the repo's Pulumi deploy identity (github-deploy) to update the WIF provider attribute mappings/condition and create a custom project role containing firebaseauth.users.createSession. The deploy SA listed in infra/cicd.ts:69-204 and plan line 148 has roles/iam.serviceAccountAdmin and roles/resourcemanager.projectIamAdmin but not roles/iam.workloadIdentityPoolAdmin (needed to update/read WIF providers) and not roles/iam.roleAdmin (needed to create/read/update custom roles). Live GCP was not inspected, so either pulumi up fails at apply or live state has undocumented out-of-band grants that violate the Pulumi ownership boundary. Consequence: Slice 3 cannot be applied and maintained through the documented Pulumi/CI path as written, and the deploy SA role documentation would remain inaccurate. Fix direction: add explicit Pulumi-managed bindings for the required IAM permissions (or choose a justified predefined role / avoid a custom role), sequence IAM propagation before the dependent changes, include the new bindings in docs/infrastructure.md and Slice 3 preview/verification, and inspect and reconcile live deploy-SA roles first.",
+      "evidence": "Plan lines 199-200 require updating WIF attributes/condition and creating a custom runtime project role; line 122 says all GCP IAM resources are created or changed through Pulumi; infra/cicd.ts:69-204 lists github-deploy roles without roles/iam.workloadIdentityPoolAdmin or roles/iam.roleAdmin; plan line 148 repeats the role inventory; docs/infrastructure.md:53-69 lists only a subset; GCP docs require roles/iam.roleAdmin for custom roles and roles/iam.workloadIdentityPoolAdmin for WIF pool/provider management; plan line 250 says live GCP IAM was not inspected.",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md (Slice 3 WIF/runtime SA behavior; Slice 4 custom role; Repo facts; Risks)"
+    },
+    {
+      "id": "R2-F2",
+      "severity": "medium",
+      "summary": "The rollout still has an unprotected release window until Slice 3, with no stop condition. Location: Slice 1 lines 164-177, Slice 2 lines 179-192, Slice 3 lines 194-207, Slice 5 lines 223-236, Risks lines 241-242. Trigger: push or rerun a v* tag after Slice 1 settings exist and before Slice 3 WIF restriction is applied, or push a tag on a pre-patch main commit after Slice 2 merges. Slice 1 only creates the environment and tag ruleset (admin bypass remains), Slice 2 only changes release.yml on new commits, and legacy no-environment workflows still authenticate while WIF only checks repository. The tag ruleset limits who can tag, not whether the legacy workflow gates production. Consequence: a production deploy during rollout can still bypass approval, the same class of legacy bypass the plan intends to close. Fix direction: add an explicit stop condition that no v* release tag or release-workflow rerun occurs until Slice 3 WIF condition is applied and the no-environment tag negative test passes, or reorder the WIF condition ahead of Slice 2 merge after Slice 1 settings so tag auth fails closed until the guarded/environment workflow is live; record this in Risks and Slice 1/Slice 2 stop points.",
+      "evidence": ".github/workflows/release.yml:54-84 currently has no environment declaration; existing release run 52881835851 for v0.22.0 at 2952e34a is a successful legacy no-environment workflow; issue #605 comment 8124868078 warns pre-migration main commits retain the legacy push-tag release workflow; plan Slice 1 lines 168-172 only set ruleset/environment with admin bypass; Slice 2 line 184 changes workflow; Slice 3 line 199 adds environment claim requirement; Risks lines 241-242 cover auto-creation and post-WIF legacy bypass but not the between-slice release window or a tag freeze.",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md (Slice ordering, Slices 1-3, Slice 5, Risks)"
+    },
+    {
+      "id": "R2-F3",
+      "severity": "medium",
+      "summary": "Security-negative verification still has concrete gaps for the release guard, main-ref dispatch guards, and WIF tag test. Location: Slice 2 Behavior lines 184-188, Verification line 189; Slice 3 Verification line 204. Trigger: implement the guard and tests only as listed: release-guard.sh tests cover malformed, non-ancestor, and valid tags but not a failed git fetch or missing/invalid origin/main fail-closed path; ci.yml and deploy-infra.yml main-ref guards are verified by YAML inspection only, not by dispatching from a non-main ref; the WIF temporary test tag is not required to start with v, so a non-v tag is rejected for the ref rule rather than proving the missing environment claim, and a v* test tag also triggers release.yml's environment-gated deploy job with no instruction to decline/delete that run. Consequence: a logic mistake or misread negative test can ship while the plan believes the security controls were proven. Fix direction: add fetch/fresh-origin/main failure test; add a controlled non-main dispatch check that deploy jobs skip before auth or verify the guard branch in the workflow; specify a v*-matching temporary test tag for the no-environment WIF rejection, assert the WIF auth failure reason, and explicitly cancel/decline the parallel release run before deleting the temporary branch and tag.",
+      "evidence": "Plan line 184 requires freshly fetched origin/main and line 188 acceptance covers only malformed tag, non-ancestor tag, and valid tag on main; line 189 verifies main-ref guards by YAML inspection; line 204 describes a throwaway no-environment workflow on a temporary branch and temporary test tag; plan line 199 WIF condition allows tag pushes only for refs/tags/v* with environment production; current release.yml triggers on v* tags.",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md (Slice 2 Acceptance/Verification; Slice 3 Verification)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Live GitHub metadata checked on 2026-12-30 local time matches the plan snapshot: rulesets [], environments only copilot, main branch protection requires only Success, repo public with 0 forks, #604/#602 OPEN CONFLICTING/DIRTY base 7b306101, #591 OPEN P2, #631 OPEN, #605 assigned with the ticket worktree recorded.",
+      "impact": "low",
+      "validation": "Re-run the gh api and issue/PR checks immediately before Slice 1 settings apply or Slice 5 release."
+    },
+    {
+      "text": "Live GCP IAM, deployed WIF attribute condition, live github-deploy role bindings, and the current FIRESTORE_SERVICE_ACCOUNT_KEY_B64 owner were not inspected because the pokedojo operator credentials are unavailable in this environment; the repo's infra/cicd.ts and docs were used as the role source.",
+      "impact": "medium",
+      "validation": "In an operator shell with doctor.sh passing, read live WIF provider attributes, deploy SA IAM policy, and Firestore key ownership before Slice 3 or Slice 4 apply."
+    },
+    {
+      "text": "The five decisions in the plan are treated as human-accepted because the caller stated the human accepted them; no additional ticket transcript is present beyond issue #605 metadata and comments.",
+      "impact": "low",
+      "validation": "Record the plan approval and accepted decisions on ticket #605 at the gate."
+    }
+  ],
+  "openQuestions": [
+    "Should github-deploy receive roles/iam.workloadIdentityPoolAdmin and roles/iam.roleAdmin through Pulumi, or should the plan avoid a custom role and use an existing predefined role for firebaseauth.users.createSession?",
+    "Should the rollout freeze all v* release tags until the Slice 3 WIF restriction is live, or should the WIF condition land before the Slice 2 release workflow merge?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context Round-2 check read the full revised plan in the ticket worktree, ticket #605 including comment 8124868078, the discovery and discovery challenge round-3 report, the discovery report, the Round-1 plan challenge report, all cited workflow/infra/script/doc/skill/app files, live gh repo/ruleset/environment/branch-protection/issue/PR/release-run metadata, and reproduced the doctor.sh failure. Round-1 findings R1-F1 through R1-F6 are resolved: environment-claim tag WIF with legacy no-environment rejection and rollback doc update; roles/aiplatform.user and roles/cloudtrace.agent added with free-text and trace smoke checks; CI Firestore SA and role bindings moved into Pulumi with key material as operator secret step; Slice 1 settings reordered before workflow changes; release-guard.sh plus tests and a throwaway WIF negative workflow added; plan moved into the ticket worktree. Remaining findings: R2-F1 high deploy-SA IAM permission prerequisites for WIF provider update and custom role management (roles/iam.workloadIdentityPoolAdmin and roles/iam.roleAdmin absent and live roles unaudited); R2-F2 medium unprotected rollout window before Slice 3 with no release freeze; R2-F3 medium negative verification gaps for guard fetch failure, real main-ref dispatch guards, and v* temporary WIF tag test handling. Risks left open: live GCP IAM/WIF and Firestore key owner not inspected; runtime role model depends on custom role creation permission; sole-owner environment approval and tag ruleset admin bypass behavior not exercised; #631 may change Firestore secret consumers before Slices 4-5. Missing audits: no required plan audit is missing, but the live GCP IAM/WIF and key-owner audit remains deferred to an operator shell. What would raise confidence: add the required deploy-SA IAM bindings or justified predefined-role choice to the plan and docs, add an explicit release-tag freeze during rollout or reorder WIF ahead of Slice 2, close the three negative-test gaps, then re-check with live operator-read IAM/WIF evidence and a controlled approval-gate test.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "R2-F1 is high and leaves the Slice 3 Pulumi feasibility and deploy-SA permission model unsupported.",
+      "R2-F2 is medium and leaves a production release approval window during rollout without a stop condition.",
+      "R2-F3 is medium and leaves security-negative verification gaps for the release guard, main-ref dispatch guards, and WIF tag test.",
+      "Live GCP IAM, WIF condition, deploy-SA roles, and Firestore key ownership were not inspected because operator credentials are unavailable."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 70,
+    "challenge.findings_total": 3,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0
+  }
+}
