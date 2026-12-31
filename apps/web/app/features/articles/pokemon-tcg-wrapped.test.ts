@@ -16,6 +16,7 @@ interface EventRow {
   readonly date: string;
   readonly deck: string;
   readonly event: string;
+  readonly eventUrl: string;
   readonly hostCountry: string;
   readonly players: number;
   readonly url: string;
@@ -25,6 +26,7 @@ interface EventRow {
 interface HedrickRow {
   readonly deck: string;
   readonly event: string;
+  readonly eventUrl: string;
   readonly placement: string;
 }
 
@@ -51,26 +53,44 @@ function extractEventRows(article: string): readonly EventRow[] {
   expect(tableStart).toBeGreaterThan(-1);
   const rows = parseTableRows(details.slice(tableStart));
   return rows.map((cells) => {
-    const [date, event, hostCountry, players, winner, deck, url] = cells;
-    const linkMatch = /\]\((https:\/\/limitlesstcg\.com\/tournaments\/\d+)\)$/u.exec(url ?? "");
+    const [date, eventCell, hostCountry, players, winner, deck, urlCell] = cells;
+    const eventLink = parseMarkdownLink(eventCell ?? "");
+    const urlLink = parseMarkdownLink(urlCell ?? "");
     return {
       date: date ?? "",
       deck: deck ?? "",
-      event: stripMarkdownLink(event ?? ""),
+      event: eventLink.text,
+      eventUrl: eventLink.url,
       hostCountry: hostCountry ?? "",
       players: Number((players ?? "").replace(/,/g, "")),
-      url: linkMatch?.[1] ?? "",
+      url: urlLink.url,
       winner: winner ?? "",
     };
   });
 }
 
 function extractHedrickRows(article: string): readonly HedrickRow[] {
-  const heading = "### Hedrick's 2026 Top 8 finishes";
-  const headingStart = article.indexOf(heading);
-  expect(headingStart).toBeGreaterThan(-1);
-  const afterHeading = article.slice(headingStart + heading.length);
-  const tableStart = afterHeading.indexOf("| Event | Placement | Deck |");
+  const rows = extractSectionTable(
+    article,
+    "### Hedrick's 2026 Top 8 finishes",
+    "| Event | Placement | Deck |",
+  );
+  return rows.map(([eventCell, placement, deck]) => {
+    const eventLink = parseMarkdownLink(eventCell ?? "");
+    return {
+      deck: deck ?? "",
+      event: eventLink.text,
+      eventUrl: eventLink.url,
+      placement: placement ?? "",
+    };
+  });
+}
+
+function extractSectionTable(article: string, heading: string, headerLine: string): readonly string[][] {
+  const start = article.indexOf(heading);
+  expect(start).toBeGreaterThan(-1);
+  const afterHeading = article.slice(start + heading.length);
+  const tableStart = afterHeading.indexOf(headerLine);
   expect(tableStart).toBeGreaterThan(-1);
   const lines = afterHeading
     .slice(tableStart)
@@ -84,17 +104,28 @@ function extractHedrickRows(article: string): readonly HedrickRow[] {
       break;
     }
   }
-  return tableLines.slice(2).map((line) => {
-    const [event, placement, deck] = line
+  return tableLines.slice(2).map((line) =>
+    line
       .slice(1, -1)
       .split("|")
-      .map((cell) => cell.trim());
-    return {
-      deck: deck ?? "",
-      event: stripMarkdownLink(event ?? ""),
-      placement: placement ?? "",
-    };
-  });
+      .map((cell) => cell.trim()),
+  );
+}
+
+function isValidCalendarDate(value: string): boolean {
+  if (!/^2026-\d{2}-\d{2}$/u.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return (
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value &&
+    value >= "2026-01-01" &&
+    value <= "2026-12-31"
+  );
+}
+
+function parseMarkdownLink(cell: string): { readonly text: string; readonly url: string } {
+  const match = /^\[([^\]]+)\]\(([^)]+)\)$/u.exec(cell);
+  return match === null ? { text: cell, url: "" } : { text: match[1] ?? "", url: match[2] ?? "" };
 }
 
 function parseTableRows(section: string): readonly string[][] {
@@ -108,11 +139,6 @@ function parseTableRows(section: string): readonly string[][] {
       .split("|")
       .map((cell) => cell.trim()),
   );
-}
-
-function stripMarkdownLink(cell: string): string {
-  const match = /^\[([^\]]+)\]\([^)]+\)$/u.exec(cell);
-  return match?.[1] ?? cell;
 }
 
 describe("2026 Pokemon TCG Wrapped article", () => {
@@ -145,7 +171,9 @@ describe("2026 Pokemon TCG Wrapped article", () => {
       expect(html).toContain(`>${value}</dd>`);
     }
     expect(html).toContain("Including Worlds 2026");
-    expect(html).toMatch(/<dl[^>]*class="[^"]*grid[^"]*grid-cols-2[^"]*gap-4[^"]*md:grid-cols-4[^"]*"/u);
+    expect(html).toMatch(
+      /<dl[^>]*class="[^"]*not-prose[^"]*grid[^"]*grid-cols-2[^"]*gap-4[^"]*md:grid-cols-4[^"]*"/u,
+    );
 
     expect(html).toContain(">Player of the Year</h5>");
     expect(html).toContain(
@@ -168,6 +196,18 @@ describe("2026 Pokemon TCG Wrapped article", () => {
     expect(Object.hasOwn(MDXComponents, "table")).toBe(false);
   });
 
+  it("pins the article route to the shared MDX overrides", () => {
+    const routeSource = readFileSync(
+      join(WEB_ROOT, "app/routes/articles.$slug.tsx"),
+      "utf8",
+    );
+    expect(routeSource).toContain(
+      'import { MDXComponents } from "~/features/articles/mdx-components";',
+    );
+    expect(routeSource).toContain("options={{ overrides: MDXComponents }}");
+    expect(routeSource).not.toMatch(/const MDXComponents\s*=/u);
+  });
+
   it("keeps the 37-event appendix table internally consistent", () => {
     const rows = extractEventRows(raw);
 
@@ -176,9 +216,11 @@ describe("2026 Pokemon TCG Wrapped article", () => {
     expect(new Set(urls).size).toBe(37);
     for (const row of rows) {
       expect(row.url).toMatch(/^https:\/\/limitlesstcg\.com\/tournaments\/\d+$/u);
-      expect(row.date).toMatch(/^2026-\d{2}-\d{2}$/u);
+      expect(row.eventUrl).toBe(row.url);
+      expect(isValidCalendarDate(row.date)).toBe(true);
       expect(row.players).toBeGreaterThan(0);
     }
+    expect(rows.map((row) => row.date)).toEqual(rows.map((row) => row.date).sort());
 
     expect(rows.reduce((sum, row) => sum + row.players, 0)).toBe(67_973);
     expect(new Set(rows.map((row) => row.hostCountry)).size).toBe(19);
@@ -187,27 +229,93 @@ describe("2026 Pokemon TCG Wrapped article", () => {
     for (const row of rows) {
       winnerCounts.set(row.winner, (winnerCounts.get(row.winner) ?? 0) + 1);
     }
-    expect(winnerCounts.get("Andrew Hedrick")).toBe(3);
-    expect(winnerCounts.get("Matias Matricardi")).toBe(2);
+    expect(winnerCounts.size).toBe(34);
+    expect(
+      [...winnerCounts.entries()].filter(([, count]) => count > 1).sort(),
+    ).toEqual([
+      ["Andrew Hedrick", 3],
+      ["Matias Matricardi", 2],
+    ]);
 
     const deckCounts = new Map<string, number>();
     for (const row of rows) {
       deckCounts.set(row.deck, (deckCounts.get(row.deck) ?? 0) + 1);
     }
-    expect(deckCounts.get("Dragapult")).toBe(7);
-    expect(deckCounts.get("Basic Box")).toBe(3);
-    expect(deckCounts.get("Mega Absol Box")).toBe(3);
-    expect(deckCounts.get("Gholdengo Lunatone")).toBe(3);
+    expect(
+      Object.fromEntries([...deckCounts.entries()].sort(([a], [b]) => a.localeCompare(b))),
+    ).toEqual({
+      "Alakazam Dudunsparce": 1,
+      "Alakazam Dusknoir": 1,
+      "Basic Box": 3,
+      Ceruledge: 1,
+      "Charizard Noctowl": 1,
+      Dragapult: 7,
+      "Dragapult Dudunsparce": 2,
+      "Dragapult Dusknoir": 1,
+      Gardevoir: 2,
+      "Gardevoir Jellicent": 1,
+      "Gholdengo Lunatone": 3,
+      "Grimmsnarl Froslass": 2,
+      "Hop's Trevenant": 1,
+      Hydrapple: 1,
+      "Lillie's Clefairy": 1,
+      "Lopunny Dudunsparce": 1,
+      "Mega Absol Box": 3,
+      "N's Zoroark": 2,
+      "Ogerpon Meganium": 1,
+      Slowking: 2,
+    });
+    expect(new Set(rows.slice(0, 12).map((row) => row.deck)).size).toBe(8);
   });
 
-  it("lists Hedrick's four 2026 Top 8 finishes in order", () => {
+  it("keeps the year-in-numbers table aligned with the appendix", () => {
+    const rows = extractSectionTable(
+      raw,
+      "## The year in numbers",
+      "| Season snapshot | 2026 total | Source |",
+    );
+    const values = new Map(rows.map(([label, value]) => [label, value]));
+    expect(values).toEqual(
+      new Map([
+        ["Distinct event champions", "34"],
+        ["Host countries", "19"],
+        ["Official events", "37"],
+        ["Player entries", "67,973"],
+        ["Rank-1 finishes, Dragapult", "7"],
+        ["Repeat champions", "Andrew Hedrick (3), Matias Matricardi (2)"],
+        ["Top 8 appearances, Dragapult", "55"],
+      ]),
+    );
+  });
+
+  it("lists Hedrick's four 2026 Top 8 finishes in order with matching source links", () => {
     const rows = extractHedrickRows(raw);
 
     expect(rows).toEqual([
-      { deck: "Dragapult", event: "Regional Los Angeles, CA", placement: "1st" },
-      { deck: "Dragapult", event: "Regional Indianapolis, IN", placement: "6th" },
-      { deck: "Dragapult", event: "World Championships 2026", placement: "1st" },
-      { deck: "Dragapult", event: "Regional Puebla", placement: "1st" },
+      {
+        deck: "Dragapult",
+        event: "Regional Los Angeles, CA",
+        eventUrl: "https://limitlesstcg.com/tournaments/558",
+        placement: "1st",
+      },
+      {
+        deck: "Dragapult",
+        event: "Regional Indianapolis, IN",
+        eventUrl: "https://limitlesstcg.com/tournaments/559",
+        placement: "6th",
+      },
+      {
+        deck: "Dragapult",
+        event: "World Championships 2026",
+        eventUrl: "https://limitlesstcg.com/tournaments/515",
+        placement: "1st",
+      },
+      {
+        deck: "Dragapult",
+        event: "Regional Puebla",
+        eventUrl: "https://limitlesstcg.com/tournaments/583",
+        placement: "1st",
+      },
     ]);
   });
 
@@ -229,9 +337,21 @@ describe("2026 Pokemon TCG Wrapped article", () => {
 
     const methodStart = content.indexOf("## Method and sources");
     expect(methodStart).toBeGreaterThan(-1);
-    const bodyWords = countWords(content.slice(0, methodStart));
+    const body = content.slice(0, methodStart);
+    const bodyWords = countWords(body);
     expect(bodyWords).toBeGreaterThanOrEqual(1_500);
     expect(bodyWords).toBeLessThanOrEqual(2_000);
+
+    expect(body).toMatch(/Dragapult filled \[55[^\]]*\]\(https:\/\/limitlesstcg\.com\/tournaments[^)]*\)/u);
+    expect(body).toMatch(/further \[29\]\(https:\/\/limitlesstcg\.com\/tournaments[^)]*\)/u);
+
+    const links = [...content.matchAll(/\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/gu)].map(
+      (match) => match[1] ?? "",
+    );
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link.startsWith("https://"), `relative or non-https link ${link}`).toBe(true);
+    }
 
     expect(content).not.toMatch(/\bfetch\s*\(/u);
     expect(content).not.toMatch(/^\s*import\s/mu);

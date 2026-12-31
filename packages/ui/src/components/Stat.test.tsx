@@ -73,6 +73,13 @@ describe("StatGrid", () => {
 
     const grid = container.querySelector("dl");
     expect(grid).not.toBeNull();
-    expect(grid).toHaveClass("grid", "grid-cols-2", "gap-4", "md:grid-cols-4", "mb-8");
+    expect(grid).toHaveClass(
+      "not-prose",
+      "grid",
+      "grid-cols-2",
+      "gap-4",
+      "md:grid-cols-4",
+      "mb-8",
+    );
   });
 });
