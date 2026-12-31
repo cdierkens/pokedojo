@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseAllDocuments } from "yaml";
 
 interface YamlMap {
   [key: string]: YamlValue;
@@ -10,320 +11,41 @@ type YamlValue = boolean | null | number | string | YamlMap | YamlValue[];
 const ROOT = join(import.meta.dirname, "..", "..");
 const WORKFLOW_DIR = join(ROOT, ".github", "workflows");
 
-const stripComment = (line: string): string => {
-  let quote: "'" | '"' | null = null;
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index];
-    if (quote !== null) {
-      if (char === quote) quote = null;
-      continue;
-    }
-    if (char === "'" || char === '"') {
-      quote = char;
-      continue;
-    }
-    if (char === "#" && (index === 0 || /\s/u.test(line[index - 1] ?? ""))) {
-      return line.slice(0, index);
-    }
-  }
-  return line;
-};
-
-const unquote = (value: string): string => {
-  const trimmed = value.trim();
-  if (trimmed.length >= 2) {
-    const first = trimmed[0];
-    const last = trimmed[trimmed.length - 1];
-    if ((first === "'" && last === "'") || (first === '"' && last === '"')) {
-      return trimmed.slice(1, -1);
-    }
-  }
-  return trimmed;
-};
-
-const splitTopLevel = (value: string): string[] => {
-  const parts: string[] = [];
-  let current = "";
-  let quote: "'" | '"' | null = null;
-  let depth = 0;
-  for (const char of value) {
-    if (quote !== null) {
-      current += char;
-      if (char === quote) quote = null;
-      continue;
-    }
-    if (char === "'" || char === '"') {
-      quote = char;
-      current += char;
-      continue;
-    }
-    if (char === "[" || char === "{") depth += 1;
-    if (char === "]" || char === "}") depth -= 1;
-    if (char === "," && depth === 0) {
-      parts.push(current);
-      current = "";
-      continue;
-    }
-    current += char;
-  }
-  if (current.trim() !== "") parts.push(current);
-  return parts;
-};
-
-const splitKeyValue = (content: string): [string, string] | null => {
-  let quote: "'" | '"' | null = null;
-  for (let index = 0; index < content.length; index += 1) {
-    const char = content[index];
-    if (quote !== null) {
-      if (char === quote) quote = null;
-      continue;
-    }
-    if (char === "'" || char === '"') {
-      quote = char;
-      continue;
-    }
-    if (char === ":") {
-      const next = content[index + 1];
-      if (next === undefined || /\s/u.test(next)) {
-        return [unquote(content.slice(0, index)), content.slice(index + 1).trim()];
-      }
-    }
-  }
-  return null;
-};
-
-const parseScalar = (raw: string): YamlValue => {
-  const value = raw.trim();
-  if (value.startsWith("[") && value.endsWith("]")) {
-    return splitTopLevel(value.slice(1, -1)).map((item) => parseScalar(item));
-  }
-  if (value.startsWith("{") && value.endsWith("}")) {
+const asMap = (value: unknown): YamlMap => {
+  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
     const map: YamlMap = {};
-    for (const entry of splitTopLevel(value.slice(1, -1))) {
-      const pair = splitKeyValue(entry.trim());
-      if (pair === null) continue;
-      map[pair[0]] = parseScalar(pair[1]);
+    for (const [key, item] of Object.entries(value)) {
+      if (isYamlValue(item)) map[key] = item;
     }
     return map;
-  }
-  if (
-    (value.startsWith("'") && value.endsWith("'"))
-    || (value.startsWith('"') && value.endsWith('"'))
-  ) {
-    return value.slice(1, -1);
-  }
-  if (value === "true") return true;
-  if (value === "false") return false;
-  if (value === "null" || value === "~") return null;
-  if (/^-?\d+(?:\.\d+)?$/u.test(value)) return Number(value);
-  return value;
-};
-
-class WorkflowParser {
-  private index = 0;
-
-  constructor(private readonly lines: string[]) {}
-
-  parse(): YamlMap {
-    this.skipIgnorable();
-    if (this.index >= this.lines.length) return {};
-    const [value, next] = this.parseBlock(this.index, this.indentOf(this.lines[this.index] ?? ""));
-    this.index = next;
-    if (value === null || Array.isArray(value) || typeof value !== "object") return {};
-    return value;
-  }
-
-  private captureBlockScalar(parentIndent: number, start: number): [string, number] {
-    const collected: string[] = [];
-    let index = start;
-    while (index < this.lines.length) {
-      const line = this.lines[index] ?? "";
-      if (line.trim() === "") {
-        collected.push("");
-        index += 1;
-        continue;
-      }
-      const indent = this.indentOf(line);
-      if (indent <= parentIndent) break;
-      collected.push(line);
-      index += 1;
-    }
-    const nonBlankIndents = collected
-      .filter((line) => line.trim() !== "")
-      .map((line) => this.indentOf(line));
-    const stripIndent = nonBlankIndents.length > 0 ? Math.min(...nonBlankIndents) : 0;
-    const text = collected.map((line) => line.slice(Math.min(stripIndent, line.length))).join("\n");
-    return [text.replace(/\s+$/u, ""), index];
-  }
-
-  private indentOf(line: string): number {
-    const match = /^ */u.exec(line);
-    return match?.[0].length ?? 0;
-  }
-
-  private parseBlock(start: number, indent: number): [YamlValue, number] {
-    const index = this.skipIgnorable(start);
-    if (index >= this.lines.length) return [null, index];
-    const line = this.lines[index] ?? "";
-    const lineIndent = this.indentOf(line);
-    if (lineIndent < indent) return [null, index];
-    const content = stripComment(line.slice(lineIndent)).trim();
-    if (content === "-" || content.startsWith("- ")) {
-      return this.parseSequence(index, lineIndent);
-    }
-    return this.parseMap(index, lineIndent);
-  }
-
-  private parseMap(start: number, indent: number): [YamlMap, number] {
-    const map: YamlMap = {};
-    this.parseMapInto(map, start, indent);
-    return [map, this.index];
-  }
-
-  private parseMapInto(map: YamlMap, start: number, indent: number): void {
-    let index = this.skipIgnorable(start);
-    while (index < this.lines.length) {
-      index = this.skipIgnorable(index);
-      if (index >= this.lines.length) break;
-      const line = this.lines[index] ?? "";
-      const lineIndent = this.indentOf(line);
-      if (lineIndent < indent) break;
-      if (lineIndent > indent) {
-        index += 1;
-        continue;
-      }
-      const content = stripComment(line.slice(lineIndent)).trimEnd();
-      if (content === "" || content.startsWith("- ") || content === "-") break;
-      const pair = splitKeyValue(content);
-      if (pair === null) {
-        index += 1;
-        continue;
-      }
-      const [key, rest] = pair;
-      if (rest.startsWith("|") || rest.startsWith(">")) {
-        const [text, next] = this.captureBlockScalar(lineIndent, index + 1);
-        map[key] = text;
-        index = next;
-        continue;
-      }
-      if (rest === "") {
-        const nextIndex = this.skipIgnorable(index + 1);
-        const nextLine = this.lines[nextIndex];
-        if (nextLine !== undefined && this.indentOf(nextLine) > lineIndent) {
-          const [child, next] = this.parseBlock(nextIndex, this.indentOf(nextLine));
-          map[key] = child;
-          index = next;
-          continue;
-        }
-        map[key] = null;
-        index += 1;
-        continue;
-      }
-      map[key] = parseScalar(rest);
-      index += 1;
-    }
-    this.index = index;
-  }
-
-  private parseSequence(start: number, indent: number): [YamlValue[], number] {
-    const items: YamlValue[] = [];
-    let index = this.skipIgnorable(start);
-    while (index < this.lines.length) {
-      index = this.skipIgnorable(index);
-      if (index >= this.lines.length) break;
-      const line = this.lines[index] ?? "";
-      const lineIndent = this.indentOf(line);
-      if (lineIndent < indent) break;
-      if (lineIndent > indent) {
-        index += 1;
-        continue;
-      }
-      const content = stripComment(line.slice(lineIndent)).trimEnd();
-      if (content !== "-" && !content.startsWith("- ")) break;
-      const afterDashRaw = content.slice(1);
-      const afterDash = afterDashRaw.trimStart();
-      if (afterDash === "") {
-        const nextIndex = this.skipIgnorable(index + 1);
-        const nextLine = this.lines[nextIndex];
-        if (nextLine !== undefined && this.indentOf(nextLine) > lineIndent) {
-          const [child, next] = this.parseBlock(nextIndex, this.indentOf(nextLine));
-          items.push(child);
-          index = next;
-          continue;
-        }
-        items.push(null);
-        index += 1;
-        continue;
-      }
-      const pair = splitKeyValue(afterDash);
-      if (pair === null) {
-        items.push(parseScalar(afterDash));
-        index += 1;
-        continue;
-      }
-      const itemMap: YamlMap = {};
-      const effectiveIndent = lineIndent + 2;
-      const [key, rest] = pair;
-      if (rest.startsWith("|") || rest.startsWith(">")) {
-        const [text, next] = this.captureBlockScalar(effectiveIndent, index + 1);
-        itemMap[key] = text;
-        index = next;
-      } else if (rest === "") {
-        const nextIndex = this.skipIgnorable(index + 1);
-        const nextLine = this.lines[nextIndex];
-        if (nextLine !== undefined && this.indentOf(nextLine) > effectiveIndent) {
-          const [child, next] = this.parseBlock(nextIndex, this.indentOf(nextLine));
-          itemMap[key] = child;
-          index = next;
-        } else {
-          itemMap[key] = null;
-          index += 1;
-        }
-      } else {
-        itemMap[key] = parseScalar(rest);
-        index += 1;
-      }
-      const continuation = this.skipIgnorable(index);
-      const nextLine = this.lines[continuation];
-      if (
-        nextLine !== undefined
-        && this.indentOf(nextLine) > lineIndent
-        && this.indentOf(nextLine) >= effectiveIndent
-      ) {
-        this.parseMapInto(itemMap, continuation, effectiveIndent);
-        index = this.index;
-      }
-      items.push(itemMap);
-    }
-    this.index = index;
-    return [items, index];
-  }
-
-  private skipIgnorable(start = this.index): number {
-    let index = start;
-    while (index < this.lines.length) {
-      const line = this.lines[index] ?? "";
-      const content = stripComment(line).trim();
-      if (content === "" || content === "---") {
-        index += 1;
-        continue;
-      }
-      break;
-    }
-    return index;
-  }
-}
-
-const parseWorkflow = (text: string): YamlMap => new WorkflowParser(text.split("\n")).parse();
-
-const asMap = (value: undefined | YamlValue): YamlMap => {
-  if (value !== null && value !== undefined && typeof value === "object" && !Array.isArray(value)) {
-    return value;
   }
   return {};
 };
 
-const listOf = (value: undefined | YamlValue): string[] => {
+const isYamlValue = (value: unknown): value is YamlValue => {
+  if (value === null || typeof value === "boolean" || typeof value === "number" || typeof value === "string") {
+    return true;
+  }
+  if (Array.isArray(value)) return value.every(isYamlValue);
+  if (typeof value === "object") return Object.values(value).every(isYamlValue);
+  return false;
+};
+
+const parseWorkflow = (name: string): YamlMap => {
+  const text = readFileSync(join(WORKFLOW_DIR, name), "utf8");
+  const documents = parseAllDocuments(text, { strict: true, uniqueKeys: true });
+  expect(documents, `${name}: expected one YAML document`).toHaveLength(1);
+  const doc = documents[0];
+  expect(doc?.errors ?? [], `${name}: YAML errors`).toEqual([]);
+  const value: unknown = doc?.toJS();
+  expect(
+    value !== null && typeof value === "object" && !Array.isArray(value),
+    `${name}: expected top-level mapping`,
+  ).toBe(true);
+  return asMap(value);
+};
+
+const listOf = (value: unknown): string[] => {
   if (Array.isArray(value)) return value.map((item) => String(item));
   if (typeof value === "string") return value.split(",").map((item) => item.trim()).filter(Boolean);
   return [];
@@ -331,7 +53,7 @@ const listOf = (value: undefined | YamlValue): string[] => {
 
 const triggersOf = (doc: YamlMap): YamlMap => {
   const on = doc.on;
-  if (on !== null && on !== undefined && typeof on === "object" && !Array.isArray(on)) return on;
+  if (on !== null && on !== undefined && typeof on === "object" && !Array.isArray(on)) return asMap(on);
   if (Array.isArray(on)) {
     const map: YamlMap = {};
     for (const item of on) map[String(item)] = null;
@@ -341,10 +63,10 @@ const triggersOf = (doc: YamlMap): YamlMap => {
   return {};
 };
 
-const normalizeWhitespace = (value: undefined | YamlValue): string =>
+const normalizeWhitespace = (value: unknown): string =>
   String(value ?? "").replace(/\s+/gu, " ").trim();
 
-const normalizeShell = (value: undefined | YamlValue): string => {
+const normalizeShell = (value: unknown): string => {
   const lines = String(value ?? "")
     .split("\n")
     .filter((line) => !/^\s*#/u.test(line))
@@ -353,11 +75,84 @@ const normalizeShell = (value: undefined | YamlValue): string => {
   return normalizeWhitespace(lines);
 };
 
+const jobMap = (doc: YamlMap, jobId: string): YamlMap => asMap(asMap(doc.jobs)[jobId]);
+
+const stepsOf = (job: YamlMap): YamlMap[] => {
+  const steps = job.steps;
+  if (!Array.isArray(steps)) return [];
+  return steps.map((step) => asMap(step));
+};
+
+const stepByName = (job: YamlMap, name: string): YamlMap => {
+  const step = stepsOf(job).find((candidate) => candidate.name === name);
+  expect(step, `missing step: ${name}`).toBeDefined();
+  return asMap(step);
+};
+
+const assertUnnamedRuns = (job: YamlMap, expected: readonly string[]): void => {
+  const actual = stepsOf(job)
+    .filter((step) => step.name === undefined && typeof step.run === "string")
+    .map((step) => normalizeShell(step.run));
+  expect(actual).toEqual(expected);
+};
+
+const stepUses = (job: YamlMap): string[] =>
+  stepsOf(job)
+    .map((step) => step.uses)
+    .filter((uses): uses is string => typeof uses === "string");
+
+const assertStepOrder = (job: YamlMap, earlierName: string, laterRun: string): void => {
+  const steps = stepsOf(job);
+  const earlier = steps.findIndex((step) => step.name === earlierName);
+  const later = steps.findIndex((step) => step.name === undefined && normalizeShell(step.run) === laterRun);
+  expect(earlier).toBeGreaterThanOrEqual(0);
+  expect(later).toBeGreaterThan(earlier);
+};
+
+const collectStrings = (value: unknown, output: string[]): void => {
+  if (typeof value === "string") {
+    output.push(value);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectStrings(item, output);
+    return;
+  }
+  if (value !== null && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      output.push(key);
+      collectStrings(item, output);
+    }
+  }
+};
+
+const assertNoSecrets = (doc: YamlMap): void => {
+  const strings: string[] = [];
+  collectStrings(doc, strings);
+  for (const value of strings) {
+    expect(value).not.toMatch(/\bsecrets\b/iu);
+    expect(value).not.toContain("FIRESTORE_SERVICE_ACCOUNT_KEY_B64");
+    expect(value).not.toContain("GOOGLE_APPLICATION_CREDENTIALS");
+  }
+};
+
+const assertGateEnabled = (job: YamlMap): void => {
+  expect(normalizeWhitespace(job.if)).toBe("always()");
+  expect(job["continue-on-error"] === true).toBe(false);
+  const checkStep = stepByName(job, "Check required jobs");
+  expect(checkStep["continue-on-error"] === true).toBe(false);
+  expect(checkStep.if === undefined || normalizeWhitespace(checkStep.if) === "always()").toBe(true);
+  expect(stepsOf(job)).toHaveLength(1);
+};
+
+const assertEnv = (step: YamlMap, expected: Record<string, string>): void => {
+  const env = asMap(step.env);
+  for (const [key, value] of Object.entries(expected)) expect(env[key]).toBe(value);
+};
+
 const workflowFiles = readdirSync(WORKFLOW_DIR)
   .filter((name) => name.endsWith(".yml") || name.endsWith(".yaml"))
   .sort();
-const readParsedWorkflow = (name: string): YamlMap =>
-  parseWorkflow(readFileSync(join(WORKFLOW_DIR, name), "utf8"));
 
 describe("workflow boundaries", () => {
   it("enumerates all workflows with exact triggers and no pull_request_target", () => {
@@ -371,7 +166,7 @@ describe("workflow boundaries", () => {
     const triggersByFile = Object.fromEntries(
       workflowFiles.map((file) => [
         file,
-        Object.keys(triggersOf(readParsedWorkflow(file))),
+        Object.keys(triggersOf(parseWorkflow(file))),
       ]),
     );
     expect(triggersByFile).toEqual({
@@ -382,36 +177,89 @@ describe("workflow boundaries", () => {
       "scheduled-checks.yml": ["schedule"],
     });
     for (const file of workflowFiles) {
-      expect(Object.keys(triggersOf(readParsedWorkflow(file)))).not.toContain("pull_request_target");
+      expect(Object.keys(triggersOf(parseWorkflow(file)))).not.toContain("pull_request_target");
     }
   });
 
   it("keeps the PR workflow secret-free and pull_request only", () => {
-    const doc = readParsedWorkflow("ci.yml");
+    const doc = parseWorkflow("ci.yml");
     expect(doc.name).toBe("CI");
     const triggers = triggersOf(doc);
     expect(Object.keys(triggers)).toEqual(["pull_request"]);
     expect(listOf(asMap(triggers.pull_request).branches)).toEqual(["main"]);
-    const serialized = JSON.stringify(doc);
-    expect(serialized).not.toContain("secrets.");
-    expect(serialized).not.toContain("FIRESTORE_SERVICE_ACCOUNT_KEY_B64");
-    expect(serialized).not.toContain("GOOGLE_APPLICATION_CREDENTIALS");
-    expect(serialized).not.toContain("--project=content");
-    expect(serialized).not.toContain("Seed Firestore (dev)");
-    expect(serialized).not.toContain("Set up Firestore credentials");
+    assertNoSecrets(doc);
 
     const jobs = asMap(doc.jobs);
     expect(Object.keys(jobs)).toEqual(["typecheck", "lint", "unit-test", "e2e-test", "success"]);
-    expect(serialized).toContain("--project=workshop");
-    expect(serialized).toContain("pnpm exec firebase setup:emulators:firestore");
-    expect(serialized).toContain("pnpm --filter @pokedojo/db test:integration");
-    expect(serialized).toContain("pnpm --filter web test:emulator");
-    expect(serialized).toContain("pnpm ops scan-contexts");
-    expect(serialized).toContain("pnpm --filter web test:coverage");
+
+    const typecheck = jobMap(doc, "typecheck");
+    assertUnnamedRuns(typecheck, ["pnpm install --frozen-lockfile", "pnpm typecheck"]);
+    expect(stepUses(typecheck)).toEqual([
+      "actions/checkout@v6",
+      "pnpm/action-setup@v4",
+      "actions/setup-node@v6",
+    ]);
+    const setupNode = stepUses(typecheck)[2];
+    expect(setupNode).toBe("actions/setup-node@v6");
+
+    const lint = jobMap(doc, "lint");
+    assertUnnamedRuns(lint, ["pnpm install --frozen-lockfile", "pnpm lint"]);
+    expect(stepUses(lint)).toEqual([
+      "actions/checkout@v6",
+      "pnpm/action-setup@v4",
+      "actions/setup-node@v6",
+    ]);
+    expect(normalizeShell(stepByName(lint, "Scan tracked files for browser context and credential material").run))
+      .toBe("pnpm ops scan-contexts");
+    assertStepOrder(lint, "Scan tracked files for browser context and credential material", "pnpm lint");
+
+    const unitTest = jobMap(doc, "unit-test");
+    assertUnnamedRuns(unitTest, ["pnpm install --frozen-lockfile", "pnpm test -- --filter='!web'"]);
+    expect(stepUses(unitTest)).toEqual([
+      "actions/checkout@v6",
+      "pnpm/action-setup@v4",
+      "actions/setup-node@v6",
+    ]);
+    expect(normalizeShell(stepByName(unitTest, "Web tests and route coverage").run))
+      .toBe("pnpm --filter web test:coverage");
+
+    const e2e = jobMap(doc, "e2e-test");
+    assertUnnamedRuns(e2e, ["pnpm install --frozen-lockfile"]);
+    expect(stepUses(e2e)).toEqual([
+      "actions/checkout@v6",
+      "pnpm/action-setup@v4",
+      "actions/setup-node@v6",
+      "actions/setup-java@v4",
+    ]);
+    expect(normalizeShell(stepByName(e2e, "Install Playwright browsers").run))
+      .toBe("pnpm --filter web exec playwright install chromium --with-deps");
+    const java = stepByName(e2e, "Set up Java (required by Firebase emulators)");
+    expect(java.uses).toBe("actions/setup-java@v4");
+    expect(asMap(java.with).distribution).toBe("temurin");
+    expect(asMap(java.with)["java-version"]).toBe("21");
+    expect(normalizeShell(stepByName(e2e, "Pre-download Firebase emulators").run))
+      .toBe("pnpm exec firebase setup:emulators:firestore");
+    expect(normalizeShell(stepByName(e2e, "Run Firestore decode-policy integration tests").run))
+      .toBe("bash scripts/with-firebase-emulators.sh pnpm --filter @pokedojo/db test:integration");
+    expect(normalizeShell(stepByName(e2e, "Run web emulator tests (auth session, rules)").run))
+      .toBe("bash scripts/with-firebase-emulators.sh pnpm --filter web test:emulator");
+    const workshop = stepByName(e2e, "Run Playwright E2E tests (workshop, fully emulated)");
+    expect(normalizeShell(workshop.run))
+      .toBe("bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop");
+    expect(asMap(workshop.env).POKEDOJO_ENV).toBe("dev");
+
+    const serialized = JSON.stringify(doc);
+    expect(serialized).not.toContain("--project=content");
+    expect(serialized).not.toContain("Seed Firestore (dev)");
+    expect(serialized).not.toContain("Set up Firestore credentials");
+    for (const step of stepsOf(e2e)) {
+      expect(String(step.name ?? "")).not.toContain("Set up Firestore credentials");
+      expect(String(step.run ?? "")).not.toContain("--project=content");
+    }
   });
 
   it("keeps trusted checks and content E2E in the main workflow", () => {
-    const doc = readParsedWorkflow("main.yml");
+    const doc = parseWorkflow("main.yml");
     expect(doc.name).toBe("Main CI");
     const triggers = triggersOf(doc);
     expect(Object.keys(triggers)).toEqual(["push", "workflow_dispatch"]);
@@ -434,14 +282,69 @@ describe("workflow boundaries", () => {
       "deploy-ingest",
       "success",
     ]);
-    const serialized = JSON.stringify(doc);
-    expect(serialized).toContain("--project=content");
-    expect(serialized).toContain("Seed Firestore (dev)");
-    expect(serialized).toContain("secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64");
+
+    const e2e = jobMap(doc, "e2e-test");
+    expect(stepUses(e2e)).toEqual([
+      "actions/checkout@v6",
+      "pnpm/action-setup@v4",
+      "actions/setup-node@v6",
+      "actions/setup-java@v4",
+    ]);
+    assertUnnamedRuns(e2e, ["pnpm install --frozen-lockfile"]);
+    const credentials = stepByName(e2e, "Set up Firestore credentials");
+    expect(normalizeShell(credentials.run))
+      .toBe('echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json');
+    assertEnv(credentials, {
+      FIRESTORE_SERVICE_ACCOUNT_KEY_B64: "${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}",
+    });
+    const seed = stepByName(e2e, "Seed Firestore (dev)");
+    expect(normalizeShell(seed.run)).toBe("pnpm --filter ingest seed");
+    assertEnv(seed, {
+      FIRESTORE_DATABASE_ID: "(default)",
+      GOOGLE_APPLICATION_CREDENTIALS: "/tmp/firestore-key.json",
+      GOOGLE_CLOUD_PROJECT: "${{ vars.GOOGLE_CLOUD_PROJECT }}",
+      POKEDOJO_ENV: "dev",
+    });
+    expect(normalizeShell(stepByName(e2e, "Install Playwright browsers").run))
+      .toBe("pnpm --filter web exec playwright install chromium --with-deps");
+    expect(normalizeShell(stepByName(e2e, "Pre-download Firebase emulators").run))
+      .toBe("pnpm exec firebase setup:emulators:firestore");
+    expect(normalizeShell(stepByName(e2e, "Run Firestore decode-policy integration tests").run))
+      .toBe("bash scripts/with-firebase-emulators.sh pnpm --filter @pokedojo/db test:integration");
+    expect(normalizeShell(stepByName(e2e, "Run web emulator tests (auth session, rules)").run))
+      .toBe("bash scripts/with-firebase-emulators.sh pnpm --filter web test:emulator");
+    expect(normalizeShell(stepByName(e2e, "Run Playwright E2E tests (workshop, fully emulated)").run))
+      .toBe("bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop");
+    const content = stepByName(e2e, "Run Playwright E2E tests (content, real dev Firestore)");
+    expect(normalizeShell(content.run))
+      .toBe("bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e --project=content");
+    assertEnv(content, {
+      FIRESTORE_DATABASE_ID: "(default)",
+      GOOGLE_APPLICATION_CREDENTIALS: "/tmp/firestore-key.json",
+      GOOGLE_CLOUD_PROJECT: "${{ vars.GOOGLE_CLOUD_PROJECT }}",
+      POKEDOJO_ENV: "dev",
+    });
+
+    const e2eSerialized = JSON.stringify(e2e);
+    expect(e2eSerialized).toContain("--project=content");
+    expect(e2eSerialized).toContain("Seed Firestore (dev)");
+    expect(e2eSerialized).toContain("secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64");
+    expect(e2eSerialized).not.toContain("Deploy Infra");
+    expect(e2eSerialized).not.toContain("Deploy Web");
+    expect(e2eSerialized).not.toContain("Deploy Ingest");
+    expect(e2eSerialized).not.toContain("Detect Changes");
+    const otherJobs = Object.fromEntries(
+      Object.entries(jobs).filter(([id]) => id !== "e2e-test"),
+    );
+    const otherSerialized = JSON.stringify(otherJobs);
+    expect(otherSerialized).not.toContain("--project=content");
+    expect(otherSerialized).not.toContain("Seed Firestore (dev)");
+    expect(otherSerialized).not.toContain("Set up Firestore credentials");
+    expect(otherSerialized).not.toContain("/tmp/firestore-key.json");
   });
 
   it("keeps scheduled drift off PR and dispatch triggers", () => {
-    const doc = readParsedWorkflow("scheduled-checks.yml");
+    const doc = parseWorkflow("scheduled-checks.yml");
     expect(doc.name).toBe("Scheduled Checks");
     const triggers = triggersOf(doc);
     expect(Object.keys(triggers)).toEqual(["schedule"]);
@@ -451,27 +354,36 @@ describe("workflow boundaries", () => {
     expect(asMap(doc.permissions).contents).toBe("read");
     const jobs = asMap(doc.jobs);
     expect(Object.keys(jobs)).toEqual(["set-catalog-check"]);
-    const serialized = JSON.stringify(doc);
-    expect(serialized).toContain("secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64");
-    expect(serialized).toContain("pnpm ops set-catalog --check");
+    const job = jobMap(doc, "set-catalog-check");
+    const credentials = stepByName(job, "Set up Firestore credentials");
+    expect(normalizeShell(credentials.run))
+      .toBe('echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json');
+    assertEnv(credentials, {
+      FIRESTORE_SERVICE_ACCOUNT_KEY_B64: "${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}",
+    });
+    const check = stepByName(job, "Check committed set catalog against Firestore");
+    expect(normalizeShell(check.run)).toBe("pnpm ops set-catalog --check");
+    assertEnv(check, {
+      FIRESTORE_DATABASE_ID: "(default)",
+      GOOGLE_APPLICATION_CREDENTIALS: "/tmp/firestore-key.json",
+      GOOGLE_CLOUD_PROJECT: "${{ vars.GOOGLE_CLOUD_PROJECT }}",
+    });
   });
 
   it("keeps Success gates and deploy conditions exact", () => {
-    const ci = readParsedWorkflow("ci.yml");
-    const ciSuccess = asMap(asMap(ci.jobs).success);
+    const ci = parseWorkflow("ci.yml");
+    const ciSuccess = jobMap(ci, "success");
     expect(ciSuccess.name).toBe("Success");
-    expect(normalizeWhitespace(ciSuccess.if)).toBe("always()");
+    assertGateEnabled(ciSuccess);
     expect(listOf(ciSuccess.needs)).toEqual(["typecheck", "lint", "unit-test", "e2e-test"]);
-    const ciSteps = Array.isArray(ciSuccess.steps) ? ciSuccess.steps : [];
-    expect(normalizeShell(asMap(ciSteps[0]).run)).toBe(
+    expect(normalizeShell(stepByName(ciSuccess, "Check required jobs").run)).toBe(
       'if [[ "${{ needs.typecheck.result }}" != "success" ]] || [[ "${{ needs.lint.result }}" != "success" ]] || [[ "${{ needs.unit-test.result }}" != "success" ]] || [[ "${{ needs.e2e-test.result }}" != "success" ]]; then echo "❌ Required checks failed" exit 1 fi echo "✅ All required checks passed"',
     );
 
-    const main = readParsedWorkflow("main.yml");
-    const mainJobs = asMap(main.jobs);
-    const mainSuccess = asMap(mainJobs.success);
+    const main = parseWorkflow("main.yml");
+    const mainSuccess = jobMap(main, "success");
     expect(mainSuccess.name).toBe("Success");
-    expect(normalizeWhitespace(mainSuccess.if)).toBe("always()");
+    assertGateEnabled(mainSuccess);
     expect(listOf(mainSuccess.needs)).toEqual([
       "typecheck",
       "lint",
@@ -481,20 +393,19 @@ describe("workflow boundaries", () => {
       "deploy-web",
       "deploy-ingest",
     ]);
-    const mainSteps = Array.isArray(mainSuccess.steps) ? mainSuccess.steps : [];
-    const mainSuccessRun = asMap(mainSteps[0]).run;
+    const mainSuccessRun = stepByName(mainSuccess, "Check required jobs").run;
     expect(String(mainSuccessRun)).toContain("# Deploy jobs are optional");
     expect(normalizeShell(mainSuccessRun)).toBe(
       'if [[ "${{ needs.typecheck.result }}" != "success" ]] || [[ "${{ needs.lint.result }}" != "success" ]] || [[ "${{ needs.unit-test.result }}" != "success" ]] || [[ "${{ needs.e2e-test.result }}" != "success" ]]; then echo "❌ Required checks failed" exit 1 fi for job in deploy-infra deploy-web deploy-ingest; do result="${{ needs[job].result }}" 2>/dev/null || result="skipped" done if [[ "${{ needs.deploy-infra.result }}" == "failure" ]] || [[ "${{ needs.deploy-web.result }}" == "failure" ]] || [[ "${{ needs.deploy-ingest.result }}" == "failure" ]]; then echo "❌ Deploy job failed" exit 1 fi echo "✅ All required checks passed"',
     );
 
-    const deployInfra = asMap(mainJobs["deploy-infra"]);
+    const deployInfra = jobMap(main, "deploy-infra");
     expect(listOf(deployInfra.needs)).toEqual(["typecheck", "lint", "unit-test", "detect-changes"]);
     expect(normalizeWhitespace(deployInfra.if)).toBe(
       "needs.detect-changes.outputs.infra == 'true' || github.event.inputs.deploy_target == 'infra' || github.event.inputs.deploy_target == 'all'",
     );
 
-    const deployWeb = asMap(mainJobs["deploy-web"]);
+    const deployWeb = jobMap(main, "deploy-web");
     expect(listOf(deployWeb.needs)).toEqual([
       "typecheck",
       "lint",
@@ -507,7 +418,7 @@ describe("workflow boundaries", () => {
       "always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
     );
 
-    const deployIngest = asMap(mainJobs["deploy-ingest"]);
+    const deployIngest = jobMap(main, "deploy-ingest");
     expect(listOf(deployIngest.needs)).toEqual([
       "typecheck",
       "lint",
