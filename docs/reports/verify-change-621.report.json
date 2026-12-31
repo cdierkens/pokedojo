@@ -3,8 +3,8 @@
   "skill": "verify-change",
   "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
   "subject": "cdierkens/pokedojo#621 fix(web): cap session exchange JSON body with bounded drain",
-  "outcome": "partial",
-  "recommendation": "escalate",
+  "outcome": "pass",
+  "recommendation": "proceed",
   "checks": [
     {
       "id": "head-match",
@@ -68,8 +68,8 @@
     },
     {
       "id": "manual-qa",
-      "status": "not_run",
-      "evidence": "Ticket Manual QA requires human confirmation: Confirm sign-in and sign-out still work in dev after the change. Automated emulator evidence now covers real Firebase Auth sign-in, ID token exchange, cookie verification, bogus/tampered rejection, and DELETE clear-cookie unit coverage; real dev Firebase project UI sign-in/sign-out and compiled server were not run. Human confirmation or waiver of the manual checkbox is still required before release."
+      "status": "pass",
+      "evidence": "Human confirmed automated emulator evidence satisfies the manual QA item on 2026-12-31 (reply Yes); ticket checkbox checked. Automated evidence: Firebase emulator auth-session tests 3/3 passed (anonymous sign-in, ID token exchange -> 204 session cookie verified to same uid, bogus token 401, tampered/garbage cookie no identity); identity.server.test.ts covers DELETE clearing cookie 204 + Max-Age=0. Real dev UI and compiled production server remain outside local verification and are covered by post-release follow-up."
     }
   ],
   "findings": [],
@@ -80,9 +80,9 @@
       "validation": "Rerun uncached if CI differs; all command exits were 0."
     },
     {
-      "text": "Manual dev Firebase UI sign-in/sign-out in the real dev project could not be run because gitignored apps/web/.env is absent; emulator auth test now exercises real Firebase Auth token exchange and cookie verification.",
+      "text": "Human confirmed automated emulator evidence satisfies the manual QA checkbox; real dev UI sign-in/sign-out in the actual dev project and compiled server were not run.",
       "impact": "low",
-      "validation": "Human confirms automated emulator evidence satisfies manual QA or explicitly waives the dev UI check."
+      "validation": "Recorded human confirmation 2026-12-31; production follow-up checks after release."
     },
     {
       "text": "Compiled production server and Cloud Run proxy behavior remain outside local verification; guard module tests use Express/raw HTTP.",
@@ -90,27 +90,23 @@
       "validation": "Production follow-up and smoke checks after release."
     }
   ],
-  "openQuestions": [
-    "Confirm sign-in and sign-out still work in dev after this change, or explicitly accept deferring/waiving this manual QA before release."
-  ],
+  "openQuestions": [],
   "uncertainty": {
     "level": "low",
-    "basis": "All five verification commands exit 0 at reviewed head 9212de3: targeted 64 tests, full lint, typecheck, test 3482, and Firebase emulator auth-session tests 3/3 (part of 8 emulator tests). All 6 acceptance criteria verified; review round5 pass confidence93; missing audits: none. Automated emulator sign-in/verification and DELETE clear-cookie coverage passed; only human confirmation or waiver of the dev manual QA checkbox remains, preventing pass. What would raise confidence: human confirmation that emulator evidence satisfies manual QA or explicit waiver.",
+    "basis": "All five verification commands exit 0 at head 9212de3: targeted 64 tests, lint, typecheck, test 3482, and emulator suite 8 tests including auth-session 3/3. All 6 acceptance criteria verified; manual QA satisfied by human-confirmed automated emulator evidence 2026-12-31; review round5 pass 93; missing audits none. Residual risks are compiled production/Cloud Run proxy behavior and real dev UI, covered in production follow-up. What raises confidence: post-merge CI/dev deploy and follow-up smoke.",
     "calibration": "uncalibrated"
   },
   "humanReview": {
-    "required": true,
-    "reasons": [
-      "Manual QA checkbox still requires human confirmation or waiver; automated emulator sign-in/token-exchange/cookie verification and DELETE clear-cookie tests passed."
-    ]
+    "required": false,
+    "reasons": []
   },
   "metrics": {
     "verify.checks_run": 13,
     "verify.checks_failed": 0,
     "verify.criteria_total": 6,
     "verify.criteria_verified": 6,
-    "verify.manual_qa_required": 1,
-    "verify.confidence": 94,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 95,
     "verify.audits_missing": 0
   }
 }
