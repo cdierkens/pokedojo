@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Release plan for cdierkens/pokedojo#621 (fix/621-session-json-cap @ c5f24e47e7d2c8aa696e29a6e2b1e0169b5d5000; origin/main 2952e34ac511a73bc79ac40063055bd829ec1c88)",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md in the worktree. Contract matches the release plan: merge to main runs CI change-detected deploy jobs (Deploy Web updates pokedojo-web-dev); production web only runs from a v* tag through release.yml to pokedojo-web-prod; merge command is gh pr merge <number> --repo cdierkens/pokedojo --squash; rollback is reverting the merge commit on main with CI redeploy; observability lists GitHub Actions result, Cloud Run revision status/logs, and Umami; follow-up starts when the deploy run succeeds with 24h for web production. Plan follows the merge-to-main dev deploy path, excludes the production tag/prod release, has no flags, uses revert rollback with no data rollback, and names CI/Cloud Run/log signals. Follow-up uses the 24h web window starting when main CI including Deploy Web succeeds, the closest contract window for a dev web deploy."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Round-1 F1 is fixed in the live ticket: gh issue view 621 ## Release plan Prerequisites now states `verify-change pass/proceed confidence95 (13 checks/0 failed, 6/6 criteria, manual QA satisfied by human-confirmed emulator evidence 2026-12-31)`, matching docs/reports/verify-change-621.report.json metrics.verify.checks_run=13, checks_failed=0, criteria_verified=6 and its 13 check objects. Review latest docs/reports/review-change-621-round-5.report.json is pass/proceed confidence 93, 0 findings, 0 missing audits; validation docs/reports/verify-change-621.report.json is pass/proceed confidence 95, 13 checks/0 failed, 6/6 criteria, manual-qa pass with human confirmation recorded 2026-12-31, 0 missing audits. Active plan docs/plans/2026-12-30-session-json-cap-review-2.md and active spec docs/specs/2026-12-30-session-json-cap-review-4.md are approved/active; plan challenge review-2 round-3 is pass 90/0 findings/0 missing audits and spec challenge review-4 round-2 is pass 92/0 findings/0 missing audits. Ticket #621 is OPEN with labels bug and stage:release, no blocked label, Manual QA checkbox checked; no unresolved manual QA item. Explicit human release approval is not yet recorded and is the next gate, not a missing prerequisite."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "git diff --name-status origin/main...HEAD contains 53 files: production changes confined to apps/web/app/lib/auth/session-handler.server.ts, apps/web/app/lib/request-body.ts, apps/web/app/features/tracker-sync/envelope.ts, apps/web/server.js, and new apps/web/server-request-guard.js, plus tests, plans, specs, and reports. No Firestore rules, schema, seed, migration, persistence, package, or lockfile changes. Request-body cap and bounded-drain changes are stateless request handling; reverting the merge loses no data. No migration or data dry run is required."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "Changed paths contain no environment files, secrets, IAM, infra/, workflow files, feature-flag defaults (apps/web/app/lib/feature-flags.server.ts unchanged), Dockerfile, package.json, or pnpm-lock.yaml. New server-request-guard.js is imported by server.js and included in the existing web image: Dockerfile copies apps/web/build and apps/web/server.js into the `pnpm --filter web deploy --prod /app/out` output, and pnpm 9.15.9 (repo packageManager) deploy copies package files via packlist; server-request-guard.js is tracked, unignored, and the package has no files restriction, so the module ships alongside the explicitly copied server.js. Existing feature flags and POKEDOJO_ENV behavior are unchanged; plan correctly states no flags, secrets, or config changes."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": ".github/workflows/ci.yml detect-changes web filter matches apps/web/** (production changes in this branch), while infra/** and ingest paths (apps/ingest/**, packages/**, pnpm-lock.yaml) match no changed path. On merge to main, deploy-infra skips, deploy-web runs after typecheck/lint/unit-test/e2e-test and deploy-infra success-or-skip, builds image tagged with github.sha, and updates pokedojo-web-dev. release.yml triggers only on v* tags, so no production deploy occurs. No flags or staged rollout; Cloud Run traffic moves all-at-once to the new revision as the contract says. Disable path is revert the merge commit and CI redeploy, matching the contract."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Plan rollback matches docs/agents/release.md: revert the docs+code squash merge commit on main; main CI detects apps/web changes and redeploys pokedojo-web-dev. No production tag, migration, or data rollback applies; request-body/session changes persist no data, so revert loses no data. Rollback is documented but not drilled; that residual risk is recorded. Since revert changes apps/web paths, detect-changes web=true and Deploy Web runs against the reverted tree. Production v* tag remains a separate human decision."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Round-1 F2 is fixed in the live ticket: ## Release plan now requires an explicit dev auth smoke after deploy: exchange a fresh real dev Firebase ID token at dev /auth/session POST, confirm 204 plus HttpOnly/SameSite/Secure as applicable/no-store session cookie, confirm the cookie authenticates, then DELETE /auth/session with the same-origin cookie and confirm 204 clearing the cookie; result recorded, with explicit human acceptance recorded if the smoke cannot run. Success/log signals require main CI green including Deploy Web, Cloud Run pokedojo-web-dev revision using the merged commit image, dev web serving 200, no unexpected production release workflow or flag change, and logs showing no new 5xx/413/400 spike on the session route. Post-release checks cover merge commit on origin/main, PR merged, main CI and Deploy Web success, Cloud Run revision/image readback, dev web 200, and the recorded POST/DELETE smoke. This exercises the changed /auth/session flow deferred by verify-change validation."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "No changelog, package version bump, or release-note mechanism exists in the repo (no CHANGELOG.md; package version unchanged), and docs/agents/release.md requires none. This is internal request-body cap/error-handling hardening behind /auth/session with preserved statuses, cookies, and auth behavior; no user-facing docs or workflow copy changes are required. PR description can reference #621 and the plan; ticket carries release/follow-up records."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Plan order matches docs/agents/release.md and docs/agents/issue-tracker.md: after explicit human approval, fetch origin main; push fix/621-session-json-cap; open PR to main referencing #621 without closing keywords; wait PR checks green; squash merge with --delete-branch --match-head-commit <actual pushed PR head SHA including readiness report commit, pinned at merge time>; monitor main CI/Deploy Web; read back Cloud Run revision/image, dev web, and the recorded dev auth smoke; record release report; update ticket stage:follow-up, Worktree Reviewed head full 40-char SHA and Updated, then after readback remove the ticket worktree/branch with Status/Cleanup removed, and hand off to production-follow-up. No production tag or flags. Branch HEAD c5f24e4 has production files unchanged since validated head 9212de3 (commits 416ab55, 97cd7f8, c5f24e4 touch only docs/reports/verify-change-621.report.json); the merge pin instruction is explicit and safe. Ticket bookkeeping/worktree cleanup is owned by release-change; see assumptions."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Plan states a concrete length and start: 24 hours starting when the main CI run including Deploy Web succeeds, closing after the 24-hour readback confirms CI green, dev revision healthy, dev auth sign-in/sign-out smoke still works, and logs show no new session errors, or earlier only with explicit human early-closure acceptance. This matches docs/agents/release.md follow-up start rule (when the deploy run succeeds) and uses the closest available web window (24h after web production tag deploy); no ingest/infra window applies. Closure evidence includes the explicit dev auth smoke added for F2, so follow-up cannot close on a generic 200 and quiet logs alone."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Explicit human release approval is a separate gate after this readiness check and is not recorded yet; this report authorizes no push, PR, merge, tag, deploy, or tracker change.",
+      "impact": "high",
+      "validation": "skills/sdlc/release-change/SKILL.md Stop for release approval; ticket #621 is OPEN with stage:release and no recorded release approval."
+    },
+    {
+      "text": "The round-1 readiness report is currently untracked in the worktree, so the tree is not clean before the readiness report commits. Release plan Scope says code head 9212de3 plus report commits and clean working tree, and the merge pin must use the actual pushed PR head after committing both readiness reports (round 1 and round 2, if committed) before push; otherwise the merge pin or ticket record would misstate what shipped.",
+      "impact": "medium",
+      "validation": "git status --porcelain --untracked-files=all reports `?? docs/reports/challenge-artifact-release-621-round-1.report.json`; ticket Release plan Scope and release action `squash merge with --delete-branch --match-head-commit <actual pushed PR head SHA including readiness report commit, pinned at merge time>` and `readiness commit included`."
+    },
+    {
+      "text": "Verified production code is at head 9212de3; commits 416ab55, 97cd7f8, and c5f24e4 add/edit only docs/reports/verify-change-621.report.json, so HEAD c5f24e4 remains code-identical to validated head and production files are unchanged since 920392b.",
+      "impact": "low",
+      "validation": "git diff --name-status 9212de3..HEAD shows only docs/reports/verify-change-621.report.json; git diff --name-status 920392b..HEAD touches only the four test files plus docs/plans, docs/specs, and docs/reports; git diff --name-only origin/main...HEAD production paths are server.js, server-request-guard.js, request-body.ts, envelope.ts, session-handler.server.ts."
+    },
+    {
+      "text": "The new server-request-guard.js module is present in the production web image through `pnpm --filter web deploy --prod /app/out` copying package files (pnpm 9.15.9 packlist; module is tracked and not ignored and apps/web has no files field), with Dockerfile copying build and server.js separately.",
+      "impact": "medium",
+      "validation": "Read Dockerfile and apps/web/package.json; inspected local pnpm 9.15.9 deploy source (copyProject uses packlist when includeOnlyPackageFiles) and root/apps/web .gitignore patterns; module is tracked at HEAD and not matched by ignore patterns."
+    },
+    {
+      "text": "The 24-hour follow-up window starting when main CI including Deploy Web succeeds is suitable despite docs/agents/release.md only naming the production web tag 24-hour window; it uses the contract's deploy-run-success start and the closest 24-hour web window, with early closure only by explicit human risk acceptance.",
+      "impact": "low",
+      "validation": "docs/agents/release.md Follow-up window lines 76-80; ci.yml deploy-web updates pokedojo-web-dev on main push."
+    },
+    {
+      "text": "Cloud Run revision/image readback, gcloud credentials, the dev auth smoke, and rollback revert were not exercised in this read-only check; the plan includes them as post-release actions, with explicit human acceptance if the dev auth smoke cannot run.",
+      "impact": "medium",
+      "validation": "Ticket Release plan Observability/success signals and Post-release checks; ci.yml deploy-web tags image with github.sha and updates pokedojo-web-dev; docs/agents/release.md Rollback path."
+    },
+    {
+      "text": "No release notes or user-facing docs are required because the repo has no changelog mechanism, the change is internal request-body hardening with preserved auth/error behavior, and the PR/ticket carry release and follow-up records.",
+      "impact": "low",
+      "validation": "No CHANGELOG.md or document convention in docs/agents/release.md; diff has no user-facing copy or docs changes beyond plans/specs/reports."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context release-readiness check in isolated worktree fix/621-session-json-cap at head c5f24e47e7d2c8aa696e29a6e2b1e0169b5d5000 and origin/main 2952e34ac511a73bc79ac40063055bd829ec1c88. Verified live ticket #621 via gh (Release plan, labels bug and stage:release, Worktree record active/Reviewed head none/Cleanup none), docs/agents/release.md, docs/agents/issue-tracker.md, active review-2 plan, active review-4 spec, plan challenge review-2 round-3 pass 90, spec challenge review-4 round-2 pass 92, review round 5 pass 93/0 findings/0 audits, verify pass 95/13 checks/0 failed/6 of 6 criteria/0 audits, 53-file diff with production changes confined to the five expected web files, ci.yml/release.yml path filters and deploy conditions, Dockerfile image inclusion of the new guard module, and git state. Both round-1 findings verified fixed in the live ticket: F1 prerequisites now cite 13 checks/0 failed matching verify metrics; F2 observability now requires an explicit recorded dev auth POST/DELETE smoke with explicit human acceptance fallback and log check. Missing audits: none. Risks open: Cloud Run revision/image readback, gcloud credentials, dev auth smoke, and rollback revert are unexercised until post-merge; untracked round-1 readiness report means readiness reports must be committed and the merge head pinned to the actual pushed PR head; dev auth smoke depends on obtaining a fresh real dev Firebase ID token or recording explicit human acceptance; review round 5 noted a timing-sensitive read-error test bound under severe stalls. What would raise confidence: commit readiness report(s), push, verify PR checks and main CI/Deploy Web green, read back Cloud Run pokedojo-web-dev revision/image, record the explicit dev auth POST/DELETE smoke result, and complete the 24-hour follow-up readback. Calibration is uncalibrated because no documented calibration exists for this skill version, model, and harness.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Clean pass: all 10 release checklist ids pass, 0 findings remain, round-1 F1 and F2 are fixed in the live ticket and verified against source reports, 0 missing audits, confidence 93 is above the default 80 threshold, uncertainty is low, and open questions is empty.",
+      "Explicit human release approval remains a separate required gate under release-change after this readiness check; this report authorizes no outward action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 93,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 0
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "https://github.com/cdierkens/pokedojo/issues/621 (review-4 fixes)",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-30-session-json-cap-review-2.md active approved; spec docs/specs/2026-12-30-session-json-cap-review-4.md active and supersedes review-3 spec now superseded. Ticket #621 worktree matches branch fix/621-session-json-cap and path .worktrees/fix-621-session-json-cap; tree clean before edits. Review round4 R4-F1/F2/F3 test-only within approved plan behavior; review-fix revision no new human approval needed."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan review-2 challenge round3 pass/proceed confidence90 0 missing audits. Review-4 spec challenge round1 revise84 only S4-F1 read-error distinction, fixed; round2 pass/proceed confidence92 0 findings/0 missing audits. All specs/checkers committed."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Test-only review fix; no production source change. Adapter and guard client helpers now keep uploading after response, track uploadedBytes/uploadDone/responseOutcome, settle success only after response end plus request finish, destroy only at settle, and assert uploaded bytes. Guard exact maxBytes 1024 boundary test added. Helper timeout tests now assert elapsed bounds and read-error cancel-hook false/locked false/elapsed<90ms. Tests passed 64/64 immediately as regression guards against early-response, off-by-one, and timeout masking."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "Exact targeted command passed 64/64: request-body 7, envelope 24, identity 27, adapter 2, guard 4. Full pnpm test exited 0 with web 99 files / 832 tests and 3482 total tests across package suites."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0 (9 tasks); pnpm typecheck exit 0 (11 tasks); pnpm test exit 0 (11 tasks). No production/deploy/migration/E2E change; ticket Manual QA sign-in/sign-out remains release-stage."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Only four test files changed: apps/web/app/lib/auth/session-handler.adapter.test.ts (helper completion tracking + uploadedBytes assertions), apps/web/app/lib/server-request-guard.test.ts (same helper + exact boundary test -> 4 guard tests), apps/web/app/lib/request-body.test.ts and apps/web/app/features/tracker-sync/envelope.test.ts (elapsed and read-error cancel/lock assertions). No production files, caps, errors, cookies, schemas, deps, docs, generated, or ADRs changed."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Adapter/guard helper success requires both response end and request finish; early-413 socket close now surfaces write error/EPIPE rather than passing as response. uploadedBytes counts bytes passed to write and equals exact body size on successful responses.",
+      "impact": "low",
+      "validation": "Targeted 64 tests pass; helpers assert uploadedBytes for both 2MiB continuing writers, follow-up, under-limit, exact boundary, and default >8MiB guard."
+    },
+    {
+      "text": "Read-error helper tests assert elapsed <90ms under 100ms deadline and locked===false; timeout tests assert <1000ms under 20ms deadlines and cancel hook true.",
+      "impact": "low",
+      "validation": "Targeted helper tests pass repeatedly locally; lock-false assertion deterministically distinguishes read-error path."
+    },
+    {
+      "text": "Guard timeout test sends 2048 of declared 4096 bytes without end; exact boundary uses injected maxBytes 1024 while default constants are locked separately.",
+      "impact": "low",
+      "validation": "Guard tests pass and assert defaults/constants; no production change."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Plan challenge pass90 and review-4 spec challenge pass92; targeted 64 tests and full 3482 tests, lint, typecheck pass; no missing audits. Residual risk is fresh review round5 and manual dev QA.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 0,
+    "implement.tests_passed": 3482,
+    "implement.files_changed": 4,
+    "implement.fix_round": 4,
+    "implement.confidence": 95,
+    "implement.audits_missing": 0
+  }
+}

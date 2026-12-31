@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-30-session-json-cap-review-2.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket cdierkens/pokedojo#621 (OPEN, bug, stage:plan) asks to cap and schema-validate the /auth/session JSON body, return 413 for oversized declared and chunked bodies, and never call the verifier on rejection. Review-change-621-round-3.report.json (fail/escalate, confidence 90, fix-loop-cap) accepted R3-F1 medium/fix for continuing streaming writers getting EPIPE instead of 413 and routed it to write-plan and human. Ticket Planning section records Chris authorizing a fourth cycle with server-layer early-response handling on 2026-12-30. Plan lines 12-25 preserve the original problem and done criteria and limit the delta to bounded drain/discard in both capped readers, extraction of the server.js >8 MiB declared guard, continuing-writer adapter coverage, and guard tests. Non-goals lines 38-41 keep caps, errors, headers, cookies, schema, verifier behavior, and #625 dedupe unchanged. No ticket outcome or done criterion is dropped or broadened outside the authorized direction."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Plan lines 54-70 choose bounded drain/discard before too-large failure in apps/web/app/lib/request-body.ts, apps/web/app/features/tracker-sync/envelope.ts, and an extracted apps/web/server-request-guard.js. Immediate-413 EPIPE baseline is independently recorded in review-change-621-round-3.report.json. Installed @react-router/node 8.3.1 dist/index.js:254-288 confirms StreamPump attaches data/end/error/close listeners, pauses in enqueue when available <= 0, and cancel calls stream.destroy(reason). apps/web/server.js:16-23 sends 413 immediately without reading for declared >8 MiB, and :27 wraps routes with createRequestHandler. Tradeoffs lines 58-61 cover latency, bounded attacker halt, shared blast radius, and JS/Express extraction. Rejected alternatives lines 65-70 cover resume-with-pump, background drain plus immediate response, cancel, narrowing the contract, unbounded drain, and proxy limits. Deadline value/test seam and stopped-upload behavior gaps are findings F1-F3 rather than approach rejection."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Core source facts resolve: review-change-621-round-3.report.json is fail/escalate at confidence 90 with R3-F1 medium/fix; request-body.ts:26-30 releases the reader lock then fails too-large and :42-45 rejects declared overflow; envelope.ts:97-101 releases the lock then fails PayloadTooLargeError and :114-115 rejects declared overflow; receive-battle-log.ts:119 calls readCappedBody; server.js:16-23 is the declared guard and :27 the React Router adapter; installed @react-router/node is 8.3.1 with StreamPump pause at line 277 and cancel destroy at lines 265-266; implement-ticket-621-review-2.report.json records 57 targeted tests, web 98 files/825 tests, and 3475 full tests. Findings F4 and F5: repo fact line ranges are stale by 2-3 lines (request-body.ts readChunks is 15-35 not 15-33; readCappedBytes is 37-54 not 35-52; form helpers are 56-83 not 54-80; envelope.ts readChunks is 86-106 not 86-104; readCappedBody is 109-124 not 106-122), and the drain-success probe claims at plan lines 54 and 94 (5/5 chunked, 5/5 declared, trigger 5/5 timeout, guard drain 3/3) have no committed probe artifact or command. The review-3 report independently establishes the baseline immediate-413 EPIPE and releaseLock 413 paths, not the new drain and resume probes."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "fail",
+      "evidence": "Plan lines 74-77 record the human authorization and preserved contracts, and lines 79-85 record routine choices. However line 82 says one bounded drain deadline constant (10 seconds proposed) and leaves the exact constant value and timeout test mechanics pinned in the review-3 spec, while line 47 says for example MAX_BODY_DRAIN_MS = 10_000 and line 118 says choose the constant and document beyond-bound behavior in the spec. With Open questions None, this leaves the deadline value and verification seam unsettled and deferred into the spec (F2). Other decisions (drain before response, extract guard, extend adapter coverage, keep dedupe in #625) match review-3 direction and authorized scope."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Plan lines 15 and 76 record Chris authorizing a fourth cycle with server-layer early-response handling on 2026-12-30 ('follow your rec'), matching the ticket Planning record. The plan keeps prior active plan review-1 in force until amendment approval and keeps changes within bounded drain/discard plus testable guard extraction, with no cap, error, cookie, auth, schema, or dedupe change. The stopped-mid-upload behavior change is flagged under plan-behavior-paths and openQuestions for explicit plan resolution, not silently approved as a new product direction."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "Plan lines 45-50 cover declared overflow, streamed overflow, deadline expiry, server guard drain, unchanged contracts, and keep-alive boundary. F1: plan line 21 says stopped-after-overflow and exact-limit behavior remain covered and line 16 says clients that stop at overflow receive 413, but drain-before-response waits for body end or the 10s deadline; existing session-handler.adapter.test.ts:160-165 writes an incomplete chunked body with no end() and has a 2s client timer at :110-112, so it will observe timeout instead of 413 and stopped-mid-upload behavior silently changes to deadline close. F2: line 47 says stop reading/release the reader at deadline without resolving a pending read via cancel/destroy and without defining clock start or an injectable deadline; releaseLock while a read is pending is not a valid stop mechanism. The stopped-client behavior path and exact deadline semantics are missing or contradictory."
+    },
+    {
+      "id": "plan-slices",
+      "status": "fail",
+      "evidence": "Plan lines 105-114 define one vertical slice with observable value, concrete files and tests, failure paths, acceptance criteria, targeted command, docs None, and rollback/stop. F3: Slice 1 line 113 says 'Depends on: Approved review-2 plan amendment and active review-2 spec', contradicting scope line 34 which requires a review-3 spec revision under docs/specs/2026-12-30-session-json-cap-review-3.md and the ticket next step (plan approval then review-3 spec then implementation). Active review-2 spec line 24 explicitly excludes server.js and drain behavior, so implementing against that dependency would use a stale spec. Fix the dependency to the approved review-2 plan amendment plus the approved and active review-3 spec."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Targeted command at line 111 uses pnpm --filter web exec vitest run; apps/web/package.json:2 names the package web, and existing paths app/lib/request-body.test.ts, app/features/tracker-sync/envelope.test.ts, app/lib/auth/identity.server.test.ts, and app/lib/auth/session-handler.adapter.test.ts exist relative to apps/web. New app/lib/server-request-guard.test.ts falls under default vitest discovery and tsconfig app/**/*.ts include; apps/web/tsconfig.json includes server.js with allowJs true, so the imported server-request-guard.js is transitively typechecked; full checks pnpm lint, pnpm typecheck, pnpm test and fresh review round 4 are listed. F1: verification claims existing 57 targeted tests pass while the existing adapter stopped writer cannot get 413 before the 10s drain deadline and fails its 2s timeout; plan only says to update helper tests to close streams, not the adapter stopped test. F2: timeout coverage is required only in the new guard module/tests (lines 22 and 110); reader timeout paths have no deterministic test requirement or seam; risk line 118 says deterministic mechanism 'if possible'; the 10s default exceeds the adapter test's 2s timer and approaches vitest's 15s testTimeout. F4 citation offsets also affect the anchors."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Plan lines 116-122 include drain deadline tradeoff, server.js plain JS extraction risk, shared reader blast radius, early-response variance, rollback via slice revert with no data/config/deploy change, and stop points including return to planning for EPIPE/timeout, non-deterministic deadline, or wider adapter work. F1 understates the stopped-mid-upload contract and existing adapter test failure: line 118 only mentions finite uploads slower than deadline getting close/reset. F2 risk wording 'Test deadline with deterministic mechanism if possible' leaves the main bounded-drain verification risk optional instead of concrete. The stale spec dependency is recorded in F3."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan line 112 sets Docs updates to None beyond updated plan/spec/review reports. This is a reversible request-body and guard handling change with no glossary term, ADR, migration, current-state doc, generated file, dependency, flag, or deploy change. Plan line 34 names the next spec path docs/specs/2026-12-30-session-json-cap-review-3.md; existing specs are review-1 and review-2, so review-3 is the next unused number. Artifact was checked for em dash characters: none present."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Planning lenses section lines 97-101 selects the API lens with trigger (HTTP request body early-response behavior through Node/Express adapter and shared capped readers plus server guard) and excludes UI and data lenses with reasons. Reused pieces cite resolved paths: request-body.ts readCappedBytes, readCappedFormData, and RequestBodyError; envelope.ts readChunks, readCappedBody, and PayloadTooLargeError; createReadableStreamFromReadable adapter test; server.js declared guard; existing request-body.test.ts, envelope.test.ts, identity.server.test.ts, and adapter test harness. Missing shared piece apps/web/server-request-guard.js is mapped to Slice 1 with justification that server.js top-level awaits the build import at :8 and starts the server at :29-31, so the guard needs an importable unit-test seam; reader dedupe remains #625. No new shared primitive is proposed without citation or recorded justification."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-6 has title, status draft, date 2026-12-30, and Supersedes docs/plans/2026-12-30-session-json-cap-review-1.md. Review-1 remains status active and unmodified, base plan remains superseded, and the new review-2 plan is untracked without rewriting an earlier dated record (git status only ?? docs/plans/2026-12-30-session-json-cap-review-2.md). Branch fix/621-session-json-cap at d557223 matches the ticket Worktree. No existing plan challenge report exists for key 2026-12-30-session-json-cap-review-2, so round 1 is next. docs/reports resolves to its real directory inside the worktree with no symlink redirect, destination was absent and not a symlink, and the report was written via a new temporary file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Location: docs/plans/2026-12-30-session-json-cap-review-2.md lines 16, 21, 22, 47, 101-111, 118. Trigger: the existing adapter test writes an incomplete chunked over-limit body without calling request.end() and waits with a 2s client timer; drain-before-response now waits for body end or the proposed 10s deadline before failing too-large, so this test observes timeout instead of 413 and stopped-mid-upload clients lose their current immediate 413 contract. Consequence: the plan's acceptance claim that existing 57 targeted tests pass and stopped-after-overflow behavior remains covered is false without updating the test and behavior wording, and a behavior change for stopped clients is accepted implicitly instead of explicitly decided. Fix direction: define stopped-without-end behavior explicitly (413 only after drain completes; deadline path closes/resets), update session-handler.adapter.test.ts (end the body after overflow or inject a short deadline and assert the documented deadline close), state whether stopped clients intentionally lose immediate 413 as an approved tradeoff, and update done criteria, verification counts, and risk wording accordingly.",
+      "evidence": "Plan line 16 says clients that stop at overflow receive 413; line 21 says stopped-after-overflow and exact-limit behavior remain covered; line 110 says existing 57 targeted tests and full checks pass; line 111 runs session-handler.adapter.test.ts. Source: apps/web/app/lib/auth/session-handler.adapter.test.ts:160-165 writes two chunks and never calls request.end(), and :110-112 settles the send as timeout after 2000ms. Review-2 spec docs/specs/2026-12-30-session-json-cap-review-2.md:101 requires the first incomplete request to write with no end() while waiting. Plan lines 45-47 require draining until body end or deadline before failing too-large, and lines 40 and 47 say uploads beyond the deadline get close/reset rather than guaranteed 413.",
+      "location": "docs/plans/2026-12-30-session-json-cap-review-2.md:16,21,22,47,101-111,118"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Location: docs/plans/2026-12-30-session-json-cap-review-2.md lines 22, 47, 54, 82, 110-111, 118. Trigger: the plan calls the deadline 'for example MAX_BODY_DRAIN_MS = 10_000' and '10 seconds proposed', defers the exact constant value and timeout test mechanics to the review-3 spec, requires a fast deterministic timeout test only in the guard module/tests, and says to test with a deterministic mechanism 'if possible' while deadline expiry says to stop reading and release the reader. Consequence: the deadline value and clock semantics remain an open decision in a plan claiming Open questions None; the two shared readers' timeout paths can ship untested; a 10s real timer exceeds the adapter test's 2s client timer and approaches vitest's 15s testTimeout; releasing a locked reader with a pending read is invalid and must cancel/destroy/close instead. Fix direction: settle the exact deadline value, timer start point, and reader/guard expiry action in the plan; define an injectable deadline or fake-timer seam for request-body.ts, tracker-sync/envelope.ts, and the server guard; require deterministic timeout tests for all three paths asserting bounded close/release/cancel semantics within test timeouts; remove deferral and 'if possible' wording.",
+      "evidence": "Plan line 47 says deadline fires then stop reading/release reader (or destroy guard request); line 54 says for example MAX_BODY_DRAIN_MS = 10_000; line 82 says exact constant value and timeout test mechanics pinned in the review-3 spec; line 22 requires timeout unit test or fast deterministic test in the new server guard module/tests only; line 110 requires server guard timeout close tests only; line 118 says deterministic mechanism 'if possible'. Source timers: session-handler.adapter.test.ts:110-112 uses 2000ms; apps/web/vite.config.ts testTimeout is 15_000; request-body.ts:26-28 and envelope.ts:97-101 currently use reader.releaseLock() on active read completion, not pending-read cancellation.",
+      "location": "docs/plans/2026-12-30-session-json-cap-review-2.md:22,47,54,82,110-111,118"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Location: docs/plans/2026-12-30-session-json-cap-review-2.md line 113 (Slice 1 Depends on), contradicting lines 34 and ticket next step. Trigger: Slice 1 says it depends on the approved review-2 plan amendment and active review-2 spec, but the plan requires a new review-3 spec revision and the active review-2 spec explicitly excludes server.js and drain behavior. Consequence: implementation could start against a stale spec that forbids the slice's server guard and drain changes, causing rework or scope conflict. Fix direction: change Slice 1 dependency to the approved review-2 plan amendment plus the approved active review-3 spec under docs/specs/2026-12-30-session-json-cap-review-3.md.",
+      "evidence": "Plan line 34 says spec revision under docs/specs/2026-12-30-session-json-cap-review-3.md. Plan line 113 says Depends on: Approved review-2 plan amendment and active review-2 spec. Ticket #621 Review-2 plan amendment next line says after plan challenge passes, plan approval gate, then review-3 spec, implementation, fresh review round 4. Active spec docs/specs/2026-12-30-session-json-cap-review-2.md:24 says no server.js or drain is expected and preserves releaseLock-only behavior.",
+      "location": "docs/plans/2026-12-30-session-json-cap-review-2.md:34,113"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Location: docs/plans/2026-12-30-session-json-cap-review-2.md lines 89-90 (Repo facts). Trigger: cited line ranges for request-body.ts and tracker-sync/envelope.ts are stale and miss closing lines or helper ranges. Consequence: readers following citations land outside the named functions, weakening traceability and repeating the round-1 citation finding. Fix direction: update citations to request-body.ts readChunks 15-35, readCappedBytes 37-54, form helpers 56-83; envelope.ts readChunks 86-106, readCappedBody 109-124.",
+      "evidence": "Source apps/web/app/lib/request-body.ts: readChunks lines 15-35, readCappedBytes lines 37-54, readCappedFormData lines 56-68, requireFormData lines 71-83. Plan line 89 cites 15-33, 35-52, and 54-80. Source apps/web/app/features/tracker-sync/envelope.ts: readChunks lines 86-106, readCappedBody lines 109-124; plan line 90 cites 86-104 and 106-122. Existing cited facts themselves (releaseLock, immediate too-large failure, declared reject before reading, receiver call at receive-battle-log.ts:119) are present.",
+      "location": "docs/plans/2026-12-30-session-json-cap-review-2.md:89-90"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Location: docs/plans/2026-12-30-session-json-cap-review-2.md lines 54 and 94 (Approach and Repo facts probe claims). Trigger: material probe counts supporting the chosen drain approach (drain to end 5/5 chunked and 5/5 declared; background drain EPIPE; req.resume() with pump 5/5 timeout; server guard drain 3/3 vs intermittent EPIPE) are stated without a committed probe script, report, or exact command. Consequence: a fresh checker cannot reproduce or verify the central empirical claim that drain-before-response resolves the EPIPE failure, leaving approach feasibility resting on a producer summary. Fix direction: cite a saved probe report or include the read-only probe command/output in a report, or make the fail-first continuing-writer and guard tests the explicit verification record; keep the independent review-3 baseline citation for immediate 413 EPIPE.",
+      "evidence": "Plan line 54 lists probe outcomes 5/5, 5/5, 2/5, 5/5 and 3/3; line 94 lists probe results without a path or command. Review-change-621-round-3.report.json contains independent probes for baseline immediate 413 EPIPE and releaseLock 413 but no drain-to-end, background-drain, resume-with-pump, or 9 MiB guard drain probes. Source inspection verifies StreamPump pause at @react-router/node 8.3.1 dist/index.js:277 and server.js:16-23 guard shape, which supports why resume-with-pump differs from pre-adapter guard, but not the quoted counts.",
+      "location": "docs/plans/2026-12-30-session-json-cap-review-2.md:54,94"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Chris's 2026-12-30 authorization ('follow your rec') covers bounded drain/discard plus testable server guard extraction as the server-layer early-response strategy; no raw grilling transcript exists in the repo.",
+      "impact": "low",
+      "validation": "Ticket #621 Planning section review-2 plan scope records human authorization of server-layer early-response handling, matching plan lines 15 and 76."
+    },
+    {
+      "text": "Producer drain-success, background-drain, resume-with-pump, and 9 MiB guard drain probe counts were not independently rerun in this fresh check; baseline immediate-413 EPIPE and releaseLock behavior come from review-change-621-round-3.report.json, and StreamPump/server.js behavior was verified by source inspection.",
+      "impact": "medium",
+      "validation": "Read installed @react-router/node 8.3.1 dist/index.js:254-288, apps/web/server.js:16-27, request-body.ts, envelope.ts, and review-change-621-round-3.report.json; Slice 1 continuing-writer adapter and guard tests plus fresh review round 4 must prove drain behavior."
+    },
+    {
+      "text": "No vitest, lint, typecheck, or test commands were run and no artifact, code, docs, or tracker state was edited; verification feasibility relies on static source and configuration inspection.",
+      "impact": "low",
+      "validation": "Inspected apps/web/package.json, vite.config.ts, tsconfig.json, request-body.test.ts, envelope.test.ts, session-handler.adapter.test.ts, and report containment paths; implementation and verification stages run the exact commands before fresh review round 4."
+    }
+  ],
+  "openQuestions": [
+    "For requests that stop sending mid-upload without ending the body, should the contract wait for the bounded drain deadline and then close/reset, and explicitly accept losing immediate 413 for that stopped case? The plan must state the chosen behavior and update the existing adapter test and contract wording before approval.",
+    "Should deterministic timeout tests cover both shared readers plus the server guard through an explicit injectable deadline or fake-timer seam, and is a 10s default deadline acceptable for all three paths?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context check read the full review-2 plan amendment, active review-1 plan, active review-2 spec, ticket #621 via gh issue view, review-change-621-round-3.report.json, prior round-2 plan challenge report, request-body.ts, tracker-sync/envelope.ts, server.js, request-body.test.ts, envelope.test.ts, session-handler.adapter.test.ts, receive-battle-log.ts, apps/web package.json, vite.config.ts, tsconfig.json, installed @react-router/node 8.3.1 StreamPump source, and report containment paths. Findings are grounded in direct source and plan text: stopped-without-end test/contract contradiction, deadline value and timeout seam deferred to spec with only guard coverage, stale review-2 spec dependency, citation offsets, and uncited probe counts. Risks open: stopped-mid-upload behavior change needs explicit plan decision/test update; deadline constant and deterministic timeout seam for readers and guard are unverified; active review-2 spec conflict must be corrected; probe claims need reproduction or saved evidence; server.js wiring to the extracted guard has only module-level tests planned, not a full server integration test; full checks and fresh review round 4 are not yet run. Missing audits: none (challenge.audits_missing=0); no required audit is missing. What would raise confidence: fix F1-F5, settle exact deadline and injectable test seam with deterministic timeout tests for all three paths, update existing adapter test expectations and behavior wording, correct slice dependency and citations, save or cite probe evidence, run exact targeted plus full checks, and complete fresh review round 4.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "High finding F1: drain-before-response contradicts the plan's claim that existing stopped-after-overflow behavior and 57 targeted tests remain covered; an existing adapter test will time out against a 10s deadline and the stopped-mid-upload 413 contract changes without an explicit decision.",
+      "Findings remain (F1 high, F2 and F3 medium, F4 and F5 low), so the artifact is not clear for plan approval; also open questions F1/F2 need explicit answers before a clean re-check."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 81,
+    "challenge.findings_total": 5,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0
+  }
+}

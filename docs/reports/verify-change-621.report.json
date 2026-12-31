@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#621 fix(web): cap session exchange JSON body with bounded drain",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed head 9212de3e5378d7efacacbf10b8dc4d8df2db00ee on branch fix/621-session-json-cap; git status --porcelain --untracked-files=all clean; ticket Worktree record branch fix/621-session-json-cap path .worktrees/fix-621-session-json-cap matches current checkout."
+    },
+    {
+      "id": "command-targeted-tests",
+      "status": "pass",
+      "evidence": "pnpm --filter web exec vitest run app/lib/request-body.test.ts app/features/tracker-sync/envelope.test.ts app/lib/auth/identity.server.test.ts app/lib/auth/session-handler.adapter.test.ts app/lib/server-request-guard.test.ts exit 0; 5 files, 64 tests passed (request-body 7, envelope 24, identity 27, adapter 2, guard 4)."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0; 9/9 workspace lint tasks successful."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "pnpm typecheck exit 0; 11/11 workspace typecheck tasks successful."
+    },
+    {
+      "id": "command-test",
+      "status": "pass",
+      "evidence": "pnpm test exit 0; 11/11 tasks successful; web 99 files / 832 tests passed and full repo 3482 tests passed across package suites."
+    },
+    {
+      "id": "command-test-emulator",
+      "status": "pass",
+      "evidence": "pnpm test:emulator exit 0: Firebase auth+firestore emulators started; 2 files / 8 tests passed. Targeted auth-session emulator test 3/3 passed: anonymous Firebase Auth sign-in via client SDK, ID token exchange through handleSessionRequest -> 204 session cookie verifies to same uid, bogus token -> 401 no cookie, tampered/garbage cookie -> no identity. Sign-out DELETE clearing cookie is covered by identity.server.test.ts (204 + Max-Age=0)."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Both readers export MAX_BODY_DRAIN_MS=5000, accept optional drainDeadlineMs, drain/discard remaining streamed and declared overflow before existing too-large failure, map drain read errors to too-large, release lock on drained end, and cancel without releasing pending reader on timeout; request-body/envelope tests pass."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "apps/web/server-request-guard.js exports MAX_DECLARED_BODY_BYTES=8MiB, MAX_GUARD_DRAIN_MS=5000 and createDeclaredLengthGuard; over-limit declared body drains req before 413 on end or destroys req/res on deadline/error; server.js installs guard before compression; guard tests pass constants/under-limit/exact 1024 boundary/default >8MiB+1/50ms deadline."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "Adapter tests pass continuing 2MiB chunked and declared 512-byte-chunk writers ending within 5s window with 413 Payload Too Large/Cache-Control no-store/no Set-Cookie/verifier calls 0, uploadedBytes 2,097,152, and fresh follow-up 204/cookie/calls1."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "Helper closed-stream tests assert Left too-large/closed lock behavior; deterministic short-deadline timeout tests assert cancel hook true elapsed under bounds; read-error tests assert cancel hook false locked false elapsed <90ms under 100ms deadline; stopped-without-end close behavior explicit in plan/spec."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "Targeted 64 tests, pnpm lint, pnpm typecheck, pnpm test all exit 0; fresh review-change round5 pass/proceed confidence93 with 0 findings/0 missing audits (docs/reports/review-change-621-round-5.report.json)."
+    },
+    {
+      "id": "criterion-6",
+      "status": "pass",
+      "evidence": "Scope matches approved review-2 plan/review-4 spec: production changes in request-body.ts, tracker-sync/envelope.ts, server.js, new server-request-guard.js; tests in 5 files; identity tests unchanged 27. No cap, error, cookie, schema, verifier, dependency, migration, flag, generated, or unrelated changes."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "Human confirmed automated emulator evidence satisfies the manual QA item on 2026-12-31 (reply Yes); ticket checkbox checked. Automated evidence: Firebase emulator auth-session tests 3/3 passed (anonymous sign-in, ID token exchange -> 204 session cookie verified to same uid, bogus token 401, tampered/garbage cookie no identity); identity.server.test.ts covers DELETE clearing cookie 204 + Max-Age=0. Real dev UI and compiled production server remain outside local verification and are covered by post-release follow-up."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "pnpm lint/typecheck/test used turbo cache for unchanged tasks; targeted 64-test and emulator commands ran fresh at head 9212de3.",
+      "impact": "low",
+      "validation": "Rerun uncached if CI differs; all command exits were 0."
+    },
+    {
+      "text": "Human confirmed automated emulator evidence satisfies the manual QA checkbox; real dev UI sign-in/sign-out in the actual dev project and compiled server were not run.",
+      "impact": "low",
+      "validation": "Recorded human confirmation 2026-12-31; production follow-up checks after release."
+    },
+    {
+      "text": "Compiled production server and Cloud Run proxy behavior remain outside local verification; guard module tests use Express/raw HTTP.",
+      "impact": "low",
+      "validation": "Production follow-up and smoke checks after release."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All five verification commands exit 0 at head 9212de3: targeted 64 tests, lint, typecheck, test 3482, and emulator suite 8 tests including auth-session 3/3. All 6 acceptance criteria verified; manual QA satisfied by human-confirmed automated emulator evidence 2026-12-31; review round5 pass 93; missing audits none. Residual risks are compiled production/Cloud Run proxy behavior and real dev UI, covered in production follow-up. What raises confidence: post-merge CI/dev deploy and follow-up smoke.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "verify.checks_run": 13,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 6,
+    "verify.criteria_verified": 6,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 95,
+    "verify.audits_missing": 0
+  }
+}

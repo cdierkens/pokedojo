@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#621 fix/621-session-json-cap round-4 @ 9c975a88170e0be1dc4e4d5f492a5a1320bc3a1f",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 9c975a88170e0be1dc4e4d5f492a5a1320bc3a1f on branch fix/621-session-json-cap matches the supplied reviewed head and ticket #621 Worktree branch/path (.worktrees/fix-621-session-json-cap). git status --porcelain --untracked-files=all was empty before and after reads, targeted vitest, and read-only probes. Diff since base 2952e34 and since prior review head 3f13eed6e29f837edb31b374ba2201c4a4b72ee9 touches request-body.ts, envelope.ts, server.js, new server-request-guard.js, request-body.test.ts, envelope.test.ts, identity.server.test.ts, session-handler.adapter.test.ts, new server-request-guard.test.ts, docs/plans, docs/specs, and reports. Active plan docs/plans/2026-12-30-session-json-cap-review-2.md is status active with plan challenge round 3 pass/proceed confidence 90, 0 findings, 0 missing audits. Active spec docs/specs/2026-12-30-session-json-cap-review-3.md is status active with spec challenge round 2 pass/proceed confidence 92, 0 findings, 0 missing audits. Prior review rounds 1-3 exist, round 4 did not exist, and docs/reports is a real directory."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh-context lenses ran: behavior and plan conformance (0 findings), architecture and maintainability (0 findings), security and data safety (0 findings), auth and public API risk (0 findings), and tests and edge cases (3 candidate findings T1 helper stops upload on early response, T2 guard exact maxBytes boundary untested, T3 helper deadline tests lack elapsed and branch assertions)."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge read the active plan, active spec, prior review rounds 1-3, implementation report review-3, plan/spec challenge reports, full changed production and test files (request-body.ts, envelope.ts, server.js, server-request-guard.js, request-body.test.ts, envelope.test.ts, session-handler.adapter.test.ts, server-request-guard.test.ts), and ticket context. Judge reran targeted vitest 63/63 pass (5 files: request-body 7, envelope 24, identity 27, adapter 2, guard 3). Judge ran read-only Node v26.5.0 probes replaying guard test 2's client helper against the old immediate-413 Express 5.2.1 guard behavior: two runs returned response 413 with upload unfinished (ended=false, 1,310,720 of 8,388,609 bytes written) in 10/20 and 1/20 trials while the rest got EPIPE/ECONNRESET, confirming T1. Judge verified server-request-guard.js:10 uses declared <= maxBytes and no test declares exactly maxBytes, confirming T2. Judge verified no elapsed assertions and ambiguous read-error versus timeout outcomes in request-body.test.ts:78-106 and envelope.test.ts:136-168, confirming T3. All three candidates were accepted; no duplicates."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected findings: none (0). All three tests-lens candidates were independently reproduced or confirmed by code and test inspection and accepted as R4-F1, R4-F2, and R4-F3. No candidate was a duplicate or style preference."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Behavior and plan conformance lens found 0 findings. Judge confirmed implementation matches active review-2 plan and review-3 spec: MAX_BODY_DRAIN_MS=5_000 in request-body.ts:7 and envelope.ts:9; bounded discard drain before too-large in both readers for declared and streamed overflow; timeout cancels reader without releasing a locked pending reader; server-request-guard.js exports constants and createDeclaredLengthGuard with drain-to-end 413 and deadline/error/abort destroy, wired in server.js:16 before compression; 63/63 targeted tests pass; scope is limited to the expected source/test files; caps, 413/400 messages, headers, cookies, schema, verifier ordering, and auth guards are unchanged. Accepted findings are test-strength gaps, not behavior or plan drift."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture and maintainability lens found 0 findings. Judge confirmed both readers keep matching local drain helpers (documented duplication pending #625), drain helper reuses existing error types and Effect patterns, guard is plain ESM with created middleware wired before compression in server.js, no new dependencies or shared abstractions, and test harness cleanup/listener/timer patterns follow existing conventions."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Tests and edge cases lens returned three supported test-strength findings, all accepted as fix. Judge reran targeted 63/63 pass, but probes and inspection show: (R4-F1) adapter and guard client helpers settle on the response and abort the request, so an early 413 can pass without finishing the upload (old immediate-413 guard returned response 413 with upload unfinished in 10/20 and 1/20 probe trials); (R4-F2) no guard test declares exactly maxBytes (8 MiB default or injected limit), so changing <= to < passes; (R4-F3) helper deadline tests do not assert elapsed time and the read-error scenarios assert only the same too-large result the timeout path returns, so slow timeouts or branch masking can pass. Production code still behaves correctly, so fixes are test-only."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security and data safety lens found 0 findings. Judge confirmed readers cap retained bytes at configured limits before decoding, discard drained chunks without buffering, reject declared over-limit bodies after bounded drain, stop slow or stopped uploads at the deadline, preserve CSRF/content-type checks and session 413 no-store/no Set-Cookie/no verifier call contracts, and add no secrets, permission changes, migrations, or dependency changes."
+    },
+    {
+      "id": "concern-auth-public-api",
+      "status": "pass",
+      "evidence": "Auth and public API risk lens found 0 findings. Judge confirmed the round-3 continuing-writer defect is resolved: both readers drain remaining bytes within the 5-second deadline before returning 413, adapter tests cover 2 MiB chunked and declared streaming writers ending in-window with 413/no-store/no cookie/calls 0 and fresh follow-up 204, guard covers default >8 MiB declared streaming drain to 413 text/plain without forwarding and injected deadline close. No auth, cookie, header, verifier ordering, or cap regression found."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits (0). Active plan challenge round 3 is pass/proceed confidence 90 with 0 findings and 0 missing audits; active review-3 spec challenge round 2 is pass/proceed confidence 92 with 0 findings and 0 missing audits. Implementation report implement-ticket-621-review-3 records targeted 63/63, pnpm lint exit 0, pnpm typecheck exit 0, pnpm test exit 0 with web 99 files/831 tests and 3481 total. Ticket Manual QA for dev sign-in/sign-out remains a release-stage item, not a missing review audit."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R4-F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Route: write-spec, then implement-ticket and fresh review (test-only fix within approved plan behavior). The adapter and guard test client helpers settle on response end, call request.destroy(), and stop writing when settled. A server that returns 413 before draining can therefore satisfy the 413 assertions without the client finishing the upload, making the guard drain regression test flaky and able to pass against the exact immediate-413 behavior it should reject. Fix direction: keep uploading to body end even after a response arrives, or record upload completion (all bytes written and request.end called) and fail when a response completes before upload finished; do not abort the request on the normal response path. Judge replayed guard test 2's helper against the old immediate-413 Express 5.2.1 middleware: two runs returned HTTP 413 with ended=false and only 1,310,720 of 8,388,609 bytes written in 10/20 and 1/20 trials, with remaining trials EPIPE/ECONNRESET.",
+      "evidence": "apps/web/app/lib/auth/session-handler.adapter.test.ts:84-130 and apps/web/app/lib/server-request-guard.test.ts:80-126 register response end settling, set settled=true, call request.destroy(), and gate writeNext on settled. Guard test 2 (server-request-guard.test.ts:179-193) sends 8 MiB + 1 in 64 KiB chunks through that helper. Read-only Node v26.5.0 probe with Express 5.2.1 importing the old immediate-413 middleware (declared > maxBytes sends 413 without reading) and the same helper logic returned response 413 with ended=false (e.g. written=1310720 of 8388609) in 10/20 and 1/20 trials; other trials got EPIPE or ECONNRESET at partial writes. Adapter helper has the same settle/destroy/stop-writing structure; immediate-413 raw probes for its 2 MiB/512-byte writer got EPIPE 10/10 and 5/5, so the race is timing dependent. Targeted vitest still passes 63/63 because current guard drains fully before responding.",
+      "location": "apps/web/app/lib/server-request-guard.test.ts:80-126,179-193; apps/web/app/lib/auth/session-handler.adapter.test.ts:84-130,187-223"
+    },
+    {
+      "id": "R4-F2",
+      "severity": "low",
+      "summary": "Disposition: fix. Route: write-spec, then implement-ticket and fresh review (test-only fix within approved plan behavior). No guard test pins the inclusive maxBytes boundary. The guard uses declared <= maxBytes to forward to next, but tests only send 512 bytes under the default 8 MiB limit, 8 MiB + 1 over it, and an injected 4096 declared length over a 1024 maxBytes. Changing <= to < would pass every guard test while rejecting an exactly-at-limit declared body. Fix direction: add a guard test that declares exactly maxBytes (for example an injected maxBytes with Content-Length equal to that value, and/or the default 8 MiB boundary) and asserts 204 with nextCalls 1 and no drain/413.",
+      "evidence": "apps/web/server-request-guard.js:9-13 forwards when !Number.isFinite(declared) || declared <= maxBytes. apps/web/app/lib/server-request-guard.test.ts:163-177 sends only 512 bytes with default guard; :179-193 sends MAX_DECLARED_BODY_BYTES + 1; :195-209 injects maxBytes 1024 but declares 4096. No test sends declared exactly 8388608 or exactly 1024, so mutating <= to < leaves all three tests passing. Plan review-2 line 34 and line 51 require at-or-under maxBytes to call next() unchanged.",
+      "location": "apps/web/app/lib/server-request-guard.test.ts:163-177,179-193,195-209; apps/web/server-request-guard.js:9-13"
+    },
+    {
+      "id": "R4-F3",
+      "severity": "low",
+      "summary": "Disposition: fix. Route: write-spec, then implement-ticket and fresh review (test-only fix within approved plan behavior). Helper deadline and read-error tests are weaker than the spec claims. The deadline scenarios do not assert elapsed time, so an ignored short deadline parameter that waits much longer (still under vitest's 15-second timeout) passes. The drain read-error scenarios assert only Left too-large, which is also the result of the timeout path, so a drained error that is swallowed until the 100 ms deadline passes and the read-error branch is not distinguished. Fix direction: add generous elapsed-time bounds for the injected 20 ms deadline scenarios (similar to guard test 3's under-1000 ms assertion) and assert that the read-error scenario completes without invoking the cancel hook (or well before the longer deadline), so timeout and read-error outcomes are separated.",
+      "evidence": "apps/web/app/lib/request-body.test.ts:88-92 calls readCappedBytes(..., 50, 20) and asserts only Left too-large and cancelled true, with no elapsed check; :94-105 errors the stream at 5 ms under a 100 ms deadline and asserts only Left too-large, which drainOrFail also returns on timeout at request-body.ts:32-39. apps/web/app/features/tracker-sync/envelope.test.ts:146-152 and :154-167 have the same two assertions for PayloadTooLargeError. Spec review-3 test cases 2 and 3 describe the timeout scenarios as completing quickly and require read-error to map to too-large; current assertions cannot detect an overlong timeout or timeout-path masking of read errors.",
+      "location": "apps/web/app/lib/request-body.test.ts:78-106; apps/web/app/features/tracker-sync/envelope.test.ts:136-168"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Active review-2 plan and review-3 spec are approved and their challenge reports satisfy the review-change prerequisite of pass/proceed at confidence >=80 with no missing audits.",
+      "impact": "low",
+      "validation": "Read docs/plans/2026-12-30-session-json-cap-review-2.md and docs/specs/2026-12-30-session-json-cap-review-3.md; challenge-artifact-plan-2026-12-30-session-json-cap-review-2-round-3 report is pass/proceed confidence 90, 0 findings, 0 missing audits; challenge-artifact-spec-2026-12-30-session-json-cap-review-3-round-2 report is pass/proceed confidence 92, 0 findings, 0 missing audits."
+    },
+    {
+      "text": "All three accepted findings are test-only improvements inside approved plan behavior and existing spec touchpoints; none changes runtime behavior, scope, contracts, or needs a plan decision.",
+      "impact": "low",
+      "validation": "Findings touch only request-body.test.ts, envelope.test.ts, session-handler.adapter.test.ts, and server-request-guard.test.ts; plan review-2 requires deterministic deadline tests and balanced guard/reader tests; runtime code already implements the reviewed behavior correctly and passed lens review."
+    },
+    {
+      "text": "Round 4 is the human-authorized continuation after round 3's fix-loop-cap escalation; this round was assessed independently and no new cap escalation is applied because all current findings are test-strength fixes routed to write-spec under the existing approved plan.",
+      "impact": "medium",
+      "validation": "Plan review-2 line 15 records Chris authorizing a fourth cycle on 2026-12-30; round-3 report records fail/escalate fix-loop-cap; current review has no block or escalate disposition, confidence 90, and no missing audits."
+    },
+    {
+      "text": "Judge probes reused Node v26.5.0, Express 5.2.1, and the test helper logic to emulate the old immediate-413 guard and did not launch the compiled production server or Cloud Run proxy.",
+      "impact": "low",
+      "validation": "Targeted vitest 63/63 pass; probe returned mixed response 413 with unfinished upload and EPIPE/ECONNRESET results for immediate 413, matching the timing race R4-F1 describes."
+    },
+    {
+      "text": "Judge did not rerun full pnpm lint, pnpm typecheck, or pnpm test; it relied on implement-ticket-621-review-3 report exit 0 and reran targeted 63/63.",
+      "impact": "low",
+      "validation": "Implementation report records targeted 63/63, lint exit 0, typecheck exit 0, full tests 3481; fresh full checks follow the test-only fixes."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Five fresh lenses and a separate judge reviewed diff 2952e34..9c975a88170e0be1dc4e4d5f492a5a1320bc3a1f, active plan, active spec, prior review rounds 1-3, implementation report review-3, plan/spec challenge reports, and all touched source and test files. Judge reran targeted vitest 63/63 and ran read-only Node v26.5.0 probes of the guard client helper against old immediate-413 Express 5.2.1 behavior (response 413 with unfinished upload in 10/20 and 1/20 trials; remaining EPIPE/ECONNRESET), plus static mutation and branch analysis for R4-F2 and R4-F3. Accepted R4-F1 medium/fix and R4-F2, R4-F3 low/fix, all test-only within approved plan behavior; recommendation revise routes to write-spec then implement-ticket then fresh review. Residual risks: R4-F1's adapter helper race was not reproduced on the adapter 2 MiB writer (immediate-413 probes got EPIPE consistently), the probe mirrored old guard middleware rather than compiling server.js, and full lint/typecheck/test were reported green but not rerun by the judge. Missing audits: none. What would raise confidence: apply the test-only fixes, run targeted tests plus full lint/typecheck/test, and pass a fresh review round.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No block or escalate disposition, critical finding, low confidence, missing audit, blocked review, or unresolved question. All accepted findings are low/medium test-strength fixes inside approved plan behavior routed to write-spec, then implement-ticket and fresh review.",
+      "Round 3's fix-loop-cap escalation was resolved by explicit human authorization of the fourth cycle recorded in plan review-2 line 15; this round was assessed independently and production behavior is clean."
+    ]
+  },
+  "metrics": {
+    "review.round": 4,
+    "review.lenses": 5,
+    "review.findings_reported": 3,
+    "review.findings_accepted": 3,
+    "review.findings_rejected": 0,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

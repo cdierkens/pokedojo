@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-30-session-json-cap-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Prior plan docs/plans/2026-12-30-session-json-cap.md was active and approved; now superseded by this approved amendment. Review round 2 report docs/reports/review-change-621-round-2.report.json is fail/revise at confidence 93 with accepted R2-F1 medium/fix routed to write-plan and human. Ticket #621 worktree matches branch fix/621-session-json-cap at .worktrees/fix-621-session-json-cap. Source audit remains valid with accepted gap and hash match; review-1 spec status active pending review-2 revision. Human approved expand shared fix on 2026-12-30."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read review round 2 report, original plan, current active spec, request-body.ts readChunks, tracker-sync envelope.ts readChunks, session-handler.server.ts, request-body/envelope/identity tests, installed @react-router/express@8.3.1 createRemixRequest and @react-router/node@8.3.1 StreamPump.cancel, and raw Node probes. Plan cites cancel lines request-body.ts:25-28, envelope.ts:96-99, adapter destroy path, declared vs chunked probe behavior, 27 identity tests, helper test files, and keep-alive fresh-socket boundary."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "Human resolved fix scope by approving expand shared fix on 2026-12-30. Plan records routine choices: releaseLock not cancel in both readers, no server.js/middleware, no background drain, no cap/error contract change, leave dedupe to #625; exact adapter test file and command; same-socket keep-alive out of contract and fresh-connection follow-up required. Open questions: none."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Amendment docs/plans/2026-12-30-session-json-cap-review-1.md has frontmatter title/status/date/Supersedes and all required sections: Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses, Slices, Risks and stop points, Open questions. Fresh plan challenge round 1 returned partial/revise at confidence 85 for one verification/adapter-test-shape finding; fixed; fresh round 2 returned pass/proceed at confidence 90 with 0 findings and 0 missing audits."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Plan chooses releaseLock instead of reader.cancel in both capped readers to avoid adapter StreamPump.cancel destroying the request before 413; API lens records triggers, reused pieces with paths, and Missing shared pieces: none; rejected session-only, server middleware, cancel-after-response, drain, and defer-to-#625 alternatives with reasons; one vertical slice has acceptance, targeted/full verification, rollback, and stop points including early-413 keep-alive boundary."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or ADR was needed; releaseLock is a reversible implementation change within approved semantics. No glossary or ADR files were written."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Removing reader.cancel and using releaseLock lets Node/Express send 413 on chunked overflow; adapter-shaped test must prove client 413 and fresh-connection follow-up. Same-socket keep-alive reuse after early 413 is out of contract.",
+      "impact": "medium",
+      "validation": "Plan requires session-handler.adapter.test.ts red before fix and passing after, and stop point if client 413 or follow-up fails."
+    },
+    {
+      "text": "Adapter probe mirrors installed React Router stream wrapper wiring rather than launching the compiled production build.",
+      "impact": "low",
+      "validation": "Use installed createReadableStreamFromReadable and real handleSessionRequest in the adapter test; full build/release verification remains later."
+    },
+    {
+      "text": "Targeted tests and full repo checks have not run for this amendment yet.",
+      "impact": "low",
+      "validation": "Implement review-2 spec revision then run targeted 51 tests and pnpm lint/typecheck/test before fresh review round 3."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Human scope decision recorded; plan challenge round 2 passed at confidence 90 with 0 findings and 0 missing audits; source evidence verified against installed adapter packages and probes. Residual risk is adapter test implementation and early-413 connection behavior under uncompiled production; missing audits none; what would raise confidence: red adapter test on current head, green after releaseLock, full checks, fresh review round 3.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan amendment approved by Chris on 2026-12-30 in direct conversation after the decision overview (reply approved)."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 1,
+    "plan.questions": 0,
+    "plan.rounds": 2,
+    "plan.confidence": 90,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}

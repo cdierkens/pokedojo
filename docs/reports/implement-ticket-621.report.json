@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#621 fix(web): cap session exchange JSON body",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-30-session-json-cap.md is status active and approved by Chris 2026-12-30; spec docs/specs/2026-12-30-session-json-cap.md is status active and approved by Chris 2026-12-30. Ticket #621 Worktree record matches branch fix/621-session-json-cap and path .worktrees/fix-621-session-json-cap. Working tree was clean before edits after committing the approved plan/spec artifacts; baseline identity.server.test.ts passed 22 tests."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge round 2 is pass/proceed at confidence 92 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-plan-2026-12-30-session-json-cap-round-2.report.json); spec challenge round 2 is pass/proceed at confidence 92 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-spec-2026-12-30-session-json-cap-round-2.report.json). Both reports and the active plan/spec are committed on the ticket branch."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Tests were added before the handler behavior change. After adding only the spec's exported MAX_SESSION_BODY_BYTES constant, the targeted run failed 2 of 25 tests: declared oversized and chunked oversized expected 413 but current handler returned 204 by ignoring content-length and parsing/verifying the body. Tests then turned green after the capped-read handler change. Added // @vitest-environment node to the test file so Node Blob Request bodies stream real bytes as in existing route tests."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "pnpm --filter web exec vitest run app/lib/auth/identity.server.test.ts passed 25/25. Full pnpm test exited 0 with 9 package suites totaling 3470 tests, including web 97 files / 820 tests and scripts 10 files / 87 tests."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0 (9 tasks); pnpm typecheck exit 0 (11 tasks); pnpm test exit 0 (11 tasks). No deploy, migration, or E2E command was required by the spec; ticket Manual QA for dev sign-in/sign-out remains for release."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Two code files changed: apps/web/app/lib/auth/session-handler.server.ts (import readCappedBytes, add decodeJson and MAX_SESSION_BODY_BYTES, replace request.json with bounded read and two-stage Effect Schema decode before IdentityVerifier) and apps/web/app/lib/auth/identity.server.test.ts (add verifier spy, declared/chunked oversized tests, no-body test, adapt combined malformed/schema test, add node test environment directive). No changes to server.js, session-sync.client.ts, routes, dependencies, docs, generated files, ADRs, or unrelated code."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Added // @vitest-environment node to identity.server.test.ts because jsdom's Blob body produced incompatible bytes for Node Request; existing chunked route tests (deck-audit, progress-routes) use node environment.",
+      "impact": "low",
+      "validation": "Targeted 25 tests and full 3470-test suite pass under node environment."
+    },
+    {
+      "text": "The 16 KiB cap is enough for normal Firebase ID token exchange payloads; a future token above 16 KiB would require raising MAX_SESSION_BODY_BYTES.",
+      "impact": "low",
+      "validation": "Ticket Manual QA checks sign-in/sign-out in dev after release; constant is easy to adjust."
+    },
+    {
+      "text": "No real Firebase token or emulator auth-session flow was exercised at implementation stage.",
+      "impact": "low",
+      "validation": "Manual sign-in/sign-out QA remains in ticket; emulator/E2E suites pass in full repo run."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Active approved plan and spec with passing challenges at confidence 92 each; tests red 2/25 before behavior change and green 25/25 after; lint, typecheck, and full 3470-test suite pass; no missing audits. Residual risk is deferred manual dev sign-in check and independent review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 2,
+    "implement.tests_passed": 3470,
+    "implement.files_changed": 2,
+    "implement.fix_round": 0,
+    "implement.confidence": 95,
+    "implement.audits_missing": 0
+  }
+}

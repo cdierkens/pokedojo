@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { Effect, Layer, Option } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -12,7 +13,7 @@ import {
   readAuthCookie,
   serializeAuthCookie,
 } from "./identity.server";
-import { handleSessionRequest } from "./session-handler.server";
+import { handleSessionRequest, MAX_SESSION_BODY_BYTES } from "./session-handler.server";
 
 const originalNodeEnv = process.env.NODE_ENV;
 afterEach(() => {
@@ -145,6 +146,21 @@ describe("handleSessionRequest", () => {
   const del = (headers: Record<string, string> = sameOrigin) =>
     new Request("http://localhost/auth/session", { headers, method: "DELETE" });
 
+  const runWithVerifierSpy = async <A>(
+    effect: Effect.Effect<A, never, IdentityVerifier>,
+  ): Promise<{ readonly calls: number; readonly result: A }> => {
+    let calls = 0;
+    const SpyVerifier = Layer.succeed(IdentityVerifier, {
+      createSession: () => {
+        calls += 1;
+        return Effect.succeed("session:alice");
+      },
+      verifySession: () => Effect.succeed({ email: null, isAnonymous: false, uid: "spy" }),
+    });
+    const result = await Effect.runPromise(effect.pipe(Effect.provide(SpyVerifier)));
+    return { calls, result };
+  };
+
   it("sets the session cookie for a valid ID token", async () => {
     process.env.NODE_ENV = "development";
     const response = await run(handleSessionRequest(post(JSON.stringify({ idToken: "good-token" }))));
@@ -153,6 +169,54 @@ describe("handleSessionRequest", () => {
     expect(cookie).toContain(`${AUTH_COOKIE_NAME}=session:alice`);
     expect(cookie).toContain("HttpOnly");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("rejects a declared oversized body with 413 and never calls the verifier", async () => {
+    const { calls, result: response } = await runWithVerifierSpy(
+      handleSessionRequest(
+        post(JSON.stringify({ idToken: "good-token" }), {
+          "content-length": String(MAX_SESSION_BODY_BYTES + 1),
+        }),
+      ),
+    );
+    expect(response.status).toBe(413);
+    expect(await response.text()).toBe("Payload Too Large");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+    expect(calls).toBe(0);
+  });
+
+  it("rejects a chunked oversized body with 413 and never calls the verifier", async () => {
+    const body = new Blob([JSON.stringify({ idToken: "x".repeat(MAX_SESSION_BODY_BYTES + 1) })]);
+    const { calls, result: response } = await runWithVerifierSpy(handleSessionRequest(post(body)));
+    expect(response.status).toBe(413);
+    expect(await response.text()).toBe("Payload Too Large");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+    expect(calls).toBe(0);
+  });
+
+  it("returns 400 and never calls the verifier when the body is absent", async () => {
+    const { calls, result: response } = await runWithVerifierSpy(handleSessionRequest(post(null)));
+    expect(response.status).toBe(400);
+    expect(await response.text()).toBe("Malformed JSON body");
+    expect(calls).toBe(0);
+  });
+
+  it("locks the session body cap at 16 KiB", () => {
+    expect(MAX_SESSION_BODY_BYTES).toBe(16 * 1024);
+  });
+
+  it("accepts a valid body at the exact 16 KiB limit", async () => {
+    const raw = JSON.stringify({ idToken: "x".repeat(MAX_SESSION_BODY_BYTES - 14) });
+    expect(new TextEncoder().encode(raw).byteLength).toBe(MAX_SESSION_BODY_BYTES);
+    for (const request of [post(raw), post(raw, { "content-length": String(MAX_SESSION_BODY_BYTES) })]) {
+      const { calls, result: response } = await runWithVerifierSpy(handleSessionRequest(request));
+      expect(response.status).toBe(204);
+      expect(response.headers.get("Set-Cookie")).toContain("session:alice");
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(calls).toBe(1);
+    }
   });
 
   it("rejects an invalid ID token with 401 and no cookie", async () => {
@@ -167,9 +231,16 @@ describe("handleSessionRequest", () => {
   });
 
   it("returns 400 for malformed or schema-invalid bodies", async () => {
-    expect((await run(handleSessionRequest(post("{not json")))).status).toBe(400);
-    expect((await run(handleSessionRequest(post(JSON.stringify({ idToken: "" }))))).status).toBe(400);
-    expect((await run(handleSessionRequest(post(JSON.stringify({ token: "x" }))))).status).toBe(400);
+    const malformed = await runWithVerifierSpy(handleSessionRequest(post("{not json")));
+    expect(malformed.result.status).toBe(400);
+    expect(await malformed.result.text()).toBe("Malformed JSON body");
+    expect(malformed.calls).toBe(0);
+    for (const payload of [{ idToken: "" }, { token: "x" }]) {
+      const invalid = await runWithVerifierSpy(handleSessionRequest(post(JSON.stringify(payload))));
+      expect(invalid.result.status).toBe(400);
+      expect(await invalid.result.text()).toBe("Expected { idToken }");
+      expect(invalid.calls).toBe(0);
+    }
   });
 
   it("refuses cross-site POST and DELETE without touching the cookie", async () => {

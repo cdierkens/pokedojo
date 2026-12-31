@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#621 fix/621-session-json-cap round-3 @ 3f13eed6e29f837edb31b374ba2201c4a4b72ee9",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 3f13eed6e29f837edb31b374ba2201c4a4b72ee9 on branch fix/621-session-json-cap matches the supplied reviewed head and ticket #621 Worktree branch/path (.worktrees/fix-621-session-json-cap). Working tree was clean before and after reads, targeted tests, and read-only probes (git status --porcelain --untracked-files=all empty). Diff 2952e34..HEAD touches apps/web/app/lib/request-body.ts, request-body.test.ts, tracker-sync/envelope.ts, envelope.test.ts, auth/session-handler.server.ts, auth/identity.server.test.ts, new auth/session-handler.adapter.test.ts, plus committed plans/specs/reports. Active plan docs/plans/2026-12-30-session-json-cap-review-1.md (approved 2026-12-30) has plan challenge round 2 pass/proceed confidence 90, 0 findings, 0 missing audits. Active spec docs/specs/2026-12-30-session-json-cap-review-2.md (supersedes review-1) has spec challenge round 2 pass/proceed confidence 92, 0 findings, 0 missing audits. Prior review reports round 1 and round 2 exist; docs/reports is a real directory with no symlink, destination review-change-621-round-3.report.json did not exist and was not a symlink."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh-context lenses ran: behavior and plan conformance (0 findings), architecture and maintainability (0 findings), tests and edge cases (0 findings), security and data safety (0 findings), and auth and public API risk (1 finding on continuing streaming writers losing the 413 response with EPIPE)."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge independently read request-body.ts, session-handler.server.ts, tracker-sync/envelope.ts, request-body.test.ts, envelope.test.ts, identity.server.test.ts, session-handler.adapter.test.ts, ticket #621, active plan, active spec, prior review rounds 1-2, implementation reports, and challenge reports. Judge reran targeted vitest for the four files: 4 files, 57/57 pass. Judge confirmed releaseLock replaced cancel in both readers (request-body.ts:25-30, envelope.ts:96-101) and that stopped-after-overflow chunked requests and exact-limit 16384-byte valid bodies now return 413 and 204 with expected headers and verifier counts. Judge ran read-only Node v26.5.0 probes using real handleSessionRequest with installed @react-router/node 8.3.1 createReadableStreamFromReadable and Express 5.2.1 plus compression: continuing chunked 2 MiB in 512-byte chunks with backpressure got EPIPE with no response event 9/10 raw and 10/10 through Express+compression sequential and 10/10 concurrent; declared Content-Length 2 MiB with the same 2 MiB streaming writer got EPIPE 10/10 raw; candidate's exact 128 KiB/512B and declared CL 131072 triggers got 413 in judge probes (40/40, 20/20 raw; 10/10, 10/10 Express+compression) while larger continuing bodies reliably failed. Judge accepted the lens finding as R3-F1 medium/fix with corrected trigger evidence. No duplicate candidates to merge."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected findings: none (0). Four lenses returned no findings and the single auth/public API risk lens finding was supported by real adapter probes for continuing streaming writers (2 MiB chunked: 10/10 EPIPE no response through Express+compression sequential and concurrent), so it was accepted as R3-F1. The finding's exact 128 KiB examples did not reproduce in the judge environment (413 observed), but the underlying continuing-writer EPIPE/no-413 defect reproduced reliably with larger bodies, so the finding was corrected rather than rejected. No duplicate candidates."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "fail",
+      "evidence": "Behavior and plan conformance lens found 0 findings and judge confirmed releaseLock implementation matches active plan/spec: both readers release the lock and fail the existing too-large errors without reader.cancel(); caps, errors, headers, cookies, schema validation, CSRF guards, verifier ordering, and exact-limit behavior are unchanged; helper and adapter tests 57/57 pass. However judge probes show the plan intended outcome and stated contract ('client observes 413, not connection reset') fail for a continuing streaming client: 2 MiB chunked upload in 512-byte chunks through Express+compression got EPIPE with no response 10/10 sequential and 10/10 concurrent; 2 MiB declared Content-Length streaming writer got EPIPE 10/10 raw. The active plan explicitly rejected drain-before-413, keeps server.js out of scope, and says stop and return to planning for a server-layer option if client 413 fails; this behavior/scope stop point is triggered."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture and maintainability lens found 0 findings. Judge confirmed releaseLock is synchronized in both capped readers, consistent with existing Effect patterns; error tags/messages and route mappings are unchanged; there is no reader.cancel() left in either reader; adapter test Effect.async listen/close lifecycle and afterEach cleanup are equivalent to the spec's node:events once form (documented mechanical deviation); no new dependencies, shared abstractions, coupling, or boundary drift. The continuing-writer defect in R3-F1 is a server/adapter early-response handling gap, not an architecture regression in the releaseLock change."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Tests and edge cases lens found 0 findings and judge reran targeted vitest 57/57 pass (request-body 6, envelope 23, identity 27, adapter 1). Helper tests prove cancel callback not invoked and body.locked false; adapter test proves stopped-after-overflow chunked request returns 413 Payload Too Large, Cache-Control no-store, no Set-Cookie, verifier calls 0, and a fresh follow-up 204 with cookie and calls 1. However adapter test at session-handler.adapter.test.ts:160-164 writes only the JSON prefix plus one MAX_SESSION_BODY_BYTES chunk (16,396 bytes), stops writing, and waits, so it does not exercise a client continuing to write past overflow or a declared Content-Length streaming writer; judge probes show those cases yield EPIPE/no 413 for 2 MiB bodies. The suite therefore passes while the public 413 contract remains broken for continuing writers, and the finding's fix direction requires extending adapter coverage."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security and data safety lens found 0 findings. Judge confirmed readCappedBytes/readCappedBody enforce the 16 KiB / configured caps before TextDecoder/JSON parse, reject declared Content-Length over limit before reading, and stop reading at the first chunk crossing the limit without retaining it or buffering beyond the cap; memory stays bounded and verifier calls stayed 0 across all overflow probes. Session responses retain Cache-Control no-store and no Set-Cookie on 413; same-origin and JSON content-type CSRF guards are unchanged; no secrets, permissions, dependencies, or migrations change. R3-F1 is a public error-delivery contract failure, not an auth bypass or memory issue."
+    },
+    {
+      "id": "concern-auth-public-api",
+      "status": "fail",
+      "evidence": "Auth and public API risk lens finding accepted as R3-F1 medium/fix. Judge independently confirmed with real handleSessionRequest and installed @react-router/node 8.3.1 createReadableStreamFromReadable on Node v26.5.0, plus Express 5.2.1 and compression, that a same-origin application/json POST /auth/session with a continuing streaming over-limit body gets client EPIPE with no response event: chunked 2 MiB in 512-byte chunks 10/10 sequential and concurrent through Express+compression (and 9/10 raw), declared Content-Length 2 MiB streaming 10/10 raw. Stopped-after-overflow chunked still returns 413, exact-limit 16384 returns 204 with cookie, fresh follow-up returns 204, and fetch() clients returned 413 for 2 MiB string (10/10) and streaming body (5/5), so impact is client-dependent but the raw streaming contract fails. The 16 KiB session cap, auth guards, and verifier ordering are otherwise preserved."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits (0). Plan challenge round 2 is pass/proceed at confidence 90 with 0 findings and 0 missing audits; active review-2 spec challenge round 2 is pass/proceed at confidence 92 with 0 findings and 0 missing audits. Implementation report records targeted 57/57, pnpm lint exit 0, pnpm typecheck exit 0, pnpm test exit 0 with 3475 tests; judge reran targeted 57/57. Ticket Manual QA for dev sign-in and sign-out remains a release-stage item, not a missing review audit. The missing continuing-writer adapter coverage is part of accepted R3-F1 fix direction."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R3-F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Route: write-plan and human (behavior/scope change and active plan stop point; round 3 is also the third failed review round, fix-loop-cap, so the human decides whether to authorize another planning/fix cycle). Continuing streaming clients that send an over-limit POST /auth/session body can still lose the 413 response: readCappedBytes and readCappedBody stop reading after the first chunk crossing the limit and release the lock, so the handler returns 413 and Node/Express ends the response with Connection: close while the request body is still incomplete and arriving; the server socket then closes with unread request data and the client's continuing writes fail with EPIPE before any response event. Judge probes through the real handleSessionRequest with installed createReadableStreamFromReadable and Express 5.2.1 plus compression: 2 MiB chunked in 512-byte chunks got EPIPE with no response in 10/10 sequential and 10/10 concurrent runs (9/10 raw, 1/10 413), and declared Content-Length 2 MiB with the same streaming writer got EPIPE in 10/10 raw runs. Memory stays bounded and the verifier is never called; auth guards and exact-limit 204 behavior hold. The adapter test stops writing after 16,396 bytes and waits, so it sees 413 and masks the continuing-writer failure. This contradicts the plan contract at review-1 plan lines 17 and 49 (client observes 413, not connection reset). Fix direction: human/plan decision on a server or adapter-layer early-response strategy that lets a continuing writer observe 413 without unbounded reading (for example a bounded discard/drain policy, a bounded graceful close/half-close strategy, or other server-layer handling), then extend session-handler.adapter.test.ts to keep writing past overflow (for example 2 MiB in chunks) plus a declared Content-Length streaming variant asserting status 413, body Payload Too Large, Cache-Control no-store, no Set-Cookie, and zero verifier calls. Active plan line 78 deferred server.js streaming middleware unless adapter tests show early-response handling fails, line 80 rejected drain-before-413, and lines 57, 110, 114, 117 and review-2 spec line 123 require stopping and returning to planning for server-layer or drain decisions.",
+      "evidence": "apps/web/app/lib/request-body.ts:25-30 releases the reader lock on streamed overflow and fails RequestBodyError too-large; lines 42-45 reject declared Content-Length over limit before reading. apps/web/app/features/tracker-sync/envelope.ts:96-101 has the same releaseLock pattern. apps/web/app/lib/auth/session-handler.server.ts:64-70 maps too-large to 413 Payload Too Large. apps/web/app/lib/auth/session-handler.adapter.test.ts:160-164 writes only '{\"idToken\":\"' plus one 'x'.repeat(MAX_SESSION_BODY_BYTES) chunk (16,396 bytes), stops writing, and waits, so firstOutcome asserts 413 without continuing-writer coverage. Judge read-only probes on Node v26.5.0 imported the real handleSessionRequest and IdentityVerifier spy with installed @react-router/node 8.3.1 createReadableStreamFromReadable and an Express 5.2.1 + compression mirror server: stopped-after-overflow chunked returned 413 Payload Too Large with Cache-Control no-store, no Set-Cookie, verifier calls 0, and fresh follow-up 204 with cookie and calls 1; exact 16,384-byte declared body returned 204 with cookie and calls 1; continuing chunked 2 MiB in 512-byte chunks with backpressure got 9/10 EPIPE and 1/10 413 raw, 10/10 EPIPE with no response through Express+compression sequential and 10/10 concurrent, and 10/10 EPIPE through Express without compression; declared Content-Length 2 MiB with the same 2 MiB streaming writer got 10/10 EPIPE raw; verifier calls remained 0. Candidate's exact 128 KiB/512-byte chunk and declared CL 131072 trigger got 413 in judge probes (40/40 and 20/20 raw; 10/10 and 10/10 Express+compression), so the trigger is corrected to larger continuing bodies that outlast the early close. fetch() with 2 MiB string got 413 10/10 and fetch streaming about 2 MiB got 413 5/5, so the failure is client-dependent. Targeted vitest reran 57/57 pass, including adapter test. Plan review-1 lines 17, 49, 57, 78, 80, 110, 114, 117 and spec review-2 line 123 establish the contract and stop point. Severity medium, confidence 90, disposition fix, route write-plan and human; review round 3 is the third failed round, fix-loop-cap.",
+      "location": "apps/web/app/lib/request-body.ts:25-30,42-45; apps/web/app/features/tracker-sync/envelope.ts:96-101; apps/web/app/lib/auth/session-handler.server.ts:64-70; apps/web/app/lib/auth/session-handler.adapter.test.ts:160-177"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The releaseLock implementation matches the active plan and review-2 spec and resolves R2-F1 for stopped-after-overflow chunked requests and exact-limit bodies; helper and adapter tests pass.",
+      "impact": "low",
+      "validation": "Read request-body.ts, envelope.ts, session-handler.server.ts, request-body.test.ts, envelope.test.ts, identity.server.test.ts, and session-handler.adapter.test.ts; judge reran targeted vitest 57/57 pass and stopped-after-overflow probe returned 413 with no-store and no Set-Cookie."
+    },
+    {
+      "text": "Judge probes mirror the production adapter stream wrapping with installed @react-router/node 8.3.1 createReadableStreamFromReadable and an Express 5.2.1 plus compression route, but did not launch the compiled production server bundle or Cloud Run TLS proxy, so timing and failure rates may differ in deployment.",
+      "impact": "medium",
+      "validation": "Inspected installed @react-router/express 8.3.1 createRemixRequest and @react-router/node 8.3.1 StreamPump source; reproduced EPIPE 10/10 sequential and concurrent through Express+compression and 10/10 declared streaming raw."
+    },
+    {
+      "text": "The judge did not rerun full pnpm lint, pnpm typecheck, or pnpm test; it relied on implementation report exit 0 for lint, typecheck, and 3475 tests, and reran targeted 57/57.",
+      "impact": "low",
+      "validation": "Implementation report docs/reports/implement-ticket-621-review-2.report.json records green lint, typecheck, targeted 57/57, and full 3475 tests; judge reran targeted 57/57; fresh full checks follow any fix."
+    },
+    {
+      "text": "The continuing-writer failure falls within the plan's stated contract (client observes 413, not connection reset) and stop point, despite the plan allowing the HTTP stack to close or discard the remaining request body after the 413 response; keep-alive reuse remains out of contract and untested.",
+      "impact": "medium",
+      "validation": "Plan review-1 lines 17, 49, 57, 114, 117 and spec review-2 line 123; probe event traces show EPIPE before any response event for continuing writers."
+    },
+    {
+      "text": "Client impact is not uniform: raw Node streaming http.request clients got EPIPE, while Node fetch string and streaming clients observed 413; other browsers or HTTP clients may differ. Severity remains medium because a realistic continuing streaming client loses the documented 413 contract.",
+      "impact": "medium",
+      "validation": "Judge probe outcomes: raw chunked 2 MiB 9/10 EPIPE, Express+compression 10/10 EPIPE, declared streaming 10/10 EPIPE; fetch 2 MiB string 10/10 413 and fetch streaming about 2 MiB 5/5 413."
+    }
+  ],
+  "openQuestions": [
+    "Which fix direction should be authorized: a bounded post-413 discard/drain or graceful close in shared readers/routes, or a server.js/Express-layer early-response strategy? Active plan rejected unbounded drain and deferred server.js middleware, so this is a human planning decision.",
+    "Should continuing-writer adapter coverage (chunked body larger than socket buffers and declared Content-Length streaming variant) be added in this ticket along with the same early-response handling for form routes using readCappedBytes and tracker-sync readCappedBody, or should those routes remain follow-up?",
+    "With the fix-loop cap reached at round 3, should the human authorize a fourth planning/spec/implementation/review cycle, narrow scope, or accept the residual risk and close?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Five fresh lenses and a separate judge reviewed diff 2952e34..3f13eed6e29f837edb31b374ba2201c4a4b72ee9, active plan, active spec, prior review rounds 1-2, implementation reports, and full touched source files. Judge reran targeted vitest 57/57 and ran read-only Node v26.5.0 probes with real handleSessionRequest, installed @react-router/node 8.3.1 createReadableStreamFromReadable, and Express 5.2.1 plus compression. Accepted R3-F1 medium/fix; recommendation escalate due fix-loop-cap plus behavior/scope plan stop point. Residual risks: client impact varies (raw streaming clients got EPIPE, fetch got 413), probe mirrored the production adapter rather than launching the compiled build or Cloud Run proxy, full lint/typecheck/test were reported by implementation but not rerun by judge, and other routes using shared readers were not separately probed beyond helper behavior. Missing audits: none. What would raise confidence: human/write-plan decision on early-response strategy, revised spec and adapter test covering a continuing writer and declared Content-Length streaming with 413 assertions, implementation fix, fresh review round, and green full checks.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "fix-loop-cap: round 3 is the third failed review round (round 1 partial/revise, round 2 fail/revise, round 3 fail), so the report recommends escalate and requires human review.",
+      "Accepted R3-F1 (medium/fix) needs behavior/scope and server-layer decision outside the active plan: plan line 49 requires the client to observe 413 not connection reset, line 114 says stop and route to planning for a server-layer option if client 413 fails, line 80 rejected drain-before-413, line 78 deferred server.js middleware, and line 117 routes server.js or a new shared abstraction to planning/human.",
+      "Public API 413 contract fails for continuing streaming POST /auth/session bodies: judge probes got EPIPE with no response 10/10 sequential and 10/10 concurrent through Express 5.2.1 plus compression for chunked 2 MiB in 512-byte chunks, and 10/10 raw for a declared Content-Length 2 MiB streaming writer.",
+      "Unresolved decision: bounded discard/drain versus server.js/Express-layer early-response handling, test and route scope, and whether the human authorizes another cycle after the fix-loop cap."
+    ]
+  },
+  "metrics": {
+    "review.round": 3,
+    "review.lenses": 5,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}

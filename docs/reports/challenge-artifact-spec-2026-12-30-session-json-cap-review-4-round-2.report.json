@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-30-session-json-cap-review-4.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec docs/specs/2026-12-30-session-json-cap-review-4.md (SHA-256 24ce33a8d0bf96c2568e72ee29a7b6c583fcdd13c5f3187977e8162db19a5bbb, untracked draft at HEAD 334754adee0a3632fd41c8890817800fc1e2e3bf) supersedes active review-3 spec and traces active approved plan docs/plans/2026-12-30-session-json-cap-review-2.md (status active; plan challenge review-2 round 3 pass/proceed confidence 90, 0 findings, 0 missing audits) plus review-change-621-round-4.report.json (partial/revise confidence 90; accepted R4-F1 medium/fix, R4-F2 low/fix, R4-F3 low/fix, all test-only inside approved plan behavior). Spec lines 13-29 map all three findings to test-helper completion and uploadedBytes assertions, the exact-maxBytes guard boundary test, and helper elapsed/cancel/lock assertions; no required plan scope from review-2 lines 19-26, 32-35, 47-53, 69-89, or 114 is dropped. Count movement from 63 to 64 targeted and 831 to 832 web tests (3481 to 3482 total) is the single added guard boundary test inside the approved at-or-under-maxBytes contract."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The delta translates accepted review findings into test-only mechanics with no new product, scope, or behavior decision. Continuing writes to body end, tracking uploadedBytes/uploadDone/responseOutcome, settling success only after upload finish plus response end, and keeping request.destroy out of response handlers trace to R4-F1. The 1024-byte declared body at injected maxBytes 1024 expecting 204 and nextCalls 1 traces to R4-F2 and plan line 34. Elapsed bounds, readCancelled false, and failing.locked false trace to R4-F3. Spec lines 29 and 50-51 state no production changes. Review-fix rules allow test-only findings inside approved plan behavior without new human approval. No behavior or scope gap is decided in the spec."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited paths exist at worktree HEAD 334754a on branch fix/621-session-json-cap. apps/web/app/lib/auth/session-handler.adapter.test.ts:65-131 helper settles on response end, calls request.destroy, and gates writeNext on settled; :178-223 holds the two continuing 2 MiB tests. apps/web/app/lib/server-request-guard.test.ts:47-127 helper has the same early-settle/destroy behavior; :140-160 startGuardServer accepts maxBytes and drainDeadlineMs and drains to 204; :163-209 has three current tests with no exact-maxBytes case. apps/web/server-request-guard.js:10 forwards declared <= maxBytes. apps/web/app/lib/request-body.test.ts:78-106 and apps/web/app/features/tracker-sync/envelope.test.ts:136-168 currently lack elapsed assertions, read-error cancel hooks, and lock assertions. Production files request-body.ts, envelope.ts, server-request-guard.js, server.js, and identity.server.test.ts need no touchpoint edits; reader read-error path calls releaseLock at request-body.ts:36-38 and envelope.ts:107-109 while timeout path returns without releasing the lock."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes are test-only and concrete: adapter and guard ClientOutcome variants add uploadedBytes plus uploadDone/responseOutcome helper state, with no production interface change. Exact values check out: adapter upload body is MAX_UPLOAD_BYTES 2,097,152 = 2 * 1024 * 1024 (uploadBody asserts byteLength); guard uploads are 512, 1024, and 8,388,609 bytes; 100 ms deadline with 5 ms stream error supports the strict sub-deadline bound. Boundary condition remains declared <= maxBytes -> next(), declared > maxBytes -> drain/413 at server-request-guard.js:10. Existing constants are present and unchanged: MAX_BODY_DRAIN_MS = 5_000 in request-body.ts:7 and envelope.ts:9; MAX_DECLARED_BODY_BYTES = 8 * 1024 * 1024 and MAX_GUARD_DRAIN_MS = 5_000 in server-request-guard.js:1-2. No persistence, dependency, flag, schema, cookie, or auth shape changes."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "S4-F1 from round 1 is fixed. Spec lines 45 and 48 now require read-error scenarios to assert readCancelled false, elapsed <90 ms under the 100 ms deadline, and failing.locked === false; lines 66-67 carry the same assertions. Read-only Node v26.5.0 probe replaying the current drain helper five times on a stream erroring at 5 ms under a 100 ms deadline measured elapsed 6-10 ms, readCancelled false, and locking false (locked false), while the timeout path returned at about 102 ms with cancelled true and locked true; the elapsed bound and lock assertion both separate read-error from timeout. R4-F1 continuing-writer helper direction is feasible; R4-F2 boundary assertions 204/uploadedBytes 1024/nextCalls 1 would fail a <= to < mutation; 20 ms timeout elapsed <1_000 ms catches an ignored deadline. Counts are exact: request-body 7, envelope 24, identity 27, adapter 2, guard 3+1 = 64 targeted; full web 99 files/832 tests and 3482 total."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands are repo-derived and feasible: root package.json defines pnpm lint (turbo lint), pnpm typecheck (turbo typecheck), and pnpm test (turbo test); apps/web/package.json defines test as vitest run. Ran the exact targeted command at HEAD 334754a: pnpm --filter web exec vitest run app/lib/request-body.test.ts app/features/tracker-sync/envelope.test.ts app/lib/auth/identity.server.test.ts app/lib/auth/session-handler.adapter.test.ts app/lib/server-request-guard.test.ts exited 0 with 5 files and 63/63 tests passing (request-body 7, envelope 24, identity 27, adapter 2, guard 3). Adding the one guard exact-boundary test yields the spec's 64. Prior implement-ticket-621-review-3.report.json records full web 99 files/831 tests and 3481 total, so +1 test gives web 99 files/832 tests and 3482 total. Full lint, typecheck, and test remain implementation verification and were not rerun by this challenge. No deploy, migration, E2E, compiled server build, or production source change is required."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs and generated updates is None at spec lines 82-84, matching plan line 116: no current-state docs, generated files, glossary terms, ADRs, migrations, or release notes change; ADR-0008 remains unchanged. Rollback at line 88 and stop points at line 89 revert the test-only review-4 commit and route any production change, banned-pattern workaround, count drift, or contract change back to planning. Spec has 0 em dash and 0 en dash characters; double hyphens appear only in frontmatter fences and the pnpm --filter command."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays strictly inside review-4 test fixes and active plan behavior: edits to session-handler.adapter.test.ts, server-request-guard.test.ts, request-body.test.ts, and envelope.test.ts only; no production source changes; identity.server.test.ts stays at 27 tests; new guard boundary test covers the already-approved declared <= maxBytes branch. No cap, error, cookie, schema, verifier, dependency, migration, flag, generated-file, reader-dedupe #625, Cloud Run/proxy, or unrelated cleanup is added. Spec states no production changes at lines 29 and 50-51. Worktree status shows only the untracked review-4 draft spec and round-1 report before this round-2 report; no production or test files changed by this revision."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None at spec lines 91-93, matching plan Open questions None. No hidden product, scope, or behavior gap needs routing to write-plan: the whole delta is test-only inside approved review-2 plan behavior and review-fix rules. The round-1 S4-F1 test-strength defect is resolved in the spec itself with deterministic lock and sub-deadline elapsed assertions, creating no planning route."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-6: title review 4, status draft, date 2026-12-30, Supersedes docs/specs/2026-12-30-session-json-cap-review-3.md. Prior review-3 spec remains status active and unmodified; review-4 is a new untracked dated revision file, and review-3 becomes superseded only after this revision passes its gate. Active review-2 plan remains unchanged vs HEAD. Review-fix mode holds. Existing reports for key 2026-12-30-session-json-cap-review-4 include only round 1, so this is round 2 and no earlier round is overwritten. docs/reports resolves to the exact real directory with no symlink; destination does not exist and is not a symlink; report is written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Active review-2 plan and review-3 spec challenge prerequisites hold, and review-change round 4 accepted findings are test-only within that approved plan.",
+      "impact": "low",
+      "validation": "docs/plans/2026-12-30-session-json-cap-review-2.md is status active and unchanged vs HEAD; plan challenge review-2 round 3 is pass/proceed confidence 90 with 0 missing audits; review-3 spec challenge round 2 is pass/proceed confidence 92 with 0 missing audits; review-change-621-round-4 partial/revise confidence 90 routes R4-F1/R4-F2/R4-F3 to write-spec as test-only fixes."
+    },
+    {
+      "text": "Review-4 spec is a review-fix revision that requires no separate human approval because it adds no behavior or scope change.",
+      "impact": "low",
+      "validation": "Spec lines 13-29 and 50-51 limit changes to test helpers, one guard test, and timing/cancel/lock assertions; write-spec review-fix rules allow test-only findings inside approved plan behavior."
+    },
+    {
+      "text": "Targeted baseline 63/63 was verified at HEAD; full suite counts 99 files/831 tests and 3481 total are taken from the implementation report plus 1 new guard test, not rerun in this challenge.",
+      "impact": "medium",
+      "validation": "Ran targeted vitest at HEAD 334754a: 5 files, 63/63 pass. Static per-file counts 7+24+27+2+3=63 match; spec adds 1 guard test to 64, giving web 99 files/832 tests and repo 3482. implement-ticket-621-review-3.report.json records targeted 63/63, lint/typecheck exit 0, full web 99/831 and 3481 total."
+    },
+    {
+      "text": "Proposed helper and test edits were checked for feasibility from current source and read-only Node probes, not implemented or executed.",
+      "impact": "low",
+      "validation": "Errored-stream probe with current drain helper measured read-error completion at 6-10 ms with readCancelled false and locked false versus timeout at about 102 ms with cancelled true and locked true; guard boundary, constants, and adapter body byte lengths were verified from current source."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context challenge read the review-4 spec (SHA-256 24ce33a8d0bf96c2568e72ee29a7b6c583fcdd13c5f3187977e8162db19a5bbb), active review-2 plan, review-change round 4 report, review-3 spec, current readers/guard/adapter/helper tests, and repository scripts; ran targeted vitest 63/63 at HEAD 334754a; probed current drain helper read-error versus timeout behavior with Node v26.5.0; confirmed counts, 0 em dashes, draft/Supersedes/prior-active status, no production changes, and report path containment. Round-1 S4-F1 is resolved because both read-error scenarios now assert failing.locked === false and elapsed <90 ms under the 100 ms deadline. Residual risks: proposed helper/test edits are not yet implemented or run; full pnpm lint, pnpm typecheck, and pnpm test were not run by this challenge, with web 99/832 and 3482 total derived from the review-3 implementation report plus one test; adapter and guard helper completion semantics rely on source inspection and prior review probes rather than a new committed test run. Missing audits: none. What would raise confidence: implement the test-only change, run targeted 64 tests plus full lint/typecheck/test, and pass fresh review round 5.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No finding remains, confidence 92 is at or above the default 80 threshold, all 10 spec checks passed, uncertainty is low, no check is not_run, no audit is missing, and no open question or round cap applies.",
+      "Clean pass allows the spec to proceed to its approval gate; the human approves the spec before implement-ticket."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 92,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

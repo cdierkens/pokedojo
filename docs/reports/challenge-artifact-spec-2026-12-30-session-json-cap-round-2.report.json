@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-30-session-json-cap.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 9-19, 21-44, 70-78, 82-91, 95-111 trace the active plan docs/plans/2026-12-30-session-json-cap.md lines 14-50, 54-58, 69-96, 100-108: 16 KiB session cap D1, readCappedBytes reuse D2, two-stage Schema.parseJson then ExchangeBody decode before IdentityVerifier D3, 413 Payload Too Large and preserved 400 messages with Cache-Control no-store D4, server.js untouched D5, verification commands, Docs None, and rollback/stop points. Plan frontmatter is status active, ticket #621 records plan approval by Chris on 2026-12-30, plan challenge round 2 is pass/proceed at confidence 92 with audits_missing 0, and audit challenge round 3 is pass/proceed at confidence 90. Revised test count 25 (22 baseline + 2 fail-first oversized + 1 no-body regression guard, existing malformed/schema it block kept as one) matches plan baseline 22 and slice acceptance criteria. No required plan behavior, test, verification, or non-goal is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Every spec change maps to plan D1-D5 or a mechanical translation: export MAX_SESSION_BODY_BYTES = 16 * 1024 in the handler (D1), import readCappedBytes from ../request-body (D2), add decodeJson = Schema.decodeUnknown(Schema.parseJson()) and decodeExchangeBody before IdentityVerifier (D3), map too-large to problem(413, 'Payload Too Large') and unreadable/parse/schema failures to problem(400, ...) (D4), and leave server.js, session-sync.client.ts, helpers, schemas, and routes unchanged (D5). The runWithVerifierSpy helper follows existing identity.server.test.ts Effect/Layer patterns and IdentityVerifier service shape at identity.server.ts:25-29,45-47. Test cases 4 and 5 are explicitly labeled regression guards with stated pre-implementation pass behavior, not silent behavior decisions. No new product, scope, or behavior decision is introduced, and Open gaps is None."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Spec targets only apps/web/app/lib/auth/session-handler.server.ts and apps/web/app/lib/auth/identity.server.test.ts. Citations resolve against current source: ExchangeBody and decodeExchangeBody at session-handler.server.ts:19-20; problem and noContent at :22-29; isSameOrigin, isJson, and handler guards at :36-58; request.json chain at :60-67; IdentityVerifier lookup and createSession at :69-77; Effect.merge at :78. Import ../request-body resolves to apps/web/app/lib/request-body.ts with RequestBodyError at :8-11 and readCappedBytes at :35-52, including null-body unreadable at :44 and declared header rejection at :40-43. Two-stage pattern resolves at tracker-sync/envelope.ts:32-33,64-72. identity.server.test.ts:137-230 holds 22 static tests (3 cookie, 1 identity + 4 parameterized cases, 2 strict, 3 email, 9 session), post helper at :139-144 accepts null, existing combined malformed/schema it block at :169-173, FakeVerifier at :27-51. Blob-body pattern resolves at deck-audit-route.test.ts:76-95. Callers routes/auth.session.ts and tests/emulator/auth-session.test.ts need no change."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes are concrete: exported MAX_SESSION_BODY_BYTES number equal to 16 * 1024; readCappedBytes returns Uint8Array<ArrayBuffer>; TextDecoder decodes to string; decodeJson via Schema.parseJson yields unknown; decodeExchangeBody validates ExchangeBody = Schema.Struct({ idToken: Schema.NonEmptyString }). Error mapping is explicit: RequestBodyError too-large to 413 'Payload Too Large', unreadable and JSON parse failure to 400 'Malformed JSON body', schema mismatch to 400 'Expected { idToken }', all through problem keeping Cache-Control: no-store. Valid 204 empty body with Set-Cookie and Cache-Control no-store, existing 401/403/405/415/503 responses, and DELETE without body read are unchanged; no request schema, storage, persistence, or migration change."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Static baseline is 22 tests, confirmed in identity.server.test.ts. Spec line 66 and test case 4 update the single existing it block at :169-173 in place, keeping 22 existing tests; line 91 states 22 baseline + 2 new fail-first oversized + 1 new no-body regression guard = 25, matching lines 87 and 97. Tests 2 and 3 are exact and fail before implementation: a Node v26.5.0 probe confirmed Request preserves explicit content-length 16385 with body available and a Blob body Request has content-length null; the current handler ignores declared content-length and parses both bodies via request.json(), invokes createSession on the spy, and returns 204 instead of 413. Test 4 now explicitly states it is a regression guard that already returns the same 400 messages and zero verifier calls before implementation, and limits its proof to preserved messages and verifier ordering; it no longer claims bounded-reader proof. Test 5 adds post(null) covering the RequestBodyError unreadable arm at request-body.ts:44; Node probe confirmed null body keeps content-type application/json and request.json() rejects SyntaxError, so the current handler already returns 400 Malformed JSON body with zero verifier calls, matching its label as a regression guard. Assertions include status, exact body text, Cache-Control no-store, Set-Cookie null where applicable, and calls 0. All round-1 test findings S1-F1 through S1-F3 are fixed."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands exist in the repo: root package.json defines lint (turbo lint), typecheck (turbo typecheck), and test (turbo test); apps/web package.json name is web with test script vitest run, so pnpm --filter web exec vitest run app/lib/auth/identity.server.test.ts resolves. Plan lines 93 and 96 use the same commands. Targeted expected outcome of 25 tests now matches the spec test plan and identity.server.test.ts baseline 22 plus 3 new tests, with the combined malformed/schema test remaining one it block. Lint, typecheck, and full test expectations match plan and ticket; no E2E or deploy command is required, and manual sign-in/sign-out QA remains in the ticket for release."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Plan line 94 sets docs updates to None, and spec lines 104-106 say None with no current-state docs, generated files, glossary terms, ADRs, or release notes changed. Repo grep for MAX_SESSION_BODY_BYTES, 'Payload Too Large', and 'session exchange' found only code (session-sync.client.ts, request-body.ts, server.js), the audit report, this spec, its plan, and session-json-cap reports, with no current-state doc describing the session body cap or its 400/413 contract. No generated file or migration is touched. Rollback and stop points at spec lines 108-111 match plan line 96 and risks lines 100-104: revert implementation commit, no data/config/flag change, stop if readCappedBytes behavior or signature changes, cap changes, 400 message contract changes, unrelated auth test behavior changes, or a real dev ID token exceeds 16 KiB."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec scope is only the session handler and its existing test file, matching plan Scope and Slice 1 lines 20-22 and 89-93. It explicitly preserves server.js, session-sync.client.ts, routes, isSameOrigin, isJson, problem, noContent, ExchangeBody, and decodeExchangeBody, and introduces no dependency, shared JSON helper abstraction, flag, migration, or deployment work. The new exported constant and verifier spy helper exist only to serve the in-scope body-cap and zero-verification assertions."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec Open gaps is None at line 115. No hidden behavior or scope gap contradicts the active plan: 16 KiB cap, readCappedBytes reuse, two-stage decode, 413/400 messages, verifier ordering, and unchanged guards all trace to plan decisions D1-D5 and lines 24-44. Previously implicit unreadable-body coverage is now an explicit regression guard (test 5), and previously mislabeled malformed/schema tests now state their regression-guard scope (test 4). Remaining risks are implementation-time verification and token-size checks already bounded by rollback and stop points, not spec gaps routed to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-5 has title 'Cap session exchange JSON body with a streamed 16 KiB limit', status draft, and date 2026-12-30, matching filename docs/specs/2026-12-30-session-json-cap.md and heading. git status and git ls-files show the spec is new/untracked, so no dated record was rewritten; worktree branch is fix/621-session-json-cap at HEAD a9086cc with merge-base origin/main 2952e34. docs/specs has no prior same-slug spec, and docs/reports has only round 1 for this artifact key, so this is round 2 with no existing destination or destination symlink. Ticket #621 is OPEN with bug and stage:spec labels and records the spec as status draft; plan frontmatter is status active."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Plan approval and upstream gates are satisfied as recorded: docs/plans/2026-12-30-session-json-cap.md has status active, ticket #621 records plan approval by Chris on 2026-12-30, plan challenge round 2 is pass/proceed at confidence 92 with audits_missing 0, and audit challenge round 3 is pass/proceed at confidence 90.",
+      "impact": "low",
+      "validation": "Read the plan frontmatter, ticket body via gh issue view, plan round-2 report, round-1 spec report, and source files; no source contradicts the recorded approvals."
+    },
+    {
+      "text": "This challenge was static and read-only. It did not run pnpm lint, pnpm typecheck, pnpm test, or the targeted vitest command. The 22-test baseline was counted from identity.server.test.ts, and Request content-length and null-body behavior were probed with Node v26.5.0 without touching repo files.",
+      "impact": "medium",
+      "validation": "Run the spec verification commands during implementation; the probe confirmed explicit content-length 16385 survives Request construction with body present, a Blob body Request has content-length null, and a null-body application/json Request rejects request.json() with SyntaxError."
+    },
+    {
+      "text": "The existing emulator test apps/web/tests/emulator/auth-session.test.ts is an unchanged caller of handleSessionRequest and assumes a real Firebase anonymous ID token body stays below the 16 KiB cap.",
+      "impact": "low",
+      "validation": "Spec rollback and stop points cover stopping if a real dev ID token exceeds 16 KiB; run manual sign-in/sign-out QA or the emulator test during validation if token size is uncertain."
+    },
+    {
+      "text": "Ticket #621 tracker text still says under Spec that the spec check is pending round 1 even though the round-1 report exists; this is tracker text outside the spec artifact and does not change spec frontmatter status draft or any check outcome.",
+      "impact": "low",
+      "validation": "Read the ticket via gh issue view; spec frontmatter lines 1-5 remain status draft, and this challenge intentionally leaves tracker state unchanged."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check read the revised spec docs/specs/2026-12-30-session-json-cap.md (SHA-256 167b57fd46bb89aa9de0b14d506831629e9f667334bc47ad7f5012d21083736f), active plan docs/plans/2026-12-30-session-json-cap.md, ticket #621 via gh issue view, round-1 spec report, plan round-2 pass report (confidence 92, audits_missing 0), session-handler.server.ts, identity.server.ts, identity.server.test.ts, request-body.ts, tracker-sync/envelope.ts, deck-audit-route.test.ts, package.json files, and report containment paths. All 10 spec checklist ids pass with no findings. Round-1 findings S1-F1, S1-F2, and S1-F3 are fixed and verified: test count 25 is consistent across lines 66, 87, 91, and 97 with one combined existing it block; tests 4 and 5 are explicitly labeled regression guards with accurate pre-implementation behavior; test 5 adds post(null) coverage for the unreadable RequestBodyError arm. Risks open: (1) target vitest, lint, typecheck, and full test commands were not executed; (2) real Firebase token size and the emulator auth-session test were not exercised, though the 16 KiB stop point covers an oversized token; (3) the chunked Blob Request relies on Node/undici not adding Content-Length and was probed only on Node v26.5.0 while CI may use Node 24. Ticket tracker text still records round 1 pending. Missing audits: none (challenge.audits_missing=0). What would raise confidence: run the targeted vitest command and root lint, typecheck, and test commands during implementation, and exercise the manual sign-in/sign-out or emulator auth-session check with a real token.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No challenge escalation is required by policy: outcome pass, confidence 92 is at or above the default 80 threshold, no findings remain, no checklist check is not_run, no required audit is missing, uncertainty is low, openQuestions is empty, and this is round 2 after a single revise round rather than a third consecutive revise.",
+      "The spec stays draft and still needs the normal write-spec human spec approval before status active, tracker approval record, and handoff to implement-ticket; this pass does not grant that approval."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 92,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-30-session-json-cap.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket cdierkens/pokedojo#621 (OPEN, bug, stage:plan) specifies the problem at apps/web/app/lib/auth/session-handler.server.ts:62 and server.js:16-21, the outcome of a small streamed cap through the shared request-body helper with Effect Schema decoding before verification and 413 for declared and chunked oversized bodies, and done criteria covering valid exchange, declared oversized, chunked oversized, and malformed JSON route tests, zero verifier calls on oversized and malformed requests, and pnpm lint, pnpm typecheck, and pnpm test. Plan lines 14-16, 20-22, 91-93, and 96 match all of those without dropping or broadening them. Plan non-goals (server.js guard, browser client, DELETE bodies, tracker dedupe #625, package boundaries #624, new shared JSON helper, dependencies, deployment, flags) stay in ticket scope. Ticket Source artifact links docs/audits/2026-12-29-pokedojo.md, docs/reports/audit-architecture-2026-12-29-pokedojo.report.json, and docs/reports/challenge-artifact-audit-2026-12-29-pokedojo-round-3.report.json; audit status is active, accepted gap pokedojo/performance.build is recorded, audited-content SHA-256 recomputes to 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312, and round-3 challenge report is outcome pass, recommendation proceed, confidence 90, no findings, audits_missing 0. Ticket Worktree block and plan lines 12-13 both record branch fix/621-session-json-cap and path .worktrees/fix-621-session-json-cap."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Plan lines 46-50 and 26-44 choose reusing readCappedBytes from apps/web/app/lib/request-body.ts:35-52 in handleSessionRequest, decoding bounded bytes as UTF-8, parsing JSON through Schema.decodeUnknown(Schema.parseJson()) as in apps/web/app/features/tracker-sync/envelope.ts, then decoding ExchangeBody before resolving IdentityVerifier. The cap MAX_SESSION_BODY_BYTES = 16 * 1024 lives with the handler. Tradeoffs and rejected alternatives are concrete: readCappedJson deferred with one caller (D2, Rejected alternatives lines 62-65), request.json() alone insufficient because server.js:16-23 checks only declared Content-Length (lines 63), single-step parseJson(ExchangeBody) rejected because it collapses the two distinct 400 messages (line 64), and raising the cap rejected (line 65). The audit fix wording offers readCappedJson as an example; reusing readCappedBytes satisfies the ticket's shared request-body helper requirement and preserves the repo's Effect error and Schema patterns."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Most citations resolve exactly: session-handler.server.ts:19-20 defines ExchangeBody and decodeExchangeBody, :54-62 shows same-origin, content-type, and request.json(), and :60-67 maps malformed JSON and schema failure to 400; request-body.ts:8-11 defines RequestBodyError and :35-52 implements readCappedBytes; request-body.test.ts:35-57 exercises declared and streamed rejection through readCappedFormData; deck-audit-route.test.ts:77-95 sends a Blob-body Request (verified in Node that a Blob Request has no content-length header, so it exercises the streamed branch); identity.server.test.ts:137-230 holds handleSessionRequest tests and a static count finds 22 tests in the file (3 cookie, 5 identity, 2 strict, 3 email, 9 session); server.js:16-23 rejects only declared content-length over 8 MiB; audit F1, candidate 1, and round-3 pass at confidence 90 with audited-content hash 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312 verified. Two repo-fact citation ranges are inaccurate (R1-F1, R1-F2): line 70 attributes problem/noContent helpers to session-handler.server.ts:36-58 although they are at :22-29 (line 82 does cite :22-58 correctly), and lines 48, 74, and 82 cite envelope.ts:32,64-67 for the two-stage parse-then-schema-decode pattern although the schema decode is at :72 (decodeV1 defined at :33), outside the cited range."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Plan lines 52-58 record D1 16 KiB cap as settled with the human in planning round 1 on 2026-12-30, matching the caller confirmation and the audit example; D2 reuse readCappedBytes instead of readCappedJson, D3 two-stage decode preserving existing 400 messages, D4 413 Payload Too Large with Cache-Control: no-store, and D5 leave apps/web/server.js unchanged are all explicitly labeled agent routine reversible choices with reasons. They do not contradict a settled answer or accepted decision; the audit candidate effort phrase about a shared capped JSON helper is a suggested implementation, and D2 with its rejected-alternative entry records the deviation transparently. No routine choice is hidden."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The only human-owned decision is the cap size; plan D1 records 16 KiB settled with the human in planning round 1 on 2026-12-30, matching the caller-provided confirmation. Reuse versus new helper, two-stage error shape, response headers, and keeping server.js are routine reversible design or scope choices marked as agent decisions (D2-D5), each reversible by a small code edit. No product, scope, behavior, or hard-to-reverse tradeoff is decided without the human, no open branch is silently assumed, and Open questions is None. Rollback is a slice commit revert with no migration, config, or flag cleanup."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Plan lines 24-44 and 87-91 specify the ordered handler path: method 405, same-origin 403, DELETE 204 without reading a body, content-type 415, then readCappedBytes 16 KiB with declared Content-Length rejection before reading and streamed rejection on the chunk crossing the cap with reader.cancel and no retention of the crossing chunk, UTF-8 decode and Effect Schema JSON parse, ExchangeBody decode, and only then IdentityVerifier.createSession. Response mapping covers too-large to 413 Payload Too Large with no-store, unreadable and malformed JSON to 400 Malformed JSON body with no-store, schema failure to 400 Expected { idToken }, no verifier call for 413/400/403/405/415, and unchanged 401, 503, and 204 Set-Cookie paths. Edge and failure paths match request-body.ts:15-52 and the existing handler behavior; no migration path is needed."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Plan has one vertical slice (lines 87-96) that delivers observable route behavior: bounded and schema-validated session exchange returning 413 or 400 before verification while preserving valid sign-in and existing errors. It names scope files, behavior and failure paths, acceptance criteria, targeted plus root verification commands, docs updates None, Depends on None, and revert-commit rollback with concrete stop points. It is independently verifiable and there is no cross-slice ordering hazard; one slice fits this small self-contained handler-plus-test fix."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Slice 1 verification line 93 names targeted `pnpm --filter web exec vitest run app/lib/auth/identity.server.test.ts` and root `pnpm lint`, `pnpm typecheck`, and `pnpm test`. Root scripts exist in package.json and apps/web package name is web with test script vitest run, so the commands resolve. Static count confirms the stated baseline of 22 tests in identity.server.test.ts. Acceptance criteria require tests for valid exchange, declared oversized, chunked oversized, and malformed JSON, verifier spy proof of zero calls on oversized and malformed requests, preserved existing same-origin, content-type, method, DELETE, schema-invalid, 401, and 503 tests, and no new dependencies. The Blob-body Request pattern in deck-audit-route.test.ts:77-95 was confirmed headerless for Content-Length in Node. Tests and lint were not executed during this static challenge."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and stop points lines 98-104 cover valid ID token size above 16 KiB bounded by adjusting the constant with a stop if dev sign-in shows a larger token, error contract drift prevented by two-stage decode and tests, chunked test realism requiring a Request without declared Content-Length and pointing to the verified Blob-body pattern, and baseline drift with a static 22-test count at base 2952e34 and a re-check if origin/main moves. Stop points cover cap changes, existing auth behavior changes, and indistinguishable full-suite failures. Per-slice rollback is a commit revert with no data migration, config, or flag cleanup; reversibility is high."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan line 94 sets docs updates to None and states no glossary term or ADR is required for this reversible handler limit. No GLOSSARY.md exists in the repo root to extend, no accepted ADR governs request-body caps (docs/adr lists unrelated auth, workspace, and ingest decisions), and dated historical audits are not rewritten. No generated file, migration, or current-state doc contradicts the change. The plan file itself is the only new dated record and stays draft."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "`## Planning lenses` exists at lines 79-83 with the required structure. API lens is selected with concrete trigger paths and reason (request body parsing, schema validation, and HTTP error contract on /auth/session); UI and data lenses are excluded with reasons. Reused pieces cite paths that resolve: readCappedBytes and RequestBodyError at request-body.ts:8-52, the two-stage JSON parse pattern exists in tracker-sync/envelope.ts (citation range imprecision recorded under plan-evidence), ExchangeBody and decodeExchangeBody at session-handler.server.ts:19-20, problem/isSameOrigin/isJson/noContent at session-handler.server.ts:22-58, the session test harness at identity.server.test.ts:137-230, and the chunked Request pattern at deck-audit-route.test.ts:77-95. Missing shared pieces is None with the deferred readCappedJson rejection recorded; no new shared primitive, schema, contract, handler, or store is proposed."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter lines 1-5 has title, status: draft, and date: 2026-12-30, matching the filename and title. The worktree branch fix/621-session-json-cap has HEAD 2952e34 equal to origin/main 2952e34, and git status shows only the untracked docs/plans/2026-12-30-session-json-cap.md before this report; no tracked code or docs were modified and no earlier dated plan was rewritten. No existing report exists for artifact key 2026-12-30-session-json-cap in docs/reports, so this is round 1. docs and docs/reports resolve to real directories inside this worktree, the destination did not exist and was not a symlink, and the report was written through a new temp file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1-F1",
+      "severity": "low",
+      "location": "docs/plans/2026-12-30-session-json-cap.md Repo facts line 70",
+      "evidence": "Plan line 70 says apps/web/app/lib/auth/session-handler.server.ts:36-58 implements the checks and the problem/noContent response helpers. Actual source defines noContent at :22-26 and problem at :28-29; :36-42 is isSameOrigin, :44-45 is isJson, and :47-58 is handleSessionRequest's method, same-origin, DELETE, and content-type checks. Plan line 82 separately cites :22-58 correctly for the helpers.",
+      "summary": "Trigger: a reader checks the cited range :36-58 for the response helpers and finds only isSameOrigin, isJson, and handler checks. Consequence if accepted: a minor traceability mismatch in Repo facts; the helpers still exist and line 82 cites the right range, so implementation is unaffected. Fix direction: change line 70 to cite session-handler.server.ts:22-58, or split helpers at :22-29 from checks at :36-58."
+    },
+    {
+      "id": "R1-F2",
+      "severity": "low",
+      "location": "docs/plans/2026-12-30-session-json-cap.md Approach line 48, Repo facts line 74, Planning lenses line 82",
+      "evidence": "Plan lines 48, 74, and 82 cite apps/web/app/features/tracker-sync/envelope.ts:32,64-67 as showing the existing two-stage Schema.decodeUnknown(Schema.parseJson()) then schema decode pattern. Actual source: line 32 defines decodeJson with Schema.parseJson(); lines 64-67 run decodeJson(text) and map parse failures to EnvelopeError not-json; the schema decode is decodeV1(json) at line 72, with decodeV1 defined at line 33.",
+      "summary": "Trigger: a reader opens the cited range to verify stage two of the two-stage pattern and sees only the JSON parse stage and its error mapping, not the schema decode. Consequence if accepted: the cited evidence for the second-stage decode pattern does not resolve in the cited range, leaving a traceability gap in the approach and reused-piece rationale. Fix direction: update the citations at lines 48, 74, and 82 to cover the schema-decode line, for example envelope.ts:32-33,64-72."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The plan source audit checks pass: docs/audits/2026-12-29-pokedojo.md has status: active and records accepted gap pokedojo/performance.build under Accepted gaps; docs/reports/challenge-artifact-audit-2026-12-29-pokedojo-round-3.report.json is latest round 3 with outcome pass, recommendation proceed, confidence 90, no findings, and audits_missing 0; audited-content SHA-256 is 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312.",
+      "impact": "low",
+      "validation": "Independently recomputed the audited-content SHA-256 from Scope, Checks (excluding audit/challenge and audit/artifact rows), Cross-project comparison, Findings, Dropped and already-solved, and Improvement candidates as '## <name>\\n<trimmed body>' joined with blank lines; it matched the round-3 report and plan line 77. Verified audit status and Accepted gaps by direct read; source report and audit paths are regular contained files with no symlink redirect."
+    },
+    {
+      "text": "The 16 KiB cap is the human decision from planning round 1 on 2026-12-30; D2-D5 are routine agent decisions recorded for visibility, as the caller confirmed.",
+      "impact": "low",
+      "validation": "Matches plan D1-D5, the ticket's 16 KiB example, and the audit candidate's 16 KiB example. The raw grilling conversation is outside the files checked; the caller-supplied confirmation is treated as the human record."
+    },
+    {
+      "text": "The audit's suggested readCappedJson is illustrative rather than mandatory; reusing readCappedBytes directly satisfies the ticket and audit outcome while the plan records the deferred helper as a rejected alternative.",
+      "impact": "low",
+      "validation": "Audit F1 fix direction says 'for example a readCappedJson helper built on readCappedBytes'; ticket intended outcome says 'through the shared request-body helper'; plan D2 and Rejected alternatives record the choice and reason."
+    },
+    {
+      "text": "This challenge was static and read-only: it did not run target pnpm lint, typecheck, test, or vitest commands. The baseline of 22 tests in identity.server.test.ts was confirmed by reading and counting tests, not by execution, and verification commands were checked against package.json scripts and the web package name.",
+      "impact": "low",
+      "validation": "Run the plan's targeted vitest command and root lint, typecheck, and test commands during implementation, as Slice 1 verification specifies."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check read the full plan, ticket #621 via gh issue view, the active 2026-12-29 audit, audit report, and round-3 challenge report, all cited source and test files, request-body and tracker-sync code, deck-audit route test pattern, package scripts, worktree git status and log, and report containment paths. Recomputed the audit audited-content SHA-256 and confirmed it matches 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312; verified the accepted gap and passing challenge report; checked the Blob Request has no declared Content-Length in Node; counted 22 tests statically. Two low traceability findings remain: R1-F1 misattributes session-handler problem/noContent helpers to :36-58, and R1-F2 cites envelope.ts:32,64-67 for a two-stage decode whose schema stage is at :72. Risks open: the two citation range fixes, plus implementation-time test, lint, and typecheck commands not executed in this static check. Missing audits: none (challenge.audits_missing=0). What would raise confidence: correct those two citation ranges and request a fresh round-2 check, then run the planned verification commands during implementation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No human escalation is required by policy: confidence 88 is at or above the default 80 threshold, no audit is missing, no check is not_run, both findings are low severity, there are no unresolved questions, and this is round 1 rather than a third consecutive revise.",
+      "The producer should fix R1-F1 and R1-F2 and request a fresh round-2 challenge check before the plan approval gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

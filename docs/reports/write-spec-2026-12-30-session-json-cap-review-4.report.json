@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-30-session-json-cap-review-4.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan review-2 active approved; prior spec review-3 active now superseded; review-4 spec active with Supersedes pointing to review-3. Ticket #621 worktree matches fix/621-session-json-cap at .worktrees/fix-621-session-json-cap. Review round4 report R4-F1/F2/F3 are test-only within approved plan behavior; review-fix revision requires no new human approval."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan challenge round3 pass/proceed confidence90 0 missing audits. Review-4 spec challenge round1 revise84 only S4-F1 (read-error vs timeout distinction), fixed; round2 pass/proceed confidence92 0 findings/0 missing audits (challenge-artifact-spec-2026-12-30-session-json-cap-review-4-round-2.report.json)."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Read review round4 report, approved plan, review-3 spec, current adapter/guard/helper tests and helpers, current production files; baseline targeted vitest 63/63 at head 334754a; Node probe showed read-error completion 6-10ms locked false vs timeout ~102ms locked true; counts 7+24+27+2+4=64 and full web 99 files/832 tests total 3482 verified."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Test-only touchpoints: session-handler.adapter.test.ts and server-request-guard.test.ts helpers track uploadedBytes/uploadDone/responseOutcome, continue full upload after response event, settle success only after response end+finish, assert uploaded bytes; guard adds exact maxBytes 1024 boundary test; request-body.test.ts and envelope.test.ts timeout tests add elapsed bounds and cancel/locked assertions distinguishing read-error from timeout. No production files changed."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Test cases pin adapter exact 2MiB chunked/declared writers assert uploadedBytes 2,097,152 and follow-up byte length; guard under-limit 512, exact 1024/1024 ->204 next1, default >8MiB+1 ->413 next0, 50ms open body -> error/closed within1000ms next0 all assert uploadedBytes for completed uploads; helper timeout asserts cancelled true elapsed<1000ms, read-error asserts readCancelled false elapsed<90ms under100ms deadline and failing.locked false; counts 7+24+27+2+4=64."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Targeted command lists five files and expects 64 passing; pnpm lint, pnpm typecheck, pnpm test all workspace pass expected web 99 files/832 tests full repo 3482. No production/deploy/E2E/compiled server change; manual QA remains release item."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Review-4 revision only fixes tests for R4-F1/F2/F3 within approved plan/spec behavior: helpers complete upload before settle, exact boundary test, elapsed/read-error assertions. No product/scope/behavior decision; Open gaps None."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Test-only helper and assertion edits are not yet implemented/run; implementation must run targeted 64 and full checks.",
+      "impact": "medium",
+      "validation": "Targeted 64 tests, lint/typecheck/test, fresh review round5."
+    },
+    {
+      "text": "Read-error locked false and elapsed <90ms assertions are feasible per probe (6-10ms read-error vs ~102ms timeout locked true).",
+      "impact": "low",
+      "validation": "Implementation targeted helper tests verify."
+    },
+    {
+      "text": "No production changes; compiled server/Cloud Run proxy out of scope; manual dev auth QA remains release item.",
+      "impact": "low",
+      "validation": "Full checks and ticket Manual QA."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-4 spec challenge round2 passed at confidence92 0 findings/0 missing audits; plan challenge pass90; baseline 63/63 and feasibility probe verified. Residual risk is pending test edits and full checks. Missing audits: none; what would raise confidence: targeted 64 tests, full checks, fresh review round5.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "spec.test_cases": 64,
+    "spec.touchpoints": 4,
+    "spec.confidence": 92,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-30-session-json-cap-review-1.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket cdierkens/pokedojo#621 (OPEN, bug, stage:plan) has Source artifact audit docs/audits/2026-12-29-pokedojo.md and Planning section recording the review-1 plan amendment approved by Chris 2026-12-30. Plan lines 12-24 preserve the original problem and done criteria for /auth/session 16 KiB cap and 413 behavior, and add only the human-authorized shared capped-reader overflow fix plus adapter-shaped 413 test and tracker helper coverage. Plan lines 26-40 keep non-goals excluding server.js, caps, error text, dedupe #625, dependencies, migrations, and flags. The scope expansion to form and tracker readers is explicit and tied to the human expand-shared-fix decision at lines 15 and 66 rather than silently broadening the ticket."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Plan lines 51-60 choose replacing reader.cancel() with a reader release (reader.releaseLock() per Decision line 70) in both apps/web/app/lib/request-body.ts:25-28 and apps/web/app/features/tracker-sync/envelope.ts:96-99, leaving server.js, handlers, and error contracts unchanged. The main tradeoff (unconsumed remainder, no background drain) is recorded at lines 57-58 and 49. Rejected alternatives at lines 77-81 cover session-only fix, server.js streaming middleware, cancel after 413, drain before 413, and waiting for #625. Independently verified installed @react-router/express 8.3.1 dist/index.js:33-53 wraps req with createReadableStreamFromReadable(req) and duplex half, and @react-router/node 8.3.1 dist/index.js:235-238,265-271 StreamPump.cancel calls stream.destroy(reason). Read-only Node v26.5.0 Express 5.2.1 probe with the real request-body.ts readCappedBytes: current cancel on incremental chunked overflow returned client ECONNRESET for 20 KiB and 200 KiB uploads; a releaseLock replacement returned HTTP 413 Payload Too Large for both and a fresh follow-up request returned 204; declared Content-Length overflow returned 413 in both."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "All material citations resolve: request-body.ts readChunks :15-33 with cancel :25-28, readCappedBytes :35-52, form helpers :54-80; envelope.ts readChunks :86-104 with cancel :96-99 and readCappedBody :106-122; receive-battle-log.ts:119 calls readCappedBody; auth.session.ts:12-15 calls handleSessionRequest; session-handler.server.ts:64-75 (plan range 63-75 includes it) calls readCappedBytes(request, MAX_SESSION_BODY_BYTES) and maps too-large to 413; installed @react-router/express and @react-router/node are 8.3.1; request-body.test.ts:35-57 and envelope.test.ts:105-140 cover declared and chunked overflow; identity.server.test.ts has 27 test cases (23 it declarations plus 4 it.each cases); #625 is OPEN titled Extract shared helpers and remove duplicate Firestore client and capped reader. Review report docs/reports/review-change-621-round-2.report.json is outcome fail, recommendation revise, confidence 93, one accepted medium/fix finding R2-F1 routed write-plan and human. Node probe independently confirmed cancel yields ECONNRESET and releaseLock yields client 413 for in-flight chunked uploads; see plan-verification R1-F1 for the naive one-shot request path."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Plan line 66 records the settled human decision of 2026-12-30 to expand the shared fix to both readers while keeping dedupe in #625. Lines 70-73 record routine reversible agent choices (releaseLock not cancel, keep caps and error types, leave server.js unchanged and add no background drain, add client-visible adapter test plus helper cancel/destroy hook tests, keep duplicate reader for #625) with reasons. No decision contradicts the approved original plan except the explicitly declared cancellation delta, and rejected alternatives explain why the server.js layer is deferred. Test placement is left open as routine implementation choice and is handled under plan-verification R1-F1, not as a hidden product or behavior decision."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The review-1 report opened two questions: fix layer and whether other capped readers share the fix. The ticket Planning section records review-1 plan amendment approved by Chris 2026-12-30 for the shared capped-reader fix and adapter-shaped 413 test, and plan lines 15 and 66 record that human decision. Plan line 77 explains the rejected session-only alternative. No product, scope, behavior, or hard-to-reverse tradeoff is decided without the human, open questions are None, and the conditional server-layer fallback is a stop point requiring return to planning and human rather than a silent alternative."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Plan lines 44-49 and Slice 1 lines 103-107 specify declared overflow unchanged 413, streamed overflow stopping on the crossing chunk and releasing the reader without cancel/destroy before failing the existing too-large error, session route mapping unchanged (413, 400 Malformed JSON body, 400 Expected { idToken }, 204 exact-limit, verifier only after validation), form route inheritance through readCappedBytes, tracker route inheritance through readCappedBody with existing JSON 413 mapping at receive-response.ts:15-16, and unconsumed remainder with no background drain. Probe confirmed releaseLock returns the existing too-large failure path and client 413 while memory stops at the limit. Keep-alive behavior after an unconsumed large upload remains an explicit risk and stop point rather than a missing path."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Plan has one vertical slice at lines 101-110 with observable value (chunked over-limit requests get 413 instead of ECONNRESET across session, form, and tracker routes), concrete scope (two source files and regression tests), behavior and failure paths, acceptance criteria, verification commands, docs updates None, depends on approved original plan and review-1 spec plus R2-F1, and revert/stop boundaries. The single slice is independently verifiable and correctly ordered; it is not a horizontal layer and has no cross-slice ordering hazard."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Tests and commands cover helper cancel/destroy hook regressions for both readers, adapter-shaped client 413, declared and exact-limit paths, malformed/no-body/schema 400s, verifier zero calls, and pnpm lint, pnpm typecheck, pnpm test. Target command `pnpm --filter web exec vitest run app/lib/request-body.test.ts app/features/tracker-sync/envelope.test.ts app/lib/auth/identity.server.test.ts` resolves against package scripts. However R1-F1: Scope line 32 leaves the adapter test as identity.server.test.ts or a small Express/raw HTTP adapter test, line 107 says only plus any new adapter test file, and the test send shape is unspecified. Node v26.5.0 probe showed http.request req.end(Buffer(20 KiB)) without Content-Length auto-adds Content-Length 20000, taking the declared path and returning 413 even against current code; current cancel only reproduces client ECONNRESET when the chunked upload is still in flight (incremental req.write chunks with open body). So the required fail-first adapter proof is not guaranteed by the plan text as written."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Plan lines 55-60 and 112-117 cover early response delivery, shared helper blast radius across form and tracker routes, unconsumed remainder with bounded memory, and stop points: return to planning if adapter test shows reset, hang, or destroyed response, if fix requires cap, error contract, server.js, or new shared abstraction change, or if unrelated tests fail. Rollback line 110 is slice commit revert with no data, migration, config, deploy, or flag change. Independent keep-alive probe with releaseLock returned 413 and a fresh follow-up request, but a 200 KiB incremental upload followed by a request on the same single keep-alive socket timed out; the plan names keep-alive handling as a risk and stop point, so it is open validation rather than an unreported risk."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan line 108 sets docs updates None beyond updated plan/spec/review reports, and no glossary term, ADR, current-state doc, migration, generated file, or release note is required for a reversible overflow-handling correction. Original approved plan docs/plans/2026-12-30-session-json-cap.md remains status active and unmodified pending approval; the amendment stays draft. No accepted doc was found to contradict the proposed non-cancelling reader behavior."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "`## Planning lenses` exists at lines 93-97 with the required structure. API lens is selected with concrete trigger and reason (web request body error contract through Node/Express adapter and shared capped readers); UI and data are excluded with reasons. Reused pieces cite resolved paths: readCappedBytes and RequestBodyError in request-body.ts, readCappedBody and PayloadTooLargeError in tracker-sync/envelope.ts, session-handler.server.ts mapping, @react-router/node stream wrapper, and existing request-body.test.ts, envelope.test.ts, and identity.server.test.ts patterns. Missing shared pieces is None because both readers already exist and #625 remains dedupe home; no new shared primitive, schema, contract, handler, or store is proposed."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter lines 1-6 has title, status draft, date 2026-12-30, and Supersedes docs/plans/2026-12-30-session-json-cap.md, matching repo amendment convention and the draft-before-approval state. Original plan remains status active and was not rewritten; git log shows the original plan only in a9086cc and the amendment is an untracked new file. No existing report exists for artifact key 2026-12-30-session-json-cap-review-1, so this is round 1. docs/reports resolves to a real directory inside the worktree and destination challenge-artifact-plan-2026-12-30-session-json-cap-review-1-round-1.report.json did not exist and was not a symlink; report written via a new temp file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R1-F1",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-30-session-json-cap-review-1.md Scope line 32, done criteria line 20, and Slice 1 lines 104-107",
+      "evidence": "Plan line 20 requires the adapter-shaped chunked test to fail before the fix with socket reset or destroyed request stream; line 32 offers identity.server.test.ts or a small Express/raw HTTP adapter test without a path; line 106 requires server request stream not destroyed before response; line 107 lists the targeted command then prose plus any new adapter test file. Read-only Node v26.5.0 Express 5.2.1 probes with createReadableStreamFromReadable(req) and the actual request-body.ts: http.request with req.end(Buffer(20 KiB)) and no Content-Length auto-sent content-length: 20000 and returned 413 on current code via the declared-overflow path, exercising neither streamed overflow nor cancel; explicit incremental chunked writes (4 KiB req.write slices, 20 KiB and 200 KiB) returned client ECONNRESET with current cancel and HTTP 413 Payload Too Large with a local releaseLock replacement. A 200 KiB incremental upload followed by a same-connection request on a keepAlive maxSockets 1 agent timed out after 413, showing server-usability checks need a defined fresh versus reused connection assertion.",
+      "summary": "Trigger: an implementer writes the adapter test as a one-shot raw HTTP request using req.end(buffer) without naming the file or specifying incremental chunked writes while the upload is still open. Consequence if accepted: Node auto-adds Content-Length, the test hits the declared-overflow path and returns 413 even before the fix, so the central fail-first and streamed-overflow proof for R2-F1 can be satisfied by a test that does not reproduce the bug, and the targeted verification command cannot be run verbatim while the file is unnamed; server-usability coverage can also pass on a fresh connection while a reused keep-alive socket stalls after a large unread remainder. Fix direction: choose and name the adapter test path, add it to the exact targeted vitest command, and specify the test shape that reproduces R2-F1: a Node http.request or fetch stream with explicit chunked transfer and no Content-Length, writing past the 16 KiB limit while keeping the upload incomplete until overflow, asserting pre-fix ECONNRESET or request stream destruction and post-fix HTTP 413 Payload Too Large with no Set-Cookie and a follow-up request that works on a fresh connection (and either assert or explicitly bound same-connection keep-alive behavior)."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Chris approved the expand-shared-fix option on 2026-12-30 as recorded in the ticket Planning section and caller input; no raw grilling transcript exists in the repo.",
+      "impact": "low",
+      "validation": "Ticket #621 Planning section review-1 plan amendment line and plan lines 15 and 66 match the supplied human decision; this check relies on the ticket record."
+    },
+    {
+      "text": "The adapter-shaped environment is represented by Express 5.2.1 with @react-router/node createReadableStreamFromReadable(req) and the handler/helper code; the probe did not launch the compiled React Router build through apps/web/server.js or Cloud Run TLS proxy.",
+      "impact": "medium",
+      "validation": "Verified installed @react-router/express 8.3.1 dist/index.js:33-53 and @react-router/node 8.3.1 dist/index.js:235-238,265-271 sources and ran raw Node v26.5.0 Express 5.2.1 probes; full production build not run."
+    },
+    {
+      "text": "Targeted vitest, pnpm lint, pnpm typecheck, and pnpm test were not executed during this challenge. The 27-test count in identity.server.test.ts was computed statically from 23 it declarations plus 4 it.each cases.",
+      "impact": "low",
+      "validation": "Read identity.server.test.ts declarations and grep counts; run targeted and full verification commands during implementation as plan line 107 requires."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context check read the full review-1 plan, active original plan, active review-1 spec, ticket #621 via gh issue view, review-change-621-round-2.report.json, request-body.ts, tracker-sync/envelope.ts, session-handler.server.ts, routes, tests, server.js, installed @react-router/express 8.3.1 and @react-router/node 8.3.1 sources, package versions, and report containment paths. Independently ran Node v26.5.0 Express 5.2.1 read-only probes with the real readCappedBytes and createReadableStreamFromReadable: current cancel yields ECONNRESET for in-flight chunked uploads; a releaseLock replacement yields HTTP 413 and fresh follow-up 204; one-shot req.end(buffer) auto-adds Content-Length and takes the declared path; keep-alive maxSockets 1 after a 200 KiB incremental upload timed out on the next request. One medium finding remains: R1-F1 adapter test path and fail-first chunked test shape are underspecified, leaving verification able to pass without reproducing R2-F1. Risks open: R1-F1 test ambiguity; keep-alive/unconsumed remainder usability after large streamed overflow; probe mirrors adapter wiring rather than compiled production build; tests/lint/typecheck not executed here. Missing audits: none (challenge.audits_missing=0). What would raise confidence: fix R1-F1 by naming the adapter test file and exact chunked send shape in scope and verification, confirm the test fails on current head with ECONNRESET and passes with releaseLock, define fresh versus keep-alive usability assertion, then run the full verification commands during implementation and complete a fresh plan challenge round.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No escalation trigger applies: confidence 85 is at or above the default 80 threshold, no audit is missing, no check is not_run, the single finding is medium rather than high or critical, there are no unresolved questions, and this is round 1 rather than a third consecutive revise.",
+      "The producer should fix R1-F1 (name the adapter test path and specify the incremental chunked fail-first test shape) and request a fresh round-2 plan challenge before the plan approval gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 85,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}
