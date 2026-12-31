@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 ci/631-fork-safe-pr-ci round-9 @ 63e74116fbb6cc9b7c24e6b2fa876ef9579ee472",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "git rev-parse HEAD in /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci reports 63e74116fbb6cc9b7c24e6b2fa876ef9579ee472, matching the supplied reviewed head. HEAD commit is 'ci: update rotation runbook and require deploy-infra guard (#631)'. Base origin/main is 61bd3b8a7b66530539770889090c6e5a805976dd, merge-base equals base, and git status --porcelain --untracked-files=all is empty before this report is written. Prior reviewed head is 2bd8d3c170bef1b5e15ea5f934ff8afc99721f8c, and 2bd8d3c..HEAD contains the round-8 report record commit eae7e2e and fix commit 63e7411."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh round-9 lenses all ran and returned clean with 0 findings: behavior/plan (runbook lines 124 and 132 fixed, explicit pulumi-up condition assertion fixed, deletion mutation fails, #605 preservation intact, spec matches), architecture (runbook matches workflows, fix commit touches only 3 files, branch diff has no unrelated paths), security/data safety (runbook accurate and safe, ci.yml PR-only secret-free, #605 guards/docs preserved, deletion and change mutations fail, no secret leakage), tests (baseline 5/5, deleting, changing, emptying, or deleting the guarded job fails, prior mutation guards remain, targeted eslint clean), and CI trust boundary (active runbook matches secret consumers and dispatch, deploy-infra guard required, release.yml production environment unchanged, trust boundaries intact)."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge independently read active plan amendment docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md, active spec docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md, round-8 report, workflow-boundaries.test.ts, all five workflow YAML files, docs/infrastructure.md, docs/agents/release.md, docs/INDEX.md, checking-deploy-status skill, and diffs 61bd3b8a..HEAD and 2bd8d3c..HEAD. Verified fix commit 63e7411 touches only docs/infrastructure.md, docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md, and scripts/lib/workflow-boundaries.test.ts (3 files, 10 insertions, 4 deletions). In external temp copy /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/judge-r9 (worktree unmodified except adding this report): baseline targeted vitest passed 5/5; deleting the deploy-infra.yml pulumi-up 'if: github.ref == 'refs/heads/main'' line failed 1 of 5 tests at workflow-boundaries.test.ts:704; changing that condition to github.ref == 'refs/heads/dev' also failed; restoring the copy returned baseline 5/5; targeted eslint exited 0; all workflows parse with Ruby YAML. Verified docs/infrastructure.md:124 names scheduled-checks.yml set-catalog-check and main.yml e2e-test, line 132 dispatches main.yml with deploy_target=none and directs catalog drift verification to scheduled-checks.yml or pnpm ops set-catalog --check, line 137 remains the dated 2026-12-31 rotation record, and grep of active docs found no stale 'workflow run ci.yml' references. Verified release.yml and deploy-infra.yml are unchanged vs origin/main and ci.yml has no secrets references and no pull_request_target exists in workflows."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No round-9 lens findings were reported, rejected, merged, or accepted; findings array is empty. Earlier rejected out-of-scope candidates (working-directory guard, privileged job bodies and release/deploy-infra graph pinning, exact permissions maps) were not reopened and remain excluded per active spec review-6 and prior judge decisions."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Round-8 F1 and F2 fixes satisfy the active spec review-6 code touchpoint and test cases. docs/infrastructure.md lines 124 and 132 now match the split workflow behavior: ci.yml is pull_request-only on main, main.yml has push main plus workflow_dispatch with deploy_target choices none/all/infra/web/ingest and e2e-test consumes FIRESTORE_SERVICE_ACCOUNT_KEY_B64, scheduled-checks.yml is schedule-only with set-catalog-check consuming the same secret, and the dated rotation record stays historical. Test case 1 explicitly asserts deploy-infra.yml pulumi-up normalizeCondition(if) equals github.ref == 'refs/heads/main'. Workflow behavior and #605 preservation (main-ref guards, quoted $GITHUB_PATH, dead-loop removal, release docs and release.yml production environment) remain intact."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Fix commit 63e7411 has exact reviewed scope: docs/infrastructure.md, docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md, and scripts/lib/workflow-boundaries.test.ts. docs/infrastructure.md is an active operational runbook linked from docs/INDEX.md and now accurately reflects the split workflows; line 137 keeps its dated historical record. Full branch diff origin/main..HEAD contains only the expected workflow split, test/lockfile/manifest, docs/INDEX, release/infrastructure docs, checking-deploy-status skill, and planning/spec/report records; release.yml and deploy-infra.yml are unchanged vs origin/main, and git diff --check is clean."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "Round-8 F2 is fixed by lines 702-704 of scripts/lib/workflow-boundaries.test.ts, which parse deploy-infra.yml, read pulumi-up, and assert normalizeCondition(pulumiUp.if) equals github.ref == 'refs/heads/main'. Independent temp-copy checks: baseline 5/5; deleting the pulumi-up if line fails 1 of 5 at line 704; changing it to dev fails; targeted eslint exits 0; YAML parse succeeds. Prior workflow boundary guards and the five-test count remain intact, and active spec review-6 test case 2 deletion mutation now fails as required."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "No secret, trigger, or data-safety defect on reviewed head. ci.yml triggers only pull_request on main and contains no secrets references; secret consumers are scheduled-checks.yml set-catalog-check and main.yml e2e-test (plus deploy credentials in main.yml and deploy-infra.yml), matching the updated runbook. pull_request_target is absent from all workflows. #605 release production environment and restricted WIF changes remain unchanged in release.yml, deploy-infra.yml, and infra. The runbook does not print or expose secret material and keeps the stop and rollback conditions intact."
+    },
+    {
+      "id": "concern-ci-trust-boundary",
+      "status": "pass",
+      "evidence": "Trust boundary remains correct and matches #605 baseline: ci.yml PR-only secret-free; main.yml push main and manual dispatch with main-ref guards on deploy jobs, quoted $GITHUB_PATH, dead-loop removal, content E2E and Success gate; scheduled-checks.yml schedule-only least privilege; release.yml production environment preserved; deploy-infra.yml dispatch-only with pulumi-up main-ref condition now required by test assertion so deletion fails. All prior shell/env/if/continue-on-error/NBSP/secret-context guards remain in place."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audit is missing for round 9. All five selected lenses ran (four default plus CI trust boundary). Active plan amendment challenge round 1 is pass/proceed at confidence 90 with 0 findings and 0 missing audits; active spec review-6 challenge round 2 is pass/proceed at confidence 88 with 0 findings and 0 missing audits; write-spec review-6 report is pass/proceed. Post-merge fork/main/dispatch/scheduled observations and #602/#604 closure remain release follow-up, not review blockers. Explicit human release approval remains a separate gate."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Review target is worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci at HEAD 63e74116fbb6cc9b7c24e6b2fa876ef9579ee472 on branch ci/631-fork-safe-pr-ci against base origin/main 61bd3b8a7b66530539770889090c6e5a805976dd, clean before this report is written.",
+      "impact": "low",
+      "validation": "Recheck HEAD and git status after writing this report; only docs/reports/review-change-631-round-9.report.json should appear as a new file."
+    },
+    {
+      "text": "Round 9 is a fresh review of the round-8 fix commit on the rebased head; raw conversation and lens subagent transcripts were not read, and lens outcomes are taken from the caller notice plus independent judge verification of the reviewed artifacts.",
+      "impact": "low",
+      "validation": "Ticket states Worktree Reviewed head 63e74116fbb6cc9b7c24e6b2fa876ef9579ee472; prior reviewed head 2bd8d3c has round-8 report partial/revise with F1 and F2, and 63e7411 directly addresses both with docs/test/spec edits."
+    },
+    {
+      "text": "Judge verification used an external temp copy with .git excluded and node_modules symlinked from the worktree; the worktree itself was not modified except adding this report. Judge ran targeted vitest 5/5 baseline, pulumi-up guard deletion and dev-condition mutations, targeted eslint, Ruby YAML parse, secret/pull_request_target greps, and docs/scope greps, and did not rerun full workspace lint/typecheck/test suites.",
+      "impact": "low",
+      "validation": "Validation and readiness gates should confirm full pnpm lint, pnpm typecheck, and pnpm test on this head before merge."
+    },
+    {
+      "text": "docs/infrastructure.md is an active operational document whose line 137 dated rotation record remains historical, and scheduled-checks.yml stays schedule-only with no workflow_dispatch trigger, so the runbook's schedule/local verification path is intentional.",
+      "impact": "low",
+      "validation": "Active spec review-6 locks scheduled-checks.yml triggers to ['schedule']; infrastructure.md line 132 matches that design."
+    },
+    {
+      "text": "Earlier rejected out-of-scope candidates remain excluded and were not reopened by round-9 lenses or judge.",
+      "impact": "low",
+      "validation": "Active spec review-6 scope and prior judge rejection records."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context judge independently verified the reviewed head, base, clean worktree, exact 3-file fix scope, docs/infrastructure.md lines 124/132/137, active spec updates, #605 workflow/doc preservation, PR-only secret-free ci.yml, unchanged release.yml/deploy-infra.yml, baseline targeted vitest 5/5, pulumi-up guard deletion failure at line 704, dev-condition mutation failure, targeted eslint exit 0, and YAML parse. Both round-8 accepted findings are closed and no new in-scope defect was found. Residual risk is limited to the judge not rerunning full workspace lint/typecheck/test and to post-merge manual workflow observations, with explicit human release approval still separate.",
+    "calibration": "uncalibrated",
+    "probability": 0.94
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 9,
+    "review.lenses": 5,
+    "review.findings_reported": 0,
+    "review.findings_accepted": 0,
+    "review.findings_rejected": 0,
+    "review.findings_merged": 0,
+    "review.confidence": 94,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
