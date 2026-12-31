@@ -168,7 +168,72 @@ const stepSequence = (job: YamlMap): string[] =>
     return `run:${normalizeShell(step.run)}`;
   });
 
-const assertNoDisabledOrMaskedSteps = (doc: YamlMap): void => {
+const ALLOWED_JOB_IFS: Record<string, Record<string, string>> = {
+  "ci.yml": {
+    success: "always()",
+  },
+  "deploy-infra.yml": {},
+  "main.yml": {
+    "deploy-infra":
+      "needs.detect-changes.outputs.infra == 'true' || github.event.inputs.deploy_target == 'infra' || github.event.inputs.deploy_target == 'all'",
+    "deploy-ingest":
+      "always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')",
+    "deploy-web":
+      "always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
+    "detect-changes": "github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'",
+    success: "always()",
+  },
+  "release.yml": {},
+  "scheduled-checks.yml": {},
+};
+
+const ALLOWED_STEP_IFS: Record<string, Record<string, Record<string, string>>> = {
+  "ci.yml": { success: { "Check required jobs": "always()" } },
+  "deploy-infra.yml": {
+    "pulumi-up": { "Verify Cloud Run images unchanged": "always() && steps.images-before.outcome == 'success'" },
+  },
+  "main.yml": {
+    "deploy-infra": { "Verify Cloud Run images unchanged": "always() && steps.images-before.outcome == 'success'" },
+    success: { "Check required jobs": "always()" },
+  },
+  "release.yml": {},
+  "scheduled-checks.yml": {},
+};
+
+const assertAllowedConditions = (workflowFile: string, doc: YamlMap): void => {
+  const jobs = asMap(doc.jobs);
+  for (const [jobId, jobValue] of Object.entries(jobs)) {
+    const job = asMap(jobValue);
+    if (job.if !== undefined) {
+      const allowed = ALLOWED_JOB_IFS[workflowFile]?.[jobId];
+      expect(allowed, `${workflowFile} job ${jobId} if`).toBeDefined();
+      expect(normalizeCondition(job.if), `${workflowFile} job ${jobId} if`).toBe(allowed);
+    }
+    for (const step of stepsOf(job)) {
+      if (step.if !== undefined) {
+        const stepName = typeof step.name === "string" ? step.name : "";
+        const allowed = ALLOWED_STEP_IFS[workflowFile]?.[jobId]?.[stepName];
+        expect(allowed, `${workflowFile} job ${jobId} step ${stepName} if`).toBeDefined();
+        expect(normalizeCondition(step.if), `${workflowFile} job ${jobId} step ${stepName} if`).toBe(allowed);
+      }
+    }
+  }
+};
+
+const assertNoShellOrDefaults = (workflowFile: string, doc: YamlMap): void => {
+  expect(doc.defaults, `${workflowFile} top-level defaults`).toBeUndefined();
+  for (const [jobId, jobValue] of Object.entries(asMap(doc.jobs))) {
+    const job = asMap(jobValue);
+    expect(job.defaults, `${workflowFile} job ${jobId} defaults`).toBeUndefined();
+    for (const step of stepsOf(job)) {
+      expect(step.shell, `${workflowFile} job ${jobId} step shell`).toBeUndefined();
+    }
+  }
+};
+
+const assertNoDisabledOrMaskedSteps = (workflowFile: string, doc: YamlMap): void => {
+  assertAllowedConditions(workflowFile, doc);
+  assertNoShellOrDefaults(workflowFile, doc);
   for (const job of Object.values(asMap(doc.jobs))) {
     const jobMapValue = asMap(job);
     assertContinueOnErrorAllowed(jobMapValue);
@@ -220,7 +285,9 @@ describe("workflow boundaries", () => {
       "scheduled-checks.yml": ["schedule"],
     });
     for (const file of workflowFiles) {
-      expect(Object.keys(triggersOf(parseWorkflow(file)))).not.toContain("pull_request_target");
+      const parsed = parseWorkflow(file);
+      expect(Object.keys(triggersOf(parsed))).not.toContain("pull_request_target");
+      assertNoDisabledOrMaskedSteps(file, parsed);
     }
   });
 
@@ -236,7 +303,7 @@ describe("workflow boundaries", () => {
     expect(Object.keys(jobs)).toEqual(["typecheck", "lint", "unit-test", "e2e-test", "success"]);
 
     assertSetupNodeWith(doc);
-    assertNoDisabledOrMaskedSteps(doc);
+    assertNoDisabledOrMaskedSteps("ci.yml", doc);
 
     const typecheck = jobMap(doc, "typecheck");
     assertUnnamedRuns(typecheck, ["pnpm install --frozen-lockfile", "pnpm typecheck"]);
@@ -362,7 +429,7 @@ describe("workflow boundaries", () => {
     ]);
 
     assertSetupNodeWith(doc);
-    assertNoDisabledOrMaskedSteps(doc);
+    assertNoDisabledOrMaskedSteps("main.yml", doc);
 
     expect(stepSequence(jobMap(doc, "typecheck"))).toEqual([
       "uses:actions/checkout@v6",
@@ -480,7 +547,7 @@ describe("workflow boundaries", () => {
     expect(Object.keys(jobs)).toEqual(["set-catalog-check"]);
     const job = jobMap(doc, "set-catalog-check");
     assertSetupNodeWith(doc);
-    assertNoDisabledOrMaskedSteps(doc);
+    assertNoDisabledOrMaskedSteps("scheduled-checks.yml", doc);
     const credentials = stepByName(job, "Set up Firestore credentials");
     expect(normalizeShell(credentials.run))
       .toBe('echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json');
@@ -565,7 +632,7 @@ describe("workflow boundaries", () => {
     expect(normalizeCondition(deployInfra.if)).toBe(
       "needs.detect-changes.outputs.infra == 'true' || github.event.inputs.deploy_target == 'infra' || github.event.inputs.deploy_target == 'all'",
     );
-    assertNoDisabledOrMaskedSteps(main);
+    assertNoDisabledOrMaskedSteps("main.yml", main);
 
     const deployWeb = jobMap(main, "deploy-web");
     expect(listOf(deployWeb.needs)).toEqual([
