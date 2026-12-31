@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Production web release plan for cdierkens/pokedojo#621 (v0.22.1 on main f9f1b7755e44e8d32963e8c67079bf288ddedbf8)",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md at clean main f9f1b7755e44e8d32963e8c67079bf288ddedbf8, updated by PR #636 (commit f9f1b77). It now documents the manual release-notes flow after the tag (draft with local Vertex ADC and Firestore access, show for review, publish when player-facing, no draft written and nothing published on no-user-facing output, no automatic generation in release.yml), the production v* tag path and command, exact rollback commands with --project pokemon-496719 --region us-central1, and the 24-hour web follow-up window starting when the deploy run succeeds. Contract matches .github/workflows/release.yml and the live ticket production plan; round-3 F1 and F2 are fixed."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Live gh issue #621 is OPEN with labels bug and stage:release, no blocked label, and includes ## Production web release plan retargeted to f9f1b7755e44e8d32963e8c67079bf288ddedbf8. Latest review docs/reports/review-change-621-round-5.report.json is pass/proceed confidence 93 with 0 findings and 0 missing audits; verify docs/reports/verify-change-621.report.json is pass/proceed confidence 95 with 13 checks, 0 failed, 6/6 criteria, manual QA satisfied 2026-12-31, and 0 missing audits; readiness docs/reports/challenge-artifact-release-621-round-2.report.json is pass/proceed confidence 93; active plan docs/plans/2026-12-30-session-json-cap-review-2.md and spec docs/specs/2026-12-30-session-json-cap-review-4.md are status active. Dev release PR #633 and release report PR #634 merged with documented dev readback and auth smoke; PR #636 merged as f9f1b77; main CI run 52999958945 at f9f1b77 is completed success. Explicit human approval for the production tag, release-notes writes, and production deploy is not recorded yet and is the next gate, not a missing prerequisite."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "git log and git diff v0.22.0..f9f1b77 (2952e34..f9f1b77) contain only #621 web session cap/drain changes (3b61485), #635 ingest summarization changes (6a6b5a9), and docs (#634, #636). #635 touches only apps/ingest/src/summarize/{cluster,write}.ts and tests; #636 touches only docs/agents/release.md; #634 only docs/reports. No Firestore rules, schema, index, seed, migration, persistence, package, lockfile, Dockerfile, or infra changes. Web change is stateless request handling; no migration or data dry run is required. The conditional release-notes draft and publish are manual Firestore document writes covered under release-notes, not schema migrations, and the contract documents no automatic unpublish and manual Firestore correction."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "The target diff contains no environment files, secrets, IAM, infra/, workflow, feature-flag default, package, lockfile, or server config changes. apps/web/app/lib/feature-flags.server.ts and POKEDOJO_ENV behavior are unchanged. .github/workflows/release.yml uses existing WIF_PROVIDER, WIF_SERVICE_ACCOUNT, GCP_REGION, GOOGLE_CLOUD_PROJECT, and VITE_FIREBASE build variables to build and push us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web:v0.22.1 and update pokedojo-web-prod. Local release-notes commands use existing Vertex ADC and Firestore defaults (GOOGLE_CLOUD_PROJECT default pokemon-496719, default database); no new flags, secrets, or production service configuration are introduced."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": ".github/workflows/release.yml triggers only on pushed v* tags, runs typecheck, lint with ops scan-contexts, and unit tests, then builds and pushes web:v0.22.1 and updates pokedojo-web-prod all-at-once. Other workflows are not triggered by tags: ci.yml runs on main pushes and pull requests, and deploy-infra.yml is manual dispatch only. There are no flags or staged rollout. Read-only gcloud with --project pokemon-496719 --region us-central1 shows pokedojo-web-prod latest created and latest ready revision pokedojo-web-prod-00058-7jx serving 100% traffic with Ready/ConfigurationsReady/RoutesReady true on image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web:v0.22.0. The disable and restoration path is the previous tag workflow or exact image rollback command in the plan and contract."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Plan rollback now gives exact commands matching the updated contract: `gh run rerun 52881835851 --repo cdierkens/pokedojo` (verified run 52881835851 is the v0.22.0 Release (Production) workflow on 2952e34, event push, completed success) or `gcloud run services update pokedojo-web-prod --project pokemon-496719 --region us-central1 --image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web:v0.22.0`, with an explicit note that local gcloud defaults to another project and must receive both flags. Local and remote tags show v0.22.0 at 2952e34ac511a73bc79ac40063055bd829ec1c88, ancestor of f9f1b77. Rollback loses no data; release-note rollback is documented as manual Firestore correction. Rollback is documented but not drilled, recorded as a residual risk."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "The production plan names concrete success signals: Release (Production) workflow green; Cloud Run prod revision Ready with image matching web:v0.22.1 digest; https://pokedojo.pro/ returning 200; production auth smoke using a fresh real Firebase anonymous token against https://pokedojo.pro/auth/session with POST 204, HttpOnly/SameSite=Lax/Secure/no-store session cookie verified to the same uid, and DELETE 204 clearing the cookie; release-notes draft/show/publish-or-no-draft result recorded and production /release-notes and /sitemap.xml checked; production Cloud Run logs with no new session errors; no unexpected ingest/infra workflow or flag change; and explicit human acceptance fallback if production auth smoke cannot run. This matches docs/agents/release.md post-release checks and observability signals. Current https://pokedojo.pro/release-notes returned 200 and /sitemap.xml already contains https://pokedojo.pro/release-notes on v0.22.0."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "Round-3 F1 is fixed in the updated contract and live ticket plan. docs/agents/release.md now documents manual post-tag release notes; the plan orders `pnpm ops release-notes draft v0.22.1`, review with `pnpm ops release-notes show v0.22.1`, publish with `pnpm ops release-notes publish v0.22.1` when player-facing notes are drafted, or record no-draft and publish nothing when the command reports no user-facing changes, then verify production /release-notes and /sitemap.xml. Source scripts/commands/release-notes.ts and scripts/lib/release-notes.ts confirm draft prints `No user-facing changes since <from>.` with no model call or document write when filtered commits or notes are empty, otherwise calls Vertex AI and saves a draft via saveDraft (itself a Firestore write) and publish updates status/publishedAt (one write), both covered by the plan prerequisite's explicit approval for release-notes writes; release.yml does not generate notes. The v0.22.0..v0.22.1 range has non-internal #621 web paths so draft may produce a note, and the plan handles both draft and no-draft outcomes and the page/sitemap checks."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "The plan matches docs/agents/release.md: after explicit human approval, from primary checkout fetch origin main and tags, verify v0.22.1 absent (confirmed absent locally via git tag -l v0.22*, remotely via git ls-remote --tags and GitHub API tag list; only v0.22.0 at 2952e34 exists), then `git tag v0.22.1 f9f1b7755e44e8d32963e8c67079bf288ddedbf8 && git push origin v0.22.1`. Local main is clean at f9f1b77 and main CI run 52999958945 is success. Post-tag steps order release notes draft/show/publish-or-no-draft, production page/sitemap checks, prod readback and auth smoke, logs, report record, and return ticket to stage:follow-up. Rollback commands are exact with project and region (round-3 F2 fixed). Side effects are authorized: one v* tag push, one Release (Production) deploy, conditional release_notes Firestore writes (draft and publish), and manual Firestore correction only if a published entry is bad; no ingest/infra, flag, or secret change."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "The plan sets the production web follow-up window to 24 hours starting when the Release (Production) tag deploy succeeds, matching docs/agents/release.md Web production releases: 24 hours after the tag deploy and follow-up starts when the deploy run succeeds. It preserves the existing dev follow-up window ending 2027-01-01T15:49:55Z and closes only after readback confirms production CI/deploy/revision/auth smoke/release-notes/logs healthy or explicit early human acceptance. Window length, start trigger, and coexistence with the dev window are concrete and suitable."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Explicit human production release approval is a separate gate after this readiness check and is not recorded yet; this report authorizes no tag, push, deploy, release-note write, or tracker change.",
+      "impact": "high",
+      "validation": "Live gh issue #621 is OPEN with labels bug and stage:release and no recorded production approval; skills/sdlc/release-change/SKILL.md Stop for release approval."
+    },
+    {
+      "text": "The primary checkout is clean on main at f9f1b7755e44e8d32963e8c67079bf288ddedbf8 (the only untracked file is the prior round-3 readiness report), matching the planned tag target; main CI run 52999958945 at this SHA is success and v0.22.1 is absent locally and remotely.",
+      "impact": "medium",
+      "validation": "git rev-parse HEAD and git status --short in the audit checkout; gh run view 52999958945; git tag -l 'v0.22*', git ls-remote --tags origin 'v0.22*', and GitHub git refs tags API."
+    },
+    {
+      "text": "The release-notes draft command writes a draft release_notes Firestore document when notes are non-empty and publish performs a second write updating status and publishedAt; the plan's prerequisite approves release-notes writes, while its action bullet's 'authorizes one release_notes Firestore write' describes the publish write.",
+      "impact": "medium",
+      "validation": "scripts/commands/release-notes.ts draftReleaseNotes calls queries.saveDraft then publishReleaseNote calls queries.publishNote; docs/specs/2026-12-29-release-notes.md Behavior lines 23-46; ticket Prerequisites and Release notes flow."
+    },
+    {
+      "text": "Production Cloud Run readback requires explicit --project pokemon-496719 because local gcloud defaults to another project; the plan and updated contract now pin both project and region for rollback. Read-only describe verified current revision pokedojo-web-prod-00058-7jx Ready on web:v0.22.0 at 100% traffic.",
+      "impact": "medium",
+      "validation": "gcloud run services describe pokedojo-web-prod --project pokemon-496719 --region us-central1; docs/agents/release.md Rollback path; ticket Rollback bullet."
+    },
+    {
+      "text": "Target commit f9f1b77 is a descendent of v0.22.0 commit 2952e34 and includes #621 web changes, #635 ingest changes, and #634/#636 docs only; #635 is ingest-only and does not alter web runtime. Release-notes feature #627 is already present in v0.22.0.",
+      "impact": "low",
+      "validation": "git merge-base --is-ancestor v0.22.0 f9f1b77 and 8433c7f v0.22.0; git log and diff v0.22.0..f9f1b77."
+    },
+    {
+      "text": "The production auth smoke and release-notes draft/show/publish were not executed in this read-only check. The plan includes explicit human acceptance if the production auth smoke cannot run and the no-draft path when the release-notes draft reports no user-facing changes.",
+      "impact": "medium",
+      "validation": "Ticket Observability/success signals and Follow-up bullets; no production auth call or Firestore write was made in this check."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context release-readiness check with clean primary checkout at main f9f1b7755e44e8d32963e8c67079bf288ddedbf8. Verified live ticket #621 (labels bug and stage:release, no blocked, ## Production web release plan retargeted to f9f1b77), updated docs/agents/release.md via PR #636, active review-2 plan and review-4 spec, review round 5 pass 93, verify pass 95, readiness round 2 pass 93, release-change-621 dev release report, local and remote tags (v0.22.0 at 2952e34; v0.22.1 absent locally, via ls-remote, and via GitHub API), main CI run 52999958945 success at f9f1b77, production pokedojo-web-prod revision 00058-7jx Ready on web:v0.22.0 at 100% traffic, v0.22.0 Release (Production) run 52881835851 success, current production /release-notes 200 and /sitemap.xml containing /release-notes, and diff v0.22.0..f9f1b77 confined to #621 web, #635 ingest, and docs. Both round-3 findings verified fixed: F1 release-notes workflow now in contract and plan; F2 rollback commands pinned to exact project and region. Missing audits: none. Risks open: production auth smoke needs a fresh production Firebase token or explicit human acceptance; rollback commands are documented but not drilled; release-notes draft can write a draft Firestore document before publish and published entries have no automatic unpublish; local gcloud default project differs and requires --project pokemon-496719; existing dev follow-up window remains open through 2027-01-01T15:49:55Z alongside the new production window. What would raise confidence: human approval, create and push v0.22.1, read back the Release (Production) run, Cloud Run revision and image digest, site 200, production auth POST/DELETE smoke or recorded acceptance, logs, release-notes draft/show/publish-or-no-draft result with /release-notes and /sitemap.xml checks, and the 24-hour follow-up. Calibration is uncalibrated because no documented calibration exists for this skill version, model, and harness.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Clean pass: all 10 release checklist ids pass, 0 findings remain, round-3 F1 and F2 are fixed in the live ticket and updated contract, 0 missing audits, confidence 94 is above the default 80 threshold, uncertainty is low, and open questions is empty.",
+      "Explicit human production release approval remains a separate required gate under release-change after this readiness check; this report authorizes no outward action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 4,
+    "challenge.confidence": 94,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 0
+  }
+}
