@@ -78,9 +78,9 @@ const normalizeShell = (value: unknown): string =>
     .replace(/\r\n/gu, "\n")
     .split("\n")
     .filter((line) => !/^\s*#/u.test(line))
-    .map((line) => line.trim())
+    .map((line) => line.replace(/^\s+/u, ""))
     .join("\n")
-    .trim();
+    .replace(/^\n+|\n+$/gu, "");
 
 const jobMap = (doc: YamlMap, jobId: string): YamlMap => asMap(asMap(doc.jobs)[jobId]);
 
@@ -231,9 +231,75 @@ const assertNoShellOrDefaults = (workflowFile: string, doc: YamlMap): void => {
   }
 };
 
+const ALLOWED_STEP_ENVS: Record<string, Record<string, Record<string, Record<string, string>>>> = {
+  "ci.yml": {
+    "e2e-test": {
+      "Run Playwright E2E tests (workshop, fully emulated)": { POKEDOJO_ENV: "dev" },
+    },
+  },
+  "deploy-infra.yml": {
+    "pulumi-up": {
+      "Pulumi up": { PULUMI_CONFIG_PASSPHRASE: "${{ secrets.PULUMI_CONFIG_PASSPHRASE }}" },
+    },
+  },
+  "main.yml": {
+    "deploy-infra": {
+      "Pulumi up": { PULUMI_CONFIG_PASSPHRASE: "${{ secrets.PULUMI_CONFIG_PASSPHRASE }}" },
+    },
+    "e2e-test": {
+      "Run Playwright E2E tests (content, real dev Firestore)": {
+        FIRESTORE_DATABASE_ID: "(default)",
+        GOOGLE_APPLICATION_CREDENTIALS: "/tmp/firestore-key.json",
+        GOOGLE_CLOUD_PROJECT: "${{ vars.GOOGLE_CLOUD_PROJECT }}",
+        POKEDOJO_ENV: "dev",
+      },
+      "Run Playwright E2E tests (workshop, fully emulated)": { POKEDOJO_ENV: "dev" },
+      "Seed Firestore (dev)": {
+        FIRESTORE_DATABASE_ID: "(default)",
+        GOOGLE_APPLICATION_CREDENTIALS: "/tmp/firestore-key.json",
+        GOOGLE_CLOUD_PROJECT: "${{ vars.GOOGLE_CLOUD_PROJECT }}",
+        POKEDOJO_ENV: "dev",
+      },
+      "Set up Firestore credentials": {
+        FIRESTORE_SERVICE_ACCOUNT_KEY_B64: "${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}",
+      },
+    },
+  },
+  "release.yml": {},
+  "scheduled-checks.yml": {
+    "set-catalog-check": {
+      "Check committed set catalog against Firestore": {
+        FIRESTORE_DATABASE_ID: "(default)",
+        GOOGLE_APPLICATION_CREDENTIALS: "/tmp/firestore-key.json",
+        GOOGLE_CLOUD_PROJECT: "${{ vars.GOOGLE_CLOUD_PROJECT }}",
+      },
+      "Set up Firestore credentials": {
+        FIRESTORE_SERVICE_ACCOUNT_KEY_B64: "${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}",
+      },
+    },
+  },
+};
+
+const assertAllowedEnv = (workflowFile: string, doc: YamlMap): void => {
+  expect(doc.env, `${workflowFile} workflow env`).toBeUndefined();
+  for (const [jobId, jobValue] of Object.entries(asMap(doc.jobs))) {
+    const job = asMap(jobValue);
+    expect(job.env, `${workflowFile} job ${jobId} env`).toBeUndefined();
+    for (const step of stepsOf(job)) {
+      if (step.env !== undefined) {
+        const stepName = typeof step.name === "string" ? step.name : "";
+        const allowed = ALLOWED_STEP_ENVS[workflowFile]?.[jobId]?.[stepName];
+        expect(allowed, `${workflowFile} job ${jobId} step ${stepName} env`).toBeDefined();
+        expect(asMap(step.env), `${workflowFile} job ${jobId} step ${stepName} env`).toEqual(allowed);
+      }
+    }
+  }
+};
+
 const assertNoDisabledOrMaskedSteps = (workflowFile: string, doc: YamlMap): void => {
   assertAllowedConditions(workflowFile, doc);
   assertNoShellOrDefaults(workflowFile, doc);
+  assertAllowedEnv(workflowFile, doc);
   for (const job of Object.values(asMap(doc.jobs))) {
     const jobMapValue = asMap(job);
     assertContinueOnErrorAllowed(jobMapValue);
