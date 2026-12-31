@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 10-18, 20-26, 84-89, and 119-127 trace to active plan amendment docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md lines 10-33, 49-52, and 76-92 and accepted review findings F1-F5 in docs/reports/review-change-631-round-2.report.json lines 60-95. The human-approved direct yaml@^2.9.0 devDependency for @pokedojo/scripts and strict parser replacement matches plan lines 17, 26, and 51 and supersedes base plan line 107. Scope remains scripts/package.json, pnpm-lock.yaml, scripts/lib/workflow-boundaries.test.ts, and spec/report records with workflow YAML/docs unchanged from 603619d0. The spec uses parseAllDocuments rather than the plan's shorthand 'parse' to reject multi-document input, and write-plan report line 32 records parseAllDocuments as the chosen strict parser; no scope is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, workflow, or scope decision is introduced. Spec lines 15-26 and 84-89 adopt the human-approved plan amendment decision for yaml devDependency and strict parsing rather than deciding a dependency conflict locally; stop points at line 127 and rollback at line 126 bound any surprise. Test helper and assertion mechanics at lines 26-82 are implementation detail, not behavior decisions. F5 is resolved through the plan amendment recorded at docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md lines 17 and 51."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lines 22-27 and 84-89 name the exact current files: scripts/package.json devDependencies currently have @pokedojo/config, @types/node, tsx, typescript, and vitest with no direct yaml; pnpm-lock.yaml currently has scripts importer lines 749-805 without yaml and resolves yaml@2.9.0 at snapshot line 18541 through vite/tsx/@effect/cli, so adding the scripts importer specifier/version entry is the accurate lock delta; scripts/lib/workflow-boundaries.test.ts exists at reviewed head 3149db5 with the custom WorkflowParser and five tests; all five workflow files exist with matching job/step names and commands. No workflow, runtime manifest, production, or doc behavior file is listed for change, and line 89 pins the unchanged path set."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec lines 28-54 and 91-94 define the parser and helper contract concretely: parseAllDocuments with strict:true and uniqueKeys:true, one-document enforcement, doc.errors failure, object non-array top-level check, unknown-to-YamlMap guard traversal, strict scalar types (YAML 1.2 keeps on as a key string), recursive key/string-value secret token scanning, triggersOf map/list/string handling, normalizeShell comment/continuation/whitespace rules, and scoped job/step lookup. Read-only check of installed node_modules/.pnpm/yaml@2.9.0 confirms strict and uniqueKeys options exist and duplicate keys populate doc.errors while parseAllDocuments reports two documents for a two-document stream. No production shape or compatibility change."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Spec lines 56-82 capture exact job orders, scoped step lookups, recursive secrets detection, Success gate disable guards, and most exact success/deploy strings, and they resolve accepted F1-F4 intent at a high level. But finding F1 shows main content E2E and credential step run assertions remain substring/underspecified and unnamed-step assertion mechanics are not pinned; finding F3 points to wrong review-1 lines for the omitted exact deploy if strings; finding F4 mislabels Java setup as a run command, leaves 'other job commands' undefined, and names the wrong reviewed head SHA. Those concrete precision and clarity defects keep the spec from being mechanically exact for implementation."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Spec lines 108-117 use real repo commands: pnpm install/frozen-lockfile, the scripts package vitest path, git diff checks, and root pnpm lint/typecheck/test. However finding F2 shows the required mutation matrix omits several probes explicitly requested in accepted review round-2 fix directions: F2 valid indentless sequence/non-map root, F3 spaced/nested parenthesized secrets, and F4 explicit ci.yml and main.yml Success job/check-step disable combinations, with malformed/duplicate-key/multi-doc only named in line 117 rather than in the matrix. Verification expected outcomes are therefore incomplete against F1-F5."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 119-127 state no workflow, product, or behavior docs change; only plan/spec/report records and the pnpm lockfile importer entry change. Rollback at line 126 reverts the test/manifest/lock/docs commit and restores workflows unchanged; stop points at line 127 are concrete. The active plan amendment and superseded base plan status match worktree files, and prior dated reports are not rewritten."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec lines 20-27 and 84-89 limit work to scripts/package.json (yaml devDependency only), pnpm-lock.yaml importer entry, scripts/lib/workflow-boundaries.test.ts parser/assertion replacement, and spec/report records. Workflows and docs stay byte-identical to 603619d0; no runtime dependency, other package upgrade, release/deploy change, or ticket closure scope is smuggled in. Approved plan amendment covers the only new dependency."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 131 records no open gaps, and all five accepted review findings F1-F5 are mapped in Source line 15 and addressed in the change summary and test plan without hidden product decisions. The concrete test-precision and mutation coverage defects are recorded as findings below rather than hidden design gaps; no unresolved behavior question requires planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-6 has matching title, status draft, date 2026-12-31, and Supersedes docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md; the file is new/untracked and the prior dated spec was not rewritten. Active plan amendment docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md is untracked and base plan docs/plans/2026-12-31-fork-safe-pr-ci.md is modified to status superseded as approved. No prior challenge report exists for artifact key 2026-12-31-fork-safe-pr-ci-review-2, so this is round 1. docs/reports resolves to /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci/docs/reports inside the worktree with no symlink, destination was absent, and this report is written through a new temporary file renamed into place. Ticket #631 is OPEN with labels area:infra and stage:review."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:53,65-66,71. Trigger: main.yml content E2E assertion only requires the owning step run to contain --project=content and the credential step run to 'decode' FIRESTORE_SERVICE_ACCOUNT_KEY_B64, while required unnamed ci.yml step commands are described only as 'steps run includes' and the named helper assertStepRun locates steps by name only. Consequence: replacing the content E2E run with echo --project=content (keeping the step name and env) or replacing the credential run with a command that only echoes the env while keeping env passes the scoped assertions even though content E2E or credential decoding never runs, reopening the accepted F1 echo-replacement class; implementer must invent assertion mechanics for unnamed steps. Fix direction: require exact normalizedShell run equality for the main credentials step (echo \"$FIRESTORE_SERVICE_ACCOUNT_KEY_B64\" | base64 -d > /tmp/firestore-key.json) and content E2E step (bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e --project=content), define an explicit exact-run assertion for unnamed ci typecheck/lint/unit-test runs (including scan-contexts before lint order), and add mutations replacing content/credentials run with echo while preserving step name and env.",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:53,65-66,71; .github/workflows/main.yml:85-95,115-121",
+      "evidence": ".github/workflows/main.yml line 86 run is echo \"$FIRESTORE_SERVICE_ACCOUNT_KEY_B64\" | base64 -d > /tmp/firestore-key.json and line 116 run is bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e --project=content; spec line 71 only says 'run decodes FIRESTORE_SERVICE_ACCOUNT_KEY_B64' and 'run contains --project=content'. Spec line 53 defines assertStepRun(job, stepName, expectedRun) by step name; ci.yml lines 24, 39, 53 are unnamed run steps asserted at spec line 65 only as 'steps run includes'. Review round-2 F1 lines 64-66 specifically required per-step run value assertions and echo-skipped mutation coverage."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:104-106,117. Trigger: the mutation matrix omits accepted round-2 fix-direction probes: valid indentless trigger sequence and non-map root from F2, secrets with spacing or nested parentheses from F3, and explicit ci.yml plus main.yml Success job/check-step if:false and continue-on-error:true combinations from F4; malformed/duplicate-key/multi-doc cases appear only in verification line 117, not in the mutation matrix, and the indentless valid-YAML pass case is absent. Consequence: verification can be declared complete while the specific accepted F2/F3/F4 regression constructs remain untested, and because review round 3 is the last before the fix cap this risks another revise. Fix direction: enumerate the omitted fail and pass probes in the mutation matrix: indentless trigger sequence with allowed trigger passes and with pull_request_target fails; non-map root and duplicate-key/malformed/multi-doc YAML fail; spaced/nested parenthesized secrets forms fail; and both ci.yml and main.yml Success job continue-on-error:true, check step continue-on-error:true, and check step if:false each fail.",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:104-106,117; docs/reports/review-change-631-round-2.report.json:71,78,85",
+      "evidence": "Review round-2 F2 fix direction line 71 names indentless sequences and non-map roots; F3 line 78 names secrets with spacing or nested parentheses; F4 line 85 requires if:false and continue-on-error:true mutations on job and step in both ci.yml and main.yml. Spec lines 105-106 list multi-line flow, extra list-dash spaces, escaped quote, plain scalar continuation, secret forms toJSON/bracket, Success job/step disable generically, and valid flow/comment/multiline cases, but no indentless sequence, non-map root, spaced/nested parentheses, or explicit both-workflow job/step disable probes; line 117 names malformed/duplicate-key/multi-doc only as a verification sentence."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:79-82. Trigger: line 82 points to 'review-1 spec lines 58-72' for exact expected strings, but those lines are test cases and verification; the exact normalized deploy-infra/web/ingest if strings are at review-1 spec lines 42-44, and review-2 lines 79-81 omit the exact deploy if strings themselves. Consequence: an implementer following the pointer cannot find the exact deploy predicates in the cited range and may re-derive or copy incomplete assertions, risking rework or a weakened deploy-gate guard. Fix direction: inline the three exact normalized deploy if strings and exact needs lists in review-2 lines 79-81 (or cite review-1 lines 42-44 and current test lines 493-520 accurately) and keep the instruction to preserve them verbatim.",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:79-82; docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md:42-44,58-72",
+      "evidence": "Review-1 spec lines 42-44 contain the exact deploy-infra, deploy-web, and deploy-ingest normalized if strings; lines 58-72 contain Test cases, Verification commands, and Docs updates with no exact deploy if strings. Review-2 spec lines 79-81 only summarize deploy needs and say 'normalized if exact string' or 'including ...'; only line 82 references review-1 lines 58-72. Current scripts/lib/workflow-boundaries.test.ts lines 493-520 hold the exact expected strings, but review-2 does not cite them."
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:22,66,72. Trigger: line 66 lists 'Java setup' among 'steps run values include exactly ... plus ... commands', but Java setup is an actions/setup-java@v4 uses step with with inputs and has no run value; line 72 forbids 'other job commands' in e2e-test steps without naming the command set; line 22 calls 603619d0 the reviewed head while the round-2 reviewed head supplied by the caller is 3149db5 (workflow/doc content is unchanged between them). Consequence: the Java assertion is ambiguous against the helper set and can be omitted or misimplemented; 'other job commands' is not mechanically testable; the head SHA label is factually stale for traceability. Fix direction: state Java setup is asserted as a step named 'Set up Java (required by Firebase emulators)' using actions/setup-java@v4 with distribution temurin and java-version '21' (or remove it from the run-value list and add a uses assertion), name the exact forbidden commands checked absent from e2e-test steps, and say reviewed head 3149db5 with workflow/docs baseline content from 603619d0.",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:22,66,72; .github/workflows/ci.yml:76-80",
+      "evidence": ".github/workflows/ci.yml lines 76-80 define step name 'Set up Java (required by Firebase emulators)' with uses: actions/setup-java@v4 and with distribution temurin and java-version '21', no run key. Spec line 66 says 'e2e-test steps run values include exactly ... plus Playwright install, Java setup, and pnpm exec firebase setup:emulators:firestore commands'. Spec line 72 says 'e2e-test steps do not contain other job commands' without listing them. Prompts and review report line 5 identify reviewed head 3149db5201282d2a6c14b27c7573c3af1df27401; git log shows 603619d0 is the implementation commit and workflows/docs are unchanged through 3149db5."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The human approval for adding direct yaml@^2.9.0 devDependency to @pokedojo/scripts and replacing the custom parser with the strict yaml parser is recorded in active plan amendment docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md lines 17 and 51 and write-plan report line 57; the raw conversation was not read.",
+      "impact": "low",
+      "validation": "Matches caller-supplied approval notice, reviewer round-2 F5, and plan frontmatter status active."
+    },
+    {
+      "text": "Workflow files and workflow-name docs are byte-identical between implementation commit 603619d0 and reviewed head 3149db5, so spec lines 22 and 89 baseline diff checks remain valid despite line 22 mislabeling 603619d0 as the reviewed head.",
+      "impact": "low",
+      "validation": "Run git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md after implementation and confirm empty; correct the head label in the spec revision."
+    },
+    {
+      "text": "This challenge was static and read-only: no package installs, repository tests, lint, typecheck, or temp-copy mutation runs were performed; only read-only file/line checks and a node probe of installed yaml 2.9.0 parseAllDocuments behavior were run. Only this report file was created.",
+      "impact": "low",
+      "validation": "After revising the spec, implement exact assertions, run pnpm install to link yaml, execute the full enumerated mutation matrix in a temp copy, run targeted and full checks, then fresh spec challenge and review round 3."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check read the review-2 spec, active plan amendment and superseded base plan, review-change round-2 report F1-F5, round-1 review report, workflow-boundaries.test.ts at 3149db5, all five workflow files, scripts/package.json, pnpm-lock.yaml yaml/importer entries, prior challenge reports, and ticket #631. Verified lock facts (yaml@2.9.0 already resolved, scripts importer lacks yaml), parser options/error behavior in installed yaml 2.9.0, workflow commands/step shapes, exact success/deploy predicates, and report-path containment. Risks left open: main content E2E/credential run assertions can pass weak echo commands; mutation matrix omits specific accepted F2/F3/F4 probes; deploy if exact strings are not inlined and the review-1 line pointer is wrong; Java setup/other job commands/head SHA clarity defects. Missing audits: none (challenge.audits_missing=0). What would raise confidence: pin exact normalized runs and unnamed-step assertion rules, inline exact deploy conditions or correct the pointer, enumerate missing mutation probes for both workflows and valid indentless YAML, clarify Java assertion/head SHA, then implement and run full checks plus mutation matrix before fresh review round 3."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80
+  }
+}

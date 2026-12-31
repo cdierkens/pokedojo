@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Live ticket cdierkens/pokedojo#631 is OPEN with labels area:infra and stage:review. The amendment stays within #631's outcome: it changes only workflow boundary test tooling, scripts/package.json, pnpm-lock.yaml, spec/report records, and ticket review-fix record. It states workflow behavior, triggers, secrets, deploy gating, Success contexts, docs/agents and docs/INDEX workflow-name docs stay unchanged. It explicitly supersedes only the base plan's no-new-dependency/YAML-parser decision and test slice; base plan ticket outcomes remain in force."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Lines 41-47 choose the maintained yaml package as a direct @pokedojo/scripts devDependency and yaml.parse in tests instead of a bespoke parser. Grounded in verified lock state: pnpm-lock.yaml has yaml@2.9.0; pnpm why yaml shows @effect/cli 0.75.2 -> yaml 2.9.0 and vite 7.3.6 peer -> yaml 2.9.0 (also firebase-tools and tailwind/postcss-load-config paths); scripts/package.json devDependencies list @pokedojo/config, @types/node, tsx, typescript, vitest and no direct yaml. Lines 49-58 record the human-approved supersession, routine test-only choice, and rejected alternatives (custom parser, other YAML libraries, changing workflows to fit parser)."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "All material citations resolve. Base plan docs/plans/2026-12-31-fork-safe-pr-ci.md line 107 records 'no new dependency or YAML parser'. scripts/package.json has no direct yaml. pnpm-lock.yaml line 9119 has yaml@2.9.0 and importer scripts has no yaml entry. scripts/lib/workflow-boundaries.test.ts at HEAD 3149db5201282d2a6c14b27c7573c3af1df27401 defines class WorkflowParser at lines 122-315 (~193 lines) and 5 it() tests. docs/reports/review-change-631-round-2.report.json records F1-F5 with temp-copy mutation evidence. git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is empty, confirming workflow files and workflow-name docs unchanged since implementation commit. Worktree is on branch ci/631-fork-safe-pr-ci at head 3149db5 with only the untracked draft amendment and review round-2 report."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Lines 17 and 51 record the 2026-12-31 human approval to add direct devDependency yaml@^2.9.0 to @pokedojo/scripts and replace the custom parser with yaml.parse, explicitly superseding base plan line 107. Routine choice at line 52 keeps strict parsing test-only, preserves exact expected assertions and adds F1-F4 coverage without workflow behavior changes. Rejected alternatives at lines 54-58 are clear. Risk line 91 commits to mark the base plan superseded by this amendment and update active spec review-2, stopping if the plan decision conflict remains, which resolves review F5."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The only hard-to-reverse or scope-expanding change is a new direct dependency and parser policy change; caller records Chris approved adding direct yaml devDependency to @pokedojo/scripts and strict parser replacing custom parser on 2026-12-31 ('approved'), matching plan line 17. No product, workflow behavior, trigger, secret, deploy, or release decision is changed. Spec review-2 and implementation remain downstream gates. No hidden branch."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Lines 35-39 define parsing all five workflow YAML files with yaml parse, rejecting malformed YAML, handling quoted keys, flow and multiline flow collections, comments, block scalars, escapes, sequences, and anchors per standard parser; traversing parsed values to detect secrets token in any notation; scoping commands and gate checks to owning job/step so moved or disabled checks fail while valid equivalent formatting passes. Lines 80-81 restate explicit parser error failure, F1-F4 fixes, and unchanged workflow behavior. Stop/rollback paths at line 85 cover reverting slice commits, workflows untouched, and stopping if yaml changes runtime deps or parser cannot meet assertions. Residual F1-F4 assertion detail belongs to spec review-2."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Single Slice 1 (lines 76-85) is a vertical test-tooling outcome: replace custom parser with yaml dependency and scoped assertions across scripts/package.json, pnpm-lock.yaml, scripts/lib/workflow-boundaries.test.ts, and spec/report records. It has observable value (regression guards fail on F1-F4 mutations), independent verification command, explicit acceptance (pinned targeted test count, full checks, empty diff on workflow and workflow-name docs from 603619d0), and valid dependency on approved plan amendment. No horizontal layer ordering issue."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Slice 1 verification lines 81-82 name targeted pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts, Ruby YAML parse of all workflows, F1-F4 mutation matrix, full pnpm lint/typecheck/test, and git diff --check. Acceptance includes F1-F4 mutations fail/pass, pinned test count, exact diff command on .github docs/agents .agents docs/INDEX.md empty. Done criteria line 20 adds parse from yaml, exact filenames/triggers, per-job deploy/Success conditions, per-job step run assertions, secret-context detection, Success job/step disable guards. Rollback line 85 reverts test/manifest/lock/docs commits while workflows stay untouched."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks at lines 87-92 cover dependency scope (devDependency of scripts only, stop if runtime graph changes), lockfile update (stop on unrelated lockfile churn or unexpected packages), plan/spec consistency (mark base plan superseded and update active spec review-2, stop if decision conflict remains), and review round cap (review round 3 is last before cap). Tradeoff at line 47 notes one devDependency manifest/lockfile entry with no runtime/bundle impact and bounded by already-resolved yaml@2.9.0. Rollback at line 85 is concrete. Residual implementation risks (pnpm install linking yaml for tests, spec pinning exact F1-F4 mutation cases) are verification-bounded."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Lines 28, 83, 91 name spec review-2 docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md, report records, ticket review-fix record, and marking base plan status superseded by this amendment. Non-goal line 32 and acceptance line 81 preserve workflow-name docs docs/agents/release.md, .agents/skills/checking-deploy-status/SKILL.md, docs/INDEX.md unchanged from 603619d0. No glossary, ADR, migration, or generated-file update is needed for a test-only parser dependency and assertion revision."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "## Planning lenses exists at lines 68-72. Lenses is None with reason: test/tooling dependency and test assertion amendment only, no UI, API, or data surface change. Reused pieces cites existing yaml@2.9.0 transitive package verified in pnpm-lock.yaml and pnpm why output, plus existing workflow-boundaries.test.ts and review-1 spec assertions. Missing shared pieces is none; direct devDependency manifest update is the only manifest change. New test helper is scoped to Slice 1."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Amendment frontmatter lines 1-6 has title, status draft, date 2026-12-31, Supersedes docs/plans/2026-12-31-fork-safe-pr-ci.md, matching filename and heading. Base plan remains status active pending approval and line 91 records stop point to mark it superseded; earlier dated plan/report records were not rewritten (only untracked draft amendment and review round-2 report exist). No prior challenge report exists for key 2026-12-31-fork-safe-pr-ci-review-1, so this is round 1. docs/reports resolves inside worktree to real directory with no symlink redirect; destination was absent and written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The 2026-12-31 human approval recorded by the caller ('approved') for adding direct yaml devDependency to @pokedojo/scripts and strict parser replacing custom parser is the authoritative human record; the raw conversation is not in the repo.",
+      "impact": "low",
+      "validation": "Matches plan lines 17 and 51; formal plan amendment gate records approval."
+    },
+    {
+      "text": "Implementation will run pnpm install (not only pnpm install --lockfile-only) so yaml is linked into scripts/node_modules before targeted vitest runs, while only the scripts importer entry should change in pnpm-lock.yaml because yaml@2.9.0 is already in the lock.",
+      "impact": "low",
+      "validation": "Run pnpm install and inspect lockfile diff; targeted workflow-boundaries test resolves import parse from yaml and passes."
+    },
+    {
+      "text": "Workflow files and workflow-name docs stay byte-identical to 603619d0 except plan/spec/report process records updated by write-plan, write-spec, and review-fix steps.",
+      "impact": "low",
+      "validation": "Run git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md and confirm empty."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check read the full amendment, base plan, review round-2 report F1-F5, prior plan challenge round 3, ticket #631, scripts/package.json, pnpm-lock.yaml yaml entries, pnpm why yaml output, workflow-boundaries.test.ts at head 3149db5, workflow file list, and git diff from 603619d0. Verified human-approved dependency change supersedes base plan line 107 and addresses F5; verified lock facts (yaml@2.9.0 present transitively through @effect/cli and vite peer, absent as scripts direct dependency); verified workflows and workflow-name docs unchanged since 603619d0; verified verification, stop points, and rollback are concrete. Missing audits: none (challenge.audits_missing=0). Risks left open are implementation-level and bounded: spec review-2 must pin exact F1-F4 assertions (per-job/step run ownership, secrets token in values/keys and serialized forms, Success job/step disable guards, malformed/duplicate YAML rejection), then implementation must run pnpm install to link yaml and execute the full mutation matrix and all checks before fresh review round 3, which is the last before the review cap. What would raise confidence: passing spec review-2 with those exact assertions, a temp-copy mutation matrix showing all F1-F4 probes fail and valid formatting passes, full lint/typecheck/test results, and clean diff scope on workflow files and docs.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}
