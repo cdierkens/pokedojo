@@ -175,6 +175,13 @@ From the worktree root:
 - F8/F10/F11: content test covers full aggregates, table values, valid dates/range, matching event/Hedrick links, absolute https links, and route shared-override wiring.
 - Review round 2 T1/T2: content test derives and pins the eight-deck sentence, Slowking and deck-label citation links to appendix winners, fall-outlook attributions, and scans every rendered `href`/`src` for `https://`.
 
+## Polish follow-up
+
+- Add article spacing around the stat grid (`StatGrid className="my-8"`) and the Player of the Year Callout (`Callout className="not-prose my-6"`).
+- Link every appendix winning deck to its winner's Limitless decklist (`https://limitlesstcg.com/decks/list/<id>`) when the list page matches the winner, or to the event's decklists page (`https://limitlesstcg.com/tournaments/<id>/decklists`) when the list link on Limitless points to a different player. Link Hedrick's Top 8 decklists, award winners' decklists, and prose deck labels to the same verified decklist URLs.
+- Add season depth data: a Distinct winning deck labels row (20), plus Top 8 player breadth (237 players, Brent Tonisson five Top 8s without a title, Tord Reklev four without a win) and event size extremes (EUIC London 4,010; Special Event Auckland 80).
+- Content tests cover spacing classes, 37 unique decklist URLs, deck-label prose links resolving to matching decklist/tournament rows, the new table row, and the extra prose data.
+
 ## Open gaps
 
 None.
