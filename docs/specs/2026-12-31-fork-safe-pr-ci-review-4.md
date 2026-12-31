@@ -1,6 +1,6 @@
 ---
 title: Make PR CI secret-free for forks and move trusted checks off PR triggers (review 4)
-status: active
+status: superseded
 date: 2026-12-31
 Supersedes: docs/specs/2026-12-31-fork-safe-pr-ci-review-3.md
 ---
