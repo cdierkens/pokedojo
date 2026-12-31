@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Release plan for cdierkens/pokedojo#621 (fix/621-session-json-cap @ c5f24e47e7d2c8aa696e29a6e2b1e0169b5d5000; origin/main 2952e34ac511a73bc79ac40063055bd829ec1c88)",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md in the worktree. It is present and complete for this change: merge to main deploys change-detected services (CI deploy-web to pokedojo-web-dev, deploy-infra/deploy-ingest when touched); production web runs only on v* tag via release.yml to pokedojo-web-prod; merge command is `gh pr merge <number> --repo cdierkens/pokedojo --squash`; rollback is revert merge commit on main and CI redeploys; observability lists GitHub Actions result, Cloud Run pokedojo-web-dev revision status/logs, and Umami for user-facing changes; follow-up starts when deploy run succeeds, with 24h for web production and up to 7 days for ingest/infra. The release plan follows the merge-to-main dev deploy path, excludes production tag/prod release, has no flags, uses revert rollback with no data/migration rollback, and names deploy/CI/revision/log signals. Follow-up window uses the 24h web window starting when main CI including Deploy Web succeeds, the closest match for a web runtime dev deploy; see assumptions. No contract disagreement found."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "fail",
+      "evidence": "Review latest docs/reports/review-change-621-round-5.report.json is pass/proceed confidence 93, 0 findings, 0 missing audits. Validation docs/reports/verify-change-621.report.json is pass/proceed confidence 95, 6/6 criteria, 0 failed checks, 0 missing audits, manual-qa pass with human confirmation recorded 2026-12-31. Active plan docs/plans/2026-12-30-session-json-cap-review-2.md and active spec docs/specs/2026-12-30-session-json-cap-review-4.md are approved/active; plan round-3 pass 90 and spec round-2 pass 92. Ticket #621 is OPEN with labels bug and stage:release and no blocked label; Manual QA checkbox checked. However the ticket Release plan Prerequisites bullet says verify-change passed with `12 checks/0 failed`, while the current passing verify report has 13 checks (`verify.checks_run`: 13; checks array contains head-match, targeted-tests, lint, typecheck, test, test-emulator, criteria-1..6, manual-qa) and confidence 95 matches that 13-check report. The 12-check count is stale from commit 416ab55, before command-test-emulator was added. This is finding F1. Explicit human release approval is not yet recorded and is the next gate, not a missing prerequisite."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "`git diff --name-status origin/main...HEAD` contains 53 files: apps/web source and tests, docs/plans, docs/specs, and docs/reports. Production changes are apps/web/app/lib/auth/session-handler.server.ts, apps/web/app/lib/request-body.ts, apps/web/app/features/tracker-sync/envelope.ts, apps/web/server.js, and new apps/web/server-request-guard.js. No Firestore rules, schema, seed, migration, persistence, package, or lockfile changes. Session cap and bounded drain change request handling only; rollback by revert loses no data. No migration or data dry run needed."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "Changed paths contain no environment files, secrets, IAM, infra/, workflow files, feature-flag defaults (apps/web/app/lib/feature-flags.server.ts unchanged), Dockerfile, package.json, or pnpm-lock.yaml. New server-request-guard.js is imported by server.js and built into the existing web image with no new runtime configuration. Existing feature flags and POKEDOJO_ENV behavior are unchanged; plan correctly states no flags, secrets, or config changes."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": ".github/workflows/ci.yml detect-changes web filter matches apps/web/** (production changes in this branch), while infra (infra/**) and ingest (apps/ingest/**, packages/**, pnpm-lock.yaml) do not match any changed path. On merge to main, deploy-infra skips, deploy-web runs after typecheck/lint/unit-test/e2e-test and deploy-infra success-or-skip, builds image tagged with github.sha, and updates pokedojo-web-dev. release.yml triggers only on v* tags, so no production deploy occurs. No flags or staged rollout; Cloud Run traffic moves all-at-once to the new revision as the contract says. Disable path is revert merge commit and CI redeploy, matching contract."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Plan rollback matches docs/agents/release.md: revert the docs+code squash merge commit on main; main CI detects apps/web changes and redeploys pokedojo-web-dev. No production tag, migration, or data rollback applies; request-body/session changes persist no data, so revert loses no data. Rollback is documented but not drilled; that residual risk is recorded. Since revert changes apps/web paths, detect-changes web=true and Deploy Web runs again against the reverted tree. The production v* tag remains a separate human decision."
+    },
+    {
+      "id": "release-observability",
+      "status": "fail",
+      "evidence": "Plan success signals cover main CI run green including Deploy Web, Cloud Run pokedojo-web-dev revision using merged commit image (deploy uses image tag ${{ github.sha }} per ci.yml), dev web serving 200, no unexpected production release workflow or flag change, and logs showing no new 5xx around the session route. Post-release checks cover merge commit on origin/main, PR merged, main CI and Deploy Web success, Cloud Run revision/image readback, dev web smoke request, and release report. However verify-change-621 manual-qa evidence and uncertainty explicitly defer real dev UI sign-in/sign-out and compiled server behavior to post-release follow-up, and ticket Follow-up requires confirming /auth/session remains healthy after release. The plan's post-release checks contain only a generic dev web smoke request and log/error observation, with no explicit dev sign-in/sign-out or authenticated /auth/session exchange check exercising the changed flow. A quiet session log with no auth traffic plus a 200 site smoke could close follow-up without performing the deferred verification. This is finding F2."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "No changelog, package version bump, or release-note mechanism exists in the repo (no CHANGELOG.md; package version not changed), and docs/agents/release.md requires none. This is an internal request-body cap/error-handling hardening behind /auth/session with preserved statuses, cookies, and auth behavior; no user-facing docs or workflow copy changes are required. PR description can reference #621 and the plan; ticket carries release/follow-up record."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Plan order matches docs/agents/release.md and docs/agents/issue-tracker.md: after explicit human approval, fetch origin main, push fix/621-session-json-cap, open PR to main referencing #621 without closing keywords, wait PR checks green (ci.yml runs typecheck, lint, unit-test, set-catalog-check, e2e-test on pull_request), squash merge with --delete-branch --match-head-commit <verified head> (issue-tracker merge command), monitor main CI/Deploy Web, read back Cloud Run revision/image and dev web, record release report, hand off to production-follow-up. No production tag or flags. Branch is clean at c5f24e4; validate/verify reviewed head 9212de3 and commits 416ab55..c5f24e4 touch only docs/reports/verify-change-621.report.json, so production tree equals validated head. The plan's <verified head> placeholder must be the actual pushed PR head after the readiness report commit, not 9212de3, or gh merge fails safely; see assumptions. Ticket bookkeeping/worktree cleanup is owned by release-change; see assumptions."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Plan states a concrete length and start: 24 hours starting when the main CI run including Deploy Web succeeds, closing after 24-hour readback confirms CI green, dev revision healthy, and no new auth errors, or earlier only with explicit human early-closure acceptance. This matches docs/agents/release.md follow-up start rule (when deploy run succeeds) and uses the closest available web window (24h after web production tag deploy); no ingest/infra window applies. The window is suitable for observing CI, Cloud Run revision health, and session logs. F2 notes the closure evidence should include the deferred real dev auth check, not only generic smoke/logs."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "location": "Ticket cdierkens/pokedojo#621 ## Release plan, Prerequisites bullet",
+      "summary": "The Release plan prerequisite record states verify-change passed with `12 checks/0 failed`, but the current passing validation report has 13 checks. This is a concrete traceability mismatch: confidence 95 corresponds to the final 13-check report (with command-test-emulator and manual-qa pass), while 12 checks is the stale count from commit 416ab55 before the emulator check was added. Accepting the plan as written leaves the gate record misstating the verified coverage, though all 13 checks actually pass. Fix direction: change the prerequisite count to 13 checks/0 failed (or list the five command checks, head-match, six criteria, and manual-qa) so it matches docs/reports/verify-change-621.report.json metrics.verify.checks_run and the checks array.",
+      "evidence": "gh issue view 621 Release plan: `verify-change pass/proceed confidence95 (12 checks/0 failed, 6/6 criteria, manual QA satisfied...)`. docs/reports/verify-change-621.report.json lines 8-74 contains 13 check objects; line 104 `verify.checks_run`: 13; line 105 `verify.checks_failed`: 0. git show 416ab55:docs/reports/verify-change-621.report.json had 12 checks, outcome partial/escalate, confidence 94; commit 97cd7f8 added command-test-emulator (13 checks) and commit c5f24e4 marked manual-qa pass and outcome pass/proceed confidence 95."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "location": "Ticket cdierkens/pokedojo#621 ## Release plan, Observability/success signals, Post-release checks, and Follow-up window bullets; docs/reports/verify-change-621.report.json manual-qa evidence and uncertainty",
+      "summary": "The validation report defers real dev UI sign-in/sign-out and compiled server behavior to post-release follow-up, and the ticket follow-up item requires confirming /auth/session remains healthy after release. The release plan's post-release checks only specify a generic dev web smoke request plus log observation, with no explicit dev sign-in/sign-out or authenticated /auth/session exchange check. Trigger: after Deploy Web succeeds, an operator performs a 200 smoke on dev and sees no new 5xx in logs because no sign-in traffic occurred, then closes follow-up. Consequence: the deferred real dev auth verification is never actually exercised and the follow-up checkbox/ticket health claim can close on signals that do not hit the changed route. Fix direction: add an explicit post-release dev check to load the dev site and sign in and out (or perform an authenticated /auth/session exchange), asserting the expected 204/session cookie behavior and no 5xx around the route, and record its result in the release report and follow-up checklist; or record explicit human acceptance that generic smoke and logs suffice instead of the deferred dev UI check.",
+      "evidence": "docs/reports/verify-change-621.report.json manual-qa evidence: `Real dev UI and compiled production server remain outside local verification and are covered by post-release follow-up.`; uncertainty basis: `Residual risks are compiled production/Cloud Run proxy behavior and real dev UI, covered in production follow-up.` Ticket Manual QA checkbox is satisfied only by automated emulator/unit evidence (Chris confirmed 2026-12-31); ticket Follow-up unchecked item is `Confirm /auth/session remains healthy after release.` Release plan lists `dev web serves 200` and `logs show no new 5xx around session route`, and post-release `dev web smoke request` without a sign-in/sign-out or session exchange step; this branch changes apps/web/app/lib/auth/session-handler.server.ts and apps/web/server.js."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Explicit human release approval is a separate gate after this readiness check and is not recorded yet; this report authorizes no push, PR, merge, tag, deploy, or tracker change.",
+      "impact": "high",
+      "validation": "skills/sdlc/release-change/SKILL.md Stop for release approval; ticket #621 is OPEN with stage:release and no recorded release approval."
+    },
+    {
+      "text": "Verified production code is at head 9212de3; commits 416ab55, 97cd7f8, and c5f24e4 add/edit only docs/reports/verify-change-621.report.json, so the branch remains code-identical to validated head. The merge command's --match-head-commit <verified head> must use the actual pushed PR head including the readiness report commit (working tree becomes dirty when this report is added), not 9212de3, or gh pr merge fails safely.",
+      "impact": "medium",
+      "validation": "git diff --name-status 9212de3..HEAD shows only docs/reports/verify-change-621.report.json; git diff origin/main...HEAD production paths are unchanged since 920392b; release plan says `readiness commit included` before merge."
+    },
+    {
+      "text": "Ticket stage transition to stage:follow-up, Worktree Reviewed head update to the full 40-character reviewed SHA, and post-readback worktree cleanup with `pnpm dev worktree --remove fix/621-session-json-cap --merged-head <sha>` are owned by release-change and not enumerated in the release plan. Ticket Worktree record currently has Status active, Reviewed head none, Cleanup none; cleanup failure or skip must be recorded as cleanup-pending without rollback.",
+      "impact": "low",
+      "validation": "skills/sdlc/release-change/SKILL.md Ticket and stage record and Worktree cleanup; existing PokeDojo release report precedent treats ticket bookkeeping as release-change-owned; gh issue view 621 Worktree section."
+    },
+    {
+      "text": "The 24-hour follow-up window starting when main CI including Deploy Web succeeds is suitable despite docs/agents/release.md not naming dev web deploys explicitly; it uses the contract's deploy-run-success start and closest 24-hour web window, with early closure only by explicit human risk acceptance.",
+      "impact": "low",
+      "validation": "docs/agents/release.md Follow-up window lines 76-80; ci.yml deploy-web updates pokedojo-web-dev on main push."
+    },
+    {
+      "text": "Cloud Run revision/image readback and gcloud credentials were not exercised in this read-only check; ci.yml tags the deployed image with github.sha, so matching the merged commit image is a concrete check once deploy runs. Rollback by revert is documented but undrilled.",
+      "impact": "medium",
+      "validation": ".github/workflows/ci.yml deploy-web blocks build with IMAGE .../web:${ github.sha } and gcloud run services update pokedojo-web-dev; docs/agents/release.md Rollback path."
+    },
+    {
+      "text": "No release notes or user-facing docs are required because the repo has no changelog mechanism, the change is internal request-body hardening with preserved auth/error behavior, and the PR/ticket carry release and follow-up records.",
+      "impact": "low",
+      "validation": "No CHANGELOG.md or document convention in docs/agents/release.md; diff has no user-facing copy or docs changes beyond plans/specs/reports."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context release-readiness check in isolated worktree fix/621-session-json-cap at head c5f24e47e7d2c8aa696e29a6e2b1e0169b5d5000 and origin/main 2952e34ac511a73bc79ac40063055bd829ec1c88. Verified branch, clean tracked tree before writing this report, 53-file diff with production changes confined to session-handler.server.ts, request-body.ts, envelope.ts, server.js, and server-request-guard.js plus tests/docs; no migrations, config, secrets, flags, dependencies, or workflow changes. Read ticket #621 via gh including Release plan and Worktree record, docs/agents/release.md, docs/agents/issue-tracker.md, active review-2 plan, active review-4 spec, review round 5 pass 93/0 findings/0 audits, verify pass 95/6 of 6 criteria/0 missing audits, verify metrics 13 checks, and ci.yml/release.yml path filters and deploy conditions. Findings: F1 low traceability mismatch (Release plan says verify 12 checks but report has 13) and F2 medium missing explicit post-release dev auth sign-in/session check for the deferred real dev UI verification. Missing audits: none. Risks open: F1/F2 plan corrections; merge head pin must use actual pushed PR head including readiness report; Cloud Run/gcloud readback and rollback revert are unexercised until post-merge; generic dev smoke may not exercise /auth/session if F2 is not fixed. What would raise confidence: update the prerequisite count to 13, add explicit dev sign-in/sign-out or authenticated /auth/session post-release check (or record human acceptance of logs+smoke), and rerun fresh readiness check; then post-merge main CI/Deploy Web and Cloud Run revision readback. Calibration is uncalibrated because no documented calibration exists for this skill version, model, and harness.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Outcome partial/revise from one low traceability finding F1 and one medium observability finding F2; neither is high/critical, confidence 86 is above default 80, uncertainty is low, no audits are missing, and no open questions remain. Producer can fix the release plan and rerun a fresh readiness check.",
+      "Explicit human release approval remains a separate required gate after the revised readiness check passes; this report authorizes no outward action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 86,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 2
+  }
+}
