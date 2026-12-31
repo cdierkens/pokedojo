@@ -11,6 +11,7 @@ export type { FusionWeights, ModalityScores } from "./fusion.js";
 export { FACET_KEYS, facetMemberText, facetValueText, isFacetAsserted, isFacetRange, resolveFacets, shadowedKeys } from "./precedence.js";
 export type { FacetKey } from "./precedence.js";
 export {
+  canonicalizeCardSearchQuotaIp,
   CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR,
   CARD_SEARCH_QUOTA_RETENTION_MS,
   CARD_SEARCH_QUOTA_UID_LIMIT_PER_HOUR,
