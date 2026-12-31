@@ -116,6 +116,22 @@ describe("readCappedBody", () => {
     expect(result).toMatchObject({ _tag: "Left", left: { _tag: "PayloadTooLargeError" } });
   });
 
+  it("releases the stream without cancelling on streamed overflow", async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      cancel() {
+        cancelled = true;
+      },
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("x".repeat(10)));
+      },
+    });
+    const result = await Effect.runPromise(Effect.either(readCappedBody({ body, headers: new Headers() }, 5)));
+    expect(result).toMatchObject({ _tag: "Left", left: { _tag: "PayloadTooLargeError" } });
+    expect(cancelled).toBe(false);
+    expect(body.locked).toBe(false);
+  });
+
   it("counts bytes, not characters", async () => {
     const result = await Effect.runPromise(Effect.either(readCappedBody(source("é".repeat(3)), 5)));
     expect(result).toMatchObject({ _tag: "Left", left: { _tag: "PayloadTooLargeError", limit: 5 } });

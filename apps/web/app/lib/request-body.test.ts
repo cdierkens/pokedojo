@@ -6,6 +6,7 @@ import {
   MAX_FORM_BODY_BYTES,
   MAX_REQUEST_BODY_BYTES,
   MAX_SNAPSHOT_BYTES,
+  readCappedBytes,
   readCappedFormData,
 } from "./request-body";
 
@@ -54,6 +55,22 @@ describe("request body caps", () => {
       ),
     );
     expect(result).toMatchObject({ _tag: "Left", left: { reason: "too-large" } });
+  });
+
+  it("releases the stream without cancelling on streamed overflow", async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      cancel() {
+        cancelled = true;
+      },
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("x".repeat(100)));
+      },
+    });
+    const result = await Effect.runPromise(Effect.either(readCappedBytes({ body, headers: new Headers() }, 50)));
+    expect(result).toMatchObject({ _tag: "Left", left: { reason: "too-large" } });
+    expect(cancelled).toBe(false);
+    expect(body.locked).toBe(false);
   });
 
   it("rejects malformed form data as unreadable", async () => {

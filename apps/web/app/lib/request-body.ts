@@ -23,7 +23,9 @@ const readChunks = (
       if (chunk.done) return Effect.succeed({ chunks, total });
       const next = total + chunk.value.byteLength;
       if (next > limit) {
-        return Effect.ignore(Effect.tryPromise({ catch: unreadable, try: () => reader.cancel() })).pipe(
+        return Effect.sync(() => {
+          reader.releaseLock();
+        }).pipe(
           Effect.zipRight(Effect.fail(new RequestBodyError({ message: "Request body is too large", reason: "too-large" }))),
         );
       }
