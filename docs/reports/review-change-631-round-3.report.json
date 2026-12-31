@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 ci/631-fork-safe-pr-ci round-3 @ 1e854d3b7467444aacf61d56f84ff471864279f1",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "git rev-parse HEAD in /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci reports 1e854d3b7467444aacf61d56f84ff471864279f1, matching the supplied reviewed head. Branch is ci/631-fork-safe-pr-ci and base origin/main is c1ed8f6. git status --porcelain --untracked-files=all is empty before this report is written. Recent commits are 603619d0 implementation, 8631c0a test hardening, 3149db5 review round 1 record, a6d2f43 plan/spec amendment, and 1e854d3 strict yaml test commit. git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is empty, so workflow YAML and docs remain byte-identical to implementation head 603619d0. Diff 3149db5..1e854d3 adds only yaml ^2.9.0 to scripts/package.json devDependencies, a three-line pnpm-lock.yaml importer entry for yaml 2.9.0, the rewritten workflow-boundaries test, and plan/spec/report docs. Live ticket cdierkens/pokedojo#631 is OPEN with labels area:infra and stage:review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh lenses ran round 3: behavior and plan conformance (3 findings: missing setup-node node-version/cache assertions, assertEnv subset-only plus unasserted main workshop env, continue-on-error guard against literal true only); architecture and maintainability (0 findings: yaml dev-only, lock minimal, parser removed, helpers maintainable, workflows unchanged); tests and edge cases (4 findings: truthy continue-on-error variants, missing setup-node assertions, e2e ordering/extra named steps, valid if ${{ always() }} falsely rejected); security and data safety (3 findings: normalizeShell collapses continuations/newlines allowing trailing backslash after echo to swallow exit 1 and folded scalar, continue-on-error on Success/deploy jobs unguarded, release.yml tags filter unguarded); CI release and trust boundary risk (4 findings: continue-on-error expressions/non-booleans bypass, missing setup-node/main Java with assertions, assertEnv extra env keys, e2e step ordering/extra named steps). All 14 reported findings were independently checked below; 7 were accepted after merges, 1 was rejected."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge independently read ticket #631 via gh, active plan docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md, active spec docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md, prior review-change-631-round-1.report.json and round-2.report.json, plan amendment challenge round 1 (pass/proceed confidence 90, 0 findings, 0 missing audits), spec review-2 challenge rounds 1-3 (final round 3 pass/proceed confidence 88, 0 findings, 0 missing audits), current ci.yml, main.yml, scheduled-checks.yml, release.yml, scripts/lib/workflow-boundaries.test.ts, scripts/package.json, pnpm-lock.yaml, and diffs 603619d0..1e854d3 and 3149db5..1e854d3. Round-2 finding status: F1 (per-job step/command scoping) fixed (moving scan-contexts, scheduled set-catalog run to echo skipped, or removing workshop E2E from ci now fail); F2 (fail-open custom parser) fixed (yaml parseAllDocuments strict+uniqueKeys rejects malformed, duplicate-key, multi-doc, and non-map workflows, catches multiline-flow release pull_request_target, and accepts valid flow/indentless/comment forms); F3 (secret-context detection) fixed (recursive collectStrings with /\\bsecrets\\b/iu rejects secrets['DEPLOY_KEY'] and ( toJSON(secrets) )); F4 (Success gate disable guard) only partially fixed because truthy non-boolean variants still pass; F5 (plan dependency conflict) fixed by active human-approved plan amendment and yaml devDependency lock/import entry. In an external temp copy at /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/judge-r3 with a node_modules symlink, baseline test passed 5/5 and every mutation cited in findings was run against the committed head test file; worktree files were not modified."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected 1 reported finding: security-lens release.yml tags: ['v*'] filter unguarded (location .github/workflows/release.yml:3-7, scripts/lib/workflow-boundaries.test.ts:158-181). Reason: out of scope and not an active-spec defect. Active spec review-2 line 62 defines release.yml trigger protection as exact trigger-key set ['push']; release.yml is unchanged by #631 and its push tag filter is outside the fork-safe PR CI boundary and ticket done criteria, so requiring tag/branch-filter assertions expands approved scope during the fix cap. Evidence: temp-copy mutations removing tags (push: {}) or adding branches: [main] both passed 5/5; trigger key set remained ['push']. Partial refutation, not a separate rejection: security-lens folded-scalar claim in F4 passes tests but parsed shell content becomes 'fi echo' and bash exits 2 with a syntax error, so it is fail-closed, not a green bypass; retained only as supporting evidence that normalizeShell erases shell-significant newlines. All other lens findings were independently reproduced or merged; duplicates were merged into F1-F7 as recorded."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "fail",
+      "evidence": "Current workflow behavior, triggers, secret boundary, deploy gating, Success gates, and docs remain unchanged and match the approved plan and baseline 603619d0/c1ed8f6; no runtime workflow or doc defect was found. However the active spec review-2 explicitly requires test assertions that are missing or incomplete: setup-node node-version 24/cache pnpm on ci and main jobs and main setup-java distribution/java-version (F1, spec lines 67/70/75), exact env maps and main workshop POKEDOJO_ENV (F2, spec lines 75/79), exact ci e2e named/unnamed step sequence (F5, spec lines 70/75), and undefined-or-false continue-on-error guarding on Success gates (F3, spec line 56). These are missing spec-required regression guards, not current behavior regressions."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture lens was clean (0 findings). scripts/package.json adds yaml ^2.9.0 only under devDependencies; pnpm-lock.yaml diff is only the scripts importer yaml specifier/version entry for already-resolved yaml 2.9.0; no runtime dependency or unrelated lock churn. The 195-line custom WorkflowParser is removed; workflow-boundaries.test.ts uses yaml parseAllDocuments with strict and uniqueKeys checks and small typed helpers without assertions. Workflow YAML is unchanged from 603619d0; tests remain isolated in scripts/lib. Round-2 architecture/plan finding F5 is resolved by the active plan amendment."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Committed test passes 5/5 at baseline and its strict parser/secret checks close round-2 defects, but temp-copy mutations reproduced 7 accepted regression-guard gaps: changing/removing setup-node node-version/cache or main Java version (F1); adding extra env keys or removing main workshop POKEDOJO_ENV (F2); truthy continue-on-error forms ${{ true }}, 'true', 1, yes on Success jobs/steps (F3); trailing backslash after echo in Success gate scripts makes bash exit 0 while normalized comparison passes (F4); extra named steps and reordered e2e steps pass despite required exact sequence (F5); continue-on-error true on check/deploy jobs or steps and if: false on required run steps pass (F6); valid if: ${{ always() }} is falsely rejected (F7). Current workflows are correct, so these are test/regression-guard defects."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Current head remains secret-safe: ci.yml contains no secrets context and triggers only on pull_request; secret-backed jobs live only in main.yml and scheduled-checks.yml with no PR trigger; strict yaml parser and recursive secrets-token predicate now reject malformed YAML and all tested secret expression forms including toJSON(secrets), bracket access, and parenthesized secret uses. However the guard is still fail-open on several mutations: trailing backslash in the Success check script suppresses exit 1 in real bash while passing tests (F4); truthy continue-on-error expressions pass on Success gates (F3); continue-on-error on check/deploy jobs masks job failure via needs.result success and if: false skips required commands while jobs pass (F6); extra env keys pass assertEnv subset checks (F2). These are guard defects on a currently correct head, not current secret exposure."
+    },
+    {
+      "id": "concern-ci-trust-boundary",
+      "status": "fail",
+      "evidence": "Current triggers, permissions, dispatch inputs, deploy needs/if conditions, and Success gates match baseline and approved behavior: ci pull_request only on main with four-need Success; main push main plus workflow_dispatch with all five deploy targets, trusted checks, content E2E, detect-changes, baseline deploy conditions, and Success deploy-failure checks; scheduled schedule-only drift; release and deploy-infra unchanged. Regression guards still fail on trust-boundary mutations verified in temp copy: deploy-web continue-on-error: true masks deploy failure from needs.result (F6); ci typecheck job/step continue-on-error true or required step if: false leaves required checks green without passing (F6); Success gate continue-on-error expression variants pass (F3); Success check script trailing backslash swallows exit 1 (F4); middle-gate e2e ordering/extra named steps pass (F5); setup-node/Java runtime config can drift unseen (F1). No current trust-boundary defect on reviewed head."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audit is missing. All four default lenses plus the CI release/trust boundary risk lens ran; plan amendment challenge round 1 and spec review-2 challenge round 3 reports are pass/proceed with confidence 90 and 88 and zero missing audits. Manual QA items (fork PR or recorded human acceptance, post-merge main push, dispatch, and scheduled run observations) remain post-merge verification tracked by the plan, not missing review audits."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Confidence high (0.99), impact medium. Merges behavior-lens, tests-lens, and CI-trust-lens findings. Active spec review-2 explicitly requires setup-node with node-version 24 and cache pnpm for ci typecheck/lint/unit-test/e2e and main e2e, plus main setup-java with distribution temurin and java-version 21. Tests assert only action uses strings (and ci e2e Java with map), so Node version/cache or Java configuration can regress without failing tests. Current workflows are correct. Fix direction: assert exact with maps for every setup-node step and main setup-java step per spec, and add mutation tests for changed/missing node-version, cache, distribution, and java-version.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:195-239, 286-310; .github/workflows/ci.yml, main.yml; docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:67,70,75",
+      "evidence": "In external temp copy with committed test file, all four mutations kept 5/5 tests passing: ci typecheck setup-node node-version 24 changed to 20; ci typecheck setup-node with block removed; main lint setup-node node-version 24 changed to 20; main e2e setup-java java-version '21' changed to '17'. Test lines 197-203, 207-211, 218-222, 228-233, and 287-292 assert stepUses arrays only; setup-node with fields are never read and main e2e Java with is never asserted."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. Confidence high (0.99), impact medium. Merges behavior-lens and CI-trust-lens findings. assertEnv loops only over expected entries and never rejects extra env keys, despite spec requiring exact env values on credential, seed, content E2E, and scheduled check steps; main e2e workshop env POKEDOJO_ENV is also unasserted. Extra environment variables (including secret expressions in trusted workflows) can be added, or POKEDOJO_ENV removed from the main workshop step, without failing tests. Fix direction: assert exact env key/value equality where spec says exact env, and assert main workshop env POKEDOJO_ENV dev; add extra-key and missing-env mutations.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:148-151, 297-307, 316-326, 361-370; .github/workflows/main.yml:111-114; docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:75,79",
+      "evidence": "In external temp copy, adding EXTRA_SECRET: ${{ secrets.DEPLOY_KEY }} to scheduled-checks.yml Check committed set catalog against Firestore env kept 5/5 tests passing; removing env.POKEDOJO_ENV from main.yml Run Playwright E2E tests (workshop, fully emulated) kept 5/5 passing. assertEnv at lines 148-151 checks only Object.entries(expected); main workshop assertion lines 316-317 inspects run only."
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. Confidence high (0.99), impact medium. Merges behavior-lens, tests-lens, and CI-trust-lens findings and records the residual part of round-2 F4. assertGateEnabled checks continue-on-error with === true, rejecting only boolean true instead of requiring undefined or false per active spec. GitHub evaluates ${{ true }} and continues on error for truthy non-false values such as 'true', 1, and yes; adding these to a Success job or Check required jobs step passes all tests while allowing a failed required check to report green. Fix direction: reject any continue-on-error value other than undefined or false, including expressions and non-boolean scalars (normalize or evaluate expression wrapper), and add mutations for expression, string, and number variants on job and step in ci.yml and main.yml.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:139-146, 373-400; .github/workflows/ci.yml:96-102; .github/workflows/main.yml:270-276; docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:56",
+      "evidence": "In external temp copy, all five mutations kept 5/5 tests passing: ci Success job continue-on-error: ${{ true }}; ci Success job continue-on-error: 'true'; ci Success step continue-on-error: 1; main Success job continue-on-error: ${{ true }}; main Success step continue-on-error: yes. assertGateEnabled lines 141 and 143 evaluate job['continue-on-error'] === true and checkStep['continue-on-error'] === true; all non-boolean-truthy values compare false and pass."
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Disposition: fix. Confidence high (0.99), impact medium. Security-lens finding confirmed for shell line continuation; folded-scalar subclaim narrowed. normalizeShell drops comment lines, replaces backslash-newline with a space, then collapses all whitespace, erasing shell-significant line structure. Adding a trailing backslash after echo in ci or main Success Check required jobs run makes bash pass exit 1 as echo arguments so the gate exits 0 when required checks failed, yet normalized output equals expected and tests pass. YAML folded run: > also passes tests while producing bash syntax error exit 2 (fail-closed, not a green bypass). Fix direction: preserve line boundaries and continuation tokens in shell comparison or reject unsafe continuations/folded blocks and assert each failure command remains separately executable; add trailing-backslash and folded-scalar mutation tests.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:69-76, 379-400; .github/workflows/ci.yml:102-111; .github/workflows/main.yml:276-295; docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:51",
+      "evidence": "In external temp copy, adding ' \\\\' after echo \"\u274c Required checks failed\" in ci.yml and main.yml Success run blocks kept 5/5 tests passing. Executing the baseline ci Success script in bash with failed check arguments exited 1; the mutated script exited 0 and printed '\u274c Required checks failed exit 1' plus the pass message. YAML folded 'run: >' mutation passed 5/5 tests but parsed to 'fi echo ...' and bash exited 2 with syntax error, confirming partial refutation of the green-bypass claim."
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Disposition: fix. Confidence high (0.98), impact medium. Merges tests-lens and CI-trust-lens findings. Spec review-2 requires ci e2e-test exact named/unnamed sequence and main e2e steps matching baseline order/uses, but tests locate named steps individually and assert unnamed run/uses arrays without asserting total ordered sequence or rejecting unexpected named steps. Extra named steps with arbitrary run commands can be inserted into ci e2e (or ci lint) and main e2e, and named step order can change, with all tests passing. Fix direction: assert exact ordered step descriptor sequences per e2e job (and lint as required), reject unexpected named run steps, and add reorder and extra-step mutation tests.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:92-110, 205-258, 286-327; docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:67-70,75",
+      "evidence": "In external temp copy, all three mutations kept 5/5 tests passing: inserting named 'Extra snoop' step with run echo snoop before ci workshop E2E; adding named workshop E2E step inside ci lint alongside existing e2e-test step; inserting named 'Extra named step' with run echo extra before main content E2E. assertStepOrder is used only for lint scan-contexts before pnpm lint; there is no exact sequence or count check for ci or main e2e steps."
+    },
+    {
+      "id": "F6",
+      "severity": "medium",
+      "summary": "Disposition: fix. Confidence high (0.98), impact medium. Expands security-lens and CI-trust-lens findings on unguarded execution conditions. Beyond Success gates, required check and deploy jobs/steps have no guards against failure-masking or skipped execution. Adding continue-on-error: true to a ci check job or step makes needs.<job>.result success despite failure; adding it to deploy-web masks deploy failure from main Success gate because needs.result becomes success; adding if: false to required run steps skips commands while the job reports success. Fix direction: assert no truthy continue-on-error and no disabling if on required check and deploy jobs and required steps (respecting allowed deploy-web/ingest always-expressions and existing constant conditions), and add mutation tests for these forms.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:195-258, 286-327, 402-431; .github/workflows/ci.yml:13-92; .github/workflows/main.yml:25-121, 152-267",
+      "evidence": "In external temp copy, all six mutations kept 5/5 tests passing: ci typecheck job continue-on-error: true; ci typecheck pnpm typecheck step continue-on-error: true; ci typecheck pnpm typecheck step if: false; main e2e Set up Firestore credentials step if: false; ci lint Scan tracked files for browser context and credential material step if: false; main deploy-web job continue-on-error: true. GitHub Actions behavior confirmed job-level continue-on-error makes needs.<job_id>.result success, so main Success deploy failure check cannot see the failure."
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Disposition: fix. Confidence high (0.96), impact low. Tests-lens finding: valid equivalent GitHub expression form if: ${{ always() }} on Success job or check step fails tests because normalizeWhitespace collapses whitespace only and does not normalize the optional expression wrapper, although active spec calls for normalized always() and GitHub treats ${{ always() }} and always() identically. This rejects harmless valid workflow edits. Fix direction: normalize optional ${{ ... }} wrapper before gate if/step condition comparison and add a passing valid-expression test.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:66-67, 139-146; docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:56",
+      "evidence": "In external temp copy, changing ci Success job if: always() to if: ${{ always() }} failed tests with expected '${{ always() }}' to be 'always()'; changing main Success Check required jobs step to if: ${{ always() }} also failed. Both mutations produce valid GitHub Actions workflow YAML and equivalent gate behavior."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review target is worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci at 1e854d3b7467444aacf61d56f84ff471864279f1 against origin/main c1ed8f6, with a clean tree before this report is written and workflows/docs byte-identical to 603619d0.",
+      "impact": "low",
+      "validation": "Recheck HEAD and git status after writing this report; only docs/reports/review-change-631-round-3.report.json should appear as a new file."
+    },
+    {
+      "text": "Current workflow behavior (triggers, secret boundary, deploy gating, Success gates) and docs have no defect on reviewed head; accepted findings F1-F7 are test/regression-guard gaps and missing active-spec assertions rather than runtime workflow defects.",
+      "impact": "low",
+      "validation": "Human escalation should distinguish accepting current workflow head from fixing test guards; any fix must preserve workflow/doc parity with 603619d0 unless separately approved."
+    },
+    {
+      "text": "Mutation verification used an external temp copy of workflow files and the committed test file with a symlink to worktree scripts/node_modules; the worktree was not modified. Judge reran baseline targeted test 5/5 and mutation probes only, not full pnpm lint, typecheck, or test suites.",
+      "impact": "low",
+      "validation": "If another fix cycle is approved, implement-ticket and verify-change should rerun targeted and full checks (lint, typecheck, test), lockfile frozen install, and the complete mutation matrix."
+    },
+    {
+      "text": "Round-2 outcomes: F1 per-job command scoping, F2 strict YAML parser, F3 recursive secret-context detection, and F5 plan dependency amendment are resolved on 1e854d3. Round-2 F4 Success gate disable guard is only partially resolved because truthy non-boolean continue-on-error variants remain accepted, recorded in F3.",
+      "impact": "medium",
+      "validation": "Temp-copy probes confirmed round-2 F1/F2/F3 fixes now fail as intended; F4 probes showed ${{ true }}, 'true', 1, yes still pass."
+    }
+  ],
+  "openQuestions": [
+    "Under the round-3 fix-loop cap, should the human accept the currently correct workflow split and docs with residual test/regression-guard gaps recorded as follow-up, or approve another post-cap spec revision and test-fix cycle for F1-F7 (including F6 check/deploy execution guards that go beyond current spec text)?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context judge read the active plan amendment, active spec review-2, prior review rounds 1-2, plan/spec challenge reports, ticket #631, all current workflow files, scripts/package.json, pnpm-lock.yaml, and the committed workflow-boundaries test; verified workflow/docs parity with 603619d0 and minimal yaml devDependency lock diff. Ran baseline test 5/5 in an external temp copy and reproduced every accepted mutation and rejected release-tags mutation; executed Success gate scripts in bash to confirm trailing-backslash exit 0 bypass and folded-scalar fail-closed syntax error. Accepted findings are test-only regression-guard and spec-assertion gaps; no current workflow behavior, secret boundary, trust-boundary trigger, or doc defect was found. Residual risks: full workspace lint/typecheck/test were not rerun by the judge, and whether to widen guards to check/deploy jobs under round-3 cap is a human scope decision. What would raise confidence: human cap decision, and if fixing, update spec review-3 with exact guard requirements, implement tests, rerun full checks and mutation matrix, then fresh review.",
+    "calibration": "uncalibrated",
+    "probability": 0.94
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "fix-loop-cap: third review round leaves accepted fix findings F1-F7 in scripts/lib/workflow-boundaries.test.ts; workflow YAML and docs are unchanged and correct since 603619d0; decide whether to accept residual test/regression-guard gaps with follow-up or approve another spec/test fix cycle beyond the cap"
+    ]
+  },
+  "metrics": {
+    "review.round": 3,
+    "review.lenses": 5,
+    "review.findings_reported": 14,
+    "review.findings_accepted": 7,
+    "review.findings_rejected": 1,
+    "review.findings_merged": 6,
+    "review.confidence": 94,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}
