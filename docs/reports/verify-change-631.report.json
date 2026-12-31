@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 ci: make PR CI fork-safe on the public repo and retire #602",
+  "outcome": "partial",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Ticket worktree .worktrees/ci-631-fork-safe-pr-ci branch ci/631-fork-safe-pr-ci clean (git status --porcelain --untracked-files=all empty). Current HEAD 89090442160f401209e849182b75b2cb0690901d equals reviewed code/test head 9f6d4536471ae1fcf01399351094ca6f62137b61 plus round-7 review report commit only; workflows/docs/workflow tests identical at reviewed head. Latest review-change round7 passed 95 proceed with 0 findings/0 missing audits."
+    },
+    {
+      "id": "command-targeted-workflow-tests",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts exit 0; 1 file, 5 tests passed."
+    },
+    {
+      "id": "command-yaml-parse",
+      "status": "pass",
+      "evidence": "ruby -ryaml -e 'ARGV.each { |f| YAML.load_file(f) }' .github/workflows/*.yml exit 0 for all five workflow files."
+    },
+    {
+      "id": "command-secret-grep",
+      "status": "pass",
+      "evidence": "grep 'secrets\\.' .github/workflows/ci.yml found no matches; no repository secret references in PR workflow."
+    },
+    {
+      "id": "command-pull-request-target-grep",
+      "status": "pass",
+      "evidence": "grep pull_request_target .github/workflows/*.yml found no matches across all workflows."
+    },
+    {
+      "id": "command-scope-diff",
+      "status": "pass",
+      "evidence": "git diff --stat 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md empty; implementation files changed only scripts/lib/workflow-boundaries.test.ts, scripts/package.json, pnpm-lock.yaml plus planning/spec/review/validation docs and reports."
+    },
+    {
+      "id": "command-docs-workflow-refs",
+      "status": "pass",
+      "evidence": "docs/agents/release.md lines 5/14, .agents/skills/checking-deploy-status/SKILL.md lines 10/13/19, and docs/INDEX.md line 92 reference main.yml/scheduled-checks.yml correctly; release command/tag content untouched."
+    },
+    {
+      "id": "command-diff-check",
+      "status": "pass",
+      "evidence": "git diff --check exit 0."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0; all workspace lint tasks pass."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "pnpm typecheck exit 0; all workspace typecheck tasks pass."
+    },
+    {
+      "id": "command-test",
+      "status": "pass",
+      "evidence": "pnpm test exit 0; 11 tasks successful. Fresh targeted workflow-boundaries tests 5/5 ran uncached immediately before; full suite used turbo cache because source unchanged since previous full pass (scripts 11 files/92 tests previously passed)."
+    },
+    {
+      "id": "command-mutation-matrix",
+      "status": "pass",
+      "evidence": "Temp-copy mutation matrix across rounds 1-6 executed: secret expressions (dot/bracket/toJSON/nested), trigger changes (quoted/flow/multiline/indentless/extra files/malformed/duplicate/multi-doc/non-map YAML), per-job/step command/env/with/ordering, continue-on-error/if/shell/defaults, deploy/Success gates, trailing backslash-space, and NBSP on ci/main Success scripts all fail tests as expected; valid flow/trailing-comment/indentless/wrapped always forms pass."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Ticket done criterion 'PR workflow files contain no repository secret dependency': .github/workflows/ci.yml trigger only pull_request main, no secrets/FIRESTORE/GOOGLE_APPLICATION_CREDENTIALS token, no content E2E/credentials, recursive assertNoSecrets test passes; YAML/greps pass."
+    },
+    {
+      "id": "criterion-2",
+      "status": "not_run",
+      "evidence": "Ticket done criterion 'a fork PR or controlled test proves Success can pass without secrets': structural boundary tests prove ci.yml secret-free and emulator-only, but actual fork PR or same-repo controlled PR run requires pushing branch/opening PR post-approval; manual QA fork PR or recorded human acceptance still required."
+    },
+    {
+      "id": "criterion-3",
+      "status": "not_run",
+      "evidence": "Ticket done criterion 'main/scheduled checks still run': main.yml trusted checks/content E2E/deploy conditions and scheduled-checks.yml scheduled drift verified structurally/tests, but actual main push, manual dispatch, and first scheduled run are post-merge observations."
+    },
+    {
+      "id": "criterion-4",
+      "status": "not_run",
+      "evidence": "Ticket done criterion 'ensure #602 closed with disposition recorded and #604 outcome recorded': closure comments/dispositions planned for post-merge Slice 2 and stay conditional on replacement workflow landing; #602/#604 currently still open by design; #591/#605/#622 remain open."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "Ticket done criterion 'done when PR workflow files contain no repository secret dependency...': workflow split implemented, workflow-boundaries tests 5/5, review round7 pass 95; release-gate drop relying on pending #605 explicitly accepted in approved plan/spec; no release script/production settings changes."
+    },
+    {
+      "id": "manual-qa",
+      "status": "not_run",
+      "evidence": "Ticket manual QA checklist has 4 unchecked items: controlled fork PR passes required check without secrets; main push still runs content E2E and catalog drift on intended schedule/trigger; inspect changed workflows for remaining secret reference on pull_request triggers; confirm #604/#602/#591 states updated. Structural inspection covers item 3 locally, but actual fork/main/scheduled runtime and PR closures require post-approval/merge or explicit human acceptance. Automated structural/mutation evidence is available for human acceptance of item 1 re fork availability, with runtime items deferred to release follow-up."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Current workflow YAML and docs are unchanged from reviewed implementation head 603619d0; only test/tooling package changes and docs planning/spec/review/report commits exist on branch.",
+      "impact": "low",
+      "validation": "git diff --stat 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md empty; reviewed round7 head 9f6d453 plus report commit 8909044."
+    },
+    {
+      "text": "Fork PR execution cannot be performed pre-merge with one GitHub account and 0 forks; controlled same-repo PR run occurs after pushing branch/opening PR and may require human approval.",
+      "impact": "medium",
+      "validation": "Recorded as manual QA not_run; requires human acceptance or human-opened fork PR."
+    },
+    {
+      "text": "Main push, manual dispatch with deploy_target none, first scheduled catalog drift run, and #602/#604 closures occur post-merge per plan Slice 2/release follow-up.",
+      "impact": "medium",
+      "validation": "Recorded as not_run; release-change/follow-up stages must observe them."
+    }
+  ],
+  "openQuestions": [
+    "Do you accept automated structural boundary tests/mutation matrix as satisfying workflow inspection/fork-secret proof for pre-merge validation, and defer fork PR/main push/manual dispatch/scheduled run observations and #602/#604 closures to post-merge release follow-up?",
+    "Or should validation remain blocked until a human-opened fork PR and post-merge runs are observed?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "All local commands pass: targeted workflow tests 5/5, YAML parse all five workflows, secret/pull_request_target greps, scope diff empty, docs refs, diff check, pnpm lint/typecheck/test. Review round7 pass 95 with 0 findings/0 missing audits. Criteria 1 and 5 verified; criteria 2-4 (fork/controlled PR run, main/scheduled runtime, #602/#604 closure) and ticket manual QA are not_run pending post-approval push/merge/human acceptance. Missing audits: none required locally; residual unverified runtime and fork behavior require release follow-up. What raises confidence: controlled PR run + fork acceptance/human fork PR, post-merge main/dispatch/scheduled observations, and PR closure readback.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Validation outcome partial: post-approval fork/controlled PR run, post-merge main/scheduled observations, and #602/#604 closures remain not_run and require human acceptance/deferral."
+    ]
+  },
+  "metrics": {
+    "verify.checks_run": 12,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 5,
+    "verify.criteria_verified": 2,
+    "verify.manual_qa_required": 1,
+    "verify.confidence": 84,
+    "verify.audits_missing": 0
+  }
+}
