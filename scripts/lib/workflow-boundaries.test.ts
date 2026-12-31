@@ -70,7 +70,7 @@ const normalizeCondition = (value: unknown): string => {
   let text = String(value ?? "").trim();
   const wrapped = /^\$\{\{([\s\S]*)\}\}$/u.exec(text);
   if (wrapped !== null) text = wrapped[1] ?? "";
-  return normalizeWhitespace(text);
+  return normalizeWhitespace(text).replace(/\(\s+/gu, "(").replace(/\s+\)/gu, ")");
 };
 
 const normalizeShell = (value: unknown): string =>
@@ -172,14 +172,14 @@ const ALLOWED_JOB_IFS: Record<string, Record<string, string>> = {
   "ci.yml": {
     success: "always()",
   },
-  "deploy-infra.yml": {},
+  "deploy-infra.yml": { "pulumi-up": "github.ref == 'refs/heads/main'" },
   "main.yml": {
     "deploy-infra":
-      "needs.detect-changes.outputs.infra == 'true' || github.event.inputs.deploy_target == 'infra' || github.event.inputs.deploy_target == 'all'",
+      "github.ref == 'refs/heads/main' && (needs.detect-changes.outputs.infra == 'true' || github.event.inputs.deploy_target == 'infra' || github.event.inputs.deploy_target == 'all')",
     "deploy-ingest":
-      "always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')",
+      "github.ref == 'refs/heads/main' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')",
     "deploy-web":
-      "always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
+      "github.ref == 'refs/heads/main' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
     "detect-changes": "github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'",
     success: "always()",
   },
@@ -265,7 +265,14 @@ const ALLOWED_STEP_ENVS: Record<string, Record<string, Record<string, Record<str
       },
     },
   },
-  "release.yml": {},
+  "release.yml": {
+    "deploy-web": {
+      "Verify release tag and main ancestry": {
+        TAG_NAME: "${{ github.ref_name }}",
+        TAG_SHA: "${{ github.sha }}",
+      },
+    },
+  },
   "scheduled-checks.yml": {
     "set-catalog-check": {
       "Check committed set catalog against Firestore": {
@@ -355,6 +362,8 @@ describe("workflow boundaries", () => {
       expect(Object.keys(triggersOf(parsed))).not.toContain("pull_request_target");
       assertNoDisabledOrMaskedSteps(file, parsed);
     }
+    const release = parseWorkflow("release.yml");
+    expect(asMap(asMap(release.jobs)["deploy-web"]).environment).toBe("production");
   });
 
   it("keeps the PR workflow secret-free and pull_request only", () => {
@@ -680,9 +689,6 @@ describe("workflow boundaries", () => {
         'echo "❌ Required checks failed"',
         "exit 1",
         "fi",
-        "for job in deploy-infra deploy-web deploy-ingest; do",
-        'result="${{ needs[job].result }}" 2>/dev/null || result="skipped"',
-        "done",
         'if [[ "${{ needs.deploy-infra.result }}" == "failure" ]] || \\',
         '[[ "${{ needs.deploy-web.result }}" == "failure" ]] || \\',
         '[[ "${{ needs.deploy-ingest.result }}" == "failure" ]]; then',
@@ -694,9 +700,12 @@ describe("workflow boundaries", () => {
     );
 
     const deployInfra = jobMap(main, "deploy-infra");
+    expect(normalizeShell(stepByName(deployInfra, "Install Pulumi CLI").run)).toBe(
+      'curl -fsSL https://get.pulumi.com | sh && echo "$HOME/.pulumi/bin" >> "$GITHUB_PATH"',
+    );
     expect(listOf(deployInfra.needs)).toEqual(["typecheck", "lint", "unit-test", "detect-changes"]);
     expect(normalizeCondition(deployInfra.if)).toBe(
-      "needs.detect-changes.outputs.infra == 'true' || github.event.inputs.deploy_target == 'infra' || github.event.inputs.deploy_target == 'all'",
+      "github.ref == 'refs/heads/main' && (needs.detect-changes.outputs.infra == 'true' || github.event.inputs.deploy_target == 'infra' || github.event.inputs.deploy_target == 'all')",
     );
     assertNoDisabledOrMaskedSteps("main.yml", main);
 
@@ -710,7 +719,7 @@ describe("workflow boundaries", () => {
       "deploy-infra",
     ]);
     expect(normalizeCondition(deployWeb.if)).toBe(
-      "always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
+      "github.ref == 'refs/heads/main' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
     );
 
     const deployIngest = jobMap(main, "deploy-ingest");
@@ -722,7 +731,7 @@ describe("workflow boundaries", () => {
       "deploy-infra",
     ]);
     expect(normalizeCondition(deployIngest.if)).toBe(
-      "always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')",
+      "github.ref == 'refs/heads/main' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')",
     );
   });
 });
