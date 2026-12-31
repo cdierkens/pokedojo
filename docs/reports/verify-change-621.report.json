@@ -32,6 +32,11 @@
       "evidence": "pnpm test exit 0; 11/11 tasks successful; web 99 files / 832 tests passed and full repo 3482 tests passed across package suites."
     },
     {
+      "id": "command-test-emulator",
+      "status": "pass",
+      "evidence": "pnpm test:emulator exit 0: Firebase auth+firestore emulators started; 2 files / 8 tests passed. Targeted auth-session emulator test 3/3 passed: anonymous Firebase Auth sign-in via client SDK, ID token exchange through handleSessionRequest -> 204 session cookie verifies to same uid, bogus token -> 401 no cookie, tampered/garbage cookie -> no identity. Sign-out DELETE clearing cookie is covered by identity.server.test.ts (204 + Max-Age=0)."
+    },
+    {
       "id": "criterion-1",
       "status": "pass",
       "evidence": "Both readers export MAX_BODY_DRAIN_MS=5000, accept optional drainDeadlineMs, drain/discard remaining streamed and declared overflow before existing too-large failure, map drain read errors to too-large, release lock on drained end, and cancel without releasing pending reader on timeout; request-body/envelope tests pass."
@@ -64,20 +69,20 @@
     {
       "id": "manual-qa",
       "status": "not_run",
-      "evidence": "Ticket Manual QA requires human confirmation: Confirm sign-in and sign-out still work in dev after the change. Worktree has no apps/web/.env Firebase config and automated tests do not exercise real dev Firebase sign-in/sign-out. Human confirmation or explicit risk acceptance is required before release."
+      "evidence": "Ticket Manual QA requires human confirmation: Confirm sign-in and sign-out still work in dev after the change. Automated emulator evidence now covers real Firebase Auth sign-in, ID token exchange, cookie verification, bogus/tampered rejection, and DELETE clear-cookie unit coverage; real dev Firebase project UI sign-in/sign-out and compiled server were not run. Human confirmation or waiver of the manual checkbox is still required before release."
     }
   ],
   "findings": [],
   "assumptions": [
     {
-      "text": "pnpm lint/typecheck/test used turbo cache for unchanged tasks; targeted 64-test command ran fresh at head 9212de3 and all workspace test tasks reported passing summaries.",
+      "text": "pnpm lint/typecheck/test used turbo cache for unchanged tasks; targeted 64-test and emulator commands ran fresh at head 9212de3.",
       "impact": "low",
-      "validation": "Rerun uncached if CI differs; command exits were 0."
+      "validation": "Rerun uncached if CI differs; all command exits were 0."
     },
     {
-      "text": "Manual dev Firebase sign-in/sign-out could not be run locally because gitignored apps/web/.env is absent and automated tests use fake verifiers.",
-      "impact": "medium",
-      "validation": "Human confirmation of dev sign-in/sign-out or explicit waiver needed before release."
+      "text": "Manual dev Firebase UI sign-in/sign-out in the real dev project could not be run because gitignored apps/web/.env is absent; emulator auth test now exercises real Firebase Auth token exchange and cookie verification.",
+      "impact": "low",
+      "validation": "Human confirms automated emulator evidence satisfies manual QA or explicitly waives the dev UI check."
     },
     {
       "text": "Compiled production server and Cloud Run proxy behavior remain outside local verification; guard module tests use Express/raw HTTP.",
@@ -90,22 +95,22 @@
   ],
   "uncertainty": {
     "level": "low",
-    "basis": "All four required verification commands exit 0 at reviewed head 9212de3; 64 targeted tests and 3482 total tests pass; all 6 acceptance criteria verified; review round5 pass confidence93; missing audits: none. Only manual QA sign-in/sign-out in dev remains not_run, preventing pass. What would raise confidence: human confirms dev sign-in/sign-out works or explicitly accepts the residual risk.",
+    "basis": "All five verification commands exit 0 at reviewed head 9212de3: targeted 64 tests, full lint, typecheck, test 3482, and Firebase emulator auth-session tests 3/3 (part of 8 emulator tests). All 6 acceptance criteria verified; review round5 pass confidence93; missing audits: none. Automated emulator sign-in/verification and DELETE clear-cookie coverage passed; only human confirmation or waiver of the dev manual QA checkbox remains, preventing pass. What would raise confidence: human confirmation that emulator evidence satisfies manual QA or explicit waiver.",
     "calibration": "uncalibrated"
   },
   "humanReview": {
     "required": true,
     "reasons": [
-      "Manual QA not_run: confirm sign-in and sign-out still work in dev after the change, or explicitly waive/accept the remaining risk before release."
+      "Manual QA checkbox still requires human confirmation or waiver; automated emulator sign-in/token-exchange/cookie verification and DELETE clear-cookie tests passed."
     ]
   },
   "metrics": {
-    "verify.checks_run": 12,
+    "verify.checks_run": 13,
     "verify.checks_failed": 0,
     "verify.criteria_total": 6,
     "verify.criteria_verified": 6,
     "verify.manual_qa_required": 1,
-    "verify.confidence": 92,
+    "verify.confidence": 94,
     "verify.audits_missing": 0
   }
 }
