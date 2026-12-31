@@ -154,6 +154,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | [Streamline Deck Builder Search](specs/2026-12-25-deck-builder-search-review-2.md) | 2026-12-25 | Implemented | Lab |
 | [Deck Builder Layout](specs/2026-12-25-deck-builder-layout.md) | 2026-12-25 | Implemented | Lab |
 | [Glossary Cleanup](specs/2026-12-25-glossary-cleanup.md) | 2026-12-25 | Active | Lab |
+| [Release notes for user-facing changes](specs/2026-12-29-release-notes.md) | 2026-12-29 | Active | Lab |
 
 ### Design Documents (Superpowers)
 

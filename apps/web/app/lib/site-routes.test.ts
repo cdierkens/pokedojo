@@ -134,6 +134,7 @@ describe("site route list", () => {
       ).toBe(true);
     }
 
+    expect(paths).toContain("/release-notes");
     expect(paths).toContain("/toolbelt/card-search");
     expect(paths).toContain("/toolbelt/workshop");
     expect(paths).not.toContain("/dojo");
@@ -156,6 +157,7 @@ describe("site route list", () => {
       ).toBe(true);
     }
 
+    expect(paths).toContain("/release-notes");
     expect(paths).toContain("/toolbelt/card-search");
     expect(paths).toContain("/toolbelt/workshop");
     expect(paths).not.toContain("/dojo");
@@ -163,6 +165,7 @@ describe("site route list", () => {
     expect(paths).not.toContain("/toolbelt/deck-audit");
     expect(text).not.toContain("## Training (The Lab)");
     expect(text).toContain("## Tools");
+    expect(text).toContain("Release notes");
   });
 
   it("includes flag-gated routes when the dev environment enables flags", async () => {

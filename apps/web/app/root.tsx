@@ -168,7 +168,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <footer className="border-t border-border/30 py-12 bg-surface-sunken/50">
             <div className="container mx-auto px-6 flex flex-col items-center gap-2 text-center text-content-subtle text-sm">
               <p>© {new Date().getFullYear()} PokeDojo. Master every matchup.</p>
-              <PrivacyLink />
+              <div className="flex items-center gap-4">
+                <ReleaseNotesLink />
+                <PrivacyLink />
+              </div>
             </div>
           </footer>
           <NotificationArea />
@@ -207,6 +210,17 @@ export function PrivacyLink() {
       to="/privacy"
     >
       Privacy
+    </Link>
+  );
+}
+
+export function ReleaseNotesLink() {
+  return (
+    <Link
+      className="text-content-subtle hover:text-foreground transition-colors"
+      to="/release-notes"
+    >
+      Release notes
     </Link>
   );
 }
