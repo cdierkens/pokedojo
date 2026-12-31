@@ -134,6 +134,8 @@ Rotation procedure (run after Phase A applies and IAM propagates, before Phase B
 5. Review legacy GitHub secret material: confirm no workflow consumes `FIRESTORE_SERVICE_ACCOUNT_KEY` (only `_B64` is consumed today), then delete the legacy secret with `gh secret delete FIRESTORE_SERVICE_ACCOUNT_KEY --repo cdierkens/pokedojo` and confirm `gh secret list` shows only intended secrets.
 6. If the manual CI run fails, restore the preserved previous secret value and keep the old key active; if no previous value was preserved, create a replacement key on the old owner and update the secret; stop and diagnose either way.
 
+Rotation record (2026-12-31): after Phase A applied, created new key `40f510620ddbeb350de9517c0ed2870adf504e2b` for `github-ci-firestore@pokemon-496719.iam.gserviceaccount.com`, updated `FIRESTORE_SERVICE_ACCOUNT_KEY_B64`, and verified `ci.yml` manual run `53018828269` passed `set-catalog-check` and E2E. Deleted old keys `95d832f7fe13d59eb675469d15dcc4ca807049ab`, `d6d4104437d3d5dcbd10dd6b101d1d7207e8dacc`, and `98680cc5bea957e1869f25f68c9b5196198689f9` on old owner `ci-runner@pokemon-496719.iam.gserviceaccount.com`; confirmed no user-managed keys remain on the old owner. Deleted legacy GitHub secret `FIRESTORE_SERVICE_ACCOUNT_KEY` after confirming no workflow consumes it.
+
 Follow-up: replace this long-lived key with WIF and delete the secret after #631 settles the workflow layout.
 
 ## Cloud Scheduler
