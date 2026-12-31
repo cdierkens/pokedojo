@@ -56,6 +56,32 @@ describe("Card Search quota subject hashing", () => {
   });
 });
 
+  it("canonicalizes IPv6 /64 subjects and preserves uid/IPv4 hashing", () => {
+    expect(hashCardSearchQuotaSubject("uid", "raw-uid")).toBe(
+      "uid_8f8c3e3578e2f3c62dbf3938812bb5ee16683941918bf3b267edecb9de1ed52e",
+    );
+    expect(hashCardSearchQuotaSubject("ip", "203.0.113.9")).toBe(
+      "ip_c22db0284eb367261a5817173dc93d13d025906eea0d5268877045392e124049",
+    );
+    expect(hashCardSearchQuotaSubject("uid", "::ffff:203.0.113.9")).toBe(
+      "uid_836a18f7457edf65b890dc86e1f8fcaa4eaba14c685ca1e33706c9c8f7fffe1d",
+    );
+
+    const same64 = [
+      hashCardSearchQuotaSubject("ip", "2001:db8:1:2::1"),
+      hashCardSearchQuotaSubject("ip", "2001:db8:1:2::9999"),
+      hashCardSearchQuotaSubject("ip", "2001:DB8:0001:0002::1"),
+      hashCardSearchQuotaSubject("ip", "2001:db8:1:2::203.0.113.9"),
+    ];
+    expect(new Set(same64).size).toBe(1);
+    expect(hashCardSearchQuotaSubject("ip", "2001:db8:1:3::1")).not.toBe(same64[0]);
+
+    const mapped = hashCardSearchQuotaSubject("ip", "203.0.113.9");
+    expect(hashCardSearchQuotaSubject("ip", "::ffff:203.0.113.9")).toBe(mapped);
+    expect(hashCardSearchQuotaSubject("ip", "::ffff:cb00:7109")).toBe(mapped);
+    expect(hashCardSearchQuotaSubject("ip", "203.0.113.10")).not.toBe(mapped);
+  });
+
 describeEmulator("Firestore CardSearchQuotaStore (emulator)", () => {
   it("creates hashed uid and ip docs with count, windowKey, and 24h expireAt", async () => {
     const uid = uidFor("shape");
@@ -237,4 +263,38 @@ describeEmulator("Firestore CardSearchQuotaStore (emulator)", () => {
       },
     });
   });
+
+  it("shares one ip bucket and limit across IPv6 addresses in one /64", async () => {
+    const ipA = "2001:db8:10:20::1";
+    const ipB = "2001:db8:10:20::abcd";
+    await seed("ip", ipA, CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR - 1, rateWindowKey(NOW));
+
+    await Effect.runPromise(store.consume({ ip: ipA, now: NOW, uid: null }));
+    expect((await col.doc(docId("ip", ipA)).get()).get("count")).toBe(600);
+
+    const blocked = await Effect.runPromise(
+      Effect.either(store.consume({ ip: ipB, now: NOW, uid: null })),
+    );
+    expect(blocked).toMatchObject({
+      _tag: "Left",
+      left: { _tag: "CardSearchQuotaExceededError", bucket: "ip", retryAfterSeconds: 1800 },
+    });
+    expect((await col.doc(docId("ip", ipA)).get()).get("count")).toBe(600);
+  }, 30_000);
+
+  it("folds IPv4-mapped IPv6 into the IPv4 bucket and keeps IPv4 addresses separate", async () => {
+    const ipv4 = "198.51.100.42";
+    const mapped = "::ffff:198.51.100.42";
+    const separate = "198.51.100.43";
+
+    await Effect.runPromise(store.consume({ ip: ipv4, now: NOW, uid: null }));
+    await Effect.runPromise(store.consume({ ip: mapped, now: NOW, uid: null }));
+    await Effect.runPromise(store.consume({ ip: separate, now: NOW, uid: null }));
+
+    const shared = await col.doc(docId("ip", ipv4)).get();
+    expect(shared.get("count")).toBe(2);
+    expect(hashCardSearchQuotaSubject("ip", mapped)).toBe(docId("ip", ipv4));
+    expect((await col.doc(docId("ip", separate)).get()).get("count")).toBe(1);
+    expect(docId("ip", separate)).not.toBe(docId("ip", ipv4));
+  }, 30_000);
 });

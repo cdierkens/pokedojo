@@ -3,6 +3,7 @@ import type { CardSearchQuotaBucket, CardSearchQuotaStoreService } from "@pokedo
 
 import { Timestamp } from "@google-cloud/firestore";
 import {
+  canonicalizeCardSearchQuotaIp,
   CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR,
   CARD_SEARCH_QUOTA_RETENTION_MS,
   CARD_SEARCH_QUOTA_UID_LIMIT_PER_HOUR,
@@ -23,7 +24,8 @@ export const hashCardSearchQuotaSubject = (
   bucket: CardSearchQuotaBucket,
   subject: string,
 ): string => {
-  const digest = createHash("sha256").update(`${bucket}:${subject}`).digest("hex");
+  const canonicalSubject = bucket === "ip" ? canonicalizeCardSearchQuotaIp(subject) : subject;
+  const digest = createHash("sha256").update(`${bucket}:${canonicalSubject}`).digest("hex");
   return `${bucket}_${digest}`;
 };
 
