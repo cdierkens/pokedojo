@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-30-session-json-cap.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #621 is open, claimed by cdierkens, labeled stage:plan, and In progress on project 4. Source artifact docs/audits/2026-12-29-pokedojo.md is active with accepted gap pokedojo/performance.build; audit report is pass/proceed; challenge round 3 is pass/proceed at confidence 90 with 0 missing audits; audited-content SHA-256 recomputed as 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312 matches the challenge report. Ticket worktree fix/621-session-json-cap is active at .worktrees/fix-621-session-json-cap and no prior plan exists for this ticket."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, audit finding F1/candidate 1, session-handler.server.ts, request-body.ts and request-body.test.ts, tracker-sync/envelope.ts, deck-audit-route.test.ts, session-sync.client.ts, identity.server.test.ts, and package scripts. Targeted baseline pnpm --filter web exec vitest run app/lib/auth/identity.server.test.ts passed 22 tests. Plan records cited facts and current test baseline at base 2952e34."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "One planning question was asked in round 1: 16 KiB session body cap. Chris confirmed yes on 2026-12-30. Routine choices D2-D5 (reuse readCappedBytes, two-stage Effect Schema decode, 413 Payload Too Large mapping, unchanged server.js guard) are recorded as agent decisions. Open questions: none."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-30-session-json-cap.md has frontmatter title/status/date, Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses, Slices, Risks and stop points, and Open questions. Fresh challenge-artifact plan round 1 returned revise at confidence 88 for two citation ranges; both fixed; fresh round 2 returned pass/proceed at confidence 92 with 0 findings and 0 missing audits."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Plan chooses reuse of readCappedBytes plus bounded bytes UTF-8 decode and two-stage Effect Schema JSON parse/ExchangeBody validation before IdentityVerifier. API lens records triggers, reused pieces with paths, and missing shared pieces: none; readCappedJson added to rejected alternatives because only one caller exists. Tradeoffs, rollback, stop points, and verification commands are recorded for one vertical slice."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No GLOSSARY.md exists and no new domain term was confirmed, so no glossary write was made. No ADR was written: the 16 KiB limit is reversible with a constant change and no hard-to-reverse architecture decision arose."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "16 KiB is ample for Firebase ID token exchange payloads; a future token above 16 KiB would require raising MAX_SESSION_BODY_BYTES.",
+      "impact": "low",
+      "validation": "Raises confidence by checking real dev sign-in token size during implementation and confirming session tests."
+    },
+    {
+      "text": "Reusing readCappedBytes without a generic readCappedJson helper is sufficient while /auth/session is the only JSON caller; a second caller can justify a shared helper later.",
+      "impact": "low",
+      "validation": "Confirmed session-handler.server.ts:62 is the only non-test request.json() call in apps/web/app."
+    },
+    {
+      "text": "Implementation tests, pnpm lint, pnpm typecheck, and pnpm test have not run at plan stage; they are required verification in the slice.",
+      "impact": "low",
+      "validation": "Slice verification lists targeted vitest and root lint/typecheck/test commands."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh challenge-artifact plan round 2 passed at confidence 92 with 0 findings and 0 missing audits; audit source hash matches and source challenge passed at confidence 90. Residual risk is deferred implementation verification (targeted session tests, lint, typecheck, full test) and a possible future ID token above the 16 KiB cap. Missing audits: none; what would raise confidence: implementation verification results and verifier-spy evidence for the streamed oversized branch.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approved by Chris on 2026-12-30 in direct conversation after the decision overview."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 1,
+    "plan.questions": 1,
+    "plan.rounds": 1,
+    "plan.confidence": 92,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}
