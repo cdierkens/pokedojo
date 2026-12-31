@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 16-26, 104-123, 134-146, 148-172, and 182-187 trace every plan Slice 1 (plan lines 157-166) and Slice 2 (plan lines 168-177) item: three-workflow atomic split, workflow-boundaries test, three doc updates, #602/#604 comments and closure, verification, rollback/stop points, and ticket #631 body bookkeeping including Manual QA/Follow-up checkboxes, stage records, and Worktree fields at spec lines 123 and 172. Round-1 F6 is fixed."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior choice is introduced. Workflow names, triggers, secret boundary, deploy gating parity, schedule-only drift, concurrency retention, docs-only edits, and the human-approved #604/#605 acceptance match plan lines 94-120 and live ticket #631. scheduled-checks.yml permissions contents: read is least-privilege workflow YAML. Exact docs/INDEX row and test assertions are mechanical details, not new decisions."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Spec line 18 pins baseline ci.yml to c1ed8f6 with mandatory snapshot-first order (git show c1ed8f6:.github/workflows/ci.yml) before deriving main.yml and scheduled-checks.yml and before rewriting ci.yml; lines 52, 58, 78 use the pinned snapshot (F1 fixed). Line 46 deletes the Change Detection section comment and detect-changes via baseline lines 148-174 and line 91 asserts absence of Change Detection (F2 fixed). All baseline references verified against c1ed8f6 and worktree HEAD 9b3470a: ci.yml triggers 3-19, check jobs 27-69, set-catalog-check 71-92, e2e-test 94-146 (delete 110-113, 114-120, 140-146), detect-changes comment 148 and job 149-174, deploy 176-292, success 294-320. Live docs lines verified: docs/agents/release.md 5 and 14, .agents/skills/checking-deploy-status/SKILL.md 10, 13, 19, docs/INDEX.md 92; spec lines 116 and 178 give the exact replacement row (F5 fixed)."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Data and interface shapes at lines 125-132 are explicit: workflow file and display names ci.yml/CI, main.yml/Main CI, scheduled-checks.yml/Scheduled Checks; triggers pull_request on main only, push main plus workflow_dispatch deploy_target choices none|all|infra|web|ingest, schedule cron 17 9 * * * only; secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 only in main.yml and scheduled-checks.yml; branch protection context Success; exact needs lines match baseline ci.yml 179, 226, 264, 297. No data model, Firestore, API, or dependency change."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Spec lines 83-102 define the five boundary tests with exact assertions and lines 136-140 state why each fails before implementation. Round-1 F3 is fixed: test 1 asserts exact PR Success needs: [typecheck, lint, unit-test, e2e-test], absence of deploy ids, seed/credential steps and paths, GOOGLE_APPLICATION_CREDENTIALS, and presence of emulator setup, db integration, web emulator, scan-contexts, test:coverage and workshop --project=workshop; test 2 asserts name: Main CI, trigger section push/workflow_dispatch, branches: [main], deploy_target, required: false, all five option lines, and no pull_request; test 3 asserts name: Scheduled Checks, schedule cron, no PR/push/dispatch triggers, secret and set-catalog command; test 4 asserts four exact baseline needs lines, all baseline fallback snippets (including all twice or more), and result checks for typecheck/lint/unit-test/e2e-test/deploy-infra; test 5 asserts no pull_request_target in any workflow. Trigger regexes fit baseline 2-space indentation and helper definition is clear."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Spec lines 148-172 give valid repo commands and expected outcomes: @pokedojo/scripts vitest command matches scripts/package.json; Ruby YAML parse; greps for secrets, pull_request trigger, push/workflow_dispatch absence, pull_request_target across all three workflows (F4 fixed), schedule/cron, Change Detection/detect-changes absence, deploy_target fallbacks, git diff --check; HEAD^ HEAD implementation-commit scope lists exactly the seven expected files; pnpm lint/typecheck/test; gh pr checks/run view with --repo; dispatch with --repo cdierkens/pokedojo (F4 fixed); separate gh issue view 591, 605, 622 with --repo (F4 fixed); gh pr view 602/604 state,comments with jq comment readback (F4 fixed); gh issue view 631 body readback for checkboxes and Worktree fields. Post-merge main/scheduled run commands use valid gh CLI forms."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 106-116 and 174-180 name exact doc edits verified against live files: docs/agents/release.md lines 5 and 14, .agents/skills/checking-deploy-status/SKILL.md lines 10, 13, 19, and docs/INDEX.md line 92 with the exact row at lines 116 and 178; ticket #631 body update at line 123 and readback at line 172. No generated files, migrations, release notes, or glossary/ADR updates. Rollback and stop points at lines 182-187 cover single-commit revert, #602/#604 reopen, post-merge revert, and stop conditions."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope matches plan Slice 1 and Slice 2 files only: three workflow files, scripts/lib/workflow-boundaries.test.ts, three doc files, and operator comments/closure/bookkeeping for #602/#604/#631. No release script, release.yml, deploy-infra.yml, release contract body, production setting, ruleset, WIF, credential change, or #591/#605/#622 work is smuggled in; lines 26, 122, 185 keep those untouched. Mechanical scope is unambiguous with pinned baseline, exact test assertions, exact doc row, and exact commit file list."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps line 191 says None and no hidden design gap is present. External dependencies are routed explicitly: #605 remains blocked with human acceptance recorded at plan approval and stop before closing #604 if acceptance is absent (lines 121, 185-186); fork proof is a human-opened fork PR or recorded explicit acceptance (lines 142, 165); first scheduled run may wait for cron and is recorded in follow-up (lines 145, 169); #591/#605/#622 stay unchanged (lines 122, 171)."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-5 has title matching filename 2026-12-31-fork-safe-pr-ci.md and plan, status draft, date 2026-12-31. Spec is a new untracked file; no dated record was rewritten. Worktree HEAD is 9b3470a (plan commit, parent c1ed8f6) and ci.yml matches c1ed8f6. Round-1 report is the highest existing spec report for this key, so this is round 2. docs/reports resolves to the real directory inside the worktree with no symlink redirect and the destination was absent, written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Baseline line references in the spec refer to ci.yml at c1ed8f6, which matches worktree HEAD 9b3470a; worktree HEAD only adds plan, discovery, and report files.",
+      "impact": "low",
+      "validation": "Verified with git rev-parse, git log, git diff --stat c1ed8f6..HEAD, and direct reads of baseline and live files."
+    },
+    {
+      "text": "The check is static and read-only; no workflows, tests, lint, typecheck, package installs, or GitHub mutations were run, and live #605 state was relied on from the plan round-3 report and ticket #631 record.",
+      "impact": "medium",
+      "validation": "Run the spec's exact verification commands during implementation and re-check live #605/#604/#602/#591/#622 state before operator actions."
+    },
+    {
+      "text": "No code, tests, spec, plan, docs, or tracker state were changed; only this round-2 report file was written.",
+      "impact": "low",
+      "validation": "Confirm worktree status shows only the spec, round-1 report, and round-2 report as untracked additions."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check read the revised spec, approved plan, plan round-3 pass report, round-1 spec report, live ticket #631, base c1ed8f6 ci.yml and worktree HEAD 9b3470a, docs/agents/release.md, .agents/skills/checking-deploy-status/SKILL.md, docs/INDEX.md, scripts/lib/agent-docs.test.ts, scripts/package.json, and worktree report-path safety. Verified fixes F1-F6: baseline snapshot pinned and ordered (lines 18, 52, 58, 78); Change Detection comment deletion at 148-174 plus absence assertion (lines 46, 91); stronger boundary assertions for PR Success needs, deploy/seed/credential absence, emulator commands, dispatch options and required false, workflow display names, deploy needs and fallback snippets (lines 83-102); valid gh commands with --repo for 591/605/622, comment readback for 602/604, git diff scope, pull_request_target across all workflows, dispatch --repo (lines 152-172); exact docs/INDEX row (lines 116, 178); ticket #631 body bookkeeping step and readback (lines 123, 172). Residual verification risks are inherent and post-approval: actual fork PR cannot be opened from this environment so manual QA requires human acceptance or a human-opened fork PR; main and scheduled runs are observed post-merge and the first scheduled run can wait up to 24h; #605 remains blocked and owns its own release-protection work. Missing audits: none (challenge.audits_missing=0). What would raise confidence: implementation evidence from the exact verification commands and post-merge main/scheduled run observations.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}
