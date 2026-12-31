@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 ci/631-fork-safe-pr-ci release readiness round-2 @ 1954dba8730824a9d986018a168e411b5306dad6",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read worktree docs/agents/release.md and live origin/main docs/agents/release.md. Branch changes only header workflow list and Main CI row to main.yml/scheduled-checks.yml and preserves #605 release protection content: v* tag ruleset 30985572, production environment v* policy, release.yml production environment approval and pre-auth guard, restricted WIF condition, freeze and break-glass WIF recovery, rollback coupling, rollback commands, observability, and follow-up windows. Workflows match the contract: ci.yml is pull_request-only secret-free, main.yml runs push main and manual dispatch with checks, real-dev content E2E, and main-ref-guarded dev deploys, scheduled-checks.yml runs daily drift, release.yml and deploy-infra.yml are unchanged vs origin/main. Release plan actions match the contract."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Latest review docs/reports/review-change-631-round-9.report.json is pass/proceed confidence 94 with 0 findings and 0 missing audits on reviewed head 63e74116fbb6cc9b7c24e6b2fa876ef9579ee472 against base 61bd3b8a. Docs/reports/verify-change-631.report.json is pass/proceed confidence 90, 18 checks 0 failed, 5/5 criteria, 0 missing audits; HEAD 1954dba8730824a9d986018a168e411b5306dad6 adds only the round-9 review report and verify report update after 63e7411. Active plan docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md and active spec docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md match the rebased head. Ticket #631 is OPEN with labels area:infra and stage:validate, no blocked label, no PR exists (gh pr list head empty), and branch is unpushed. Manual QA fork/controlled PR runtime, main push, dispatch, scheduled run, and #602/#604 closure are deferred per recorded 2026-12-31 human acceptance (\"Accept\"). Explicit human release approval is pending and is the next gate, not a missing prerequisite."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "git diff --name-status origin/main..HEAD contains only .github/workflows/ci.yml, new main.yml and scheduled-checks.yml, scripts/lib/workflow-boundaries.test.ts, scripts/package.json, pnpm-lock.yaml yaml devDependency importer entry, docs/INDEX.md, docs/agents/release.md, docs/infrastructure.md rotation runbook, .agents/skills/checking-deploy-status/SKILL.md, and planning/spec/review/validation records. release.yml, deploy-infra.yml, scripts/release.sh, scripts/release-guard.sh, and infra are unchanged vs origin/main. No schema, migration, Firestore rules, seed logic, or data writes. main.yml e2e-test reuses existing Firestore credential setup and dev seed; rollback by revert loses no data."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "ci.yml is PR-only and has no secrets references (grep no secrets. matches; recursive assertNoSecrets test passes 5/5 targeted tests). main.yml and scheduled-checks.yml reuse existing FIRESTORE_SERVICE_ACCOUNT_KEY_B64, PULUMI_CONFIG_PASSPHRASE, vars, and WIF with no new secrets, env, or feature flags. #605 protections are preserved on the rebased head: main-end guard github.ref == 'refs/heads/main' on deploy-infra, deploy-web, deploy-ingest in main.yml lines 156/205/244; quoted \"$GITHUB_PATH\" at line 179; dead deploy loop removed from main.yml Success gate; deploy-infra.yml pulumi-up main-ref guard asserted at workflow-boundaries.test.ts:704; release.yml deploy-web environment production asserted at line 366. docs/infrastructure.md active rotation lines 124 and 132 name scheduled-checks.yml/main.yml and only dated historical line 137 mentions ci.yml. No pull_request_target in any workflow. YAML parse of all five workflows passes."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "Plan defines a concrete rollout with no feature flags: PR ci.yml is secret-free emulator-only; merge push runs main.yml checks, content E2E, and change-detected dev deploys (the pnpm-lock.yaml yaml importer change makes web and ingest filters true, so Deploy Web and Deploy Ingest are expected and their outcomes are recorded); no production tag, release workflow, or production deploy; controlled dispatch main.yml with deploy_target=none runs checks and skips deploys on same main ref; scheduled-checks.yml runs daily catalog drift. Disable path is reverting the squash merge commit on main. No rollout defect."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Plan rollback is reverting the squash merge commit on main; docs/agents/release.md Rollback path Code says revert the merge commit on main and CI redeploys affected services. No data migration, runtime flag, production state, or v* tag applies; production is unaffected. A revert restores the #605-protected ci.yml/release.yml/release.md state and main push redeploys dev. Rollback is documented but not drilled, which is a residual risk."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Plan success signals cover PR checks including required Success, main CI run on the merged commit green including real-dev content E2E and expected dev deploy jobs or recorded skips, gh workflow list readback for ci.yml/main.yml/scheduled-checks.yml, controlled gh workflow run main.yml --ref main -f deploy_target=none checks green with deploy skipped, first scheduled-checks.yml run observed in follow-up, changed scope matches, and post-merge closure/readback of #602/#604 with #591/#605/#622 verified open. This matches docs/agents/release.md GitHub Actions run result signals and the release action."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "No user-facing or runtime behavior changes: only CI workflow split, workflow-boundary tests and dev-only yaml dependency, internal workflow docs/runbook, and planning/spec/review/validation records. Plan excludes production tag, release workflow, and production deploy. docs/agents/release.md manual release-notes draft/show/publish applies only after a v* tag, so no release notes or user announcement are required; ticket and PR carry disposition and follow-up records."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Plan refs match observed state: live origin/main 61bd3b8a7b66530539770889090c6e5a805976dd (gh api commits/main) equals worktree base and ticket base; worktree HEAD 1954dba8730824a9d986018a168e411b5306dad6 equals ticket current branch head and ticket Worktree Reviewed head; worktree clean. Action order after explicit approval: fetch origin main and confirm base unchanged or rebase/record if moved; push branch; open PR referencing #631 without closing keyword; wait checks Type Check/Lint/Unit Tests/E2E Tests/Success; pin exact 40-char merge head SHA at merge time; squash merge with --delete-branch --match-head-commit <pinned SHA>; monitor main.yml run; controlled dispatch with deploy_target=none; close #602/#604 with disposition map; record release report and stage follow-up. Merge pinning is procedural at merge time after the readiness report commit, and --match-head-commit prevents merging a stale or unexpected head. Branch is not pushed and no PR exists yet, as expected before approval."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Plan states a concrete start and length: 24-hour follow-up window from main CI success, with immediate post-merge readback and closure covering main workflow green, expected dev deploys, gh workflow list, controlled dispatch with deploy_target=none, first scheduled-checks.yml run, #602/#604 closure, deferred fork/runtime acceptance verification, and ticket cleanup. This matches docs/agents/release.md follow-up start when the deploy run succeeds and uses the 24-hour web window precedent. Daily cron 17 9 * * * UTC gives one scheduled occurrence in a 24-hour window, with GitHub schedule delay as a residual risk."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Live origin/main was 61bd3b8a7b66530539770889090c6e5a805976dd when checked through the GitHub API, matching local base, ticket Release plan base, and merge-base; branch ci/631-fork-safe-pr-ci is unpushed and no PR exists.",
+      "impact": "low",
+      "validation": "gh api repos/cdierkens/pokedojo/commits/main; git rev-parse HEAD/origin/main; git ls-remote origin refs/heads/ci/631-fork-safe-pr-ci empty; gh pr list head empty; gh issue view 631 labels area:infra stage:validate."
+    },
+    {
+      "text": "Explicit human release approval has not been given and is the next gate after this passing readiness check; this report authorizes no push, PR, merge, dispatch, tag, deploy, tracker change, or code/test/doc change.",
+      "impact": "high",
+      "validation": "Ticket #631 Release plan says after explicit human approval; release-change Stop for release approval; ticket still stage:validate."
+    },
+    {
+      "text": "Review round 9 and validation pass remain valid for current HEAD 1954dba because commits 63e7411..1954dba add only review-change-631-round-9.report.json and updated verify-change-631.report.json; no code, tests, workflows, or active docs changed after reviewed head 63e7411. Deferred runtime/fork/dispatch/scheduled observations and #602/#604 closure are accepted post-merge follow-up, not missing audits.",
+      "impact": "medium",
+      "validation": "git diff --name-status 63e7411..HEAD shows only those two report files; review round 9 pass 94; verify pass 90; ticket Validation record."
+    },
+    {
+      "text": "The readiness report written by this check is untracked in the worktree and may be committed or otherwise handled before release; the Release plan pins the exact 40-char merge head SHA at merge time after this readiness report commit and merges with --match-head-commit, so the current listed head 1954dba may move by report-only commit without changing reviewed code.",
+      "impact": "medium",
+      "validation": "Report writing rules create a new file; ticket Release plan states exact 40-char pinned merge SHA recorded at final merge time after readiness report commit; merge uses --match-head-commit <pinned SHA>."
+    },
+    {
+      "text": "No release notes or user communication are required because this is an internal CI workflow, test, and docs change with no app runtime behavior change, no production tag, and no production deploy.",
+      "impact": "low",
+      "validation": "git diff origin/main..HEAD changed paths; Release plan excludes production tag, release workflow, and production deploy; docs/agents/release.md release-notes section applies only after v* tags."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-2 release-readiness check on clean worktree HEAD 1954dba8730824a9d986018a168e411b5306dad6 with base and live origin/main 61bd3b8a7b66530539770889090c6e5a805976dd. Independently verified targeted workflow-boundaries tests 5/5 pass, Ruby YAML parse of all five workflows passes, ci.yml has no secrets. references, no pull_request_target exists, #605 guards/quoted GITHUB_PATH/dead-loop removal/release production environment/pulumi-up main-ref assertion are preserved, 63e7411..HEAD changes only review/verify reports, docs/infrastructure active runbook lines 124/132 match split workflows and only dated historical line 137 mentions ci.yml, release.yml/deploy-infra.yml/release scripts/infra unchanged vs origin/main, and ticket base/head match HEAD. Review round 9 pass 94 with 0 findings/0 missing audits, verify pass 90 with 0 failed checks/5 criteria/0 missing audits, and human acceptance of deferred runtime/fork/closure observations recorded. Round-1 F1 stale base and #605 regression are resolved. Risks open: explicit human release approval pending as the next gate; deferred fork/controlled PR runtime, main push, dispatch, scheduled run, and #602/#604 closure observations; rollback documented but not drilled; readiness report commit may move head before merge and the merge head SHA is pinned procedurally at merge time with --match-head-commit; GitHub schedule delay for the daily drift run. Missing audits: none. What would raise confidence: explicit human release approval, post-approval green PR checks and controlled main/dispatch/scheduled runs, exact pinned merge head readback, and post-merge closure and workflow-status readback.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Clean pass: all 10 release checklist ids pass, 0 findings remain, round-1 F1 is resolved on base 61bd3b8a, 0 missing audits, confidence 92 is above the default 80 threshold, uncertainty is low, and open questions is empty.",
+      "Explicit human release approval remains a separate required gate under release-change after this readiness check; this report authorizes no outward action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 92,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 0,
+    "challenge.threshold": 80
+  }
+}
