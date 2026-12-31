@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#605 production release and deploy protection rollout (v0.22.2)",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md at main 6f05c7d4 including release protection, freeze/bypass transition, break-glass recovery, release notes, and rollback guidance. Production release path: clean main tag via pnpm release; Release (Production) waits for production environment approval before WIF auth; deploy updates pokedojo-web-prod; rollback via operator image update or forward-fix."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "Review round 6 pass/proceed confidence 93, no findings, no missing audits; verify-change-605 report pass confidence 94; plan/spec active; ticket #605 ready; phase branches merged in order with passing CI and previews; security rotation PR #639 merged earlier."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Phase-by-phase previews and operator gates documented and executed: Phase A prep apply, Firestore key rotation verified by manual CI 53018828269, Phase B WIF/custom role apply plus positive workflow_dispatch checks and negative branch/tag WIF denials, freeze bypass/workflow controls managed, Phase C runtime cutover and smoke; release report records exact commands/runs and readback."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Direct conversation authorization 2026-12-31: user replied 'ok go' authorizing the landing sequence (Phase A, key rotation/CI, Phase B and WIF checks, Phase C runtime smoke, approval-gated production release). Production environment deployment 8991989643 approved via GitHub API by cdierkens for run 53024891926."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Merged PR #641 9ef9cb22 (Phase A; main CI 53018065021 success), rotated Firestore key and deleted old ci-runner keys/legacy secret, merged PR #643 d0f8487b (Phase B; main CI 53020760635 success), merged PR #644 6f05c7d4 (Phase C; main CI 53023742822 success). Ran release script from clean clone: pushed tag v0.22.2 at 6f05c7d4217f9d6b65bcfdea32b2f45a58954068; Release (Production) run 53024891926 paused at production, approved, completed success with Deploy Web (prod) success."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Readback: pokedojo-web-prod latestReady revision pokedojo-web-prod-00062-k5r serves image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web:v0.22.2 and serviceAccount web-runtime@pokemon-496719.iam.gserviceaccount.com; tag v0.22.2 points at 6f05c7d4; production routes /, /release-notes, /newsletter, /toolbelt/card-search return 200; prod error/permission logs 0; Release workflow active; ruleset bypass restored; production environment and tag policy remain protected."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "v0.22.1 was a recorded freeze breach before restricted WIF existed; remediation cleared bypass, disabled Release workflow, restored controls after Phase B checks, and enabled workflow for this approval-gated release.",
+      "impact": "high",
+      "validation": "Recorded in docs/agents/release.md, docs/infrastructure.md, plan, and ticket; no subsequent unapproved Release run occurred."
+    },
+    {
+      "text": "24-hour production follow-up window is open from release completion; release notes were not drafted/published for this internal infra rollout (tag includes #642 web changes; draft/publish if player-facing notes are wanted).",
+      "impact": "low",
+      "validation": "Complete production follow-up checks through 2027-01-01T19:27Z; run pnpm ops release-notes draft/show/publish for v0.22.2 if needed."
+    },
+    {
+      "text": "The local worktree/stacked phase branches remain for optional cleanup; no automatic worktree removal was performed during this release.",
+      "impact": "low",
+      "validation": "Clean up local phase branches/worktree after follow-up or keep for audit."
+    }
+  ],
+  "openQuestions": [
+    "Does v0.22.2 need release notes published for the included #642 web changes?",
+    "Should the stacked local phase branches/worktree be removed after follow-up?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All phases applied, key rotation and WIF positive/negative checks passed, release approved and succeeded, production image/service account/routes/logs verified. Residual risk is the open 24-hour follow-up window and optional release notes/non-admin tag test. What would raise confidence: complete follow-up readback and publish release notes if desired.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit human approval 2026-12-31 ('ok go') authorized phase landings and production v0.22.2 release; production environment gate approved by cdierkens."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 94,
+    "release.audits_missing": 0,
+    "release.actions": 8,
+    "release.flags_enabled": 0,
+    "release.success": 1
+  }
+}
