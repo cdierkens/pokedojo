@@ -1,6 +1,6 @@
 ---
 title: Cap and schema-validate the session exchange JSON body
-status: active
+status: superseded
 date: 2026-12-30
 ---
 
