@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#630 fix/630-card-search-rate-limit release readiness round-1 @ 7eea8b52e9b3943e6fb723510706a63f460ac8cd",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read worktree docs/agents/release.md and origin/main docs/agents/release.md at base 6092215a195057d2e851c6160ba0637024bd64b1. Contract is current (updated 2026-12-31): merged PR pushes to main run main.yml change-detected dev web, ingest, and Pulumi infra when touched; v* tag runs release.yml with production environment approval for pokedojo-web-prod only; rollback is revert merge commit on main; follow-up is 24h for web production releases and until the next scheduled source run plus next weekly newsletter edition (up to 7 days) for ingest and infra changes, starting when the deploy run succeeds. Ticket #630 Release plan matches the main-only dev deploy scope, no production tag/release, pinned squash merge, and revert rollback. Its follow-up window disagrees with the contract for the infra and ingest deploys triggered here; that is recorded under release-follow-up-window and F2."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "fail",
+      "evidence": "Latest review docs/reports/review-change-630-round-3.report.json is pass/proceed confidence 90 with 0 findings and 0 missing audits on reviewed head 5472f7119eeca1df4c7f1f095e2983cd95431eaa; verify docs/reports/verify-change-630.report.json is pass/proceed confidence 88 at validated head 76e6a65eac1c9868ff8e4f7c4ab68e899cc5bcf7, with ticket-recorded human acceptance 2026-12-31 (\"Accept\") deferring live dev readback manual QA to post-merge release follow-up before any production release. Active review-2 plan/spec challenge reports pass 88/90 with 0 findings and 0 missing audits; implement-ticket-630-review-2.report.json is pass. Ticket #630 is OPEN with labels bug, area:web, stage:validate; branch fix/630-card-search-rate-limit is unpushed (git ls-remote empty) and no PR exists; explicit human release approval is pending and is the next gate after a passing readiness check. However, verify metrics verify.checks_run=18 and the ticket Validation record \"All 18 checks pass\" conflict with the 20 check entries in the report; see F4."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "git diff --name-status origin/main...HEAD adds no schema migration, backfill, seed rewrite, or data movement. It adds Firestore collection cardSearchQuota via application code (collection constant in packages/db/src/queries/card-search-quota-firestore.ts) and one Pulumi gcp.firestore.Field TTL resource for cardSearchQuota.expireAt in infra/index.ts lines 77-84. Existing files are additive app/test changes plus docs/reports. Rollback revert loses no data; leftover quota documents after TTL removal are noted in F3."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "Diff origin/main...HEAD adds no env vars, secrets, IAM bindings, feature flag defaults, or workflow config. card-search flag default is already on in apps/web/app/lib/feature-flags.server.ts line 7; POKEDOJO_ENV behavior unchanged. main.yml deploy jobs reuse existing WIF provider/service account and PULUMI_CONFIG_PASSPHRASE; infra/index.ts uses existing project and firestoreDb. TTL field config is gcp.firestore.Field with ttlConfig: {} matching installed @pulumi/gcp field.d.ts docs. Shared Pulumi dev stack owns both dev and prod web services and shared Firestore, so Deploy Infra update output should be inspected; image guard in main.yml verifies Cloud Run images unchanged."
+    },
+    {
+      "id": "release-rollout",
+      "status": "fail",
+      "evidence": "main.yml detect-changes filters match infra/index.ts change (infra/**), apps/web and packages changes (web), and packages/logic, packages/db, and scripts changes (ingest packages/**), so Deploy Infra, Deploy Web, and Deploy Ingest are all expected on the merge push; deploy-web and deploy-ingest require deploy-infra success or skipped (main.yml lines 203-209, 242-248), and main.yml Success fails if any deploy job result is failure. The ticket Release plan Observability/success bullet says \"main CI green including E2E Tests, Deploy Web, Deploy Infra (or record skip/failure), Success\", which contradicts the green requirement and deploy dependency and treats a failed Deploy Infra as recordable; see F1."
+    },
+    {
+      "id": "release-rollback",
+      "status": "fail",
+      "evidence": "Plan rollback is revert the squash merge commit on main; main.yml redeploys affected dev services and Pulumi applies the reverted infra program. That is the contract rollback path with no data loss. But plan says Pulumi removes the TTL field and quota docs become unused and TTL/cleanup eventually removes them; installed @pulumi/gcp firestore/field.d.ts lines 202-206 document that an unset TTL config disables the TTL policy upon updating, so after revert existing cardSearchQuota documents stop expiring automatically and remain until manual cleanup. Plan also says \"no production change\" although revert redeploys pokedojo-ingest and stack dev owns pokedojo-web-prod/shared Firestore. See F3. Rollback is documented but not drilled."
+    },
+    {
+      "id": "release-observability",
+      "status": "fail",
+      "evidence": "Plan covers PR required checks, main CI result, pokedojo-web-dev revision health, Pulumi TTL field readback, and a detailed live dev readback gate (anonymous query, controlled 429 Retry-After, materialized/facet responsiveness, redacted limited logs, spoofed leading XFF mapping to one IP bucket, document/.data 429 headers). It omits pokedojo-ingest Cloud Run revision/logs and next scheduled source-run/watermark health although Deploy Ingest is triggered by packages/**; it also says main CI includes Deploy Infra \"(or record skip/failure)\" despite Success failing on deploy failure, and lists TTL expiration behavior verification in a 24h follow-up where documents written after deploy expire 24h later and Firestore TTL deletion is asynchronous. See F1 and F2."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "This release action is main/dev only: no production v* tag, no Release (Production) run, no pokedojo-web-prod image deploy. docs/agents/release.md release-notes workflow applies after a v* tag exists, so no release notes or user announcement are required for the main merge. The plan leaves the production web release as a separate human gate; if that later gate deploys the 429/rate-limit behavior to production, it must run the contract release-notes draft/show/publish flow."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Verified live origin/main via gh api repos/cdierkens/pokedojo/commits/main is 6092215a195057d2e851c6160ba0637024bd64b1 matching worktree origin/main, merge-base, and ticket Release plan base; HEAD is 7eea8b52e9b3943e6fb723510706a63f460ac8cd and worktree was clean before this report. Release plan order after explicit human approval: fetch/confirm base or rebase/record if moved, push branch, open PR referencing #630 without closing keyword, wait Type Check/Lint/Unit Tests/E2E Tests/Success, pin exact 40-char head SHA, squash merge with --delete-branch --match-head-commit, then monitor main.yml. No production tag/release/deploy. If main moves after approval, the plan's \"record\" option needs revalidation and updated reviewed/validated heads; noted as risk. No wrong or unsafe outward command is prescribed."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "fail",
+      "evidence": "Plan states a 24h window from main CI success (closest web precedent) and follow-up actions monitor Cloud Run dev logs and quota documents, verify TTL expiration behavior, record limits/tuning notes, stage ticket follow-up, close #630 only after checks pass or human accepts. docs/agents/release.md lines 207-211 says follow-up starts when the deploy run succeeds, uses 24h for web production releases, and uses until the next scheduled source run plus next weekly newsletter edition (up to 7 days) for ingest and infra changes. This merge runs Deploy Ingest (packages/**) and Deploy Infra (infra/**), but plan uses only the 24h web window and omits ingest scheduled-run/watermark/newsletter follow-up; with 24h retention and async TTL deletion, TTL expiration behavior also cannot be verified within 24h. See F2."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "location": "Ticket #630 ## Release plan, Observability/success bullet",
+      "summary": "The success criterion says main CI green including Deploy Web, Deploy Infra \"(or record skip/failure)\", and Success, which contradicts the actual main.yml dependency graph and treats a failed Deploy Infra as recordable. Trigger: after approval the merge push modifies infra/index.ts (infra filter), apps/web plus packages (web filter), and packages/** (ingest filter), so all three deploy jobs run; if Deploy Infra fails, Deploy Web and Deploy Ingest are skipped because they require deploy-infra success or skipped, the Success gate fails, the dev web image is not deployed, and the Firestore TTL field is not applied. Consequence: an operator following the parenthetical could record a failed infra deploy and attempt dev readback, follow-up, or production readiness without the required TTL policy or new dev revision. Fix direction: state that Deploy Infra, Deploy Web, and Deploy Ingest must all succeed for this merge (no skip expected because infra/**, apps/web/**, and packages/** changed), remove \"or record skip/failure\" for failures, and state that any deploy failure stops before dev readback/follow-up/production gate and is handled by fixing or reverting per rollback.",
+      "evidence": "origin/main:.github/workflows/main.yml detect-changes filters: infra infra/**, web apps/web/**, packages/**, Dockerfile, package.json, pnpm-lock.yaml, ingest apps/ingest/**, packages/**, pnpm-lock.yaml; deploy-infra runs on infra true (lines 152-198); deploy-web needs deploy-infra and requires result success or skipped (lines 201-209); deploy-ingest has the same dependency (lines 242-248); Success fails if deploy-infra, deploy-web, or deploy-ingest result is failure. Changed paths include infra/index.ts, apps/web/**, packages/db/**, packages/logic/**, scripts/commands/cards.ts; ticket #630 Release plan Observability/success bullet contains the parenthetical."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "location": "Ticket #630 ## Release plan, Observability/success and Post-merge follow-up bullets",
+      "summary": "The 24h follow-up window from main CI success and dev-web-only monitoring do not cover the ingest and infra deployments this merge triggers. Trigger: merge pushes packages/** and infra/** changes; main.yml runs Deploy Ingest (updates pokedojo-ingest) and Deploy Infra (updates stack dev); operator starts a 24h follow-up monitoring pokedojo-web-dev logs/quota docs only and then closes #630. Consequence: the deploy contract's ingest/infra follow-up (until next scheduled source run and next weekly newsletter edition, up to 7 days) is not observed; an ingest image regression or watermark change could go unchecked, and TTL deletion cannot be observed in 24h because expireAt is now+24h and Firestore TTL deletion is asynchronous. Fix direction: align the plan with docs/agents/release.md: start when the deploy run succeeds, set window to at least the next scheduled source run and next weekly newsletter edition (up to 7 days) for the ingest/infra deploys or record explicit human acceptance of a shorter window with reason, add pokedojo-ingest revision/log and next scheduled source run/watermark and newsletter edition checks, and define TTL verification as Pulumi/field config plus expireAt readback with a later expiration/deletion observation and manual cleanup note.",
+      "evidence": "docs/agents/release.md lines 188-211: observability includes Cloud Run revision status and logs for pokedojo-web-prod, pokedojo-web-dev, pokedojo-ingest and ingest run records/pnpm ops status; post-release check 4 confirms next scheduled source run succeeds and no watermark regresses; follow-up window says Ingest and infra changes: until the next scheduled source run and the next weekly newsletter edition (up to 7 days), starts when the deploy run succeeds. main.yml detect-changes marks ingest true for packages/** and infra true for infra/**. packages/logic/src/card-function/quota.ts line 79 sets CARD_SEARCH_QUOTA_RETENTION_MS = 24h; infra/index.ts lines 77-84 adds TTL field. Ticket follow-up bullet says 24h window from main CI success, monitor Cloud Run dev logs and quota documents, verify TTL expiration behavior."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "location": "Ticket #630 ## Release plan, Rollback bullet",
+      "summary": "Rollback says Pulumi removes the TTL field if reverted and quota docs become unused and \"TTL/cleanup eventually removes them\", and says no production change. Trigger: revert the squash commit on main. Consequence: main.yml applies the reverted infra program; removing the gcp.firestore.Field TTL resource disables the TTL policy on cardSearchQuota.expireAt, so existing quota documents stop expiring automatically and remain until manual deletion (no data loss), while the revert also redeploys pokedojo-ingest and stack dev Pulumi manages pokedojo-web-prod/shared Firestore. Fix direction: state that Pulumi removal disables TTL cleanup and leftover cardSearchQuota docs require optional manual cleanup, and say \"no production web image deploy\" instead of \"no production change\" while noting ingest and Pulumi dev-stack redeploy/rollback effects.",
+      "evidence": "infra/index.ts lines 77-84 defines gcp.firestore.Field card-search-quota-ttl with ttlConfig {}; infra/node_modules/@pulumi/gcp/firestore/field.d.ts lines 202-206 says ttlConfig unset means TTL policy not configured or will be disabled upon updating; infra/web.ts creates both devService and prodService in stack dev; main.yml deploy-ingest updates pokedojo-ingest; docs/agents/release.md rollback section says revert merge commit and CI redeploys affected services."
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "location": "docs/reports/verify-change-630.report.json metrics.verify.checks_run and Ticket #630 ## Validation",
+      "summary": "The validation record says 18 checks in metrics.verify.checks_run and ticket Validation says \"All 18 checks pass\", but verify-change-630.report.json checks array has 20 entries (head-match, ten command checks, diff-check, 7 criteria checks, manual-qa). Trigger: reviewer or operator cross-checks gate evidence against the report. Consequence: traceability mismatch in the prerequisite gate record even though all listed checks are pass and criteria 7/7. Fix direction: correct verify.checks_run and ticket Validation count to match the checks array (or define and consistently report the counted subset), then update the ticket record in the next release-plan revision.",
+      "evidence": "docs/reports/verify-change-630.report.json checks ids: head-match, command-logic-test, command-db-targeted, command-db-test, command-emulator-integration, command-web-targeted, command-scripts-typecheck, command-infra-typecheck, command-lint, command-typecheck, command-test, command-diff-check, criterion-1..criterion-7, manual-qa (20 entries); metrics verify.checks_run=18, verify.checks_failed=0, verify.criteria_total=7, verify.criteria_verified=7. Ticket #630 Validation bullet says All 18 checks pass."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Live origin/main was 6092215a195057d2e851c6160ba0637024bd64b1 when checked via GitHub API, matching local origin/main, merge-base, and ticket Release plan base; branch fix/630-card-search-rate-limit is unpushed and has no PR; ticket #630 is OPEN with labels bug, area:web, stage:validate; worktree HEAD was 7eea8b52e9b3943e6fb723510706a63f460ac8cd and clean before this report.",
+      "impact": "low",
+      "validation": "gh api repos/cdierkens/pokedojo/commits/main; git ls-remote origin refs/heads/fix/630-card-search-rate-limit (empty); gh pr list --head fix/630-card-search-rate-limit (empty); gh issue view 630; git rev-parse HEAD origin/main; git status --porcelain --untracked-files=all (empty)."
+    },
+    {
+      "text": "Review round 3 pass and verify-change pass remain valid for current HEAD 7eea8b5 because commits after reviewed head 5472f71 and validated head 76e6a65 add only report/ticket-record files; code head remains a7ec08f38c77210f790196a753264424ec518329.",
+      "impact": "low",
+      "validation": "git log --oneline origin/main..HEAD shows 7eea8b5 docs record acceptance, b35a77c docs record partial validation, 76e6a65 docs record review round 3, 5472f71 docs record fix, a7ec08f code fix; changed code paths match reviewed scope."
+    },
+    {
+      "text": "Recorded 2026-12-31 human acceptance (\"Accept\") defers live dev readback manual QA to post-merge release follow-up and does not waive it for production; production web release remains a separate human gate requiring v* tag, production environment approval, and release-notes flow if user-facing.",
+      "impact": "medium",
+      "validation": "Ticket #630 Validation record; docs/reports/verify-change-630.report.json criterion-7 and manual-qa evidence; docs/agents/release.md release path and release-notes sections."
+    },
+    {
+      "text": "Deploy Infra runs pulumi up --stack dev on the shared stack that manages both pokedojo-web-dev and pokedojo-web-prod plus shared Firestore; the workflow's image guard should keep images unchanged, and the expected Pulumi diff is only the card-search-quota-ttl field.",
+      "impact": "medium",
+      "validation": "infra/index.ts, infra/web.ts (createCloudRunService for dev and prod; Firestore shared), main.yml deploy-infra Record live Cloud Run images and Verify Cloud Run images unchanged steps. This is a risk to inspect in run output, not independently verified by running Pulumi."
+    },
+    {
+      "text": "This readiness report authorizes no push, PR, merge, infra dispatch, tag, deploy, tracker edit, or code/test/doc change; human release approval is still pending and must follow a passing readiness check.",
+      "impact": "high",
+      "validation": "Ticket Release plan says after explicit human approval; release contract says human approves release before outward action; ticket stage still validate."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context read-only round-1 release check on clean worktree HEAD 7eea8b52e9b3943e6fb723510706a63f460ac8cd against live origin/main 6092215a195057d2e851c6160ba0637024bd64b1. Independently read docs/agents/release.md, ticket #630 Planning/Spec/Implementation/Review/Validation/Release plan, active review-2 plan/spec and their pass/proceed challenge reports (88/90, 0 findings/missing audits), review round 3 report (pass 90, reviewed head 5472f71), verify-change report (pass 88, validated head 76e6a65, human Accept deferral), implement-ticket-630-review-2 report, full base..HEAD changed-path list and relevant diffs, origin/main workflows main.yml/ci.yml/release.yml/deploy-infra.yml, infra/index.ts and infra/web.ts, quota constants/store, feature flags, and Pulumi Field type docs. All 10 release checks evaluated; 5 fail on 4 findings. Risks open: explicit human release approval pending; release plan F1/F2 medium wording gaps around deploy job success and follow-up window/ingest/TTL observation; F3 rollback TTL cleanup wording; F4 validation count mismatch; base may move after approval and rebase would require revalidation; shared Pulumi dev stack owns prod service and shared Firestore, so Deploy Infra output/diff needs inspection; live dev readback deferred to post-merge and production release remains blocked until it passes or is explicitly accepted; rollback not drilled. Missing audits: none. What would raise confidence: revise the ticket Release plan and validation record per F1-F4 (require all three deploy jobs green with failure stop/revert handling; align follow-up window and ingest/infra health checks with the release contract and specify TTL observation timing; correct rollback TTL/cleanup and no-production-change wording; fix verify checks count), run a fresh round-2 release readiness check, then obtain explicit human release approval and verify PR/main checks, Pulumi TTL readback, and live dev readback.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Outcome is revise with medium findings F1 (deploy job success/failure criterion contradicts main.yml and treats failed Deploy Infra as recordable) and F2 (24h follow-up window and dev-web-only monitoring omit triggered Deploy Ingest/Deploy Infra follow-up required by the release contract and cannot observe TTL deletion).",
+      "Low findings F3 (rollback TTL cleanup and no-production-change wording) and F4 (validation checks count mismatch) also need correction before the plan is clear.",
+      "Explicit human release approval is still pending and is a separate required gate after a passing readiness check; this report authorizes no outward action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 86,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 5,
+    "challenge.threshold": 80
+  }
+}
