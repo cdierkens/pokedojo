@@ -5,12 +5,14 @@
  * - LLM response is decoded and enriched with signals
  * - Orphan indices are collected into single-item clusters
  */
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
 import type { NewsletterItem } from "../adapters/newsletter-item.js";
 
+import { geminiCacheStubs } from "../test-helpers/gemini-stubs.js";
 import { clusterItems } from "./cluster.js";
+import { GeminiService } from "./gemini.js";
 import { makeTestGeminiService } from "./gemini.test.js";
 
 // ---------------------------------------------------------------------------
@@ -143,6 +145,38 @@ describe("clusterItems", () => {
     );
 
     expect(result[0].category).toBe("community");
+  });
+
+  it("should forbid grab-bag clusters that mix unrelated stories", async () => {
+    let systemPrompt = "";
+    const items = [
+      makeItem({ title: "Top 5 Moments of 2026" }),
+      makeItem({ title: "Weekly Japanese Tournament Result: Week 52" }),
+      makeItem({ title: "My Local Challenge Report" }),
+      makeItem({ title: "Valentine's Box Reveal" }),
+    ];
+    const service = {
+      ...geminiCacheStubs,
+      generateContent: () => Effect.succeed("{}"),
+      generateJson: (options: { systemPrompt?: string }) => {
+        systemPrompt = options.systemPrompt ?? "";
+        return Effect.succeed({
+          clusters: items.map((item, index) => ({
+            category: "news",
+            id: `item-${String(index)}`,
+            itemIndices: [index],
+            topic: item.title,
+          })),
+        });
+      },
+    };
+    const layer = Layer.succeed(GeminiService, service);
+
+    await Effect.runPromise(clusterItems(items).pipe(Effect.provide(layer)));
+
+    expect(systemPrompt).toContain("Do NOT create grab-bag clusters");
+    expect(systemPrompt).toContain("year-end");
+    expect(systemPrompt).not.toContain("Group liberally");
   });
 
   it("should compute recencyHours signal", async () => {
