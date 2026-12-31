@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#630 fix/630-card-search-rate-limit round-2 @ f5d1fe704d3278b9cb160eaa48d5743de87deb55",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "git rev-parse HEAD in the ticket worktree reports f5d1fe704d3278b9cb160eaa48d5743de87deb55, matching the supplied reviewed head; its parent is code head 6af157891bc0d4a446bf3a1712f0fcd65c7c0aab; origin/main base 6092215a195057d2e851c6160ba0637024bd64b1 is an ancestor of HEAD; branch is fix/630-card-search-rate-limit. git status --porcelain --untracked-files=all was empty before this report was written. Ticket #630 via gh is OPEN with labels bug, area:web, stage:review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh lenses ran round 2: behavior/plan (0 findings; canonicalization, uid digests, route, charging, limits, headers, prior F1-F4 verified), architecture (2 low test-file findings), tests (3 low test-file findings, canonicalizer and digest coverage clean), security/data (1 low-impact finding, hour-boundary stale-window race), public-route risk (0 findings). Raw reported total 6; two findings were reported by both architecture and tests (misplaced top-level it; fixed IPv4/mapped test not rerun-safe) and merged into F2/F3 by the judge, leaving 4 unique findings, all independently checked and accepted, 0 rejected."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge independently read ticket #630 via gh, active plan docs/plans/2026-12-31-card-search-rate-limit-review-1.md, active spec docs/specs/2026-12-31-card-search-rate-limit-review-1.md, base spec, implement report docs/reports/implement-ticket-630-review-1.report.json, round-1 review report, packages/logic/src/card-function/{quota.ts,quota.test.ts}, packages/db/src/queries/{card-search-quota-firestore.ts,card-search-quota-firestore.emulator.test.ts,card-function-search-live.test.ts}, apps/web/app/features/card-search/quota-subject.server.test.ts, apps/web/app/routes/toolbelt.card-search.tsx, and infra/index.ts. Reran targeted suites read-only: logic quota 7/7 pass, db live+integration 49/49 pass, web quota-subject plus card-search-route 26/26 pass. Independently recomputed sha256 digests with node crypto and confirmed the three pinned digests match. Verified prior round-1 fixes F1-F4 remain present (IP-denied uid-preservation case lines 164-178, IP window reset lines 180-200, top-level RulesetNotPopulatedError assertion live.test.ts:161-171, relocated TTL comment infra/index.ts:77-80). Simulated the stale-window race with tsx importing the real makeFirestoreCardSearchQuotaStore and an in-memory Firestore transaction double: seeded old hour 2026101214 at uid=60/ip=600, consumed new hour 15:00 (both docs count 1, windowKey 2026101215), then consumed with old now 14:59:59; outcome was Right ALLOWED, both docs were overwritten to count 1, windowKey 2026101214, earlier expireAt; a following new-hour consume ended at count 1, proving two new-hour requests were counted as one plus the stale old-hour request bypassed its full-hour limit. FIRESTORE_EMULATOR_HOST was unset, so the Firestore emulator suite was not rerun by the judge; F2-F4 were verified by reading the test file and F1 by reading the store plus the in-memory simulation."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Zero findings were rejected. F1 was independently reproduced with the real store code against an in-memory transaction double, confirming the stale old-hour request is allowed despite full limits and overwrites the newer windowKey/count/expireAt. F2 was confirmed at card-search-quota-firestore.emulator.test.ts:50-83: describe closes at line 57 and the second it at line 59 is top-level; behavior still runs, but it is misplaced. F3 was confirmed at lines 285-299: fixed addresses 198.51.100.42, ::ffff:198.51.100.42, and 198.51.100.43 are consumed without seed or cleanup, so a second run against a persistent emulator yields counts 4 and 2 instead of 2 and 1 (the IPv6 shared test at 267-283 is rerun-safe because it seeds first). F4 was confirmed at lines 109-127 and 213-222: denial assertions check counts only, and because the seed helper sets expireAt to NOW + retention, a no-write violation that refreshes expireAt or resets fields while leaving counts unchanged would pass; accepted as low test hardening, not a functional defect. Duplicates F2 (architecture+tests) and F3 (architecture+tests) were merged; nothing was silently expanded into production scope."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "fail",
+      "evidence": "Canonicalization, uid hashing, route, charging, limits, headers, and prior F1-F4 match the approved review-1 plan and spec: canonicalizeCardSearchQuotaIp returns exact normalized IPv4, folds ::ffff: mapped forms to dotted IPv4, aggregates other IPv6 to first four groups plus ::/64, and returns trimmed input unchanged for non-IP/malformed values; hashCardSearchQuotaSubject canonicalizes bucket ip only and preserves the pinned uid and IPv4 digests; clientIpForQuota still returns the validated final XFF token verbatim; charging, limits (60 uid / 600 ip), UTC window helpers, TTL, 429/503, headers, and log redaction are unchanged. However, the quota transaction behavior fails at the UTC hour boundary as recorded in F1: a request whose now was captured in hour H but whose transaction runs after an H+1 request has committed treats the newer doc as empty, is allowed even when H was at limit, and writes count 1 with H's windowKey and earlier expireAt over the newer doc. Behavior-plan lens reported clean and missed this; accepted under F1."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Production architecture is clean: pure canonicalization stays in packages/logic with no new dependency; the db store applies it inside hashCardSearchQuotaSubject for bucket ip only; route extraction stays verbatim and unchanged; store layering, Effect error mapping, and transaction shape match the spec. One low test-file architecture finding F2 remains (merged with tests): in packages/db/src/queries/card-search-quota-firestore.emulator.test.ts the describe 'Card Search quota subject hashing' closes at line 57, leaving the second it at lines 59-83 at top level; move the closing brace after line 83 or open a separate describe."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Canonicalizer and digest tests are clean and match spec cases: logic quota.test.ts covers IPv4 exactness and trimming, mapped folding including hex and uppercase forms, /64 sharing and separation, uppercase/uncompressed and trailing-IPv4 forms, high hextet, and all listed malformed fallbacks; emulator digests match independently recomputed sha256 values and cover /64 identity and shared-bucket limiting. Three low test-file findings remain, all on currently correct behavior: F2 misplaced top-level it (duplicate of architecture); F3 fixed IPv4/mapped test at lines 285-299 is not rerun-safe against a persistent emulator because it neither seeds nor cleans the three fixed addresses; F4 denied-request cases assert only counts and do not seed a distinct expireAt or assert expireAt/windowKey unchanged, so a no-write violation on denial would pass. None is a functional canonicalization or digest defect."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Hashing, data minimization, fail-closed, and atomicity are otherwise intact: doc ids are sha256(bucket:canonicalSubject) with uid_/ip_ prefix, no raw uid/IP stored or logged, single transaction reads all refs before writes, uid checked before ip, limit returns without writing, failures map to 503 with count=1 degradation. One accepted low finding F1: countForWindow at card-search-quota-firestore.ts:34-39 returns 0 on any windowKey mismatch, and tx.set at lines 70-73 writes the request's windowKey unconditionally. A request that captures now in hour H and reaches runTransaction after an H+1 request commits reads the H+1 doc, treats it as empty, can be allowed even though H was at 60/600, and overwrites the newer doc with count 1, windowKey H, and earlier expireAt. Verified with real store code and an in-memory transaction double; next H+1 request also undercounts. Requires code fix and a spec amendment for stale-window semantics."
+    },
+    {
+      "id": "concern-public-route-risk",
+      "status": "pass",
+      "evidence": "Public-route risk matches the approved review-1 amendment and accepted boundaries: IPv6 /64 aggregation shares one 600/hour bucket per /64 and bounds fresh-anonymous-uid rotation within that /64; IPv4-mapped forms fold into the IPv4 bucket; IPv4 stays exact (/24 aggregation accepted non-goal); /56 or /48 rotation across multiple /64 buckets is the accepted non-goal; old exact IPv6 docs become unreachable and expire via the 24h TTL. Cache hits and facet-only searches stay free, materialized embed miss and count=1 paths keep the approved charging/fail-closed behavior, headers/429/503 unchanged, and public-route lens confirmed no new bypass in route extraction (clientIpForQuota still validates and returns the final XFF token verbatim; canonicalization happens at hashing)."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required lens audit is missing. All five lenses ran and the judge independently verified each reported finding and the clean lens claims. The Firestore emulator suite was not rerun by the judge because FIRESTORE_EMULATOR_HOST was unset; the implement report records 84 emulator tests passing including 13 quota-store tests at code head 6af1578, and judge verification used targeted unit suites, digest recomputation, and an in-memory transaction simulation. Release-stage dev X-Forwarded-For/429 readback remains a release gate per spec, not a missing review-stage audit. After F1's spec amendment and fixes, verify-change should rerun the emulator suite including the new stale-window regression case."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 95,
+      "impact": "low",
+      "location": "packages/db/src/queries/card-search-quota-firestore.ts:34-39,60-75; docs/specs/2026-12-31-card-search-rate-limit.md:50-52; docs/specs/2026-12-31-card-search-rate-limit-review-1.md:37-49",
+      "summary": "Disposition: fix (requires spec amendment, then implement-ticket). An hour-boundary stale-window race lets a request that captured now in hour H be allowed even when H's quota was full, and overwrites a newer H+1 quota document with count 1 and windowKey H. countForWindow treats any stored windowKey mismatch as count 0, and the transaction unconditionally writes the request's older windowKey and expireAt. The newer window's count and TTL are lost, so the next H+1 request is undercounted.",
+      "evidence": "Judge simulation using the real makeFirestoreCardSearchQuotaStore and an in-memory Firestore transaction double: seeded ip and uid docs at 600/60 with windowKey 2026101214 and a distinct expireAt; consumed at 15:00:00Z (2026101215) so both docs became count 1, windowKey 2026101215; then consumed with old now 14:59:59Z (2026101214). Outcome was Right ALLOWED (should have been limited by the full old hour). Final docs were count 1, windowKey 2026101214, expireAt earlier than the H+1 write. A following 15:00 consume produced count 1 with windowKey 2026101215, so two H+1 requests were counted as one. In the route, now is captured at toolbelt.card-search.tsx:55 before search and quota.consume, so requests in flight across the UTC hour boundary can hit this ordering. Current code matches base spec lines 50-52 literally, so the stale-window rule is a behavior gap in the approved quota contract; active review-1 spec lines 37-49 says transaction behavior stays unchanged and needs a short amendment to authorize the fix.",
+      "fixDirection": "Amend the active spec (and add a one-line note in the active plan) to define stale-window semantics: a transaction must never write a windowKey older than the stored windowKey and must preserve a newer stored window's count and expireAt. Preferred fix: compare stored windowKey with request windowKey per document (keys are YYYYMMDDHH and sort chronologically); if stored is newer, either charge the request against the stored newer window (increment its count, keep its windowKey and expiry; return limited if that window is full) or reject/retry without writing, and compute retryAfterSeconds for the window actually checked. Add an emulator regression test (no real concurrency needed): consume at the new hour first, then call consume with an old-hour now (for example 15:00:00Z then 14:59:59Z) with old-hour docs at limit; assert the old-hour call is not allowed past the limit, the newer windowKey/count/expireAt are preserved, and a subsequent new-hour consume sees the correct incremented count. Then route to implement-ticket."
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 100,
+      "impact": "low",
+      "location": "packages/db/src/queries/card-search-quota-firestore.emulator.test.ts:50-83",
+      "summary": "Disposition: fix. The IPv6 canonicalization and digest it block at lines 59-83 sits outside the 'Card Search quota subject hashing' describe because the describe closes at line 57. It still runs as a top-level test, but it is misplaced and inconsistent with the surrounding grouping. Reported by both architecture and tests lenses; merged as one finding.",
+      "evidence": "Line 50 opens describe('Card Search quota subject hashing', ...), lines 51-56 contain the first it, line 57 is '});', and line 59 opens a second it at top level before describeEmulator starts at line 85. Vitest accepts top-level it, so tests pass; only structure is wrong.",
+      "fixDirection": "Move the closing '});' from line 57 to after line 83 so both hash tests live in the hashing describe, or open a separate describe for the IPv6/digest cases. Test-only change under the existing spec test list; no spec amendment needed. Bundle with F3/F4 in the same implement pass."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 95,
+      "impact": "low",
+      "location": "packages/db/src/queries/card-search-quota-firestore.emulator.test.ts:285-299",
+      "summary": "Disposition: fix. The IPv4-mapped folding test uses fixed addresses 198.51.100.42, ::ffff:198.51.100.42, and 198.51.100.43 with fixed NOW and neither seeds nor cleans the documents, so it is not rerun-safe against a persistent Firestore emulator. Reported by both architecture and tests lenses; merged as one finding.",
+      "evidence": "The test calls store.consume for the three fixed IPs and asserts counts 2 and 1 at lines 294-297. On a fresh emulator (scripts/with-firebase-emulators.sh starts a new emulator per run) it passes. On a second run with the same emulator still running or FIRESTORE_EMULATOR_HOST pointing at a reused emulator, the existing docs for windowKey 2026101214 are incremented to counts 4 and 2, failing the assertions. Every other test in the file either uses random-suffix uid/ip helpers or calls seed first (the IPv6 shared test at lines 267-283 seeds 599, so it is rerun-safe). The spec test-file convention calls for rerun-safe random suffix or seeded state (spec-review-1 line 61-63; base spec line 135).",
+      "fixDirection": "Make the test deterministic on rerun: before consuming, call the seed helper for the shared IPv4 doc at count 0 and the separate IPv4 doc at count 0 for the current windowKey (then consumes yield 2 and 1), or delete the three hashed docs in a finally/afterEach hook. Keep the fixed address pair because mapped folding equality needs them. Test-only change; no spec amendment needed."
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 90,
+      "impact": "low",
+      "location": "packages/db/src/queries/card-search-quota-firestore.emulator.test.ts:109-127,148-178,213-222",
+      "summary": "Disposition: fix. Denied-request emulator cases assert only that counts stay unchanged; they do not assert that a denial performs no write, so a regression that rewrites the doc with the same count but a refreshed expireAt or a reset windowKey would pass. The seed helper sets expireAt to NOW + retention, the same value consume would write, so even an expireAt assertion on the current seeded setup would not detect a write.",
+      "evidence": "Lines 112-126 seed uid 59 via seed() (expireAt NOW + CARD_SEARCH_QUOTA_RETENTION_MS) then assert uid count 60/ip count 1 after denial; lines 160-161, 176-177, and 214-222 likewise assert counts only. Spec base line 51 says limited returns without writing. Current store correctly returns before tx.set, so this is a missing regression guard, not a current behavior defect.",
+      "fixDirection": "Strengthen the denied-request cases: seed the doc(s) with a distinct expireAt (for example seed helper accepts an optional expireAt, or write a doc with expireAt set to NOW + retention - 60_000) and possibly consume the denial at a later time in the same hour (for example NOW + 5 minutes); assert expireAt and windowKey are unchanged along with counts. Bundle with F2/F3 in the same implement pass; no spec amendment needed."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review target is worktree .worktrees/fix-630-card-search-rate-limit at f5d1fe704d3278b9cb160eaa48d5743de87deb55 (code head 6af157891bc0d4a446bf3a1712f0fcd65c7c0aab plus implement report commit) against origin/main 6092215a195057d2e851c6160ba0637024bd64b1, clean before writing this report.",
+      "impact": "low",
+      "validation": "Rechecked HEAD, branch, merge-base ancestry, and git status before writing; only this report file was added."
+    },
+    {
+      "text": "The intended hourly quota contract is that requests are charged to the UTC hour captured in now, limits are enforced for that hour, and a newer hour's stored window state is never overwritten by an older hour's request. Current base spec lines 50-52 literally prescribe the count-on-mismatch and unconditional tx.set that produce F1, so fixing F1 is a behavior change requiring a short review-2 spec amendment before implementation.",
+      "impact": "medium",
+      "validation": "F1 reproduced by running the real store against an in-memory transaction double; active review-1 spec lines 37-49 says transaction behavior stays unchanged, supporting the need for an amendment."
+    },
+    {
+      "text": "Accepted non-goals remain unchanged: IPv4 /24 is not aggregated; IPv6 /56 or /48 rotation across multiple /64 buckets is an accepted limitation; old exact IPv6 quota documents become unreachable and expire through the 24h TTL.",
+      "impact": "low",
+      "validation": "Canonicalizer returns exact dotted IPv4 and /64 prefix for IPv6; plan and review-1 spec non-goals confirm."
+    },
+    {
+      "text": "The Firestore emulator suite was not rerun by the judge because FIRESTORE_EMULATOR_HOST was unset. Targeted logic, db unit, and web unit suites passed on reviewed head; emulator test-file findings F2-F4 and the store race F1 were verified by code reading, digest recomputation, and an in-memory transaction simulation.",
+      "impact": "low",
+      "validation": "Implement report records 84 emulator tests passing at code head including 13 quota-store tests; after F1-F4 fixes, implement-ticket should add the new regression cases and verify-change should rerun full emulator, lint, typecheck, and test."
+    }
+  ],
+  "openQuestions": [
+    "For F1's spec amendment: should a stale old-hour request that arrives after an H+1 write be charged against the stored newer window (incrementing its count, keeping its windowKey/expireAt, limited if that window is full) or rejected/retried without writing? Both satisfy 'never write a lower windowKey'; charging against the newer window keeps the request usable, while rejecting is simpler and leaves the newer doc untouched. Decide in the review-2 spec amendment before implement-ticket.",
+    "For F2-F4: can implement-ticket apply the three test-only fixes under the existing behavior contract without another spec revision? Recommendation: yes, bundle them with the F1 fix and regression test in one implement pass, then run a fresh review round."
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context judge read ticket #630, active plan and spec, base spec, implement report, round-1 report, quota logic and tests, quota store and emulator tests, route and web tests, and infra; reran targeted unit suites; independently reproduced the F1 hour-boundary race with the real store and confirmed duplicates and test-file findings by inspection. All 4 unique findings were confirmed and none rejected. Residual uncertainty is that the Firestore emulator suite was not rerun by the judge (emulator not running), and F1's exact fix semantics depend on the spec amendment decision. What would raise confidence: the spec amendment plus F1-F4 fixes with the new emulator regression cases and full emulator/workspace verification in a fresh review round.",
+    "calibration": "uncalibrated",
+    "probability": 0.9
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "F1 requires a short plan/spec amendment changing the approved quota transaction's stale-window semantics (never write a lower windowKey; preserve or charge the newer stored window). Approve the amendment choice (charge into newer window versus reject/retry without writing) before implement-ticket changes runtime behavior.",
+      "Round-2 findings F2-F4 are low test-file fixes (misplaced it, rerun-safe IPv4/mapped seeding, no-write assertions on denial) that need no spec change; after F1-F4 fixes, fresh review and verify-change are needed."
+    ]
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 5,
+    "review.findings_reported": 6,
+    "review.findings_accepted": 4,
+    "review.findings_rejected": 0,
+    "review.findings_merged": 2,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
