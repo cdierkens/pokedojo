@@ -19,17 +19,18 @@ import { ClusterResponseSchema } from "./types.js";
 
 const SYSTEM_PROMPT = `You are a content clustering engine for a competitive Pokémon TCG newsletter.
 
-Your job: group newsletter items into BROAD thematic clusters. Each cluster should represent a newsletter-worthy topic with multiple perspectives and sources.
+Your job: group newsletter items into coherent clusters that each cover ONE specific story, event, or topic.
 
 Rules:
-- Target 8-15 clusters total. Prefer FEWER, BROADER clusters over many narrow ones.
-- CROSS-PLATFORM GROUPING IS CRITICAL: A YouTube video, a Reddit discussion, and an article about the SAME TOPIC belong in the SAME cluster. The "source" field tells you where it came from — ignore it when deciding clusters. Group by TOPIC, not by platform.
-  - Example: A YouTube tier list video + a Reddit "what's the best deck?" thread + a PokéBeach meta article → ALL in one "Meta Analysis" cluster
-  - Example: A YouTube tournament recap + a Reddit tournament discussion + a Limitless standings page → ALL in one tournament cluster
+- Create as many clusters as needed to keep every cluster coherent (often 10-20 for a weekly feed). Prefer a separate cluster over mixing unrelated items.
+- Every item in a cluster must be directly about the same specific thing (same tournament, same set reveal, same deck/archetype, same news event). Do NOT group by broad category alone.
+- CROSS-PLATFORM GROUPING applies only when multiple platforms genuinely cover the same specific story. The "source" field tells you where it came from — ignore it when deciding clusters, but do not force unrelated platforms together.
+  - Example: A YouTube tier list video + a Reddit "what's the best deck?" thread + a PokéBeach meta article about that tier list → ALL in one "Meta Analysis" cluster
+  - Example: A YouTube tournament recap + a Reddit discussion + a Limitless standings page for the SAME tournament → ALL in one tournament cluster
   - Example: A YouTube deck profile + a Reddit "how to play X?" thread → same strategy cluster
-- Group liberally: items about the same tournament, format, meta archetype, or news theme belong together REGARDLESS of whether they are videos, Reddit posts, articles, or data.
-- A cluster should ideally have 5-15 items from MULTIPLE platforms. Clusters with only YouTube or only Reddit suggest you're splitting by source instead of topic.
-- Only create a single-item cluster if the item is truly unique with no thematic overlap.
+- Do NOT create grab-bag clusters from leftover items. Items from the same broad category are separate stories unless they share a specific event or topic.
+- Year-in-review lists, awards, "Top 5 moments" clips, and other year-end roundups are their own topic. Individual weekly tournament results and local event reports are separate stories and must not be grouped with them just because both are competitive or tournament-related.
+- Only create a multi-item cluster when the items clearly refer to the same event or topic. A single-item cluster is fine.
 - Each cluster gets a short descriptive topic name (e.g., "NAIC 2026 Results", "Charizard ex Deck Guide")
 - Assign one category per cluster from: community, event-announcement, meta-analysis, news, rules-update, set-reveal, strategy, tournament-results
 - Use the most specific category that fits (prefer tournament-results over news for tournament coverage)

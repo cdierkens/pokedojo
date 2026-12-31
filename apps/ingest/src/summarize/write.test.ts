@@ -1046,6 +1046,83 @@ describe("writeEdition source mix", () => {
     expect(result.sections[0]?.stories[0]?.sources).toHaveLength(3);
   });
 
+  it("keeps the story image's source as an anchor when the writer omitted highlights", async () => {
+    const items: NewsletterItem[] = [
+      makeItem({
+        imageUrl: "https://i.ytimg.com/vi/anchor/mqdefault.jpg",
+        source: "youtube",
+        sourceLabel: "Creator A (YouTube)",
+        title: "Top 5 Moments of 2026",
+        url: "https://youtube.com/watch?v=anchor",
+      }),
+      makeItem({
+        imageUrl: "https://i.ytimg.com/vi/other/mqdefault.jpg",
+        source: "youtube",
+        sourceLabel: "Creator B (YouTube)",
+        title: "Another Recap",
+        url: "https://youtube.com/watch?v=other",
+      }),
+      makeItem({
+        source: "pokemoncard",
+        sourceLabel: "PokémonCard.io",
+        title: "Weekly Japanese Tournament Result",
+        url: "https://pokemoncard.io/article/weekly-result",
+      }),
+      makeItem({
+        source: "reddit",
+        sourceLabel: "r/pkmntcg",
+        title: "Local Challenge Report",
+        url: "https://reddit.com/r/pkmntcg/local-report",
+      }),
+    ];
+    const clusters: StoryCluster[] = [
+      {
+        category: "tournament-results",
+        id: "recap",
+        itemIndices: [0, 1, 2, 3],
+        signals: { recencyHours: 1, sourceCount: 4 },
+        topic: "2026 Competitive Plays",
+      },
+    ];
+    const ranked: RankedStory[] = [
+      { clusterId: "recap", rank: 1, reason: "Top story" },
+    ];
+    const llmResponse = {
+      intro: "Intro",
+      sections: [
+        {
+          category: "tournament-results",
+          emoji: "🏆",
+          stories: [
+            {
+              blurb: "Relive the best plays of 2026.",
+              clusterId: "recap",
+              headline: "Relive the Most Hype Competitive Plays of 2026",
+              imageUrl: items[0]?.imageUrl,
+            },
+          ],
+        },
+      ],
+    };
+    const sourceSelectResponse = {
+      picks: [
+        {
+          clusterId: "recap",
+          sources: items.slice(1).map((item) => ({ reason: "LLM pick", url: item.url })),
+        },
+      ],
+    };
+    const layer = makeTestGeminiService([llmResponse, sourceSelectResponse]);
+
+    const result = await Effect.runPromise(
+      writeEdition(ranked, clusters, items).pipe(Effect.provide(layer)),
+    );
+
+    const story = result.sections[0]?.stories[0];
+    expect(story?.sources[0]?.url).toBe("https://youtube.com/watch?v=anchor");
+    expect(story?.highlights?.[0]?.url).toBe("https://youtube.com/watch?v=anchor");
+  });
+
   it("preserves pinned highlights through source mix enforcement", async () => {
     const items: NewsletterItem[] = [
       makeItem({ source: "youtube", sourceLabel: "Creator A (YouTube)", title: "Pinned", url: "https://youtube.com/watch?v=pinned" }),

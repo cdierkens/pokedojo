@@ -9,7 +9,14 @@ import { Data, Effect, Schema } from "effect";
 
 import type { NewsletterItem } from "../adapters/newsletter-item.js";
 import type { CreatorAppearance } from "../editions/creator-history.js";
-import type { GeminiRankedSource, NewsletterEdition, RankedStory, StoryCluster, StorySource } from "./types.js";
+import type {
+  GeminiRankedSource,
+  GeminiWriteStory,
+  NewsletterEdition,
+  RankedStory,
+  StoryCluster,
+  StorySource,
+} from "./types.js";
 
 import { GeminiApiError, GeminiAuthError, GeminiParseError, GeminiService } from "./gemini.js";
 import { GeminiWriteResponseSchema, SECTION_META } from "./types.js";
@@ -144,7 +151,9 @@ export function sourceLabel(source: string): string {
 // ---------------------------------------------------------------------------
 
 const MAX_SOURCES = 5;
+const MAX_HIGHLIGHTS = 3;
 const MAX_CREATOR_LINKS = 2;
+const IMAGE_ANCHOR_REASON = "Story image source anchors this item";
 const YOUTUBE_CAP_NUMERATOR = 2;
 const YOUTUBE_CAP_DENOMINATOR = 5;
 const WRITTEN_SOURCE_PRIORITY: ReadonlySet<string> = new Set([
@@ -889,6 +898,22 @@ Remember: track your picks globally. If you've already linked 3 YouTube videos, 
 // Main
 // ---------------------------------------------------------------------------
 
+function resolveStoryHighlights(
+  story: Pick<GeminiWriteStory, "highlights" | "imageUrl">,
+  clusterItems: readonly NewsletterItem[],
+): readonly { reason: string; url: string }[] {
+  const explicit = (story.highlights ?? [])
+    .slice(0, MAX_HIGHLIGHTS)
+    .map((highlight) => ({ reason: highlight.reason, url: highlight.url }));
+  if (explicit.length > 0 || !story.imageUrl) return explicit;
+
+  const imageAnchor = clusterItems.find(
+    (item) => item.url.length > 0 && item.imageUrl === story.imageUrl,
+  );
+  if (!imageAnchor) return explicit;
+  return [{ reason: IMAGE_ANCHOR_REASON, url: imageAnchor.url }];
+}
+
 export const writeEdition = (
   ranked: RankedStory[],
   clusters: StoryCluster[],
@@ -938,11 +963,24 @@ export const writeEdition = (
       }
     }
 
+    const effectiveHighlights = new Map<object, readonly { reason: string; url: string }[]>();
+    for (const section of geminiResponse.sections) {
+      for (const story of section.stories) {
+        if (!story.clusterId) continue;
+        const cluster = clusterMap.get(story.clusterId);
+        if (!cluster) continue;
+        const clusterItems = cluster.itemIndices
+          .map((idx) => items[idx])
+          .filter((item): item is NewsletterItem => item !== undefined);
+        effectiveHighlights.set(story, resolveStoryHighlights(story, clusterItems));
+      }
+    }
+
     const pinnedHighlights = new Map<string, readonly string[]>();
     for (const section of geminiResponse.sections) {
       for (const story of section.stories) {
         if (!story.clusterId) continue;
-        const urls = (story.highlights ?? []).slice(0, 3).map((h) => h.url);
+        const urls = (effectiveHighlights.get(story) ?? []).map((h) => h.url);
         if (urls.length > 0) pinnedHighlights.set(story.clusterId, urls);
       }
     }
@@ -972,7 +1010,7 @@ export const writeEdition = (
           ? (clusterMap.get(story.clusterId)?.itemIndices.map((idx) => items[idx]).filter(Boolean) ?? [])
           : [];
         const picked = story.clusterId ? pickedByCluster.get(story.clusterId) : undefined;
-        const editorHighlights = (story.highlights ?? []).slice(0, 3);
+        const editorHighlights = effectiveHighlights.get(story) ?? [];
 
         return {
           clusterId: story.clusterId ?? "",
@@ -994,7 +1032,7 @@ export const writeEdition = (
         const selectedStory = selection.stories[storyCursor];
         storyCursor += 1;
         const sources = selectedStory ? [...selectedStory.sources] : [];
-        const editorHighlights = (story.highlights ?? []).slice(0, 3);
+        const editorHighlights = effectiveHighlights.get(story) ?? [];
 
         // Keep only highlights whose URL survived into the final sources list
         const finalHighlightUrls = new Set(sources.map((s) => s.url.toLowerCase()));
