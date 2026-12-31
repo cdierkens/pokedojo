@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-card-search-rate-limit-review-2.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 10-16 cite ticket #630, active plan docs/plans/2026-12-31-card-search-rate-limit-review-2.md (status active, approved 2026-12-31), review-change-630-round-2 report (fail/revise, F1 hour-boundary stale-window race; F2-F4 test-only fixes in d047f3b), the 2026-12-31 human approval \"Follow recommendations\" for newer-window semantics, and superseded review-1 spec. Plan intended outcome lines 25-30 maps one-to-one to spec lines 24-38: never write a lower windowKey; newer stored window is effective with its stored count and limits; same-hour/absent/older-stored-window behavior unchanged; effective-window retry; max(existing expireAt, now + retention); two emulator regression tests. Plan decisions lines 41-42 and scout lines 34-37 match spec formulas and touchpoints. Plan verification lines 59-61 and rollback line 61 match spec lines 50-67. No required plan scope is dropped. Plan review-2 challenge round 1 has no report yet under docs/reports; this is recorded as a process risk, not a spec defect."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The product behavior decision is the human-approved newer-window charging semantics (plan lines 17 and 41; spec line 15), not a new choice made by the spec. Remaining spec details are mechanical implementation elaborations of plan decision line 42: lexicographic comparison of fixed-width YYYYMMDDHH keys, effective count for uid then ip limits, effective-window retry end, max existing expireAt with now + retention, no denial writes, and type guards for stored fields. No scope, product, or behavior decision is smuggled; no gap needs routing back to planning."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified at HEAD d047f3bc5115e76d28ee3ba227d7f4549b37e070: packages/db/src/queries/card-search-quota-firestore.ts lines 34-39 countForWindow returns 0 on any windowKey mismatch; lines 47-48 compute request windowKey and shared expireAt; lines 62-64 read snapshots and counts; lines 65-68 enforce uid then ip limits before writes; lines 70-74 tx.set unconditionally writes request windowKey and expireAt; line 76 maxAttempts 10; lines 84 and 92 use secondsUntilWindowEnd(now). rateWindowKey and secondsUntilWindowEnd exist in packages/logic/src/tracker-sync/tracker-token-store.ts lines 20-22 and return a fixed-width 10-char YYYYMMDDHH key and ceil seconds to hour end. Quota limits 60/600, retention 24h, error shapes, and store interface are in packages/logic/src/card-function/quota.ts lines 77-103. Route captures now at apps/web/app/routes/toolbelt.card-search.tsx:55, passes it to search/quota, and passes error.retryAfterSeconds unchanged to Retry-After at lines 86-113 and 158; no route shape change needed because retryAfterSeconds is already number. Only caller of the store is card-function-search-live.ts line 58. Emulator test file packages/db/src/queries/card-search-quota-firestore.emulator.test.ts exists with seed helper lines 42-54 and 13 tests currently (2 hashing unit tests plus 11 emulator tests). All verification target files and configs exist."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes are exact and consistent with current code: W = rateWindowKey(now) is 10-char YYYYMMDDHH from toISOString().slice(0,13) minus separators, so lexical order is chronological. storedWindowKey is string or undefined; effectiveWindowKey = storedWindowKey > W ? storedWindowKey : W; storedCount is number or undefined; currentCount = exists && storedWindowKey === effectiveWindowKey && storedCount !== undefined ? storedCount : 0; storedExpireAtMs is Timestamp/local toMillis() ms or undefined. Effective counts are checked against 60 uid then 600 ip, denial performs no writes. Retry is secondsUntilWindowEnd(now) when effective === W and max(1, ceil((Date.UTC(Y,M-1,D,H+1) - now)/1000)) when effective > W; verified example now Date.UTC(2026,9,12,14,30) with effective 2026101215 ends at Date.UTC(2026,9,12,16,0), 5,400,000 ms, retry 5400. Allowed write per ref is count currentCount + 1, windowKey effectiveWindowKey, expireAt Timestamp.fromMillis(max(now + 24h retention, storedExpireAtMs ?? 0)); per-ref variables follow from per-snapshot derivation in spec lines 27-32. Same-hour, absent, and older-stored-window cases preserve existing counts/key behavior, and no collection, field, schema, or migration change is introduced. Residual assumption: stored windowKey strings are always valid fixed-width keys from rateWindowKey; malformed foreign strings are not validated and would compare as newer and produce NaN via Date.UTC parsing, but no other writer exists in the repo."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Two new emulator tests are exact and both would fail before implementation. Test 1 spec lines 42-44: seed uid/ip at old window 2026101214 limits 60/600, consume at nextHour 15:00 -> count 1 each at 2026101215 and expireAt nextHour + retention, stale consume at NOW 14:30 -> count 2 each, windowKey 2026101215 not lowered, expireAt still nextHour + retention, then nextHour consume -> count 3. Old code would write count 1, windowKey 2026101214, and earlier expireAt on the stale call, so assertions fail before. Test 2 spec lines 45-46: seed uid count 60 and ip count 1 at windowKey 2026101215 with distinct expireAt, stale consume at NOW -> Left CardSearchQuotaExceededError bucket uid retryAfterSeconds 5400; both docs keep counts, windowKey, expireAt. Old code would allow and overwrite, so it fails before. Existing coverage noted: 13 tests in the file currently (2 hashing/unit and 11 emulator), plus 2 new equals the 15 expected in verification; existing tests include F4 no-write assertions with distinct expireAt at lines 154-198, hour resets at 200-243, same-hour concurrency at 245, IPv6 /64 sharing at 287, mapped IPv4 at 305 with F3 seeding, and pinned digests at 64-88 with F2 describe scope fixed at 56-89. Spec line 47 says existing 13 quota emulator tests; the file total is 13 (11 emulator plus 2 unit hashing), consistent with the 15 total after new tests."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All listed verification commands resolve in the repo: scripts/with-firebase-emulators.sh and packages/db/vitest.emulator.config.ts exist; package scripts test/test:integration/typecheck exist for @pokedojo/logic, @pokedojo/db, @pokedojo/scripts, infra, and web; root lint/typecheck/test exist; all named test files exist (quota emulator, card-function-search-live, card-function-search.integration, quota-subject.server, card-search-route, card-search-route-response). Expected counts match prior recorded runs at code head: logic 682 tests, db unit 372 tests, card-search live+integration 49 tests, web targeted 30 tests (implement-ticket-630-review-1 report) and quota file 13 existing + 2 new = 15 tests. git diff --check and scope diff of quota store plus emulator tests plus docs/reports match plan lines 59-61. The Firestore emulator suite and full workspace lint/typecheck/test were not rerun by this spec check because implementation has not started; this is recorded as a risk."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 61-63 match plan verification and rollback lines 59-61: active review-2 plan/spec, review-1 and base plan/spec marked superseded, ticket #630 gets review-2 decision and fix records, no generated files. Verified frontmatter: review-2 plan and spec status active; base and review-1 plan/spec status superseded; git diff for review-1 plan and spec changes only the status line active -> superseded, with no body rewrite. Worktree status shows only the expected review-1 status edits and untracked review-2 docs. Spec lines 65-67 give rollback (revert quota store transaction change and test commit, no migration) and stop points (same-hour/older-window regressions, denied writes, Retry-After not reflecting effective window end). No skipped generated updates or release-note step exists for this db store change."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope is limited to packages/db/src/queries/card-search-quota-firestore.ts transaction effective-window logic, two new emulator tests in packages/db/src/queries/card-search-quota-firestore.emulator.test.ts, and docs/reports records. Spec lines 20 and 38 explicitly preserve canonicalization, limits 60/600, charging points, routes, headers, TTL schema, logging, single transaction, tx.getAll before writes, maxAttempts 10, typed errors, hashing, and Layer exports unchanged. Retry parsing can remain a local helper in the store file per plan planning lens line 55; no logic package export or shared abstraction is added. No work is smuggled beyond the plan."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec Open gaps and plan Open gaps are both None. The prior F1 stale-window behavior gap is resolved by the recorded 2026-12-31 human approval of newer-window charging semantics, and review-change round-2 F2-F4 test fixes are already in HEAD d047f3b. Remaining items are assumptions or process risks (pending plan review-2 challenge round 1, implementation and emulator execution not started, invalid foreign windowKey strings out of contract), not hidden product, scope, or architecture gaps that require planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Review-2 spec frontmatter lines 1-6 has title Rate-limit paid Card Search queries across Cloud Run instances (review 2), status active, date 2026-12-31, Supersedes docs/specs/2026-12-31-card-search-rate-limit-review-1.md. Spec content sha256 is 2b787ef1a02cf8535e8cf7fcf6c9261c3a7cc7ebe819c192c2ade0779d553715. Active plan review-2 exists with matching date and status active; base and review-1 dated records keep their bodies and only review-1 status was changed to superseded. HEAD is d047f3bc5115e76d28ee3ba227d7f4549b37e070 on fix/630-card-search-rate-limit; implementation has not started and worktree changes are only expected docs files. No prior challenge reports exist for artifact key 2026-12-31-card-search-rate-limit-review-2, so this is round 1 and no earlier round was overwritten. docs/reports resolves to a real directory inside the worktree with no symlink redirect; the round-1 destination was absent and was written through a new exclusive temporary file in that directory, then renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The human decision \"Follow recommendations\" on 2026-12-31 approving newer-window charging semantics is supplied by the caller and recorded in plan line 17 and spec line 15; ticket #630 is OPEN with labels bug, area:web, stage:review, blocked and no visible decision comment.",
+      "impact": "low",
+      "validation": "Cross-checked review-change-630-round-2 F1 fix direction, plan review-2 decisions line 41, and spec Source line 15."
+    },
+    {
+      "text": "Stored windowKey strings are always valid fixed-width YYYYMMDDHH values produced by rateWindowKey. The spec treats any string as storedWindowKey without format validation, so a malformed or foreign string (for example zzzz or an 11-char value) would lexically beat W, be treated as the effective window, and yield NaN retryAfterSeconds if denied because Date.UTC parsing fails.",
+      "impact": "low",
+      "validation": "rateWindowKey in packages/logic/src/tracker-sync/tracker-token-store.ts line 20 always emits 10 chars and no other writer of the cardSearchQuota collection exists; the quota collection is new in this ticket."
+    },
+    {
+      "text": "Plan review-2 challenge round 1 has no report yet under docs/reports, and implementation has not started. If the pending plan challenge revises plan semantics or scope, this spec may need a short sync.",
+      "impact": "low",
+      "validation": "docs/reports contains plan challenge reports for base and review-1 only; plan review-2 is active and human-approved, and spec-plan-fit was evaluated against its current content."
+    },
+    {
+      "text": "The Firestore emulator suite and full workspace lint/typecheck/test were not rerun in this spec check. Verification counts and command targets were verified statically against the repo and the prior implement report at code head.",
+      "impact": "medium",
+      "validation": "Implement the spec in a fresh context, watch the two new emulator tests fail before and pass after, then run the full listed emulator, logic, db, web, scripts, infra, lint, typecheck, and test commands before fresh review."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-1 check read the review-2 spec and active review-2 plan in full, review-change-630-round-2 report, review-1 spec/plan status diffs, base and review-1 frontmatter, ticket #630 metadata, the quota store, quota logic helpers/errors, route retry/header handling, the full quota emulator test file, package scripts, verification target files, and prior spec/implement reports. Independently checked the W/effectiveWindowKey comparison, currentCount branch logic, expireAt max, uid-then-ip denial without writes, per-ref allowed write shape, and the 5400-second retry example with Date.UTC math; checked the two new tests fail under old code and pass under the spec; checked file test count 13 existing plus 2 new equals 15; checked all verification commands and named files exist and counts align with prior implement results. All 10 spec checks pass with 0 findings. Missing required audits: none (challenge.audits_missing=0). Risks open (4): plan review-2 challenge round 1 is pending with no report; implementation has not started so formulas and new emulator tests are unexercised; the Firestore emulator suite and full workspace checks were not rerun by this check; malformed or foreign stored windowKey strings are not validated by the spec and would produce NaN retry if present, though rateWindowKey is the sole writer and the collection is new. What would raise confidence: plan review-2 round-1 challenge pass, implementation with both new emulator tests failing before and passing after, full emulator and workspace verification, and a fresh review round confirming F1 is fixed without regressions.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80
+  }
+}

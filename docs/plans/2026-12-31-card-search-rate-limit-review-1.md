@@ -1,6 +1,6 @@
 ---
 title: Rate-limit paid Card Search queries across Cloud Run instances (review 1 plan amendment)
-status: active
+status: superseded
 date: 2026-12-31
 Supersedes: docs/plans/2026-12-31-card-search-rate-limit.md
 ---
