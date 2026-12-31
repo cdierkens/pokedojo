@@ -1,7 +1,15 @@
 import type { CardFunctionEntry } from "@pokedojo/types";
 
-import { CardRepository, type FacetSpec } from "@pokedojo/logic";
-import { Effect, Layer } from "effect";
+import {
+  CardRepository,
+  type CardSearchQuotaContext,
+  CardSearchQuotaExceededError,
+  CardSearchQuotaStore,
+  CardSearchQuotaStoreError,
+  type CardSearchQuotaStoreService,
+  type FacetSpec,
+} from "@pokedojo/logic";
+import { Effect, Layer, Logger, LogLevel } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { EmbeddingIndex, EmbeddingIndexError } from "../embeddings/embedding-index.js";
@@ -65,8 +73,9 @@ const VERTEX: VertexAiService = {
 };
 
 interface Fixture {
-  readonly calls: { embed: number; listAll: number; listStandard: number; parse: number };
+  readonly calls: { embed: number; listAll: number; listStandard: number; parse: number; quota: number };
   readonly deps: CardFunctionSearchDeps;
+  readonly quotaCalls: readonly CardSearchQuotaContext[];
 }
 
 interface FixtureOptions {
@@ -77,14 +86,25 @@ interface FixtureOptions {
   readonly parsed?: { readonly facets: FacetSpec; readonly freeTextForVector: string; readonly tilt: "dense" | "none" | "sparse" | "structured" };
   readonly pool?: readonly CardSearchResult[];
   readonly profiles?: readonly ArchetypeProfileDoc[];
+  readonly quotaConsume?: CardSearchQuotaStoreService["consume"];
   readonly sparse?: readonly CardSearchResult[];
 }
+
+const CTX: CardSearchQuotaContext = { ip: "203.0.113.9", now: Date.UTC(2026, 9, 12, 14, 30), uid: "uid-1" };
 
 function fixture(opts: FixtureOptions = {}): Fixture {
   const pool = opts.pool ?? [HEAL_CARD, ATTACKER_CARD];
   const entries = opts.entries ?? new Map([["SSP-076", [HEAL_ENTRY]]]);
   const legalNames = opts.legalNames ?? pool.map((c) => c.name);
-  const calls = { embed: 0, listAll: 0, listStandard: 0, parse: 0 };
+  const calls = { embed: 0, listAll: 0, listStandard: 0, parse: 0, quota: 0 };
+  const quotaCalls: CardSearchQuotaContext[] = [];
+  const quota: CardSearchQuotaStoreService = {
+    consume: (context) => {
+      calls.quota++;
+      quotaCalls.push(context);
+      return opts.quotaConsume ? opts.quotaConsume(context) : Effect.void;
+    },
+  };
 
   const cards: CardSearch = {
     getByDocId: (id) => Effect.succeed(pool.find((c) => c.docId === id) ?? null),
@@ -130,16 +150,19 @@ function fixture(opts: FixtureOptions = {}): Fixture {
   const profiles: ArchetypeProfileQueries = { listAll: () => Effect.succeed(opts.profiles ?? []) };
 
   const poolService = makeStandardCardPool({ cards, repository });
-  return { calls, deps: { cards, functions, index, parser, pool: poolService, profiles, vertex } };
+  return { calls, deps: { cards, functions, index, parser, pool: poolService, profiles, quota, vertex }, quotaCalls };
 }
 
-const run = (deps: CardFunctionSearchDeps, query: Parameters<CardFunctionSearch["search"]>[0]) =>
-  Effect.runPromise(makeCardFunctionSearch(deps).search(query));
+const run = (
+  deps: CardFunctionSearchDeps,
+  query: Parameters<CardFunctionSearch["search"]>[0],
+  context: CardSearchQuotaContext = CTX,
+) => Effect.runPromise(makeCardFunctionSearch(deps).search(query, context));
 
 describe("CardFunctionSearch", () => {
   it("fails with RulesetNotPopulatedError for a ruleset without a pool", async () => {
     const { deps } = fixture();
-    const exit = await Effect.runPromiseExit(makeCardFunctionSearch(deps).search({ ruleset: "expanded", text: "heal" }));
+    const exit = await Effect.runPromiseExit(makeCardFunctionSearch(deps).search({ ruleset: "expanded", text: "heal" }, CTX));
     expect(exit._tag).toBe("Failure");
     if (exit._tag === "Failure") {
       expect(JSON.stringify(exit.cause)).toContain("RulesetNotPopulatedError");
@@ -239,9 +262,9 @@ describe("CardFunctionSearch", () => {
     const realNow = Date.now;
     let now = 1_000_000;
     Date.now = () => now;
-    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, ruleset: "standard" }));
+    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, ruleset: "standard" }, CTX));
     now += 61 * 60 * 1000;
-    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, ruleset: "standard" }));
+    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, ruleset: "standard" }, CTX));
     Date.now = realNow;
     expect(calls.listStandard).toBe(2);
     expect(calls.listAll).toBe(2);
@@ -256,8 +279,8 @@ describe("CardFunctionSearch", () => {
   it("caches the legal pool and classification map across queries", async () => {
     const { calls, deps } = fixture();
     const search = makeCardFunctionSearch(deps);
-    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, ruleset: "standard" }));
-    await Effect.runPromise(search.search({ facets: { type: new Set(["water"]) }, ruleset: "standard" }));
+    await Effect.runPromise(search.search({ facets: { type: new Set(["fire"]) }, ruleset: "standard" }, CTX));
+    await Effect.runPromise(search.search({ facets: { type: new Set(["water"]) }, ruleset: "standard" }, CTX));
     expect(calls.listStandard).toBe(1);
     expect(calls.listAll).toBe(1);
   });
@@ -419,10 +442,11 @@ describe("CardFunctionSearch", () => {
   it("caches the parser and embedding across identical queries", async () => {
     const { calls, deps } = fixture();
     const search = makeCardFunctionSearch(deps);
-    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }));
-    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }, CTX));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }, CTX));
     expect(calls.parse).toBe(1);
     expect(calls.embed).toBe(1);
+    expect(calls.quota).toBe(1);
   });
 
   it("retries a failed parse on the next query instead of caching the failure", async () => {
@@ -437,8 +461,8 @@ describe("CardFunctionSearch", () => {
       },
     };
     const search = makeCardFunctionSearch({ ...deps, parser });
-    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }));
-    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }, CTX));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }, CTX));
     expect(attempts).toBe(2);
   });
 
@@ -453,8 +477,8 @@ describe("CardFunctionSearch", () => {
       },
     };
     const search = makeCardFunctionSearch({ ...deps, vertex });
-    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }));
-    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }, CTX));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }, CTX));
     expect(attempts).toBe(2);
   });
 
@@ -468,6 +492,7 @@ describe("CardFunctionSearch", () => {
       Layer.succeed(CardFunctionQueryParser, deps.parser),
       Layer.succeed(VertexAiService, VERTEX),
       Layer.succeed(StandardCardPool, deps.pool),
+      Layer.succeed(CardSearchQuotaStore, deps.quota),
     );
     const live = CardFunctionSearchLayer.pipe(Layer.provide(layer));
 
@@ -490,6 +515,184 @@ describe("CardFunctionSearch", () => {
     expect(Layer.isLayer(wired)).toBe(true);
   });
 });
+
+describe("CardFunctionSearch quota charging and redacted logging", () => {
+  it("charges once across parser and embed cache misses", async () => {
+    const { calls, deps, quotaCalls } = fixture();
+    await run(deps, { ruleset: "standard", text: "what heals damage" });
+    expect(calls.parse).toBe(1);
+    expect(calls.embed).toBe(1);
+    expect(calls.quota).toBe(1);
+    expect(quotaCalls).toEqual([CTX]);
+  });
+
+  it("charges zero on a cache hit after the first search", async () => {
+    const { calls, deps } = fixture();
+    const search = makeCardFunctionSearch(deps);
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }, CTX));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }, CTX));
+    expect(calls.parse).toBe(1);
+    expect(calls.embed).toBe(1);
+    expect(calls.quota).toBe(1);
+  });
+
+  it("charges again when only the embed misses after cached parsing", async () => {
+    const { calls, deps } = fixture();
+    let embedAttempts = 0;
+    const vertex: VertexAiService = {
+      ...VERTEX,
+      embedText: () => {
+        embedAttempts++;
+        return embedAttempts === 1
+          ? Effect.fail(new VertexAiError({ message: "flaky" }))
+          : Effect.succeed([1, 0, 0]);
+      },
+    };
+    const search = makeCardFunctionSearch({ ...deps, vertex });
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }, CTX));
+    await Effect.runPromise(search.search({ ruleset: "standard", text: "heal" }, CTX));
+    expect(calls.parse).toBe(1);
+    expect(embedAttempts).toBe(2);
+    expect(calls.quota).toBe(2);
+  });
+
+  it("charges a materialized free-text embed miss once and a facet-only query zero", async () => {
+    const { calls, deps } = fixture();
+    const search = makeCardFunctionSearch(deps);
+    await Effect.runPromise(
+      search.search(
+        { facetsMaterialized: true, freeTextForVector: "heal damage", ruleset: "standard", text: "heal" },
+        CTX,
+      ),
+    );
+    expect(calls.parse).toBe(0);
+    expect(calls.embed).toBe(1);
+    expect(calls.quota).toBe(1);
+
+    const facetOnly = fixture();
+    await Effect.runPromise(
+      makeCardFunctionSearch(facetOnly.deps).search({ facets: { type: new Set(["fire"]) }, ruleset: "standard" }, CTX),
+    );
+    expect(facetOnly.calls.parse).toBe(0);
+    expect(facetOnly.calls.embed).toBe(0);
+    expect(facetOnly.calls.quota).toBe(0);
+  });
+
+  it("propagates a uid limit before parser and embed calls", async () => {
+    const { calls, deps, quotaCalls } = fixture({
+      quotaConsume: () =>
+        Effect.fail(new CardSearchQuotaExceededError({ bucket: "uid", retryAfterSeconds: 1800 })),
+    });
+    const result = await Effect.runPromise(
+      Effect.either(makeCardFunctionSearch(deps).search({ ruleset: "standard", text: "heal" }, CTX)),
+    );
+    expect(result).toMatchObject({
+      _tag: "Left",
+      left: { _tag: "CardSearchQuotaExceededError", bucket: "uid", retryAfterSeconds: 1800 },
+    });
+    expect(quotaCalls).toEqual([CTX]);
+    expect(calls.parse).toBe(0);
+    expect(calls.embed).toBe(0);
+  });
+
+  it("propagates an ip limit before a materialized embed call", async () => {
+    const { calls, deps } = fixture({
+      quotaConsume: () =>
+        Effect.fail(new CardSearchQuotaExceededError({ bucket: "ip", retryAfterSeconds: 900 })),
+    });
+    const result = await Effect.runPromise(
+      Effect.either(
+        makeCardFunctionSearch(deps).search(
+          { facetsMaterialized: true, freeTextForVector: "heal damage", ruleset: "standard" },
+          CTX,
+        ),
+      ),
+    );
+    expect(result).toMatchObject({
+      _tag: "Left",
+      left: { _tag: "CardSearchQuotaExceededError", bucket: "ip", retryAfterSeconds: 900 },
+    });
+    expect(calls.parse).toBe(0);
+    expect(calls.embed).toBe(0);
+  });
+
+  it("propagates quota store failure before parser and embed calls", async () => {
+    const failure = () => Effect.fail(new CardSearchQuotaStoreError({ message: "quota down" }));
+
+    const parserCase = fixture({ quotaConsume: failure });
+    const parserResult = await Effect.runPromise(
+      Effect.either(makeCardFunctionSearch(parserCase.deps).search({ ruleset: "standard", text: "heal" }, CTX)),
+    );
+    expect(parserResult).toMatchObject({
+      _tag: "Left",
+      left: { _tag: "CardSearchQuotaStoreError", message: "quota down" },
+    });
+    expect(parserCase.calls.parse).toBe(0);
+    expect(parserCase.calls.embed).toBe(0);
+
+    const embedCase = fixture({ quotaConsume: failure });
+    const embedResult = await Effect.runPromise(
+      Effect.either(
+        makeCardFunctionSearch(embedCase.deps).search(
+          { facetsMaterialized: true, freeTextForVector: "heal damage", ruleset: "standard" },
+          CTX,
+        ),
+      ),
+    );
+    expect(embedResult).toMatchObject({
+      _tag: "Left",
+      left: { _tag: "CardSearchQuotaStoreError", message: "quota down" },
+    });
+    expect(embedCase.calls.parse).toBe(0);
+    expect(embedCase.calls.embed).toBe(0);
+  });
+
+  it("keeps provider parser fallback after consuming a unit", async () => {
+    const { calls, deps } = fixture();
+    const parser: CardFunctionQueryParser = {
+      parse: () => Effect.fail(new CardFunctionParseError({ message: "llm down" })),
+    };
+    const result = await run({ ...deps, parser }, { ruleset: "standard", text: "heal" });
+    expect(result.textFacets).toEqual({});
+    expect(calls.quota).toBe(1);
+  });
+
+  it("keeps provider embed fallback after consuming a unit", async () => {
+    const { calls, deps } = fixture();
+    const vertex: VertexAiService = {
+      ...VERTEX,
+      embedText: () => Effect.fail(new VertexAiError({ message: "embed down" })),
+    };
+    const result = await run({ ...deps, vertex }, { ruleset: "standard", text: "heal" });
+    expect(result.results.length).toBeGreaterThan(0);
+    expect(calls.quota).toBe(1);
+  });
+
+  it("redacts free text from Card Search debug logs", async () => {
+    const logs: string[] = [];
+    const captureLogger = Logger.make(({ logLevel, message }) => {
+      if (logLevel._tag === "Debug" || logLevel._tag === "Info" || logLevel._tag === "Warning" || logLevel._tag === "Error") {
+        logs.push(String(message));
+      }
+    });
+    const { deps } = fixture({
+      parsed: { facets: {}, freeTextForVector: "secret query", tilt: "none" },
+    });
+    await Effect.runPromise(
+      makeCardFunctionSearch(deps)
+        .search({ ruleset: "standard", text: "secret query" }, CTX)
+        .pipe(
+          Logger.withMinimumLogLevel(LogLevel.Debug),
+          Effect.provide(Logger.replace(Logger.defaultLogger, captureLogger)),
+        ),
+    );
+    const parsedLog = logs.find((line) => line.includes("cardSearch parsed"));
+    expect(parsedLog).toContain("tokens=2");
+    expect(logs.join("\n")).not.toContain("secret query");
+    expect(logs.join("\n")).not.toContain("freeText=");
+  });
+});
+
 function makeProfile(overrides: Partial<ArchetypeProfileDoc> = {}): ArchetypeProfileDoc {
   return {
     archetype: "Heal",
