@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci-review-3.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 10-18 trace to ticket #631, active plan docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md, review-change round-3 and round-4 reports, and the human authorization to fix and run review round 5. Lines 20-39 keep work test-only in scripts/lib/workflow-boundaries.test.ts plus spec/report records, matching the approved plan amendment's test scope and the yaml devDependency already committed at 7cb7185 (scripts/package.json has yaml ^2.9.0 under @pokedojo/scripts devDependencies). Lines 15, 24-34 map round-4 F1 to the if allowlist, F2 to shell/defaults guards, and F3 to recording round-3 implementation. Workflow files and workflow-name docs are byte-identical to 603619d0: git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is empty. F2's working-directory portion is explicitly narrowed at line 33 with rationale; that is recorded as a risk below rather than dropped silently."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, workflow, trigger, secret, or behavior decision is introduced. Spec lines 16-18 and 22-39 stay inside the human-authorized test-guard fix and spec-record revision; lines 33 and 72 state the working-directory exemption and stop condition explicitly. Guard mechanics (allowed condition set, owner traversal, defaults/shell absence) are test implementation detail, not hidden product decisions. The one technical gap in the flat allowlist design is recorded as F1 under spec-tests and spec-verification."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lines 36-39 and 67 name scripts/lib/workflow-boundaries.test.ts as the only code touchpoint plus spec/report records; no manifest, lockfile, workflow, or docs behavior change. Read-only inspection of scripts/lib/workflow-boundaries.test.ts confirms the current helper set at head 1838c78 (test file unchanged since 7cb7185): parseAllDocuments strict/uniqueKeys and single-doc/error/top-level mapping assertions lines 34-46; normalizeCondition lines 69-74; normalizeShell lines 76-83; assertNoSecrets lines 136-144; assertContinueOnErrorAllowed lines 146-149; assertGateEnabled lines 151-158; assertEnv line 160-162; stepSequence lines 164-169; assertNoDisabledOrMaskedSteps lines 171-181; assertSetupNodeWith lines 183-194; setup-java exact with assertions at ci lines 315-317 and main lines 414-416; 5 top-level tests lines 200-595 (targeted vitest run passed 5/5). All five workflow files match the names and job/step conditions cited. Spec line 24 accurately records assertGateEnabled allowing Success step if absent or always()."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec lines 24-34 define the test helper contract and normalized comparison rules concretely: normalizeCondition strips one optional ${{ }} wrapper and collapses whitespace; allowed conditions are compared as exact normalized strings; absent defaults, job defaults, and step shell are asserted undefined; missing job/step if is allowed except Success job/step already checked by assertGateEnabled. Exact allowed strings at lines 26-31 match current parsed workflows: current if values are ci success always(), main detect-changes, deploy-infra, deploy-web, deploy-ingest, main deploy-infra verify step, main success always(), and deploy-infra.yml verify step. A read-only node/yaml probe normalizing all current if values produced exactly the six strings in spec lines 26-31. The missing owner constraint in the flat allowlist is F1."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Spec lines 32 and 54 require non-allowlisted falsy/constant/deploy-step conditions and shell/defaults mutations to fail, and preserve prior round1-4 probes, which addresses the literal round-4 F1/F2 mutations. However F1 shows the proposed allowlist is a single flat set checked on every job/step without binding conditions to owners, so line 54's matrix omits duplicate allowlisted conditions placed on the wrong required step. Adding the allowlisted detect-changes predicate (line 27) or the allowlisted deploy-infra verify predicate (line 31) to a ci.yml required run step would pass the allowlist, evaluate false on PR/without the referenced step, skip the step while the job reports success, and leave the Success gate green. The spec claims F1 closure but does not specify or test owner-scoped conditions."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Spec lines 58-63 use real repo commands: targeted pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts expecting 5 passing (confirmed 5/5 at head 1838c78), root pnpm lint/typecheck/test, git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md empty (confirmed 0 lines), temp-copy mutation matrix, and git diff --check. Expected outcomes are clear for listed probes. The matrix at line 54 is incomplete for F1 because it lacks fail probes for mis-scoped allowlisted conditions (for example adding line 27 or line 31 to ci.yml lint scan-contexts, unit-test coverage, or e2e workshop steps), so passing the matrix would not demonstrate the F1 guard is closed."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 65-68 state only spec review-3 active, prior specs superseded, and report/ticket records change; no workflow, agent, generated, or product docs change. Rollback lines 70-72 are concrete: revert the test-only commit and spec/report docs, leave workflows/docs unchanged, and stop if workflow behavior change or valid-workflow rejection appears. Current worktree has base and review-1 specs status superseded, review-2 active, review-3 new untracked draft; line 44 and 67 describe the intended active/superseded transition after pass."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec lines 20-44 restrict edits to scripts/lib/workflow-boundaries.test.ts and spec/report records; no manifest, lockfile, workflow, release script, or runtime dependency change is smuggled in. Workflow YAML and workflow-name docs remain unchanged by verification line 62. The F1 fix direction stays inside the same test file and existing five-test structure; it does not require workflow edits or new dependencies."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 76 records no open planning gaps, and all three accepted round-4 findings are mapped at lines 14-16, 24-34, and 54. Working-directory exemption is stated openly at line 33 with rationale rather than hidden, and stop points line 72 keep any workflow conflict out of scope. The F1 owner-scoping omission is a concrete test-design defect reported under F1, not an unrouted product or behavior question requiring planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-6 has matching title, status draft for an unapproved revision, date 2026-12-31, and Supersedes docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md. The review-3 file is new/untracked; prior dated specs were not rewritten (review-2 active status update is planned after pass per lines 44 and 67). No earlier challenge report exists for artifact key 2026-12-31-fork-safe-pr-ci-review-3, so this is round 1. HEAD is 1838c78 with only the new review-3 spec untracked; docs/reports resolves to /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci/docs/reports with no symlink, destination was absent, and this report was written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-3.md:25-32,38,48,54. Trigger: the proposed if allowlist is one flat set checked against every job and step in all five workflows (ALLOWED_IF_CONDITIONS plus assertAllowedConditions(doc)) with no owner binding, while line 32 allows absent if anywhere and line 54 only mutates non-allowlisted values. Consequence: adding an already-allowlisted condition to the wrong required step passes the guard while skipping work. For example, adding the allowlisted detect-changes predicate (line 27) to ci.yml lint scan-contexts or e2e workshop step makes it false on pull_request, so the step is skipped, the job reports success, and the Success gate stays green; adding the allowlisted deploy-infra verify predicate (line 31) to a required run step without steps.images-before also evaluates false and skips it. This reopens the round-4 F1 green-bypass class that section 25 claims to close. Fix direction: specify the allowed condition by exact owner instead of a global set: required jobs/steps in ci.yml/main.yml/release.yml/scheduled-checks.yml may have no if; ci success job and main success job/step allow always(); main detect-changes job, deploy-infra job, deploy-web job, deploy-ingest job, and main plus deploy-infra.yml verify steps allow only their exact normalized string; then add fail mutations placing an allowlisted deploy/detect/verify predicate on wrong required steps (ci lint scan-contexts, ci unit-test coverage, main e2e workshop step, deploy-web build step) and add an induction check that every job/step has either absent if or its owner's expected condition.",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-3.md:25-32,38,48,54; scripts/lib/workflow-boundaries.test.ts:171-181; .github/workflows/ci.yml:38-39,90-93; .github/workflows/main.yml:127,155-159,190",
+      "evidence": "Spec line 25 says 'assert every job and step if value ... belongs to the exact allowed set'; line 38 says add ALLOWED_IF_CONDITIONS set and assertAllowedConditions(doc); line 32 says absent is allowed except Success job/step; line 54 lists only 0, '', null, false && true, ${{ 0 == 1 }}, failure(), and refs/heads/nope mutations. The allowed set includes the detect-changes predicate line 27 and verify-step predicate line 31, both valid strings in any workflow. Current ci.yml lint scan step (lines 38-39) and e2e workshop step (lines 90-93) have no if; on pull_request github.ref is refs/pull/... and github.event_name is pull_request, so the detect-changes predicate is false and step-level skip leaves job result success for the Success gate. Current main deploy-web build step and deploy-infra steps likewise have no if. Read-only node/yaml probe confirmed all current if values normalize to the allowed strings, and targeted vitest baseline passes 5/5 at head 1838c78."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The human authorization to fix round-4 F1-F3 and run review round 5 beyond the fix cap is taken from the caller notice and spec lines 14-18; raw conversation was not read.",
+      "impact": "low",
+      "validation": "Matches spec Source lines 14-18 and review-change round-4 report lines 60-81 and 106-118."
+    },
+    {
+      "text": "Workflow YAML and workflow-name docs remain byte-identical to 603619d0 and the current test file at head 1838c78 is unchanged from 7cb7185, so the spec's current-implementation summary can be checked against committed helpers directly.",
+      "impact": "low",
+      "validation": "git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is empty; git show --stat 1838c78 shows only round-4 report addition; targeted vitest passes 5/5."
+    },
+    {
+      "text": "This challenge was read-only except for creating this report: no repo files, tests, or workflows were edited and no temp-copy mutation run was performed. The F1 bypass is established from the spec's flat-set rule and workflow expression semantics, not from executing a modified workflow.",
+      "impact": "medium",
+      "validation": "After revising the spec to owner-scope the allowlist, implement the helper and run the new wrong-owner mutation probes in an external temp copy along with targeted and full checks before fresh spec challenge and review."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context check read the review-3 spec, active plan amendment, review-change round-3 and round-4 reports, prior review-2 challenge reports, committed scripts/lib/workflow-boundaries.test.ts at head 1838c78, all five workflow files, scripts/package.json, and git history/diffs. Verified spec summary matches current helpers and 5/5 targeted tests, workflow/doc parity with 603619d0 is intact, exact normalized current if strings match the spec allowlist, and the review-3/round-1 report path is contained and new. Supported finding F1: the flat allowlist does not bind conditions to their owning job/step, so an allowlisted detect-changes or verify-step predicate placed on a required ci/main run step passes the guard while skipping the step and leaving job success, and the mutation matrix omits that probe. Risks left open: (1) F1 owner-scoping guard gap until spec revised and tested; (2) working-directory overrides from round-4 F2 are explicitly excluded by spec line 33 based on judge rationale that cwd does not make the inline Success gate bypass green, which remains an accepted residual risk; implementation must also rerun full lint/typecheck/test and mutation matrix. Missing audits: none (challenge.audits_missing=0). What would raise confidence: owner-scoped allowed-condition map with absent-if enforcement on required steps, wrong-owner mutation probes in the matrix, then implementation with targeted/full checks and fresh review."
+    ,
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80
+  }
+}
