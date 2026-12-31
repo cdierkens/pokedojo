@@ -54,6 +54,11 @@ export { CardFunctionQueriesLayer, CardFunctionQueriesLive, makeCardFunctionQuer
 export { CardFunctionQueries } from './queries/card-functions.js';
 export { CardRepositoryLayer, CardRepositoryLive, makeCardRepository } from './queries/card-repository-firestore.js';
 export { CardSearchLayer, CardSearchLive, makeCardSearch } from './queries/card-search-firestore.js';
+export {
+  CardSearchQuotaStoreLayer,
+  CardSearchQuotaStoreLive,
+  makeFirestoreCardSearchQuotaStore,
+} from "./queries/card-search-quota-firestore.js";
 
 export { CardSearch } from './queries/card-search.js';
 export type { CardAbilitySummary, CardAttackSummary, CardSearchOptions, CardSearchQueryError, CardSearchResult, CardWeaknessSummary } from './queries/card-search.js';
