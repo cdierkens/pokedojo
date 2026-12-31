@@ -66,14 +66,21 @@ const triggersOf = (doc: YamlMap): YamlMap => {
 const normalizeWhitespace = (value: unknown): string =>
   String(value ?? "").replace(/\s+/gu, " ").trim();
 
-const normalizeShell = (value: unknown): string => {
-  const lines = String(value ?? "")
+const normalizeCondition = (value: unknown): string => {
+  let text = String(value ?? "").trim();
+  const wrapped = /^\$\{\{([\s\S]*)\}\}$/u.exec(text);
+  if (wrapped !== null) text = wrapped[1] ?? "";
+  return normalizeWhitespace(text);
+};
+
+const normalizeShell = (value: unknown): string =>
+  String(value ?? "")
+    .replace(/\r\n/gu, "\n")
     .split("\n")
     .filter((line) => !/^\s*#/u.test(line))
+    .map((line) => line.trim())
     .join("\n")
-    .replace(/\\\n/gu, " ");
-  return normalizeWhitespace(lines);
-};
+    .trim();
 
 const jobMap = (doc: YamlMap, jobId: string): YamlMap => asMap(asMap(doc.jobs)[jobId]);
 
@@ -136,18 +143,54 @@ const assertNoSecrets = (doc: YamlMap): void => {
   }
 };
 
+const assertContinueOnErrorAllowed = (target: YamlMap): void => {
+  const value = target["continue-on-error"];
+  expect(value === undefined || value === false).toBe(true);
+};
+
 const assertGateEnabled = (job: YamlMap): void => {
-  expect(normalizeWhitespace(job.if)).toBe("always()");
-  expect(job["continue-on-error"] === true).toBe(false);
+  expect(normalizeCondition(job.if)).toBe("always()");
+  assertContinueOnErrorAllowed(job);
   const checkStep = stepByName(job, "Check required jobs");
-  expect(checkStep["continue-on-error"] === true).toBe(false);
-  expect(checkStep.if === undefined || normalizeWhitespace(checkStep.if) === "always()").toBe(true);
+  assertContinueOnErrorAllowed(checkStep);
+  expect(checkStep.if === undefined || normalizeCondition(checkStep.if) === "always()").toBe(true);
   expect(stepsOf(job)).toHaveLength(1);
 };
 
 const assertEnv = (step: YamlMap, expected: Record<string, string>): void => {
-  const env = asMap(step.env);
-  for (const [key, value] of Object.entries(expected)) expect(env[key]).toBe(value);
+  expect(asMap(step.env)).toEqual(expected);
+};
+
+const stepSequence = (job: YamlMap): string[] =>
+  stepsOf(job).map((step) => {
+    if (typeof step.name === "string") return `name:${step.name}`;
+    if (typeof step.uses === "string") return `uses:${step.uses}`;
+    return `run:${normalizeShell(step.run)}`;
+  });
+
+const assertNoDisabledOrMaskedSteps = (doc: YamlMap): void => {
+  for (const job of Object.values(asMap(doc.jobs))) {
+    const jobMapValue = asMap(job);
+    assertContinueOnErrorAllowed(jobMapValue);
+    if (jobMapValue.if !== undefined) expect(normalizeCondition(jobMapValue.if)).not.toBe("false");
+    for (const step of stepsOf(jobMapValue)) {
+      assertContinueOnErrorAllowed(step);
+      if (step.if !== undefined) expect(normalizeCondition(step.if)).not.toBe("false");
+    }
+  }
+};
+
+const assertSetupNodeWith = (doc: YamlMap): void => {
+  let count = 0;
+  for (const job of Object.values(asMap(doc.jobs))) {
+    for (const step of stepsOf(asMap(job))) {
+      if (step.uses === "actions/setup-node@v6") {
+        count += 1;
+        expect(asMap(step.with)).toEqual({ cache: "pnpm", "node-version": 24 });
+      }
+    }
+  }
+  expect(count).toBeGreaterThan(0);
 };
 
 const workflowFiles = readdirSync(WORKFLOW_DIR)
@@ -192,6 +235,9 @@ describe("workflow boundaries", () => {
     const jobs = asMap(doc.jobs);
     expect(Object.keys(jobs)).toEqual(["typecheck", "lint", "unit-test", "e2e-test", "success"]);
 
+    assertSetupNodeWith(doc);
+    assertNoDisabledOrMaskedSteps(doc);
+
     const typecheck = jobMap(doc, "typecheck");
     assertUnnamedRuns(typecheck, ["pnpm install --frozen-lockfile", "pnpm typecheck"]);
     expect(stepUses(typecheck)).toEqual([
@@ -199,8 +245,13 @@ describe("workflow boundaries", () => {
       "pnpm/action-setup@v4",
       "actions/setup-node@v6",
     ]);
-    const setupNode = stepUses(typecheck)[2];
-    expect(setupNode).toBe("actions/setup-node@v6");
+    expect(stepSequence(typecheck)).toEqual([
+      "uses:actions/checkout@v6",
+      "uses:pnpm/action-setup@v4",
+      "uses:actions/setup-node@v6",
+      "run:pnpm install --frozen-lockfile",
+      "run:pnpm typecheck",
+    ]);
 
     const lint = jobMap(doc, "lint");
     assertUnnamedRuns(lint, ["pnpm install --frozen-lockfile", "pnpm lint"]);
@@ -212,6 +263,14 @@ describe("workflow boundaries", () => {
     expect(normalizeShell(stepByName(lint, "Scan tracked files for browser context and credential material").run))
       .toBe("pnpm ops scan-contexts");
     assertStepOrder(lint, "Scan tracked files for browser context and credential material", "pnpm lint");
+    expect(stepSequence(lint)).toEqual([
+      "uses:actions/checkout@v6",
+      "uses:pnpm/action-setup@v4",
+      "uses:actions/setup-node@v6",
+      "run:pnpm install --frozen-lockfile",
+      "name:Scan tracked files for browser context and credential material",
+      "run:pnpm lint",
+    ]);
 
     const unitTest = jobMap(doc, "unit-test");
     assertUnnamedRuns(unitTest, ["pnpm install --frozen-lockfile", "pnpm test -- --filter='!web'"]);
@@ -222,6 +281,14 @@ describe("workflow boundaries", () => {
     ]);
     expect(normalizeShell(stepByName(unitTest, "Web tests and route coverage").run))
       .toBe("pnpm --filter web test:coverage");
+    expect(stepSequence(unitTest)).toEqual([
+      "uses:actions/checkout@v6",
+      "uses:pnpm/action-setup@v4",
+      "uses:actions/setup-node@v6",
+      "run:pnpm install --frozen-lockfile",
+      "run:pnpm test -- --filter='!web'",
+      "name:Web tests and route coverage",
+    ]);
 
     const e2e = jobMap(doc, "e2e-test");
     assertUnnamedRuns(e2e, ["pnpm install --frozen-lockfile"]);
@@ -231,12 +298,23 @@ describe("workflow boundaries", () => {
       "actions/setup-node@v6",
       "actions/setup-java@v4",
     ]);
+    expect(stepSequence(e2e)).toEqual([
+      "uses:actions/checkout@v6",
+      "uses:pnpm/action-setup@v4",
+      "uses:actions/setup-node@v6",
+      "run:pnpm install --frozen-lockfile",
+      "name:Install Playwright browsers",
+      "name:Set up Java (required by Firebase emulators)",
+      "name:Pre-download Firebase emulators",
+      "name:Run Firestore decode-policy integration tests",
+      "name:Run web emulator tests (auth session, rules)",
+      "name:Run Playwright E2E tests (workshop, fully emulated)",
+    ]);
     expect(normalizeShell(stepByName(e2e, "Install Playwright browsers").run))
       .toBe("pnpm --filter web exec playwright install chromium --with-deps");
     const java = stepByName(e2e, "Set up Java (required by Firebase emulators)");
     expect(java.uses).toBe("actions/setup-java@v4");
-    expect(asMap(java.with).distribution).toBe("temurin");
-    expect(asMap(java.with)["java-version"]).toBe("21");
+    expect(asMap(java.with)).toEqual({ distribution: "temurin", "java-version": "21" });
     expect(normalizeShell(stepByName(e2e, "Pre-download Firebase emulators").run))
       .toBe("pnpm exec firebase setup:emulators:firestore");
     expect(normalizeShell(stepByName(e2e, "Run Firestore decode-policy integration tests").run))
@@ -246,7 +324,7 @@ describe("workflow boundaries", () => {
     const workshop = stepByName(e2e, "Run Playwright E2E tests (workshop, fully emulated)");
     expect(normalizeShell(workshop.run))
       .toBe("bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop");
-    expect(asMap(workshop.env).POKEDOJO_ENV).toBe("dev");
+    assertEnv(workshop, { POKEDOJO_ENV: "dev" });
 
     const serialized = JSON.stringify(doc);
     expect(serialized).not.toContain("--project=content");
@@ -283,6 +361,33 @@ describe("workflow boundaries", () => {
       "success",
     ]);
 
+    assertSetupNodeWith(doc);
+    assertNoDisabledOrMaskedSteps(doc);
+
+    expect(stepSequence(jobMap(doc, "typecheck"))).toEqual([
+      "uses:actions/checkout@v6",
+      "uses:pnpm/action-setup@v4",
+      "uses:actions/setup-node@v6",
+      "run:pnpm install --frozen-lockfile",
+      "run:pnpm typecheck",
+    ]);
+    expect(stepSequence(jobMap(doc, "lint"))).toEqual([
+      "uses:actions/checkout@v6",
+      "uses:pnpm/action-setup@v4",
+      "uses:actions/setup-node@v6",
+      "run:pnpm install --frozen-lockfile",
+      "name:Scan tracked files for browser context and credential material",
+      "run:pnpm lint",
+    ]);
+    expect(stepSequence(jobMap(doc, "unit-test"))).toEqual([
+      "uses:actions/checkout@v6",
+      "uses:pnpm/action-setup@v4",
+      "uses:actions/setup-node@v6",
+      "run:pnpm install --frozen-lockfile",
+      "run:pnpm test -- --filter='!web'",
+      "name:Web tests and route coverage",
+    ]);
+
     const e2e = jobMap(doc, "e2e-test");
     expect(stepUses(e2e)).toEqual([
       "actions/checkout@v6",
@@ -291,6 +396,25 @@ describe("workflow boundaries", () => {
       "actions/setup-java@v4",
     ]);
     assertUnnamedRuns(e2e, ["pnpm install --frozen-lockfile"]);
+    expect(stepSequence(e2e)).toEqual([
+      "uses:actions/checkout@v6",
+      "uses:pnpm/action-setup@v4",
+      "uses:actions/setup-node@v6",
+      "run:pnpm install --frozen-lockfile",
+      "name:Set up Firestore credentials",
+      "name:Seed Firestore (dev)",
+      "name:Install Playwright browsers",
+      "name:Set up Java (required by Firebase emulators)",
+      "name:Pre-download Firebase emulators",
+      "name:Run Firestore decode-policy integration tests",
+      "name:Run web emulator tests (auth session, rules)",
+      "name:Run Playwright E2E tests (workshop, fully emulated)",
+      "name:Run Playwright E2E tests (content, real dev Firestore)",
+    ]);
+    const mainJava = stepByName(e2e, "Set up Java (required by Firebase emulators)");
+    expect(mainJava.uses).toBe("actions/setup-java@v4");
+    expect(asMap(mainJava.with)).toEqual({ distribution: "temurin", "java-version": "21" });
+    assertEnv(stepByName(e2e, "Run Playwright E2E tests (workshop, fully emulated)"), { POKEDOJO_ENV: "dev" });
     const credentials = stepByName(e2e, "Set up Firestore credentials");
     expect(normalizeShell(credentials.run))
       .toBe('echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json');
@@ -355,6 +479,8 @@ describe("workflow boundaries", () => {
     const jobs = asMap(doc.jobs);
     expect(Object.keys(jobs)).toEqual(["set-catalog-check"]);
     const job = jobMap(doc, "set-catalog-check");
+    assertSetupNodeWith(doc);
+    assertNoDisabledOrMaskedSteps(doc);
     const credentials = stepByName(job, "Set up Firestore credentials");
     expect(normalizeShell(credentials.run))
       .toBe('echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json');
@@ -368,6 +494,14 @@ describe("workflow boundaries", () => {
       GOOGLE_APPLICATION_CREDENTIALS: "/tmp/firestore-key.json",
       GOOGLE_CLOUD_PROJECT: "${{ vars.GOOGLE_CLOUD_PROJECT }}",
     });
+    expect(stepSequence(job)).toEqual([
+      "uses:actions/checkout@v6",
+      "uses:pnpm/action-setup@v4",
+      "uses:actions/setup-node@v6",
+      "run:pnpm install --frozen-lockfile",
+      "name:Set up Firestore credentials",
+      "name:Check committed set catalog against Firestore",
+    ]);
   });
 
   it("keeps Success gates and deploy conditions exact", () => {
@@ -377,7 +511,16 @@ describe("workflow boundaries", () => {
     assertGateEnabled(ciSuccess);
     expect(listOf(ciSuccess.needs)).toEqual(["typecheck", "lint", "unit-test", "e2e-test"]);
     expect(normalizeShell(stepByName(ciSuccess, "Check required jobs").run)).toBe(
-      'if [[ "${{ needs.typecheck.result }}" != "success" ]] || [[ "${{ needs.lint.result }}" != "success" ]] || [[ "${{ needs.unit-test.result }}" != "success" ]] || [[ "${{ needs.e2e-test.result }}" != "success" ]]; then echo "❌ Required checks failed" exit 1 fi echo "✅ All required checks passed"',
+      [
+        'if [[ "${{ needs.typecheck.result }}" != "success" ]] || \\',
+        '[[ "${{ needs.lint.result }}" != "success" ]] || \\',
+        '[[ "${{ needs.unit-test.result }}" != "success" ]] || \\',
+        '[[ "${{ needs.e2e-test.result }}" != "success" ]]; then',
+        'echo "❌ Required checks failed"',
+        "exit 1",
+        "fi",
+        'echo "✅ All required checks passed"',
+      ].join("\n"),
     );
 
     const main = parseWorkflow("main.yml");
@@ -396,14 +539,33 @@ describe("workflow boundaries", () => {
     const mainSuccessRun = stepByName(mainSuccess, "Check required jobs").run;
     expect(String(mainSuccessRun)).toContain("# Deploy jobs are optional");
     expect(normalizeShell(mainSuccessRun)).toBe(
-      'if [[ "${{ needs.typecheck.result }}" != "success" ]] || [[ "${{ needs.lint.result }}" != "success" ]] || [[ "${{ needs.unit-test.result }}" != "success" ]] || [[ "${{ needs.e2e-test.result }}" != "success" ]]; then echo "❌ Required checks failed" exit 1 fi for job in deploy-infra deploy-web deploy-ingest; do result="${{ needs[job].result }}" 2>/dev/null || result="skipped" done if [[ "${{ needs.deploy-infra.result }}" == "failure" ]] || [[ "${{ needs.deploy-web.result }}" == "failure" ]] || [[ "${{ needs.deploy-ingest.result }}" == "failure" ]]; then echo "❌ Deploy job failed" exit 1 fi echo "✅ All required checks passed"',
+      [
+        'if [[ "${{ needs.typecheck.result }}" != "success" ]] || \\',
+        '[[ "${{ needs.lint.result }}" != "success" ]] || \\',
+        '[[ "${{ needs.unit-test.result }}" != "success" ]] || \\',
+        '[[ "${{ needs.e2e-test.result }}" != "success" ]]; then',
+        'echo "❌ Required checks failed"',
+        "exit 1",
+        "fi",
+        "for job in deploy-infra deploy-web deploy-ingest; do",
+        'result="${{ needs[job].result }}" 2>/dev/null || result="skipped"',
+        "done",
+        'if [[ "${{ needs.deploy-infra.result }}" == "failure" ]] || \\',
+        '[[ "${{ needs.deploy-web.result }}" == "failure" ]] || \\',
+        '[[ "${{ needs.deploy-ingest.result }}" == "failure" ]]; then',
+        'echo "❌ Deploy job failed"',
+        "exit 1",
+        "fi",
+        'echo "✅ All required checks passed"',
+      ].join("\n"),
     );
 
     const deployInfra = jobMap(main, "deploy-infra");
     expect(listOf(deployInfra.needs)).toEqual(["typecheck", "lint", "unit-test", "detect-changes"]);
-    expect(normalizeWhitespace(deployInfra.if)).toBe(
+    expect(normalizeCondition(deployInfra.if)).toBe(
       "needs.detect-changes.outputs.infra == 'true' || github.event.inputs.deploy_target == 'infra' || github.event.inputs.deploy_target == 'all'",
     );
+    assertNoDisabledOrMaskedSteps(main);
 
     const deployWeb = jobMap(main, "deploy-web");
     expect(listOf(deployWeb.needs)).toEqual([
@@ -414,7 +576,7 @@ describe("workflow boundaries", () => {
       "detect-changes",
       "deploy-infra",
     ]);
-    expect(normalizeWhitespace(deployWeb.if)).toBe(
+    expect(normalizeCondition(deployWeb.if)).toBe(
       "always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
     );
 
@@ -426,7 +588,7 @@ describe("workflow boundaries", () => {
       "detect-changes",
       "deploy-infra",
     ]);
-    expect(normalizeWhitespace(deployIngest.if)).toBe(
+    expect(normalizeCondition(deployIngest.if)).toBe(
       "always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')",
     );
   });
