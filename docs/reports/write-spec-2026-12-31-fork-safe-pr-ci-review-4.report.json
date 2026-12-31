@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci-review-4.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Review-fix spec review-4 under active plan amendment docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md; review round5 accepted F1/F2 test-only guards; human authorized fix ('do the fix'); no behavior change."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan amendment challenge pass 90; spec review-4 challenge round1 pass/proceed confidence 91, 0 findings, 0 missing audits."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Env allowlist verified against all five current workflows: 8 step env maps, no workflow/job env, release none; normalizeShell change matches current block scalar with trailing whitespace preserved; workflows/docs unchanged vs 603619d0."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Only scripts/lib/workflow-boundaries.test.ts changes: normalizeShell leading-only strip and blank-edge trim; ALLOWED_STEP_ENVS owner-scoped exact maps + assertAllowedEnv rejecting workflow/job/unlisted-step env; wired through assertNoDisabledOrMaskedSteps all workflows."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec pins both ci.yml and main.yml Success trailing-whitespace probes and workflow/job/step BASH_ENV mutations, extra/missing env key mutations, prior round1-5 matrix preserved; exactly 5 tests."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec pins targeted vitest 5 pass, full lint/typecheck/test, temp-copy mutations, workflow/docs diff empty, git diff check."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "All mechanical to accepted review findings; rejected out-of-scope CI findings remain excluded per judge; no new behavior."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Current workflows have no trailing whitespace; leading-only trim preserves exact script comparisons while catching double-quoted backslash-space mutation.",
+      "impact": "low",
+      "validation": "Targeted tests and mutation probes on both ci/main Success scripts at implementation."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Spec review-4 challenge round1 passed confidence 91 with 0 findings/0 missing audits; residual risk is implementation/mutation execution handled next. No missing audits.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "spec.test_cases": 5,
+    "spec.touchpoints": 1,
+    "spec.confidence": 91,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}
