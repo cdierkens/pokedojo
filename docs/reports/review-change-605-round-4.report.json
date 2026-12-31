@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#605 stacked phase-a/phase-b/phase-c round-4",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed final heads fix/605-phase-a @ 2832d1e4, fix/605-phase-b @ 31a99bfb, fix/605-phase-c @ ea6adb96; review round 3 report and implement-ticket-605-review-3.report.json reviewed; plan/spec active."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh lenses ran: behavior, architecture, tests, security, release/IAM boundaries. Behavior, tests, and security returned no findings; architecture and release/IAM found documentation consistency defects adjudicated by judge."
+    },
+    {
+      "id": "judge",
+      "status": "fail",
+      "evidence": "Judge accepted A1, A2, A3 (documentation-only), rejected R1 subclaims for already-correct lines, verdict revise confidence 91. No code, workflow, test, or live setting change needed."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "No findings; R3-F1..F5 fixes verified; live ruleset/workflow/environment state verified."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "A1 break-glass order in docs/infrastructure.md:31 reverted WIF before freeze controls; A2 stale bypass-restore ordering in plan:163,176 and infrastructure:185; A3 ephemeral Phase/Slice labels in release.md:125,137,140."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "No findings; guard/script 20/20 pass; new tests cover refresh, empty/extra args, invalid latest tag."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "No findings; live controls verified: ruleset bypass empty/current_user_can_bypass never, workflow disabled_manually, environment can_admins_bypass false, breach recorded, key rotation prerequisites present."
+    },
+    {
+      "id": "concern-release-iam",
+      "status": "fail",
+      "evidence": "Stale freeze/bypass transition wording in infrastructure/plan; corrected canonical sequence in release.md. Break-glass wording in infrastructure differed."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits for review boundary; post-merge operator gates remain by design."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Break-glass recovery order in docs/infrastructure.md:31 puts WIF revert/operator Pulumi apply before reinstating freeze controls, contradicting release.md and plan; reorder to clear ruleset bypass/verify never, disable release.yml/verify no new run, then merge revert/apply, keep freeze until restored condition passes tests.",
+      "evidence": "docs/infrastructure.md:31 vs docs/agents/release.md:142-154 and plan:229,258.",
+      "location": "docs/infrastructure.md:31"
+    },
+    {
+      "id": "A2",
+      "severity": "low",
+      "summary": "Disposition: fix. Stale bypass-restore ordering in plan:163,176 and docs/infrastructure.md:185 says restore bypass only after Phase B checks pass, circular with throwaway tag negative test needing bypass first. Fix: single transition: positive + branch-negative first with bypass empty/workflow disabled; restore RepositoryRole 5 bypass; run throwaway-tag negative test; delete tag; after freeze lift re-enable workflow and keep bypass for release.",
+      "evidence": "plan:163,176 vs plan:227; docs/infrastructure.md:185 vs docs/agents/release.md:125-137.",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md:163,176; docs/infrastructure.md:185"
+    },
+    {
+      "id": "A3",
+      "severity": "low",
+      "summary": "Disposition: fix. Permanent release contract docs/agents/release.md:125,137,140 uses undefined Phase B / Slice 5 labels. Replace with concrete state wording: after restricted WIF condition applied; keep bypass for approval-gated production release; before applying restricted WIF condition.",
+      "evidence": "docs/agents/release.md:125,137,140; spec:147 requirement.",
+      "location": "docs/agents/release.md:125,137,140"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Round 3 hit the fix-loop cap and human authorized this remediation; round 4 failed with low/medium doc fixes only. Human acknowledgment for applying doc fixes was covered by the prior authorization; no behavior/scope change.",
+      "impact": "low",
+      "validation": "Apply doc fixes and run fresh confirmation review."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Behavior, tests, security passed; only documentation consistency fixes A1-A3 remain at confidence 91."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 4,
+    "review.lenses": 5,
+    "review.findings_reported": 4,
+    "review.findings_accepted": 3,
+    "review.findings_rejected": 0,
+    "review.confidence": 91,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}

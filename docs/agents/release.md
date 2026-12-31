@@ -122,7 +122,7 @@ cannot be re-run. While the old `main` Release workflow is in place it triggers
 on any `v*` tag and has no `production` environment gate, so non-`vX.Y.Z` tags
 are also blocked.
 
-Required negative-test order after Phase B applies: first run positive
+Required negative-test order after the restricted WIF condition is applied: first run positive
 `workflow_dispatch` checks and the branch-only negative throwaway workflow (no
 `v*` tag) while bypass is empty and `release.yml` is disabled. Then restore the
 `RepositoryRole` 5 admin bypass with the command above, verify it, confirm the
@@ -134,10 +134,10 @@ production environment. Delete the tag and branch immediately after. If any
 production Release run triggers or auth succeeds, stop, clear bypass and
 disable the workflow again, revert WIF, and reinstate the freeze. After the tag
 test passes and the freeze is lifted, re-enable the Release workflow; keep the
-admin bypass restored for Slice 5. The `v0.22.1` tag on `f9f1b775`
+admin bypass restored for the approval-gated production release. The `v0.22.1` tag on `f9f1b775`
 (2026-12-31T16:37Z) breached this freeze before the ruleset admin bypass was
 cleared; do not push any further `v*` tags and re-check
-`gh run list --workflow=release.yml` before Phase B.
+`gh run list --workflow=release.yml` before applying the restricted WIF condition.
 
 **Break-glass WIF recovery:** if the restricted WIF condition denies `main` CI,
 do not use gcloud IAM mutations. Reinstate the release freeze first: clear
