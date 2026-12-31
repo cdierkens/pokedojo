@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #630",
+  "outcome": "partial",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Ticket worktree .worktrees/fix-630-card-search-rate-limit branch fix/630-card-search-rate-limit clean (git status --porcelain --untracked-files=all empty). Current HEAD 76e6a65eac1c9868ff8e4f7c4ab68e899cc5bcf7 equals reviewed head 5472f7119eeca1df4c7f1f095e2983cd95431eaa (code head a7ec08f38c77210f790196a753264424ec518329 plus implement review-2 report commit) plus review round-3 report commit only. Latest review-change round 3 passed 90 proceed with 0 missing audits and no blocking findings."
+    },
+    {
+      "id": "command-logic-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/logic test exit 0; 91 files, 682 tests passed."
+    },
+    {
+      "id": "command-db-targeted",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/db exec vitest run src/queries/card-function-search-live.test.ts src/queries/card-function-search.integration.test.ts exit 0; 2 files, 49 tests passed."
+    },
+    {
+      "id": "command-db-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/db test exit 0; 41 files, 372 tests passed."
+    },
+    {
+      "id": "command-emulator-integration",
+      "status": "pass",
+      "evidence": "bash scripts/with-firebase-emulators.sh pnpm --filter @pokedojo/db test:integration exit 0; 7 files, 86 tests passed including 15 card-search-quota-firestore emulator tests (stale-window, IPv6 /64, F1-F4 coverage)."
+    },
+    {
+      "id": "command-web-targeted",
+      "status": "pass",
+      "evidence": "pnpm --filter web exec vitest run app/features/card-search/quota-subject.server.test.ts app/features/card-search/card-search-route.test.ts app/features/card-search/card-search-route-response.test.ts exit 0; 3 files, 30 tests passed."
+    },
+    {
+      "id": "command-scripts-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/scripts typecheck exit 0."
+    },
+    {
+      "id": "command-infra-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter infra typecheck exit 0; infra/index.ts has one gcp.firestore.Field card-search-quota-ttl with ttlConfig: {} for cardSearchQuota.expireAt."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0; 9 workspace lint tasks successful."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "pnpm typecheck exit 0; 11 workspace typecheck tasks successful."
+    },
+    {
+      "id": "command-test",
+      "status": "pass",
+      "evidence": "pnpm test exit 0; 11 workspace test tasks successful (fresh targeted suites above ran uncached; full turbo run was cached after latest code commits)."
+    },
+    {
+      "id": "command-diff-check",
+      "status": "pass",
+      "evidence": "git diff --check exit 0."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Shared quota check runs before every Gemini/Vertex cache-miss paid call: CardFunctionSearch live tests cover parser and embed cache misses, one charge per search, cache hits/facet-only zero, materialized embed miss one, quota/store errors propagating before paid calls, provider fallback after charging, dense failure degradation, and log redaction."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "Over-limit interactive searches return 429 with friendly statusText, Retry-After, Cache-Control no-store, and preserve root security headers on document and .data responses; count=1 degrades to NO_COUNT; store failure maps 503; route and router-response tests cover uid/ip limits and logs without query/uid/IP."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "Pre-cookie requests use IP bucket with final X-Forwarded-For token validation; spoofed leading values ignored, invalid/missing final uses unknown; emulator tests cover pre-cookie 600/hour IP limit and window reset; IPv6 /64 aggregation and IPv4-mapped folding covered by logic and emulator tests."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "Tests cover first query allowance, uid/IP/both limits, window reset, concurrency boundary, cookie-less/pre-cookie, spoofed forwarding headers, materialized/cached, facet-only, and count=1 behavior across logic, db unit/integration/emulator, web route/router-response suites."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "Approved limits and operator behavior documented in plan/spec/active ticket: 60 paid searches/hour per verified uid, 600/hour per IPv6 /64 or exact IPv4 IP, UTC hourly windows, TTL 24h, fail-closed 503, 429 Retry-After, and workflow/operator tuning notes."
+    },
+    {
+      "id": "criterion-6",
+      "status": "pass",
+      "evidence": "Full required validation commands pass: pnpm lint, pnpm typecheck, pnpm test, db unit + emulator integration, logic tests, web targeted tests, scripts/infra typecheck, and git diff --check."
+    },
+    {
+      "id": "criterion-7",
+      "status": "not_run",
+      "evidence": "Spec release-stage manual dev readback gate is not run before merge: normal anonymous Card Search query on dev, controlled over-limit 429 with usable Retry-After, materialized/facet responsiveness, limited logs without raw query text, and spoofed leading X-Forwarded-For dev readback showing one IP quota bucket and document/.data 429 headers. These require merged/dev deployment and must pass or be explicitly accepted before any production release."
+    },
+    {
+      "id": "manual-qa",
+      "status": "not_run",
+      "evidence": "Ticket Manual QA items remain for dev deployment/readback: normal anonymous query returns results; controlled limit returns 429 with Retry-After; materialized/facet searches stay responsive; logs identify limited requests without raw query text; dev spoofed-leading-XFF readback maps to one bucket and carries 429 headers on document and .data. No live dev readback was performed at pre-merge validation; explicit human acceptance is required to defer these to post-merge follow-up before production release."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Automated structural, unit, integration, emulator, and router-response evidence covers pre-merge behavior; live dev Cloud Run X-Forwarded-For and 429 readback happens after merge because the dev endpoint is only updated by main deploy.",
+      "impact": "medium",
+      "validation": "Human acceptance is required to defer the release-stage dev readback gate to post-merge release follow-up, with production release blocked until it passes or is explicitly accepted."
+    },
+    {
+      "text": "Full workspace checks were cached for unchanged packages after fresh targeted uncached suites; targeted suites cover all changed logic, db, web, scripts, and infra code.",
+      "impact": "low",
+      "validation": "Fresh uncached logic 682, db live+integration 49, db unit 372, emulator 86, and web 30 tests passed at validated head; full turbo cache keyed to committed sources."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Review round 3 pass/proceed 90, plan/spec review-2 challenges pass 88/90, and all required pre-merge automated checks pass at validated head 76e6a65eac1c9868ff8e4f7c4ab68e899cc5bcf7. Missing evidence is the live dev readback manual QA gate (normal query, controlled 429 Retry-After, materialized/facet responsiveness, limited log redaction, spoofed leading XFF one-bucket plus document/.data 429 headers). Missing audits: none. What raises confidence: explicit human acceptance deferring dev readback to post-merge follow-up, then live dev readback evidence before production release.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Live dev readback manual QA has not been run before merge; human acceptance is required to defer it to post-merge release follow-up before production release."
+    ]
+  },
+  "metrics": {
+    "verify.checks_run": 18,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 7,
+    "verify.criteria_verified": 6,
+    "verify.manual_qa_required": 1,
+    "verify.confidence": 84,
+    "verify.audits_missing": 0
+  }
+}
