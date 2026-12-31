@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 ci/631-fork-safe-pr-ci round-8 @ 2bd8d3c170bef1b5e15ea5f934ff8afc99721f8c",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "git rev-parse HEAD in /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci reports 2bd8d3c170bef1b5e15ea5f934ff8afc99721f8c, matching the supplied reviewed head. HEAD commit is 'ci: rebase fork-safe workflows on #605 release guards (#631)'; base origin/main is 61bd3b8a7b66530539770889090c6e5a805976dd and merge-base equals base. git status --porcelain --untracked-files=all is empty before this report is written. Live ticket cdierkens/pokedojo#631 is OPEN with labels area:infra and stage:review, Worktree Reviewed head 2bd8d3c170bef1b5e15ea5f934ff8afc99721f8c matches, and Release plan records base 61bd3b8a and rebased head 2bd8d3c."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh round-8 lenses ran against HEAD 2bd8d3c: behavior/plan clean 0 (main.yml shared jobs match live main #605 guards/path/dead-loop, ci.yml PR-only, docs refs, targeted tests 5/5, spec review-6 matches); architecture reported F1 medium (active CI Firestore key-rotation runbook in docs/infrastructure.md lines 124/132 still names ci.yml set-catalog-check/e2e-test and gh workflow run ci.yml -f deploy_target=none); security clean 0; CI trust clean 0; tests/edge reported F2 medium (deleting the pulumi-up if guard from deploy-infra.yml passes 5/5 because assertAllowedConditions only validates present if conditions). Two raw findings, both verified by judge."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge independently read active plan docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md, active spec docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md, readiness report docs/reports/challenge-artifact-release-631-round-1.report.json, prior round-7 report, workflow-boundaries.test.ts, all five workflow YAML files, docs/infrastructure.md, docs/agents/release.md, and diffs 61bd3b8a..HEAD. Confirmed main.yml preserves #605 main-ref guards on deploy-infra/deploy-web/deploy-ingest, quoted $GITHUB_PATH, dead-loop removal, and release docs; release.yml/deploy-infra.yml/infra/scripts/release*.sh are unchanged vs main. Ran targeted vitest in temp copy /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/judge-r8: baseline 5/5 pass; deleting deploy-infra.yml pulumi-up 'if: github.ref == refs/heads/main' passed 5/5; changing it to dev failed 1 of 5. Line 124/132 in docs/infrastructure.md confirmed stale against actual ci.yml (pull_request only, no workflow_dispatch, no set-catalog-check, workshop emulator e2e only; secret consumed by main.yml e2e-test and scheduled-checks.yml set-catalog-check). Both findings accepted. Worktree was not modified; only this report is added."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No round-8 lens finding was rejected, merged, or downgraded; both F1 and F2 reproduced independently and are in scope for the workflow split and #605 rebase. Earlier rejected out-of-scope candidates (working-directory guard, privileged job bodies and release/deploy-infra graph pinning, exact permissions maps) were not reopened and remain excluded per active spec and prior judge decisions."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Workflow behavior matches the approved split and #605 baseline: ci.yml is pull_request-only on main with no secrets and PR emulator-only E2E, main.yml has push main plus workflow_dispatch deploy_target none/all/infra/web/ingest with main-ref deploy guards, quoted GITHUB_PATH, dead-loop removal, content E2E, and Success gate, scheduled-checks.yml is schedule-only cron 17 9 * * * with Firestore set-catalog-check, and deploy-infra.yml/release.yml are unchanged from main; docs/agents/release.md keeps #605 release protection, freeze, WIF recovery, rollback coupling, and main.yml references; docs/INDEX.md and checking-deploy-status skill reference the split workflows. Active spec review-6 matches the implementation except for the missing required-condition presence test claimed by test case 2 (F2), and the active runbook doc gap is F1. No workflow behavior defect found."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "F1 accepted medium: docs/infrastructure.md is an active operational doc (docs/INDEX.md links it as Infrastructure; its own line 124 mentions #631 may move the workflows) and was not updated by the split. Line 124 says current secret consumers are .github/workflows/ci.yml set-catalog-check and e2e-test; after this change ci.yml has no set-catalog-check and its e2e-test is workshop-only emulator with no secret, while actual consumers are scheduled-checks.yml set-catalog-check and main.yml e2e-test. Line 132 instructs 'gh workflow run ci.yml -f deploy_target=none' on main, which fails because ci.yml has no workflow_dispatch trigger and no deploy_target input; the trusted workflow is main.yml and scheduled-checks.yml has only a schedule trigger. Line 137 is a dated 2026-12-31 rotation record and correctly stays historical."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "F2 accepted medium: baseline targeted vitest passes 5/5 in temp copy. ALLOWED_JOB_IFS at scripts/lib/workflow-boundaries.test.ts:175 lists deploy-infra.yml pulumi-up as github.ref == 'refs/heads/main', but assertAllowedConditions at lines 203-213 only checks a job's if when job.if !== undefined and never requires an allowed condition to be present. Deleting 'if: github.ref == 'refs/heads/main'' from deploy-infra.yml pulumi-up still passed 5/5, directly violating active spec review-6 test case 2, which requires removing the github.ref main guard from deploy-infra/web/ingest to fail tests. Changing the condition to dev failed 1 of 5 tests (4 passed), confirming validation works only when present. No other test asserts the pulumi-up job condition."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "No secret, trigger, or data-safety defect on reviewed head. ci.yml triggers only pull_request on main and has no secrets/FIRESTORE_SERVICE_ACCOUNT_KEY_B64/GOOGLE_APPLICATION_CREDENTIALS references; secret-backed steps exist only in main.yml (content E2E/seed) and scheduled-checks.yml (set-catalog-check); pull_request_target absent; #605 release production environment and restricted WIF changes remain intact in release.yml/deploy-infra.yml/infra unchanged from main; no new secrets, permissions, or runtime code added by the rebase. F1 is a docs runbook stale reference, not a current credential boundary defect."
+    },
+    {
+      "id": "concern-ci-trust-boundary",
+      "status": "pass",
+      "evidence": "Current trust boundary is correct and matches #605 baseline: ci.yml PR-only secret-free; main.yml push main/manual dispatch trusted checks, content E2E, deploy jobs all guarded by github.ref == 'refs/heads/main' with deploy_target/workflow conditions, quoted GITHUB_PATH, no dead loop; scheduled-checks.yml schedule-only least privilege contents: read; release.yml production environment preserved; deploy-infra.yml dispatch-only with main-ref pulumi-up guard; all prior shell/env/if/continue-on-error/NBSP guards remain. F2 is a regression-guard presence gap on a currently correct condition, not a current trust-boundary bypass."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audit is missing for round 8. All five selected lenses ran (four default plus CI trust boundary). Active plan amendment challenge round 1 is pass/proceed confidence 90 with 0 findings and 0 missing audits; active spec review-6 challenge round 2 is pass/proceed confidence 88 with 0 findings and 0 missing audits; write-spec review-6 report is pass/proceed. The two accepted findings require fixes and a fresh review round/verify/readiness rerun, not a missing audit. Post-merge fork/main/dispatch/scheduled observations and #602/#604 closure remain release follow-up."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix (docs). Active CI Firestore key-rotation runbook in docs/infrastructure.md is stale after the workflow split and #605 rebase. Line 124 says the key's current consumers are .github/workflows/ci.yml set-catalog-check and e2e-test, and line 132 tells operators to run 'gh workflow run ci.yml -f deploy_target=none' on main to confirm those jobs pass. After this change ci.yml is pull_request-only with no workflow_dispatch trigger, no deploy_target input, no set-catalog-check job, and its e2e-test is workshop-only emulator without the Firestore secret. Actual consumers are .github/workflows/scheduled-checks.yml set-catalog-check and .github/workflows/main.yml e2e-test. Following the rotation procedure would fail at the dispatch step and verify the wrong workflow. Fix direction: update line 124 to name scheduled-checks.yml set-catalog-check and main.yml e2e-test (and drop or adjust the now-resolved #631 wording); update line 132 step 3 to dispatch main.yml (for example gh workflow run main.yml --ref main -f deploy_target=none) to confirm e2e-test and note set-catalog-check is schedule-only (scheduled-checks.yml has no workflow_dispatch, so verify via the next scheduled run rather than adding a trigger); keep line 137 dated rotation record as historical. Record the docs touchpoint in the active spec or a spec revision.",
+      "evidence": "Temp-copy and read-only checks: workflow-boundaries.test.ts asserts ci.yml triggers equal ['pull_request'] and jobs equal typecheck/lint/unit-test/e2e-test/success; scheduled-checks.yml triggers equal ['schedule'] and job set-catalog-check; main.yml triggers push main plus workflow_dispatch with deploy_target choices none/all/infra/web/ingest and e2e-test step 'Set up Firestore credentials' uses secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64. docs/infrastructure.md:124 'current consumers are .github/workflows/ci.yml set-catalog-check and e2e-test'; line 132 'Run gh workflow run ci.yml -f deploy_target=none on main and confirm set-catalog-check and e2e-test pass'; line 137 is the dated 2026-12-31 rotation record; docs/infrastructure.md is unchanged between live main 61bd3b8a and HEAD and is linked from docs/INDEX.md as the Infrastructure doc. grep of active docs found no other stale 'workflow run ci.yml' references.",
+      "location": "docs/infrastructure.md:124,132 (line 137 historical record stays)"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix (test). The workflow-boundary tests do not require the deploy-infra.yml pulumi-up job to keep its main-ref guard. ALLOWED_JOB_IFS lists 'deploy-infra.yml' pulumi-up as github.ref == 'refs/heads/main', but assertAllowedConditions only validates a job's if condition when the if key is present; deleting the condition entirely passes all 5 tests. Active spec review-6 test case 2 explicitly requires removing the github.ref main guard from deploy-infra/web/ingest to fail tests, so the implementation does not satisfy the active spec. Current workflow is correct (guard present), so this is a regression-guard gap. Fix direction: in assertAllowedConditions require the allowed condition to be present (for example assert job.if is defined for every job listed in ALLOWED_JOB_IFS for that workflow, and consider the same presence requirement for ALLOWED_STEP_IFS), or add an explicit assertion for deploy-infra.yml pulumi-up if. Add/confirm a mutation test that deleting the pulumi-up main-ref if fails, and keep the dev-value mutation failing.",
+      "evidence": "In external temp copy /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/judge-r8 with worktree node_modules symlinked: baseline vitest lib/workflow-boundaries.test.ts passed 5/5. Mutation 1 removing the line '    if: github.ref == 'refs/heads/main'' from .github/workflows/deploy-infra.yml pulumi-up still passed 5/5. Mutation 2 changing that condition to github.ref == 'refs/heads/dev' failed 1 of 5 tests. scripts/lib/workflow-boundaries.test.ts:203-213 guards validation with if (job.if !== undefined); lines 175 and 205 list the allowed value; deploy-infra.yml:11-13 has the condition. No other assertion references pulumi-up if.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:175,203-219; .github/workflows/deploy-infra.yml:11-13"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review target is worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci at HEAD 2bd8d3c170bef1b5e15ea5f934ff8afc99721f8c on branch ci/631-fork-safe-pr-ci against base origin/main 61bd3b8a7b66530539770889090c6e5a805976dd, clean before this report is written.",
+      "impact": "low",
+      "validation": "Recheck HEAD and git status after writing this report; only docs/reports/review-change-631-round-8.report.json should appear as a new file."
+    },
+    {
+      "text": "Round 8 is a fresh review of the human-authorized rebase integration after readiness round 1 F1; prior round-7 review and verify-change records cover pre-rebase 9f6d453, so this round judges the rebased head and the active plan amendment/spec review-6. Raw conversation was not read; authorization context is taken from the caller notice and ticket/report records.",
+      "impact": "medium",
+      "validation": "Ticket Worktree Reviewed head equals 2bd8d3c; Release plan records base 61bd3b8a and head 2bd8d3c; readiness round-1 F1 stale base is addressed by the rebase."
+    },
+    {
+      "text": "Judge verification used an external temp copy with .git excluded and node_modules symlinked from the worktree; the worktree itself was not modified except adding this report. Judge ran targeted vitest 5/5 baseline plus the two deploy-infra.yml mutations, and did not rerun full workspace lint/typecheck/test suites.",
+      "impact": "low",
+      "validation": "After the F1/F2 fixes, rerun targeted mutation checks plus full pnpm lint, pnpm typecheck, pnpm test, YAML parse, verify-change, and release readiness."
+    },
+    {
+      "text": "docs/infrastructure.md is an active operational document (linked from docs/INDEX.md, self-references #631) rather than a historical snapshot; line 137's 'Rotation record (2026-12-31)' is dated history and stays. scheduled-checks.yml is intentionally schedule-only (no workflow_dispatch), so the runbook fix should describe the schedule-only verification path rather than add a trigger.",
+      "impact": "medium",
+      "validation": "Spec review-6 locks scheduled-checks.yml triggers to ['schedule']; tests assert exact triggers; docs fix stays docs-only."
+    },
+    {
+      "text": "Earlier rejected out-of-scope candidates from prior rounds remain excluded and were not reopened by round-8 lenses.",
+      "impact": "low",
+      "validation": "Active spec review-6 scope; prior judge rejection records."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context judge read the active plan amendment, active spec review-6, readiness round-1 report, round-7 report, workflow-boundaries test, all five workflows, docs/infrastructure.md, docs/agents/release.md, and 61bd3b8a..HEAD diffs; confirmed #605 guards, quoted GITHUB_PATH, dead-loop removal, PR-only secret-free ci.yml, and unchanged release.yml/deploy-infra.yml/infra. Independently reproduced baseline 5/5 and both F2 mutations in a temp copy (guard removal 5/5 pass, dev condition 1/5 fail), and verified docs/infrastructure.md:124/132 against actual workflow triggers/jobs. Both accepted findings are medium: F1 stale active operational runbook, F2 missing presence assertion for an explicitly specified condition in active spec test case 2. Residual risk: judge did not rerun full workspace lint/typecheck/test or full prior mutation matrix; docs runbook scope judgment assumes active docs should match split workflows. What would raise confidence: fix docs/infrastructure.md, add required condition presence assertion plus deletion mutation, update active spec record, commit, rerun targeted/full checks and verify/readiness, then fresh review round 9.",
+    "calibration": "uncalibrated",
+    "probability": 0.92
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Two accepted medium findings remain on reviewed head 2bd8d3c: stale active CI Firestore key-rotation runbook (docs/infrastructure.md lines 124 and 132) and missing deploy-infra pulumi-up main-ref condition presence assertion in workflow-boundaries tests.",
+      "This is review round 8, beyond the earlier fix-loop cap; a bounded fix cycle (docs + test + active spec record), rerun of verify-change and release readiness round 2, and fresh review round 9 need human authorization or an explicit human decision to accept residual gaps with follow-up.",
+      "Explicit human release approval is still pending and is a separate gate after a passing review/readiness; this report authorizes no push, PR, merge, dispatch, tag, deploy, or tracker edit."
+    ]
+  },
+  "metrics": {
+    "review.round": 8,
+    "review.lenses": 5,
+    "review.findings_reported": 2,
+    "review.findings_accepted": 2,
+    "review.findings_rejected": 0,
+    "review.findings_merged": 0,
+    "review.confidence": 92,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}
