@@ -2,7 +2,7 @@
 
 How PokeDojo changes reach running environments, how to roll them back, and
 what to watch afterward. Written 2026-12-22 from the actual GitHub Actions
-workflows (`.github/workflows/ci.yml`, `release.yml`, `deploy-infra.yml`);
+workflows (`.github/workflows/ci.yml`, `main.yml`, `scheduled-checks.yml`, `release.yml`, `deploy-infra.yml`);
 updated 2026-12-31 with release protection and safe tagging.
 
 ## How this repo releases
@@ -12,7 +12,7 @@ production web release.
 
 | Change | Path | Workflow | Target |
 |---|---|---|---|
-| Any merged PR | Push to `main` | CI (`ci.yml`) with change detection | `pokedojo-web-dev`, `pokedojo-ingest`, Pulumi infra when touched |
+| Any merged PR | Push to `main` | Main CI (`main.yml`) with change detection | `pokedojo-web-dev`, `pokedojo-ingest`, Pulumi infra when touched |
 | Production web | Push `vX.Y.Z` tag on a `main` commit | Release (Production) (`release.yml`) with `production` environment approval | `pokedojo-web-prod` |
 | Infrastructure | Manual dispatch from `main` | Deploy Infrastructure (Manual) (`deploy-infra.yml`) | Pulumi stack `dev` in `infra/` |
 

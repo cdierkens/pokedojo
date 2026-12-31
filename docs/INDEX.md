@@ -89,7 +89,7 @@ PokeDojo is an interactive training platform for competitive Pokémon TCG. It te
 | BigQuery (raw items + pipeline intermediates) | 🟢 Built | [Infrastructure](infrastructure.md) |
 | Cloud Tasks (ingest queue, rate-limited) | 🟢 Built | [Infrastructure](infrastructure.md) |
 | Pulumi IaC (full stack) | 🟢 Built | [Infrastructure](infrastructure.md) |
-| CI/CD (typecheck, lint, test, conditional deploy) | 🟢 Built | `.github/workflows/ci.yml` |
+| CI/CD (PR checks, main checks and conditional deploy, scheduled drift) | 🟢 Built | `.github/workflows/ci.yml`, `main.yml`, `scheduled-checks.yml` |
 | Seed Pipeline (dev data) | 🟢 Built | [Seed Pipeline](superpowers/plans/2026-05-21-seed-pipeline.md) |
 | E2E Tests in CI | 🟢 Built | Playwright workshop and content projects run in the `e2e-test` job; passed on CI run `50730640030` |
 
