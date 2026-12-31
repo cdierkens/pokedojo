@@ -1,7 +1,7 @@
 import type { Phase } from "@pokedojo/types";
 import type { LoaderFunctionArgs } from "react-router";
 
-import { Button } from "@pokedojo/ui";
+import { Button, Stat, StatGrid } from "@pokedojo/ui";
 import { ArrowLeft, Copy } from "lucide-react";
 import { useState } from "react";
 import { Link, useLoaderData } from "react-router";
@@ -59,7 +59,7 @@ export default function GameReview() {
         <CopyButton label="Copy raw log" text={rawLog} />
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+      <StatGrid className="mb-8">
         <Stat label="Result" value={resultLabel(game.summary.winner)} />
         <Stat label="Turns" value={String(game.summary.turnCount)} />
         <Stat
@@ -70,7 +70,7 @@ export default function GameReview() {
           label="KOs (you / opp)"
           value={`${game.summary.knockoutsByPlayer.self} / ${game.summary.knockoutsByPlayer.opponent}`}
         />
-      </div>
+      </StatGrid>
 
       <div className="space-y-4">
         {battleLog.phases.map((phase, phaseIdx) => (
@@ -170,13 +170,4 @@ function resultLabel(winner: "opponent" | "self" | null): string {
   if (winner === "self") return "WIN";
   if (winner === "opponent") return "LOSS";
   return "—";
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-border/50 bg-surface-raised p-4">
-      <div className="text-xs text-content-subtle uppercase tracking-wide">{label}</div>
-      <div className="text-xl font-bold mt-1">{value}</div>
-    </div>
-  );
 }
