@@ -131,7 +131,7 @@
     "reasons": []
   },
   "metrics": {
-    "verify.checks_run": 18,
+    "verify.checks_run": 20,
     "verify.checks_failed": 0,
     "verify.criteria_total": 7,
     "verify.criteria_verified": 7,
