@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-30-session-json-cap-review-2.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-30-session-json-cap-review-1.md is active and approved by Chris 2026-12-30; prior plan is superseded. Prior spec docs/specs/2026-12-30-session-json-cap-review-1.md was active and is now superseded; review-2 spec docs/specs/2026-12-30-session-json-cap-review-2.md is active with Supersedes pointing to review-1. Ticket #621 worktree matches fix/621-session-json-cap at .worktrees/fix-621-session-json-cap. Review round 2 report review-change-621-round-2.report.json has R2-F1 medium/fix within approved amended plan behavior and scope."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan amendment challenge round 1 revise 85 (adapter test shape finding fixed), round 2 pass/proceed confidence 90 with 0 findings and 0 missing audits. Review-2 spec challenge round 1 revise confidence 76 (4 mechanical findings fixed), round 2 pass/proceed confidence 92 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-spec-2026-12-30-session-json-cap-review-2-round-2.report.json)."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Read review round 2 report, amended plan, request-body.ts readChunks cancel branch, tracker-sync envelope.ts duplicate cancel branch, session-handler.server.ts, request-body.test.ts (5 tests), envelope.test.ts (22 executed tests: 17 it declarations including one it.each with 6 cases), identity.server.test.ts (27 tests), installed @react-router/express@8.3.1 and @react-router/node@8.3.1 stream wrapper, package eslint config (TryStatement/new Promise/Promise.race banned), and apps/web tsconfig. Type probe for DuplexRequestInit and Object.entries Headers loop reported 0 diagnostics; baseline targeted 54 tests plus 3 new = 57."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec pins two production touchpoints: apps/web/app/lib/request-body.ts and apps/web/app/features/tracker-sync/envelope.ts replace reader.cancel() overflow effect with Effect.sync reader.releaseLock() then existing too-large failure. Tests: request-body.test.ts add cancel-hook/lock test, envelope.test.ts add cancel-hook/lock test, new apps/web/app/lib/auth/session-handler.adapter.test.ts with Node HTTP server, createReadableStreamFromReadable, type-safe DuplexRequestInit init variable, Object.entries Headers loop, method POST on both client requests, afterEach cleanup via active request destroy + events.once close, bounded Effect wait without banned primitives. identity.server.test.ts remains unchanged 27 tests. No server.js, cap, error contract, schema, dependency, doc, or generated change."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Test cases: existing 54 targeted tests stay green; request-body new test asserts Left too-large, cancel spy false, locked false; envelope new test asserts Left PayloadTooLargeError, cancel spy false, locked false; adapter new test writes incomplete chunked chunks over 16 KiB with no Content-Length, asserts 413 Payload Too Large, Cache-Control no-store, no Set-Cookie, calls 0, then fresh-connection complete valid POST asserts 204, cookie session:alice, calls 1. Counts request-body 6, envelope 23, identity 27, adapter 1 = 57; fail-first behavior verified by code cancellation path and prior probes. Round-2 spec challenge verified feasibility and counts."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Exact targeted command pnpm --filter web exec vitest run app/lib/request-body.test.ts app/features/tracker-sync/envelope.test.ts app/lib/auth/identity.server.test.ts app/lib/auth/session-handler.adapter.test.ts expects 57 tests passing; then pnpm lint, pnpm typecheck, pnpm test all workspace pass. No deploy, migration, or E2E command required; manual QA remains ticket release item."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Spec addresses accepted R2-F1 from human-approved amended plan: releaseLock instead of cancel in both readers, named adapter test and helper regressions, fresh connection follow-up, same-socket keep-alive out of contract. No new product/scope/behavior decision; Open gaps None; review-fix revision no separate human approval required because it stays within approved amended plan."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The two releaseLock production changes and three new tests are not yet implemented or run; implementation must confirm adapter test fails on current head with ECONNRESET/timeout and passes after releaseLock.",
+      "impact": "medium",
+      "validation": "Targeted 57-test vitest run, pnpm lint/typecheck/test, fresh review round 3."
+    },
+    {
+      "text": "Same-socket keep-alive reuse after incomplete early-413 upload remains out of contract; follow-up usability asserted on fresh connection only.",
+      "impact": "low",
+      "validation": "Plan and spec risk/stop points; adapter test uses agent:false for both requests."
+    },
+    {
+      "text": "Adapter test uses installed createReadableStreamFromReadable and real handleSessionRequest, not compiled production build; manual dev sign-in/sign-out remains release-stage.",
+      "impact": "low",
+      "validation": "Full checks and ticket Manual QA at release."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-2 spec challenge round 2 passed at confidence 92 with 0 findings and 0 missing audits; plan amendment challenge passed at confidence 90; exact counts and type feasibility verified. Residual risk is deferred implementation verification and adapter test runtime behavior. Missing audits: none; what would raise confidence: red adapter test before fix, 57 targeted tests and full checks green, fresh review round 3.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "spec.test_cases": 57,
+    "spec.touchpoints": 5,
+    "spec.confidence": 92,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}
