@@ -74,8 +74,7 @@ new gcp.firestore.Index("belts-order-index", {
     ],
 });
 
-// Dojo: look up a single Belt by slug.
-// Query: loadBelt(slug) — collection('belts').where('environment','==',env).where('slug','==',slug)
+// Card Search quota documents expire 24h after write.
 new gcp.firestore.Field("card-search-quota-ttl", {
     project,
     database: firestoreDb.name,
@@ -84,6 +83,8 @@ new gcp.firestore.Field("card-search-quota-ttl", {
     ttlConfig: {},
 });
 
+// Dojo: look up a single Belt by slug.
+// Query: loadBelt(slug) — collection('belts').where('environment','==',env).where('slug','==',slug)
 new gcp.firestore.Index("belts-slug-index", {
     database: firestoreDb.name,
     collection: "belts",
