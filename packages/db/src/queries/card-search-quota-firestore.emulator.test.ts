@@ -320,4 +320,54 @@ describeEmulator("Firestore CardSearchQuotaStore (emulator)", () => {
     expect((await col.doc(docId("ip", separate)).get()).get("count")).toBe(1);
     expect(docId("ip", separate)).not.toBe(docId("ip", ipv4));
   }, 30_000);
+
+  it("charges a stale request against the newer stored window without lowering it", async () => {
+    const uid = uidFor("stale-allowed");
+    const ip = ipFor("stale-allowed");
+    const nextHour = Date.UTC(2026, 9, 12, 15, 0, 0);
+    const newerExpireAt = nextHour + CARD_SEARCH_QUOTA_RETENTION_MS;
+
+    await seed("uid", uid, CARD_SEARCH_QUOTA_UID_LIMIT_PER_HOUR, "2026101214");
+    await seed("ip", ip, CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR, "2026101214");
+
+    await Effect.runPromise(store.consume({ ip, now: nextHour, uid }));
+    await Effect.runPromise(store.consume({ ip, now: NOW, uid }));
+
+    const uidDoc = await col.doc(docId("uid", uid)).get();
+    const ipDoc = await col.doc(docId("ip", ip)).get();
+    for (const snapshot of [uidDoc, ipDoc]) {
+      expect(snapshot.get("count")).toBe(2);
+      expect(snapshot.get("windowKey")).toBe("2026101215");
+      expect(snapshot.get("expireAt").toMillis()).toBe(newerExpireAt);
+    }
+
+    await Effect.runPromise(store.consume({ ip, now: nextHour, uid }));
+    expect((await col.doc(docId("uid", uid)).get()).get("count")).toBe(3);
+    expect((await col.doc(docId("ip", ip)).get()).get("count")).toBe(3);
+  }, 30_000);
+
+  it("denies a stale request against a limited newer window using newer-hour retry without writing", async () => {
+    const uid = uidFor("stale-limited");
+    const ip = ipFor("stale-limited");
+    const newerWindow = "2026101215";
+    const seededExpireAt = Date.UTC(2026, 9, 12, 15, 0, 0) + CARD_SEARCH_QUOTA_RETENTION_MS;
+
+    await seed("uid", uid, CARD_SEARCH_QUOTA_UID_LIMIT_PER_HOUR, newerWindow, seededExpireAt);
+    await seed("ip", ip, 1, newerWindow, seededExpireAt);
+
+    const blocked = await Effect.runPromise(Effect.either(store.consume({ ip, now: NOW, uid })));
+    expect(blocked).toMatchObject({
+      _tag: "Left",
+      left: { _tag: "CardSearchQuotaExceededError", bucket: "uid", retryAfterSeconds: 5400 },
+    });
+
+    const uidDoc = await col.doc(docId("uid", uid)).get();
+    const ipDoc = await col.doc(docId("ip", ip)).get();
+    expect(uidDoc.get("count")).toBe(60);
+    expect(ipDoc.get("count")).toBe(1);
+    expect(uidDoc.get("windowKey")).toBe(newerWindow);
+    expect(ipDoc.get("windowKey")).toBe(newerWindow);
+    expect(uidDoc.get("expireAt").toMillis()).toBe(seededExpireAt);
+    expect(ipDoc.get("expireAt").toMillis()).toBe(seededExpireAt);
+  }, 30_000);
 });

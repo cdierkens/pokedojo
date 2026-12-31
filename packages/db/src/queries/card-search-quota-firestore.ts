@@ -29,13 +29,48 @@ export const hashCardSearchQuotaSubject = (
   return `${bucket}_${digest}`;
 };
 
-type ConsumeOutcome = "allowed" | "limited-ip" | "limited-uid";
+interface BucketState {
+  readonly count: number;
+  readonly effectiveWindowKey: string;
+  readonly expireAtMs: number;
+}
 
-const countForWindow = (snapshot: undefined | { exists: boolean; get: (fieldPath: string) => unknown }, windowKey: string): number => {
-  if (snapshot?.exists !== true) return 0;
-  const window = snapshot.get("windowKey");
-  const count = snapshot.get("count");
-  return window === windowKey && typeof count === "number" ? count : 0;
+type ConsumeOutcome =
+  | "allowed"
+  | {
+      readonly bucket: CardSearchQuotaBucket;
+      readonly effectiveWindowKey: string;
+    };
+
+type QuotaSnapshot = undefined | { exists: boolean; get: (fieldPath: string) => unknown };
+
+const windowEndMs = (windowKey: string): number => {
+  const year = Number(windowKey.slice(0, 4));
+  const month = Number(windowKey.slice(4, 6));
+  const day = Number(windowKey.slice(6, 8));
+  const hour = Number(windowKey.slice(8, 10));
+  return Date.UTC(year, month - 1, day, hour + 1);
+};
+
+const bucketStateFor = (snapshot: QuotaSnapshot, requestWindowKey: string, now: number): BucketState => {
+  const storedWindowKeyValue = snapshot?.exists === true ? snapshot.get("windowKey") : undefined;
+  const storedWindowKey = typeof storedWindowKeyValue === "string" ? storedWindowKeyValue : undefined;
+  const effectiveWindowKey =
+    storedWindowKey !== undefined && storedWindowKey > requestWindowKey
+      ? storedWindowKey
+      : requestWindowKey;
+  const storedCountValue = snapshot?.exists === true ? snapshot.get("count") : undefined;
+  const count =
+    storedWindowKey === effectiveWindowKey && typeof storedCountValue === "number"
+      ? storedCountValue
+      : 0;
+  const storedExpireAt = snapshot?.exists === true ? snapshot.get("expireAt") : undefined;
+  const storedExpireAtMs = storedExpireAt instanceof Timestamp ? storedExpireAt.toMillis() : 0;
+  return {
+    count,
+    effectiveWindowKey,
+    expireAtMs: Math.max(now + CARD_SEARCH_QUOTA_RETENTION_MS, storedExpireAtMs),
+  };
 };
 
 export function makeFirestoreCardSearchQuotaStore(db: Firestore): CardSearchQuotaStoreService {
@@ -45,7 +80,6 @@ export function makeFirestoreCardSearchQuotaStore(db: Firestore): CardSearchQuot
     consume: ({ ip, now, uid }) =>
       Effect.gen(function* () {
         const windowKey = rateWindowKey(now);
-        const expireAt = Timestamp.fromMillis(now + CARD_SEARCH_QUOTA_RETENTION_MS);
         const uidRef = uid === null ? null : collection.doc(hashCardSearchQuotaSubject("uid", uid));
         const ipRef = collection.doc(hashCardSearchQuotaSubject("ip", ip));
         const refs = uidRef === null ? [ipRef] : [uidRef, ipRef];
@@ -60,36 +94,47 @@ export function makeFirestoreCardSearchQuotaStore(db: Firestore): CardSearchQuot
             db.runTransaction(
               async (tx): Promise<ConsumeOutcome> => {
                 const snapshots = await tx.getAll(...refs);
-                const uidCount = uidRef === null ? null : countForWindow(snapshots[0], windowKey);
-                const ipCount = countForWindow(uidRef === null ? snapshots[0] : snapshots[1], windowKey);
-                if (uidCount !== null && uidCount >= CARD_SEARCH_QUOTA_UID_LIMIT_PER_HOUR) {
-                  return "limited-uid";
+                const uidState =
+                  uidRef === null ? null : bucketStateFor(snapshots[0], windowKey, now);
+                const ipState = bucketStateFor(
+                  uidRef === null ? snapshots[0] : snapshots[1],
+                  windowKey,
+                  now,
+                );
+                if (uidState !== null && uidState.count >= CARD_SEARCH_QUOTA_UID_LIMIT_PER_HOUR) {
+                  return { bucket: "uid", effectiveWindowKey: uidState.effectiveWindowKey };
                 }
-                if (ipCount >= CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR) return "limited-ip";
+                if (ipState.count >= CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR) {
+                  return { bucket: "ip", effectiveWindowKey: ipState.effectiveWindowKey };
+                }
 
-                if (uidRef !== null && uidCount !== null) {
-                  tx.set(uidRef, { count: uidCount + 1, expireAt, windowKey });
+                if (uidRef !== null && uidState !== null) {
+                  tx.set(uidRef, {
+                    count: uidState.count + 1,
+                    expireAt: Timestamp.fromMillis(uidState.expireAtMs),
+                    windowKey: uidState.effectiveWindowKey,
+                  });
                 }
-                tx.set(ipRef, { count: ipCount + 1, expireAt, windowKey });
+                tx.set(ipRef, {
+                  count: ipState.count + 1,
+                  expireAt: Timestamp.fromMillis(ipState.expireAtMs),
+                  windowKey: ipState.effectiveWindowKey,
+                });
                 return "allowed";
               },
               { maxAttempts: 10 },
             ),
         });
 
-        if (outcome === "limited-uid") {
+        if (outcome !== "allowed") {
+          const retryAfterSeconds =
+            outcome.effectiveWindowKey === windowKey
+              ? secondsUntilWindowEnd(now)
+              : Math.max(1, Math.ceil((windowEndMs(outcome.effectiveWindowKey) - now) / 1000));
           return yield* Effect.fail(
             new CardSearchQuotaExceededError({
-              bucket: "uid",
-              retryAfterSeconds: secondsUntilWindowEnd(now),
-            }),
-          );
-        }
-        if (outcome === "limited-ip") {
-          return yield* Effect.fail(
-            new CardSearchQuotaExceededError({
-              bucket: "ip",
-              retryAfterSeconds: secondsUntilWindowEnd(now),
+              bucket: outcome.bucket,
+              retryAfterSeconds,
             }),
           );
         }
