@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#633 fix(web): cap session exchange JSON body with bounded drain",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md. Merged PR triggers main CI with change-detected deploy jobs; apps/web changes deploy Deploy Web to pokedojo-web-dev; production web release requires a human-cut v* tag through Release (Production) to pokedojo-web-prod. This approved release was dev-only: merge to main, Deploy Web dev, no production tag. Rollback is reverting the merge commit on main; no data/migration rollback. Follow-up uses the 24-hour web window starting when main CI including Deploy Web succeeds."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-30-session-json-cap-review-2.md active approved; spec docs/specs/2026-12-30-session-json-cap-review-4.md active; review-change round5 pass/proceed confidence93 with 0 findings and 0 missing audits; verify-change-621 pass/proceed confidence95 with 13 checks/0 failed, 6/6 criteria, manual QA satisfied by human-confirmed emulator evidence 2026-12-31, 0 missing audits; no unresolved manual QA."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Fresh release readiness challenge round1 returned partial/revise confidence86 for stale verify check count and missing explicit dev auth post-release check; both fixed in live ticket Release plan; fresh round2 returned pass/proceed confidence93 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-release-621-round-2.report.json)."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Explicit human release approval recorded in direct conversation 2026-12-31: after decision overview asked 'Approve the #621 dev release? Reply approve dev release, approve with production tag, or hold', Chris replied 'approve', authorizing push, PR, squash merge to main, Deploy Web dev, readback, and 24h follow-up; no production tag or production web deploy approved."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Pushed fix/621-session-json-cap at be8cab1b0411f18eb0a22f98d7aff14ad8fc7a59; opened PR #633 (https://github.com/cdierkens/pokedojo/pull/633). PR checks run 52992239390 green (Success, E2E Tests, Lint, Type Check, Unit Tests, Set Catalog Drift pass; Deploy jobs skipped on PR). Be8cab1b0411f18eb0a22f98d7aff14ad8fc7a59 matches ticket/PR head; merged with squash --delete-branch --match-head-commit at 2026-12-31T15:42:53Z as 3b6148539c05ff83971db5612d0fa7170b5df4cb. Main CI run 52992873009 (https://github.com/cdierkens/pokedojo/actions/runs/52992873009) completed success at 2026-12-31T15:49:55Z: Detect Changes, Type Check, Set Catalog Drift, Unit Tests, E2E Tests, Lint, Deploy Web, Success success; Deploy Ingest and Deploy Infra skipped. No production v* tag created, no Release (Production) run after merge, no Pulumi dispatch, no flag change. Ticket worktree removed and local branch deleted; ticket Worktree record updated Status removed, Reviewed head be8cab1b0411f18eb0a22f98d7aff14ad8fc7a59, Cleanup removed."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Readback: origin/main is 3b6148539c05ff83971db5612d0fa7170b5df4cb; PR #633 state MERGED. Cloud Run pokedojo-web-dev latest revision pokedojo-web-dev-00260-bxf (created 2026-12-31T15:48:58Z) serves 100% traffic with Ready/Active/ContainerHealthy/ContainerReady/ResourcesAvailable true and image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web@sha256:1454a88ea92d0ead651bc6afb72f5aae813b08d2d448581f3114af5dbc0a057b; artifact tag web:3b6148539c05ff83971db5612d0fa7170b5df4cb resolves to index digest sha256:7a3cac7b4e4dd6f6503c394534ff86ceb717dcda606717ec04af437725ec3427. Dev web https://dev.pokedojo.pro/ returned HTTP 200 (size 31492). Explicit dev auth smoke: fresh real dev Firebase anonymous sign-in produced an ID token; POST https://dev.pokedojo.pro/auth/session returned 204 with pokedojo-auth session cookie HttpOnly, SameSite=Lax, Secure, Cache-Control no-store, empty body; Admin verifySessionCookie matched the same uid. DELETE /auth/session with the cookie and same-origin headers returned 204, cleared cookie Max-Age=0/current past expiry, Cache-Control no-store, empty body. Cloud Run pokedojo-web-dev error logs for the last 30 minutes were empty. Latest Release (Production) run remains 52881835851 on 2952e34 from 2026-12-31T01:51:43Z before merge; no new production release or tag fired. Rollback path remains revert 3b6148539c05ff83971db5612d0fa7170b5df4cb on main; not invoked."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "This was a dev-only release to pokedojo-web-dev; pokedojo-web-prod remains on prior code until a separate human-approved v* tag release.",
+      "impact": "medium",
+      "validation": "Readback shows no production release run or tag after merge; production release remains separate human decision."
+    },
+    {
+      "text": "Cloud Run resolved the tagged image to platform manifest digest sha256:1454... while Artifact Registry tag 3b614853 maps to index digest sha256:7a3cac...; both were created during the Deploy Web build/push window for merge commit 3b614853.",
+      "impact": "low",
+      "validation": "Artifact tags list and Cloud Run revision describe at readback; tag 3b614853 explicitly maps to index digest."
+    },
+    {
+      "text": "Follow-up window uses the 24-hour web contract window for this dev deploy, starting when main CI including Deploy Web succeeded at 2026-12-31T15:49:55Z and ending 2027-01-01T15:49:55Z.",
+      "impact": "low",
+      "validation": "Closest contract window for web runtime changes; production-follow-up owns closing readback or early human acceptance."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Release readiness round2 pass93, review round5 pass93, verify pass95; PR checks and main CI success including Deploy Web; Cloud Run dev revision healthy and image tag verified; dev web 200; explicit real dev auth POST/DELETE smoke passed with cookie flags and uid verification; no dev error logs; no production tag/deploy. Missing audits: none. Residual risk is the open 24-hour follow-up window and production still on prior code. What would raise confidence: follow-up readback after the window and separate production tag approval if desired.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit human release approval was given 2026-12-31 for the dev-only release (push, PR, squash merge, Deploy Web dev, readback, 24h follow-up); production web tag was excluded."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 94,
+    "release.audits_missing": 0,
+    "release.actions": 3,
+    "release.flags_enabled": 0,
+    "release.success": 1
+  }
+}
