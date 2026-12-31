@@ -40,9 +40,9 @@
   "findings": [],
   "assumptions": [
     {
-      "text": "Combined Slice 3+4 must land as three separate PRs/main applies in order: Phase A prep, key rotation after Phase A, Phase B WIF/custom role, Phase C web cutover. The current branch contains the final combined tree and its preview confirms expected resource scope, but it must not be merged as one apply.",
+      "text": "Combined Slice 3+4 lands as three stacked local branches in order: fix/605-phase-a (prep), fix/605-phase-b (WIF and custom role), fix/605-phase-c (web runtime cutover). The original combined branch was removed. Do not merge phase-c directly; apply phase-a, key rotation, phase-b, then phase-c.",
       "impact": "high",
-      "validation": "Split landing into Phase A/B/C PRs; run each phase-specific read-only preview before merge; wait for IAM propagation between phases; rotate the CI Firestore key after Phase A and verify manual CI before Phase B."
+      "validation": "Run read-only Phase A preview before Phase A merge; after Phase A applies and IAM propagates, run phase-only Phase B preview before Phase B merge; after Phase B applies and IAM propagates, run phase-only Phase C preview before Phase C merge."
     },
     {
       "text": "Production environment can_admins_bypass false was applied live through gh api and verified; release freeze remains active until Phase B WIF positive/negative checks pass and the production tag policy/reviewer remain intact.",
@@ -50,9 +50,9 @@
       "validation": "Re-check gh api environments/production and rulesets before each phase; keep no v* tags except the documented throwaway WIF negative-test tag on a release.yml-free commit."
     },
     {
-      "text": "Per-phase previews and post-merge operator checks (Phase A/B/C applies, Firestore key rotation, WIF positive/negative workflows, runtime smoke, and Slice 5 approval-gated release) remain deployment gates after review and merge; the current preview was run read-only against the combined final tree and no live infra was applied.",
+      "text": "Per-phase previews and post-merge operator checks are phase-gated: Phase A preview was run pre-merge on fix/605-phase-a and showed exactly 9 expected creates plus 2 semantically equal dashboard refreshes; Phase B/C previews are required pre-merge after Phase A/B respectively have applied (current branch snapshots are cumulative: phase-b adds only WIF provider update + custom role/binding; phase-c shows final 11 creates/1 delete/5 updates). Applies, key rotation, WIF checks, runtime smoke, and Slice 5 remain post-merge operator gates.",
       "impact": "medium",
-      "validation": "Run the verification commands in the revised spec in a doctor.sh-passing pokedojo operator shell at each phase stop point."
+      "validation": "Run the revised spec verification commands in a doctor.sh-passing pokedojo operator shell at each phase stop point."
     },
     {
       "text": "The pre-existing deploy-sa-actas-ingest binding remains unchanged; the new web-runtime per-SA serviceAccountUser binding was removed because project-level roles/iam.serviceAccountUser on github-deploy covers actAs. Docs document this as the single source of truth plus the pre-existing ingest binding.",
