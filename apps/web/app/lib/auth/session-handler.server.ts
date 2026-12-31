@@ -10,6 +10,7 @@
  */
 import { Effect, Schema } from "effect";
 
+import { readCappedBytes } from "../request-body";
 import {
   clearAuthCookie,
   IdentityVerifier,
@@ -17,7 +18,10 @@ import {
 } from "./identity.server";
 
 const ExchangeBody = Schema.Struct({ idToken: Schema.NonEmptyString });
+const decodeJson = Schema.decodeUnknown(Schema.parseJson());
 const decodeExchangeBody = Schema.decodeUnknown(ExchangeBody);
+
+export const MAX_SESSION_BODY_BYTES = 16 * 1024;
 
 const noContent = (setCookie: string) =>
   new Response(null, {
@@ -57,13 +61,18 @@ export const handleSessionRequest = (
     // preflight we never answer. Second line of defence behind isSameOrigin.
     if (!isJson(request)) return problem(415, "Expected application/json");
 
-    const body = yield* Effect.tryPromise({
-      catch: () => problem(400, "Malformed JSON body"),
-      try: () => request.json(),
-    }).pipe(
-      Effect.flatMap((raw) =>
-        decodeExchangeBody(raw).pipe(Effect.mapError(() => problem(400, "Expected { idToken }"))),
+    const bytes = yield* readCappedBytes(request, MAX_SESSION_BODY_BYTES).pipe(
+      Effect.mapError((error) =>
+        error.reason === "too-large"
+          ? problem(413, "Payload Too Large")
+          : problem(400, "Malformed JSON body"),
       ),
+    );
+    const raw = yield* decodeJson(new TextDecoder().decode(bytes)).pipe(
+      Effect.mapError(() => problem(400, "Malformed JSON body")),
+    );
+    const body = yield* decodeExchangeBody(raw).pipe(
+      Effect.mapError(() => problem(400, "Expected { idToken }")),
     );
 
     const verifier = yield* IdentityVerifier;
