@@ -1,6 +1,6 @@
 ---
 title: Cap session exchange JSON body with a streamed 16 KiB limit (review 1 plan amendment)
-status: active
+status: superseded
 date: 2026-12-30
 Supersedes: docs/plans/2026-12-30-session-json-cap.md
 ---

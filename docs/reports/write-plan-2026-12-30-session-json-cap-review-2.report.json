@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-30-session-json-cap-review-2.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Prior plan docs/plans/2026-12-30-session-json-cap-review-1.md was active approved and is now superseded by this active approved amendment. Review round3 report review-change-621-round-3.report.json is fail/escalate confidence 90 with R3-F1 medium/fix routed write-plan+human. Human authorized fourth cycle server-layer early-response on 2026-12-30. Ticket #621 worktree matches fix/621-session-json-cap at .worktrees/fix-621-session-json-cap. Source audit hash/source checks remain valid."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read review round3 report, prior plan, active review-2 spec, request-body.ts, tracker-sync envelope.ts, server.js guard, adapter test, installed @react-router/node StreamPump, and ran exploratory raw Node/Express probes for drain/immediate/background/resume/guard. Plan cites request-body.ts:15-35,37-54,56-83, envelope.ts:86-106,109-124, server.js:16-23,27, adapter test behavior, 57 targeted baseline, and explicitly labels probe results exploratory with fail-first tests as verification record."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "Human resolved direction by authorizing fourth cycle server-layer early-response handling on 2026-12-30. Plan records routine reversible choices: MAX_BODY_DRAIN_MS=5000 starting at overflow/declared check; optional drainDeadlineMs seams on readCappedBytes/readCappedBody and guard options; success release/fail vs expiry cancel/close fail without releasing locked pending reader; stopped-without-end waits deadline then close/reset without guaranteed 413; guard module extraction; no dedupe/server/proxy changes; no open questions."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Amendment docs/plans/2026-12-30-session-json-cap-review-2.md has frontmatter title/status/date/Supersedes and all required sections: Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses, Slices, Risks and stop points, Open questions. Plan challenge round1 revise81 5 findings fixed, round2 revise88 1 low count finding fixed, round3 pass/proceed confidence90 0 findings 0 missing audits."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Chosen drain/discard before too-large failure bounded by 5s deadline in both readers and extracted server guard; tradeoffs latency/stopped-upload close and memory bound recorded; rejected immediate/background response, cancel, narrowing contract, unbounded drain, server/proxy cap; API lens lists reused readers/adapter test/server guard and Missing shared piece server-request-guard.js mapped to Slice1 with justification/tests; one vertical slice has acceptance, targeted/full verification, rollback, stop points."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or ADR needed; bounded drain deadline and guard extraction are reversible implementation choices within approved human direction. No glossary/ADR writes."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Stopped-without-end and uploads slower than 5s are closed/reset without guaranteed 413; this is explicit contract and deterministic timeout tests use short injected deadlines.",
+      "impact": "medium",
+      "validation": "Plan done criteria, behavior model, and slice timeout tests pin this boundary; adapter tests use finite 2MiB continuing writers ending within window."
+    },
+    {
+      "text": "Exploratory probes (drain-before-response 5/5 413; background/immediate/resume fail; guard drain 3/3) are not committed artifacts; committed fail-first adapter, helper timeout, and guard tests are verification record.",
+      "impact": "low",
+      "validation": "Slice1 tests must fail on current head and pass after drain fix before full checks and review round4."
+    },
+    {
+      "text": "server-request-guard.js is tested in Express/raw HTTP module tests, not through a compiled server build; CLOUD Run/proxy remain out of scope.",
+      "impact": "low",
+      "validation": "Module tests plus full checks and fresh review round4; stop if server.js wiring requires broader adapter changes."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Human authorized server-layer fourth cycle; plan challenge round3 passed at confidence 90 with 0 findings and 0 missing audits; citations/status/seams/stopped behavior verified. Residual risk is pending fail-first adapter/timeout/guard tests and full checks. Missing audits: none; what would raise confidence: red continuing-writer and guard tests on current head, green after drain implementation, full checks, fresh review round4.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan amendment approved by Chris on 2026-12-30 in direct conversation after the decision overview (reply Approved)."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 1,
+    "plan.questions": 0,
+    "plan.rounds": 3,
+    "plan.confidence": 90,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}
