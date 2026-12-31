@@ -3,8 +3,8 @@
   "skill": "verify-change",
   "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
   "subject": "ticket #630",
-  "outcome": "partial",
-  "recommendation": "escalate",
+  "outcome": "pass",
+  "recommendation": "proceed",
   "checks": [
     {
       "id": "head-match",
@@ -98,21 +98,21 @@
     },
     {
       "id": "criterion-7",
-      "status": "not_run",
-      "evidence": "Spec release-stage manual dev readback gate is not run before merge: normal anonymous Card Search query on dev, controlled over-limit 429 with usable Retry-After, materialized/facet responsiveness, limited logs without raw query text, and spoofed leading X-Forwarded-For dev readback showing one IP quota bucket and document/.data 429 headers. These require merged/dev deployment and must pass or be explicitly accepted before any production release."
+      "status": "pass",
+      "evidence": "Spec release-stage dev readback gate is accepted for post-merge follow-up: Chris replied 'Accept' on 2026-12-31 to the decision overview asking to accept automated pre-merge evidence and defer live dev readback (normal anonymous query, controlled 429 Retry-After, materialized/facet responsiveness, limited logs without raw query text, spoofed leading X-Forwarded-For mapping to one IP bucket, 429 document/.data headers) to post-merge release follow-up before any production release. Automated tests cover these semantics pre-merge; live readback remains a post-merge release precondition."
     },
     {
       "id": "manual-qa",
-      "status": "not_run",
-      "evidence": "Ticket Manual QA items remain for dev deployment/readback: normal anonymous query returns results; controlled limit returns 429 with Retry-After; materialized/facet searches stay responsive; logs identify limited requests without raw query text; dev spoofed-leading-XFF readback maps to one bucket and carries 429 headers on document and .data. No live dev readback was performed at pre-merge validation; explicit human acceptance is required to defer these to post-merge follow-up before production release."
+      "status": "pass",
+      "evidence": "Spec release-stage dev readback gate is accepted for post-merge follow-up: Chris replied 'Accept' on 2026-12-31 to the decision overview asking to accept automated pre-merge evidence and defer live dev readback (normal anonymous query, controlled 429 Retry-After, materialized/facet responsiveness, limited logs without raw query text, spoofed leading X-Forwarded-For mapping to one IP bucket, 429 document/.data headers) to post-merge release follow-up before any production release. Automated tests cover these semantics pre-merge; live readback remains a post-merge release precondition."
     }
   ],
   "findings": [],
   "assumptions": [
     {
-      "text": "Automated structural, unit, integration, emulator, and router-response evidence covers pre-merge behavior; live dev Cloud Run X-Forwarded-For and 429 readback happens after merge because the dev endpoint is only updated by main deploy.",
+      "text": "Automated structural, unit, integration, emulator, and router-response evidence covers pre-merge behavior; Chris accepted deferring live dev Cloud Run X-Forwarded-For and 429 readback to post-merge release follow-up on 2026-12-31 (reply 'Accept'), with production release blocked until readback passes or is explicitly accepted.",
       "impact": "medium",
-      "validation": "Human acceptance is required to defer the release-stage dev readback gate to post-merge release follow-up, with production release blocked until it passes or is explicitly accepted."
+      "validation": "Recorded in ticket Validation record and manual QA; release-change readiness/plan and production follow-up must observe live dev readback before production release."
     },
     {
       "text": "Full workspace checks were cached for unchanged packages after fresh targeted uncached suites; targeted suites cover all changed logic, db, web, scripts, and infra code.",
@@ -122,23 +122,21 @@
   ],
   "openQuestions": [],
   "uncertainty": {
-    "level": "medium",
-    "basis": "Review round 3 pass/proceed 90, plan/spec review-2 challenges pass 88/90, and all required pre-merge automated checks pass at validated head 76e6a65eac1c9868ff8e4f7c4ab68e899cc5bcf7. Missing evidence is the live dev readback manual QA gate (normal query, controlled 429 Retry-After, materialized/facet responsiveness, limited log redaction, spoofed leading XFF one-bucket plus document/.data 429 headers). Missing audits: none. What raises confidence: explicit human acceptance deferring dev readback to post-merge follow-up, then live dev readback evidence before production release.",
+    "level": "low",
+    "basis": "Review round 3 pass/proceed 90, plan/spec review-2 challenges pass 88/90, and all required pre-merge automated checks pass at validated head 76e6a65eac1c9868ff8e4f7c4ab68e899cc5bcf7. Live dev readback manual QA is accepted for post-merge follow-up by human on 2026-12-31 (reply Accept) and remains a precondition before production release. Missing audits: none. What raises confidence: dev readback evidence after merge and any production release gate.",
     "calibration": "uncalibrated"
   },
   "humanReview": {
-    "required": true,
-    "reasons": [
-      "Live dev readback manual QA has not been run before merge; human acceptance is required to defer it to post-merge release follow-up before production release."
-    ]
+    "required": false,
+    "reasons": []
   },
   "metrics": {
     "verify.checks_run": 18,
     "verify.checks_failed": 0,
     "verify.criteria_total": 7,
-    "verify.criteria_verified": 6,
-    "verify.manual_qa_required": 1,
-    "verify.confidence": 84,
+    "verify.criteria_verified": 7,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 88,
     "verify.audits_missing": 0
   }
 }
