@@ -10,12 +10,12 @@ config:
   gcp:billingProject: pokemon-496719
   pokedojo-infra:googleOauthClientId: 966329529427-8mjv2ccf8tn9pp73u9iqa64ou570uuus.apps.googleusercontent.com
   pokedojo-infra:googleOauthClientSecret:
-    secure: v1:dKccpyj5vmhA68Jb:nDiG9xwBXudyYPe4m51pZMo6eYGHgMorlvtGtKTXFlJLoP9epcHx2taEDy0k/aABN0/K
+    secure: v1:Q4GNaoayZEsTSC6V:Xkf2QAnWatsXTXgbuSA3+TifsLfCNJY7mBjCAmEeAg37yn6w+xSIvTURiKoS+iSTi+S6
   pokedojo-infra:showcaseOwnerEmail: chris@dierkens.dev
   pokedojo-infra:budgetEnabled: "true"
   pokedojo-infra:newsletterUnsubscribeSecret:
     secure: v1:Aucpwi650pEO0ivd:WQ8mIt0cuJYUOqtOWNEWF4PXxP8YWVpsCGa6D3RizcgirzNpg8E/PVyL616W/b3CfjA6JiF03//wHMRAEVg0z+9yod+oc4N/z9BBbmnwLxw=
   pokedojo-infra:mailerSendApiKey:
-    secure: v1:EB4KZsm9PFW1ZMQI:EuNTtLuGmcfWMsE3aAH8v1S+ZQCdsBShqqdxYq6Uz1NicDJHEzTCqgeoBQ1zSDOnh404PEHzpqpdbt0AxvFYCd9h9KcFH7/LG7YCBya3fhwe4ANhJw==
+    secure: v1:6K7HmWAuPzmTpWfF:VLaAkhsGv+t7IFYrU29S0pDaXmA1obI+2wqkFc4GcQ5GF0R2J+oXDU6QH+s5637gIyMhy2lZFreyBJQ4gc0O+HfWaepA4GEDup91SZb3CNtp+LzexA==
   pokedojo-infra:mailerSendFromEmail:
     secure: v1:BeNHhUxkMkOKSrmp:CZaSFSf8XbU9CD6NuhvxmThxrdiU3QhdywQKoeLeCijYu7+tboC/
