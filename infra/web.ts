@@ -7,13 +7,12 @@ import { deployedImage } from "./deployed-image";
  * MailerSend is used only by the CLI send script (not the web app).
  */
 export function createWebServices(args: {
-    deploySaEmail: pulumi.Output<string>;
     webRuntimeSaEmail: pulumi.Output<string>;
     embeddingsBucketName: pulumi.Output<string>;
     project: string;
     region: string;
 }) {
-    const { deploySaEmail, webRuntimeSaEmail, embeddingsBucketName, project, region } = args;
+    const { webRuntimeSaEmail, embeddingsBucketName, project, region } = args;
 
     // Verified email that may view the identity-gated /showcase page. Set via
     // `pulumi config set showcaseOwnerEmail <email>`; unset → env omitted.
@@ -31,7 +30,7 @@ export function createWebServices(args: {
             location: region,
             deletionProtection: false,
             template: {
-                serviceAccount: deploySaEmail,
+                serviceAccount: webRuntimeSaEmail,
                 containers: [{
                     image: deployedImage({ name, location: region, project }),
                     envs: [
@@ -62,14 +61,9 @@ export function createWebServices(args: {
     const devService = createCloudRunService("pokedojo-web-dev", "dev");
     const prodService = createCloudRunService("pokedojo-web-prod", "prod");
 
-    // Phase A: keep the deploy-SA binding while granting the new runtime SA
-    // access; Phase C removes the old binding after runtime cutover.
-    new gcp.storage.BucketIAMMember("web-sa-embeddings-read", {
-        bucket: embeddingsBucketName,
-        role: "roles/storage.objectViewer",
-        member: pulumi.interpolate`serviceAccount:${deploySaEmail}`,
-    });
-
+    // Phase C cutover: both services run as webRuntimeSaEmail and this binding
+    // replaces the old deploy-SA binding only after Phase A/B runtime roles,
+    // bucket access, and session-cookie role have propagated.
     new gcp.storage.BucketIAMMember("web-runtime-embeddings-read", {
         bucket: embeddingsBucketName,
         role: "roles/storage.objectViewer",
