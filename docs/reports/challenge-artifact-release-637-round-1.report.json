@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Release plan for cdierkens/pokedojo#637 feat(web): publish 2026 Pokemon TCG Wrapped article on branch feat/637-pokemon-tcg-wrapped at 1d7b9004fa95b3ff351afd78c7d1e173b4950768",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "fail",
+      "evidence": "Read docs/agents/release.md at branch head (a00a9a2a...), .github/workflows/ci.yml, and release.yml. The contract's merge path is 'Any merged PR -> Push to main -> CI with change detection -> pokedojo-web-dev, pokedojo-ingest, Pulumi infra when touched'. ci.yml detect-changes matches packages/** for both web and ingest (lines 166-173), and deploy-ingest runs when outputs.ingest is true (lines 262-292). The branch diff origin/main...HEAD changes packages/ui files (Stat.tsx, StatGrid.tsx, Stat.stories.tsx, Stat.test.tsx, index.ts), so the main merge will trigger Deploy Web and Deploy Ingest, not just dev web. The release plan says 'Web-only change... No ingest or infra changes. Applies to web dev and production web' and omits Deploy Ingest entirely (F1). The release contract itself is current for release-notes and rollback; the plan disagrees with it for the merge path."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Live gh issue #637 is OPEN with labels area:content, enhancement, stage:release and no blocked label. Active plan docs/plans/2026-12-31-pokemon-tcg-wrapped.md (status active, challenge round 3 pass 86, 0 findings) and active spec docs/specs/2026-12-31-pokemon-tcg-wrapped.md (status active, challenge round 4 pass 86, 0 findings). Latest review docs/reports/review-change-637-round-3.report.json is pass/proceed confidence 94, 0 findings, 0 missing audits on reviewed code 6632d75e4bbef02c2c21a0471137a4717e12bdf3. Validation docs/reports/verify-change-637.report.json is pass/proceed confidence 94, 13 checks/0 failed, 10/10 criteria, 0 missing audits; subject is @5e135c15ac77dc5da7fd6742a1e4834c664c0b16 and head-match records verification at 90cf3cce committed in fadb41ef and merge of origin/main c1ed8f6c/e01a8181 (docs/release reports and docs/infrastructure.md plus infra/Pulumi.dev.yaml only, no apps/packages/docs/INDEX changes); 1d7b9004 changes only docs/reports/verify-change-637.report.json. Criterion 10 post-deploy live URL/sitemap and desktop/mobile visual QA are deferred to production follow-up with recorded human acceptance by Chris 2026-12-31 in ticket Manual QA. Explicit human release approval is not yet given and is the next gate, not a missing prerequisite."
+    },
+    {
+      "id": "release-migrations",
+      "status": "fail",
+      "evidence": "The app change adds static MDX, UI primitives, a workshop migration, shared MDX overrides, and docs only; there are no Firestore schema, rules, index, seed, migration, or dataset changes. However the plan states 'No migrations, data writes' and step 4 runs `pnpm ops release-notes draft v0.22.2`; scripts/commands/release-notes.ts draftReleaseNotes calls queries.saveDraft(doc) (a Firestore release_notes document write) whenever user-facing commits and model notes are non-empty, before any publish; publish calls queries.publishNote. The range after v0.22.1 includes the feat(web) squash merge with apps/web and packages paths, which filterUserFacingCommits retains. The plan mentions only publish rollback via manual Firestore correction, not the draft write or draft cleanup (F3)."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "git diff origin/main...HEAD touches no environment files, secrets, IAM, infra/, .github/workflows, package.json, pnpm-lock.yaml, Dockerfile, feature-flag defaults, or server config. apps/web/app/lib/feature-flags.server.ts and POKEDOJO_ENV behavior are unchanged. release.yml uses existing WIF_PROVIDER, WIF_SERVICE_ACCOUNT, GCP_REGION, GOOGLE_CLOUD_PROJECT, and VITE_FIREBASE build variables to build and push us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web:v0.22.2 and update pokedojo-web-prod. Release-notes commands use existing local Vertex ADC and Firestore access. No flags, secrets, or new service configuration are introduced."
+    },
+    {
+      "id": "release-rollout",
+      "status": "fail",
+      "evidence": ".github/workflows/release.yml triggers only on pushed v* tags, runs typecheck, lint with ops scan-contexts, unit tests, builds web:<tag>, and updates pokedojo-web-prod all-at-once; no flags. But the plan's main-branch merge rollout says only 'watch main CI including change-detected Deploy Web to pokedojo-web-dev success' and claims 'Applies to web dev and production web' and 'No ingest changes'. Because the branch changes packages/ui/**, ci.yml detect-changes sets outputs.ingest true and deploy-ingest runs on the main push, building and pushing us-central1-docker.pkg.dev/pokemon-496719/pokedojo/ingest:<squash-sha> and updating pokedojo-ingest. Prior analogous main run 51502700816 on 41c38245 (PR #577 touching packages/ui/src/components/Image.tsx) ran both Deploy Ingest and Deploy Web successfully. The plan omits the ingest rollout side effect (F1)."
+    },
+    {
+      "id": "release-rollback",
+      "status": "fail",
+      "evidence": "The production web rollback path gives the correct v0.22.1 image tag and gcloud command with --project pokemon-496719 --region us-central1, plus prior Release workflow rerun and code revert on main. However: (1) the plan's stated prior prod revision pokedojo-web-prod-00059-lsp is stale; read-only gcloud shows latest created and latest ready revision pokedojo-web-prod-00060-qbl (created 2026-12-31T17:19:42Z, Ready, 100% traffic, image web:v0.22.1 digest sha256:33db4b8eec672287881581238f7a2333f42a693ba2e1753a08acecf9a43d1686) after CI run 53006485573 at e01a8181 ran Deploy Infra; 00059-lsp is older (16:42:28Z) with the same digest (F2). (2) The plan omits rollback for the triggered Deploy Ingest image update (contract: update pokedojo-ingest to previous commit-SHA image tag or revert and let CI redeploy) (F1). (3) Draft release-note Firestore writes are not addressed; only published-note manual correction is mentioned (F3). Production web image rollback itself loses no data."
+    },
+    {
+      "id": "release-observability",
+      "status": "fail",
+      "evidence": "The plan names GitHub Actions results, HTTP 200/content/sitemap checks, Playwright at 375px/1280px, dev/prod readback, and pokedojo-web-prod Cloud Run error logs. It omits the pokedojo-ingest Cloud Run revision/image update and health/log evidence that the main push will cause via packages/**. The contract's observability list includes Cloud Run revision status and logs for pokedojo-web-prod, pokedojo-web-dev, and pokedojo-ingest, and post-release check 4 requires confirming the next scheduled source run succeeds with no watermark regression for ingest deploys. None of that is in the plan (F1)."
+    },
+    {
+      "id": "release-notes",
+      "status": "fail",
+      "evidence": "The plan includes the required manual post-tag sequence `pnpm ops release-notes draft v0.22.2`, show, publish only if non-empty and player-facing, and verify /release-notes and /sitemap.xml; it records no-draft output. But step 3 only says 'Fetch origin/main' before creating v0.22.2. Local refs currently have no v0.22.1 tag (local tags end at v0.22.0 at 2952e34; remote v0.22.1 is f9f1b775); `git describe --tags --abbrev=0 e01a8181^` returns v0.22.0. scripts/lib/release-notes.ts resolvePreviousTag runs `git describe --tags --abbrev=0 <tag>^`, so unless tags are explicitly fetched, draft v0.22.2 would resolve previous tag v0.22.0 and include already-released #621/#635 fix commits (3b614853, 6a6b5a9e) alongside the new feat commit (F4). Also draft itself writes a Firestore draft document, omitted from the plan's no-data-writes claim and rollback (F3)."
+    },
+    {
+      "id": "release-actions",
+      "status": "fail",
+      "evidence": "Ordering mostly follows the contract (push/open PR, checks, squash merge, main CI/dev readback, fetch main/verify SHA, lightweight tag push, Release (Production), release notes draft/show/publish-or-no-draft, live checks, ticket updates). Concrete action gaps: (1) Step 2 merges with `gh pr merge <n> --repo cdierkens/pokedojo --squash --delete-branch` without `--match-head-commit` and plan does not account for the newly written untracked readiness report or pin the actual pushed PR head; (2) Step 3 lacks exact `git fetch origin main --tags`, previous-tag verification, and exact `git tag v0.22.2 <main-sha> && git push origin v0.22.2`; (3) plan claims no ingest change although main CI will run Deploy Ingest due to packages/** (F1); (4) prior prod revision baseline is stale 00059-lsp vs actual 00060-qbl and rerun action lacks the verified prior Production run id 53001046732 (F2); (5) draft command writes Firestore draft doc not disclosed as an approved side effect (F3); (6) missing explicit tag fetch can corrupt release-notes range (F4)."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "fail",
+      "evidence": "The plan sets the production web follow-up window to 24 hours from tag deploy, matching docs/agents/release.md for web production releases, and mentions dev from main CI deploy. It does not include the contract's ingest follow-up window (until the next scheduled source run and next weekly newsletter edition, up to 7 days) or the ingest post-release check, even though the main merge changes packages/ui/** and triggers Deploy Ingest per ci.yml. The plan's follow-up checklist is only live QA, sitemap, and 24h web window (F1)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "location": "Release plan under review: change summary, rollout actions 2-3, observability/health, rollback, follow-up; ticket #637 release plan scope",
+      "summary": "The plan describes the change as web-only/applies to dev and production web with no ingest changes and omits Deploy Ingest. Because the branch modifies packages/ui/**, .github/workflows/ci.yml detect-changes marks outputs.ingest true (packages/** is in both web and ingest filters), and deploy-ingest runs on the main push after merge (unless checks fail), building/pushing pokedojo-ingest:<squash-sha> and updating the pokedojo-ingest Cloud Run service. Trigger: operator follows actions 2-3 and watches only Deploy Web, then declares rollout complete without checking the simultaneous full ingest deploy. Consequence: an unplanned production ingest image/revision is deployed without rollout readback, logs/health checks, rollback path, or the contract's next-scheduled-run follow-up window, and the plan's no-ingest-change claim is false. Fix direction: state explicitly that merging packages/ui changes triggers Deploy Ingest and Deploy Web (not Deploy Infra), add ingest revision/image readback and error/log check, add ingest rollback per contract (previous commit-SHA image or revert/CI redeploy), add ingest follow-up (next scheduled source run, watermark unchanged, up to 7 days), and correct the web-only/no-ingest-change wording; alternatively if UI-only changes should not deploy ingest, make that a separate reviewed CI change before release (not silently assumed).",
+      "evidence": ".github/workflows/ci.yml lines 148-174 (ingest filter includes packages/**), lines 262-292 (deploy-ingest condition and image update); git diff origin/main...HEAD --name-only includes packages/ui/src/components/Stat.tsx, StatGrid.tsx, Stat.stories.tsx, Stat.test.tsx, packages/ui/src/index.ts; prior CI run 51502700816 on 41c38245 touching packages/ui/src/components/Image.tsx ran Deploy Ingest success and Deploy Web success; docs/agents/release.md lines 12-24, 79-85, 95-101."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "location": "Release plan under review: current state line ('prior prod image/revision v0.22.1 / pokedojo-web-prod-00059-lsp'), rollback, readback action 3",
+      "summary": "The stated prior production revision is stale. Read-only gcloud shows pokedojo-web-prod latestCreatedRevisionName and latestReadyRevisionName are both pokedojo-web-prod-00060-qbl (created 2026-12-31T17:19:42Z, 100% traffic, image web:v0.22.1 digest sha256:33db4b8eec672287881581238f7a2333f42a693ba2e1753a08acecf9a43d1686), created after the main deploy-infra run 53006485573 on e01a8181; 00059-lsp is an older revision at 16:42:28Z with the same image digest. Trigger: during readback or rollback the operator compares against 00059-lsp as prior latest or targets the wrong revision baseline. Consequence: misleading readiness/rollback evidence and rework; the v0.22.1 image-tag rollback would still restore the same digest, but the revision baseline and prior run reference are inaccurate. Fix direction: update the plan's current prod revision to 00060-qbl (or read latest ready at execution), pin the prior v0.22.1 Release (Production) run id 53001046732 for rerun, and compare new release revision/image with the pre-release snapshot read immediately before tagging.",
+      "evidence": "gcloud run services describe pokedojo-web-prod --project pokemon-496719 --region us-central1 shows latestReadyRevisionName=latestCreatedRevisionName=pokedojo-web-prod-00060-qbl, image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web:v0.22.1; gcloud run revisions list shows 00060-qbl created 2026-12-31T17:19:42Z and 00059-lsp created 2026-12-31T16:42:28Z with identical digest; gh run view 53006485573 shows Deploy Infra success at 17:18-17:20 with Deploy Web/Ingest skipped; gh run list Release (Production) shows v0.22.1 run 53001046732 success."
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "location": "Release plan under review: change summary ('No migrations, data writes...'), release-notes action 4, rollback ('release-note publish has no automatic unpublish')",
+      "summary": "The plan treats release notes as only a publish-time Firestore risk and states no data writes, but `pnpm ops release-notes draft v0.22.2` is itself a Firestore write: draftReleaseNotes calls queries.saveDraft(doc) before printing/showing, whenever the model returns notes. For this release the range includes the feat(web) squash merge with apps/web and packages paths, so filterUserFacingCommits retains it and draft will attempt a Vertex call and Firestore draft write (unless model returns empty). Trigger: operator runs draft under approval that was told there are no data writes and only publish would need manual correction. Consequence: an unapproved draft release_notes document can remain in Firestore if the draft is later deemed not player-facing; rollback instructions cover only published documents. Fix direction: explicitly list draft saveDraft and publish publishNote as conditional Firestore writes in the approval/decision overview, qualify 'no data writes' as no app data/migrations, define how to handle a leftover draft if not published (manual Firestore correction/delete), and keep the manual correction path for published notes.",
+      "evidence": "scripts/commands/release-notes.ts lines 44-72 (draftReleaseNotes builds doc and calls queries.saveDraft), lines 82-97 (publishReleaseNote calls queries.publishNote); scripts/lib/release-notes.ts filterUserFacingCommits drops only docs/chore/ci/refactor/test subjects and internal path prefixes; docs/agents/release.md lines 25-32 and 77 document manual draft/publish writes and no automatic unpublish; release plan says 'No migrations, data writes' and rollback mentions only release-note publish."
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "location": "Release plan under review: action 3 ('Fetch origin/main, verify squash merge SHA; create/push lightweight tag v0.22.2 on that main SHA') and action 4 release-notes draft",
+      "summary": "The plan does not explicitly fetch tags or verify the previous tag before creating v0.22.2 and drafting notes. Local refs currently lack v0.22.1 (local tags stop at v0.22.0 at 2952e34; remote v0.22.1 is f9f1b775), and `git describe --tags --abbrev=0 e01a8181^` resolves to v0.22.0. resolvePreviousTag runs `git describe --tags --abbrev=0 <tag>^`; if v0.22.1 is not fetched into local refs before the draft, draft v0.22.2 compares from v0.22.0 and includes already-released #621/#635 fixes (3b614853, 6a6b5a9e), producing wrong/duplicate release notes. Trigger: operator executes only the stated 'Fetch origin/main' without explicitly fetching tags, or a fetch config does not auto-follow tags, then creates v0.22.2 and runs draft. Consequence: published release notes for v0.22.2 contain old v0.22.1 items or re-draft already-released changes; rollback of published notes is manual Firestore edit. Fix direction: change action 3 to run an explicit `git fetch origin main --tags` (or fetch v0.22.1 explicitly), verify `git rev-parse v0.22.1^{commit}` equals f9f1b7755e44e8d32963e8c67079bf288ddedbf8 and v0.22.2 is absent locally/remotely, then use exact `git tag v0.22.2 <squash-main-sha> && git push origin v0.22.2`; record the previous tag resolved by draft in the release report.",
+      "evidence": "git tag --list 'v0.22*' in this checkout returns only v0.22.0; git ls-remote --tags origin shows v0.22.1 f9f1b7755e44e8d32963e8c67079bf288ddedbf8; git describe --tags --abbrev=0 e01a8181^ returns v0.22.0; scripts/lib/release-notes.ts resolvePreviousTag lines 143-153; git log v0.22.0..e01a8181 --no-merges includes 3b614853 fix(web) and 6a6b5a9e fix(ingest)."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Explicit human release approval is a separate gate after this readiness check and is not recorded yet; this report authorizes no push, PR, merge, tag, deploy, release-note write, or tracker change.",
+      "impact": "high",
+      "validation": "Live gh issue #637 is OPEN with stage:release and no release approval; release plan says approval will be requested before outward action."
+    },
+    {
+      "text": "The branch head reviewed is 1d7b9004fa95b3ff351afd78c7d1e173b4950768 on a clean worktree before this report; the verification was executed at 90cf3cce/fadb41ef and only docs/reports plus origin/main docs/infra commits intervened, with reviewed code unchanged since 6632d75e.",
+      "impact": "medium",
+      "validation": "git status clean before report; git diff 90cf3cce..HEAD touches docs/infra/Pulumi only; review report round 3 on 6632d75e; verify report head-match explanation."
+    },
+    {
+      "text": "This check used read-only gh/gcloud inspection and did not run any deploy, merge, tag/push, release-notes or Firestore command, or the implementation verification commands again; prior review/verify evidence was read and cross-checked against git state.",
+      "impact": "medium",
+      "validation": "Only read-only commands and file reads were run; no remote or Firestore mutations."
+    },
+    {
+      "text": "The contract's ingest follow-up window applies whenever CI deploys a new ingest image/revision from the main merge, even though the ingest source code itself is unchanged by this PR.",
+      "impact": "medium",
+      "validation": ".github/workflows/ci.yml deploy-ingest runs on packages/** changes and updates pokedojo-ingest; docs/agents/release.md lists ingest changes/post-release checks and 7-day ingest/infra window."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context release-readiness check against ticket #637, docs/agents/release.md, .github/workflows/ci.yml and release.yml, active plan and spec, review round 3 pass 94, verify pass 94, ticket Manual QA deferral, git refs, and read-only gcloud/gh state. Findings: F1 high (packages/** triggers unplanned Deploy Ingest on main; plan says web-only/no ingest and omits ingest rollout, observability, rollback, and follow-up), F2 medium (stale prior prod revision 00059-lsp vs actual 00060-qbl and missing prior run id), F3 medium (release-notes draft Firestore write omitted from no-data-writes claim and rollback), F4 medium (local v0.22.1 tag absent and plan only says fetch origin/main, risking draft range from v0.22.0). No missing audits. Risks open: explicit release approval still pending; 24h web and ingest follow-up windows; unexercised rollback; untracked round-1 readiness report not yet committed/pinned. What would raise confidence: revise the release plan to cover the triggered ingest deploy and its rollback/observability/follow-up, update prod revision baseline and prior run id, disclose draft Firestore write and cleanup, add explicit fetch tags and exact tag commands, then obtain fresh challenge pass before requesting explicit human release approval.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "High finding F1: plan omits Deploy Ingest triggered by packages/** on main merge and therefore misstates release scope, rollout, rollback, observability, and follow-up window.",
+      "Medium findings F2-F4: stale production revision baseline, undisclosed draft Firestore write, and missing explicit tag fetch/previous-tag verification before release-notes draft.",
+      "Explicit human release approval remains a separate required gate after the revised release plan passes a fresh readiness check; this report authorizes no outward action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 7
+  }
+}

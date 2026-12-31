@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "673f1c5f8a4b9e0e0a3a5f6c5e7b3a2d1c4f6e8a",
+  "subject": "docs/specs/2026-12-31-pokemon-tcg-wrapped.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #637 is open, claimed, labeled stage:spec, and records the worktree branch path; plan docs/plans/2026-12-31-pokemon-tcg-wrapped.md is status active and approved by Chris on 2026-12-31; plan challenge round 3 is pass/proceed at confidence 86 with 0 findings and 0 missing audits; no blocking open questions remain."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Read docs/reports/challenge-artifact-plan-2026-12-31-pokemon-tcg-wrapped-round-3.report.json: outcome pass, recommendation proceed, confidence 86, 0 findings, 0 missing audits."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Read articles route, frontmatter, article index/sitemap/home code, article tests, packages/ui components/stories/tests/index, workshop game-review route, docs/INDEX.md, docs/agents/ui-guidelines.md, worlds recap, and package scripts. Live Limitless official list and 37 tournament pages verified 37 events, 67,973 player entries, 19 host countries, 34 champions, Hedrick 3 wins/Top 8 four rows, Matricardi 2, rank-1 Dragapult 7, Basic Box 3, Mega Absol Box 3, Gholdengo Lunatone 3, Top 8 Dragapult 55 and Dragapult Dusknoir 29. Baseline: web 99 files/832 tests, ui 27 files/92 tests."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec names new packages/ui Stat/StatGrid files and exports, Storybook/test files, workshop route migration and local Stat removal, shared apps/web/app/features/articles/mdx-components.tsx extraction and entries, articles route import change, new MDX article path and exact metadata, article-only raw overflow wrappers, content test path, and docs/INDEX.md count change. Round 4 check passed all 10 spec checks after fixing the shared table override finding."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Nine numbered tests define exact assertions for Stat/StatGrid semantics and classes, blank/null behavior, Storybook, workshop migration, frontmatter, MDX rendering through shared MDXComponents (Stats, Callout exact copy, YouTube URL/title, article-only table wrappers, no shared table override), event table aggregates, Hedrick Top 8 rows, word count, and required sections."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec lists ui/web test, typecheck, lint, Storybook build, web build, rg check for removed local Stat, full link audit, discovery surfaces (/articles, /, /sitemap.xml), 375px/1280px no-overflow and wrapper scroll check, and post-deploy live article verification. Checker verified commands and expected outcomes."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Spec follows the approved plan; the only scope question found during checking (table overflow wrapper) was escalated to Chris, who chose Option A (article-only raw wrappers) on 2026-12-31. Final spec records that human decision and introduces no unapproved product/scope/behavior decision."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Limitless 2026 tournament pages remain available at the recorded URLs; article appendix records every URL and extraction date so later list drift does not break per-event citations.",
+      "impact": "medium",
+      "validation": "Implementation runs full link audit and article content consistency test."
+    },
+    {
+      "text": "markdown-to-jsx 9.8.0 supports single-line nested StatGrid children and raw div wrappers around markdown tables including inside details.",
+      "impact": "medium",
+      "validation": "Article render test asserts all four Stat labels/values and every table wrapped; responsive browser check remains during implementation."
+    },
+    {
+      "text": "BigQuery reconciliation and full implementation checks (tests, lint, typecheck, builds, link audit, viewport checks) have not run at spec approval; they are required implementation verification.",
+      "impact": "low",
+      "validation": "Spec verification commands and slice stop points require these before completion."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Spec challenge round 4 passed all 10 checks at confidence 86 with 0 findings and 0 missing audits after resolving round 1-3 findings and human-scoped Option A table handling. Residual risk is implementation-time verification and live source drift. What would raise confidence: implementation test/lint/build results, full link audit, 375px/1280px browser checks, and post-deploy live check.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Spec approval is the next gate; Chris chose Option A for article-only table wrappers on 2026-12-31."
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 9,
+    "spec.touchpoints": 5,
+    "spec.confidence": 86,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

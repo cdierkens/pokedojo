@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a5c1b56af5646db1013f19afba9dce2497a9addb0d0a55664078bb00d1b9e549",
+  "subject": "docs/specs/2026-12-31-pokemon-tcg-wrapped.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Revised spec docs/specs/2026-12-31-pokemon-tcg-wrapped.md (SHA-256 c2e3d89a9bbe3b1800c11de6737b48a51688169be23dd933acb80e6139eafc98) traces the active plan docs/plans/2026-12-31-pokemon-tcg-wrapped.md (SHA-256 dbae3c878d200e3a3c3787c03bc30494d007051cb41e9b2905e243a0e53e80c) and issue #637: shared Stat/StatGrid primitives with story/tests, workshop route migration, shared MDXComponents extraction imported by route and test, article metadata/sections/facts, Hedrick Top 8 table (spec line 75), 1,500-2,000 word target (lines 79, 93, 125), exact Callout copy (line 75), explicit YouTube embed (line 78), Method and sources/disclosure appendix, docs/INDEX count 13 to 15 (line 147), and Slice 1/Slice 2 rollback/stop points (lines 150-154). Verification now covers link audit, discovery surfaces, responsive check, and post-deploy live check (lines 140-143). Missing responsive table touchpoint is recorded under spec-touchpoints as F5."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Spec lines 23-52 and 67-83 translate the approved plan decisions into concrete mechanics and editorial detail: Stat/StatGrid props, blank-input null return, semantic dl/dt/dd markup and token classes; workshop grid swap and local Stat deletion; MDXComponents named export with Stat/StatGrid/Callout and unchanged blockquote/pre/helper behavior; single-line StatGrid contract; article metadata, four stat values, section outline, Hedrick Top 8 rows, Callout title/variant/body 'Player of the Year'/'positive'/'Andrew Hedrick won three official 2026 events, including the World Championship.', Dragapult deck counts 7/3/3/3 and Top 8 counts 55/29, explicit <YouTube id=\"KQ-32rHXKM8\" start={13} title=\"2026 World Championships Finals: Andrew Hedrick vs Diego Cassiraga\" />, Method and sources contents, and Senior/Junior champions Jake NG and Yuta Araki. Verified against Callout.tsx lines 6-12 (title string, variant includes positive) and YouTubeEmbed.tsx lines 3-23 (id/start/title, nocookie URL with ?start=13). No new route, API, data store, award component, runtime fetch, or hidden product decision."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Primary touchpoints resolve at HEAD: packages/ui/src/index.ts and components exist; apps/web/app/routes/toolbelt.workshop.$deckId.$gameId.tsx imports Button at line 4, grid at lines 62-73, local Stat at lines 175-182; apps/web/app/routes/articles.$slug.tsx has private MDXComponents at lines 32-70 and ArticleCard/ArticleCardStripFromLoader at lines 87-99; frontmatter parsing accepts the four fields (apps/web/app/lib/frontmatter.ts lines 8-13, 53-58); worlds-2026-tcg-recap.mdx lines 39 and 520 contain the KQ-32rHXKM8&t=13s links and the file has no <YouTube> embed; docs/INDEX.md:54 has the exact stale 13 MDX text and 14 tracked .mdx files exist; articles index, sitemap, and home-articles.ts discover files and dates (latest existing 2026-12-23). However, the spec requires a 7-column appendix table (line 81) and a Hedrick table (line 75) rendered in the article, plus a responsive check asserting scrollWidth <= innerWidth and no horizontal overflow at 375px (line 142), but names no touchpoint to contain wide tables: apps/web/app/routes/articles.$slug.tsx lines 224-227 render <article className=\"prose prose-invert max-w-none\"> with no overflow wrapper; MDXComponents lines 32-70 has no table override; packages/ui/src/globals.css has no table rule; @tailwindcss/typography 0.5.19 sets table width 100% and table-layout auto with no overflow-x container. At 375px the container px-6 leaves ~327px; a 7-column table with date, event, country, players, winner, deck, and Limitless URL expands to min-content width wider than that, so the required responsive assertion cannot pass without an unlisted shared table override, CSS rule, or compact authoring contract. See F5."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec lines 96-113 give concrete exported shapes: StatProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> with required label/value and optional detail; StatGridProps extends React.HTMLAttributes<HTMLDListElement> with required children; render markup, classes, blank behavior, and className merge are stated lines 23-31. MDXComponents is a named export from apps/web/app/features/articles/mdx-components.tsx using the minimal loader shape { readonly decklistCards: Record<string, CardFace> } (useLoaderData returns SerializeFrom<T>; CardFace imports from @pokedojo/logic as in current route line 1). Article frontmatter values are exact lines 58-65; event appendix columns and aggregate definitions are stated lines 81 and 91; no Effect service, schema, Firestore, BigQuery, migration, or compatibility change is introduced."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Test placement and expectations are exact: packages/ui/src/components/Stat.test.tsx covers default/detail/blank label and value/className/StatGrid cases (test cases 1-4 lines 117-120); Stat.stories.tsx covers Atoms/Stat/StatGrid story with grid and detail (case 5 line 121); apps/web/app/features/articles/pokemon-tcg-wrapped.test.ts imports the shared MDXComponents from ~/features/articles/mdx-components, renders via markdown-to-jsx and renderToStaticMarkup, and asserts all four Stat labels/values, exact Callout title 'Player of the Year' and body, YouTube embed URL https://www.youtube-nocookie.com/embed/KQ-32rHXKM8?start=13 and title, StatGrid <dl>, and failure on multiline StatGrid/Callout/override drift (cases 8 lines 90, 124). Case 9 lines 91-93, 125 covers 37 event rows, unique Limitless URLs and hostname/path pattern, player sum 67,973, 19 host countries, Hedrick 3 and Matricardi 2, rank-1 decks Dragapult 7/Basic Box 3/Mega Absol Box 3/Gholdengo Lunatone 3, Hedrick Top 8 four rows with placements 1st/6th/1st/1st and Dragapult deck, 1,500-2,000 word body before ## Method and sources, required headings, and no runtime fetch/import markers. Live Limitless re-check 2026-12-31 independently confirmed all those numbers and Hedrick rows (LA 558 1st, Indianapolis 559 6th, Worlds 515 1st, Puebla 583 1st; Top 8 Dragapult 55, Dragapult Dusknoir 29; 34 distinct champions)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All commands exist in package.json: @pokedojo/ui has test, typecheck, lint, build-storybook (packages/ui/package.json lines 9-13); web has test, typecheck, lint, build (apps/web/package.json lines 7-13). Baseline counts 27 files/92 tests and 99 files/832 tests were confirmed in round 1 and no code files changed in this worktree (only untracked docs). Verification lines 139-143 now include the rg no-local-Stat check, full link audit of every https URL including 37 Limitless pages and YouTube video/embed URLs expecting 200 (live spot checks 2026-12-31: 37 tournament standings/list pages 200, YouTube watch and nocookie embed URLs 200), discovery-surface checks for /articles, /, /sitemap.xml (home latest existing article dated 2026-12-23, new article 2026-12-31 becomes latest; sitemap enumerates app/content/articles automatically), 375px/1280px responsive scrollWidth check with visual verification, and post-deploy live article/sitemap check. The responsive outcome lacks a named table-containment touchpoint captured under F5, not missing commands."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec line 147 matches plan line 153 and verified docs/INDEX.md:54: current text is 'Articles (13 MDX files, full rendering)', 14 .mdx files are tracked in apps/web/app/content/articles, and adding the wrapped article makes 15. Spec line 148 states no generated files, migrations, release notes, glossary, or ADR changes; plan line 141 requires no ui-guidelines inventory row because Panel/Typography are absent. Rollback/stop points lines 150-154 mirror plan lines 143 and 155 and include stop on markdown-to-jsx dropping Stat children, Limitless Top 8 disagreement, or a new route/data contract."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays within plan Slices 1-2: packages/ui Stat/StatGrid plus story/test, workshop route import swap and local Stat deletion, shared mdx-components extraction, one MDX article, one content test, and docs/INDEX count. No new route, runtime data system, award component, chart, newsletter, ingest, or unrelated cleanup appears. F5 is a missing responsive surface within the plan's no-horizontal-overflow acceptance criterion, not scope smuggling."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 158 says Open gaps: None, matching active plan line 171. The exact editorial Callout copy, Hedrick Top 8 table, word target, and verification additions are fixed from the approved plan and verified live data rather than new product decisions. F5 is a mechanical touchpoint gap solvable from the plan's mobile/desktop acceptance criterion without returning to planning for new scope."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-5 has title matching the plan/topic, status draft for the new pre-approval spec, and date 2026-12-31 matching filename docs/specs/2026-12-31-pokemon-tcg-wrapped.md. Plan remains status active. Spec is a new dated file, so no earlier dated record was rewritten. Prior spec directory has one report (round 1 partial/revise); this is round 2 and the round-1 report remains untouched. docs/reports resolves to the exact real directory under the repo with no symlink redirect; destination round-2 path did not exist and is not a symlink; report written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Location: spec lines 49-52, 75, 81, and 142. Trigger: the spec requires a 7-column appendix table (Date, Event, Host country, Players, Winner, Winning deck, Limitless URL), a Hedrick table, and a 375px responsive check that asserts document.documentElement.scrollWidth <= window.innerWidth with no horizontal overflow on tables, but lists no touchpoint or authoring contract for containing wide tables. Current article rendering uses <article className=\"prose prose-invert max-w-none\"> with no overflow wrapper, MDXComponents has no table override, globals.css has no table rule, and @tailwindcss/typography 0.5.19 sets table width 100% and table-layout auto with no scroll container; at 375px the px-6 container leaves ~327px, less than the 7-column table's min-content width. Consequence: the required responsive verification cannot pass with the listed touchpoints, forcing the implementer to invent a shared table override or CSS change outside the spec/plan (or stop), causing rework. Fix direction: name a concrete responsive table touchpoint in Code touchpoints, such as a table override in apps/web/app/features/articles/mdx-components.tsx wrapping tables in <div className=\"overflow-x-auto\"> (and note its effect on existing article tables), or an explicit article-only CSS rule, and cover it in the responsive check or a test; if this is intentionally out of scope, route the decision to planning instead of hiding it behind a failing verification.",
+      "evidence": "Spec line 81 requires the 7-column appendix table with Limitless URL; spec line 75 requires the Hedrick table; spec line 142 requires 375px scrollWidth <= innerWidth and no horizontal overflow for stat grid, tables, Callout, and YouTube embed. apps/web/app/routes/articles.$slug.tsx lines 224-227 render <article className=\"prose prose-invert max-w-none\"><Markdown options={{ overrides: MDXComponents }}>; apps/web/app/routes/articles.$slug.tsx lines 32-70 MDXComponents map has no table override; packages/ui/src/globals.css has no table or prose overflow rules; node_modules/.pnpm/@tailwindcss+typography@0.5.19_tailwindcss@3.4.19_tsx@4.22.3_yaml@2.9.0_/node_modules/@tailwindcss/typography/src/styles.js lines 1596-1601 set table width 100% and table-layout auto with no display:block/overflow-x. Spec touchpoints lines 19-94 list only Stat.tsx/StatGrid.tsx/index/stories/tests, workshop route, mdx-components.tsx/route import, article content, content test, and docs/INDEX; no table containment surface.",
+      "location": "docs/specs/2026-12-31-pokemon-tcg-wrapped.md lines 49-52, 75, 81, 142 (Code touchpoints and responsive verification)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "BigQuery was not queried in this round; the plan line 62 reconciliation (30 official 2026 rows from 2026-02-28 plus 7 early missing events equals 37) was not independently re-executed.",
+      "impact": "low",
+      "validation": "Run the source=limitless, content_type=tournament_result calendar-2026 distinct-event check during Slice 2 and record exact filters as plan line 62 requires."
+    },
+    {
+      "text": "Baseline test counts (web 99 files/832 tests; @pokedojo/ui 27 files/92 tests) were not re-executed this round; they were verified in spec round 1 and no code files changed in this worktree.",
+      "impact": "low",
+      "validation": "Run pnpm --filter web test and pnpm --filter @pokedojo/ui test before relying on the baseline."
+    },
+    {
+      "text": "Live Limitless verification used the 2026-12-31 list pages 1-2 and all 37 tournament pages; source list content and standings could change after extraction.",
+      "impact": "low",
+      "validation": "The committed 37-event appendix table and content test freeze the facts, and Method and sources records extraction date, list URL, filter, and cutoff per plan lines 58 and 64."
+    },
+    {
+      "text": "F5's table-overflow conclusion is based on static inspection of article rendering, current CSS, and Tailwind Typography table rules because the article MDX is not yet drafted; actual 375px rendering is unverified.",
+      "impact": "medium",
+      "validation": "After implementing the article and table containment touchpoint, run the 375px and 1280px responsive check in Playwright/devtools and confirm scrollWidth <= innerWidth with no table overflow."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context challenge read the full revised spec (SHA-256 c2e3d89a9bbe3b1800c11de6737b48a51688169be23dd933acb80e6139eafc98), active plan (SHA-256 dbae3c878d200e3a3c3787c03bc30494d007051cb41e9b2905e243a0e53e80c; plan round-3 pass 86), plan challenge round-3 report, prior spec round-1 report, issue #637 via gh, and all cited repo files (articles route/index/sitemap/home-articles/frontmatter, workshop route, Callout/Typography/YouTubeEmbed/YouTubeEmbed test, worlds recap, docs/INDEX, package scripts, Tailwind Typography styles, globals.css). Verified live on 2026-12-31: 37 calendar-2026 events, 67,973 player entries, 19 host countries, 34 distinct champions, Hedrick 3 and Matricardi 2, rank-1 decks Dragapult 7/Basic Box 3/Mega Absol Box 3/Gholdengo Lunatone 3, Top 8 Dragapult 55/Dragapult Dusknoir 29, Hedrick Top 8 rows LA 558 1st, Indianapolis 559 6th, Worlds 515 1st, Puebla 583 1st, all Dragapult; YouTube watch and nocookie embed URLs and Limitless pages return 200. Verified F1-F4 fixes: link audit/discovery/responsive/post-deploy checks added (lines 140-143); exact Callout title 'Player of the Year', variant positive, and single-line body specified (line 75) and asserted (lines 90, 124); Hedrick Top 8 table with four rows and 1,500-2,000-word requirement specified (lines 75, 79) and asserted (lines 92-93, 125); explicit YouTube embed id/start/title specified (line 78) with worlds recap lines 39 and 520 correctly cited as link-only sources. Not verified: BigQuery reconciliation (not queried), baseline test execution this round (not rerun), final article prose/links (not drafted), actual 375px/1280px rendering, link audit of all final article URLs, and post-deploy live URL. Risks left open: F5 responsive table containment gap, Limitless source drift after extraction, article drafting fidelity against the fact ledger, and downstream manual mobile/desktop and live-URL checks. Missing audits: none required for a spec checklist. What would raise confidence: add a concrete responsive table containment touchpoint (or route the scope decision to planning), then re-run a fresh challenge check; during implementation run the link audit, viewport smoke, typecheck/lint/build, and post-deploy live URL check.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

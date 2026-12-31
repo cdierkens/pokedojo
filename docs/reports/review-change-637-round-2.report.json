@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#637 feat(web): publish 2026 Pokemon TCG Wrapped article @ bf4b9da8346d273057ee6ce14b8c9c52a1f32aa6",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed commit bf4b9da8346d273057ee6ce14b8c9c52a1f32aa6 matches worktree HEAD and branch feat/637-pokemon-tcg-wrapped; git status was clean before writing this report."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context lenses ran: behavior-and-plan-conformance findings [], architecture-and-maintainability findings [], security-and-data-safety findings [] confidence 93, tests-and-edge-cases reported T1 confidence 92 and T2 confidence 85."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate judge accepted T1 and T2, rejected none, merged none, and returned verdict revise at overall confidence 91. Both fixes are test-only inside the existing spec test case 9 and route to implement-ticket then fresh review round 3; no human escalation."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No rejected or merged findings in round 2; T1 and T2 are distinct test gaps."
+    },
+    {
+      "id": "prior-findings-fixed",
+      "status": "pass",
+      "evidence": "Round 1 F1 Slowking links now /584 and /586; F2 Frankfurt attributed to Alakazam Dusknoir and Basic Box to Nice; F3 eight first-twelve decks; F4 extra Top 8 counts removed with required 55/29 linked; F5 StatGrid not-prose verified against generated CSS; F8/F10/F11 aggregates, dates, links, and route wiring tests present. F7 advisory remains unchanged."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "pass",
+      "evidence": "Behavior lens returned findings [] and verified frontmatter, StatGrid/Callout/YouTube, tables, headings, word count 1689, method, appendix totals, docs count, workshop migration, and no new defects."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "pass",
+      "evidence": "Architecture lens returned findings [] and verified not-prose generated CSS excludes dl/dt/dd from prose rules, primitive API matches spec, shared extraction preserves existing article behavior, no table override, docs count matches 15 articles, and no regressions."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "fail",
+      "evidence": "Accepted T1: prose claims F1-F3 are fixed but not pinned by tests; reverting Slowking link, Frankfurt attribution, or eight-deck wording would leave all 7 tests green, contrary to spec test case 9. Accepted T2: absolute-https assertion scans only inline markdown links and misses reference links, autolinks, and raw HTML anchors/images."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens returned findings [] at confidence 93; verified appendix consistency, all 200 article URLs https, safe YouTube nocookie embed, no secrets or dangerous rendering, and existing article behavior unchanged."
+    },
+    {
+      "id": "accepted-findings",
+      "status": "fail",
+      "evidence": "2 accepted test-coverage findings: T1 medium/fix (prose claims not pinned), T2 low/fix (link scan syntax coverage). No current article/security defect; fixes are test-only inside approved spec test case 9."
+    },
+    {
+      "id": "fix-route",
+      "status": "pass",
+      "evidence": "Strengthen pokemon-tcg-wrapped.test.ts with appendix-derived prose assertions (first-twelve twist count wording, fall-outlook deck attribution, prose tournament links against appendix winner mapping) and rendered HTML href/src https scan, then fresh review round 3."
+    }
+  ],
+  "findings": [
+    {
+      "id": "T1",
+      "severity": "medium",
+      "disposition": "fix",
+      "confidence": 92,
+      "impact": "medium",
+      "location": "apps/web/app/features/articles/pokemon-tcg-wrapped.test.ts",
+      "summary": "Prose claims from round 1 F1-F3 are fixed in MDX but not pinned by tests; reverting Slowking links, Frankfurt attribution, or eight-deck count leaves all tests green.",
+      "evidence": "Only prose assertions are required headings, word count, and 55/29 link regexes. No assertion checks the eight-deck sentence, fall-outlook attributions, or prose tournament citation links against appendix winners.",
+      "fixDirection": "Derive expected values from appendix rows and assert matching prose: first-twelve distinct deck count wording, fall outlook deck attribution for each linked event, and prose tournament citation links against appendix winner mapping (for example Slowking links resolve to Slowking-winning rows)."
+    },
+    {
+      "id": "T2",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 85,
+      "impact": "low",
+      "location": "apps/web/app/features/articles/pokemon-tcg-wrapped.test.ts:348-354",
+      "summary": "Absolute-https link assertion only scans inline markdown links and misses reference-style links, autolinks, and raw HTML href/src.",
+      "evidence": "Regex matches only [text](url); current content is clean but future non-https links in other syntax would pass.",
+      "fixDirection": "Extract every href and src from rendered HTML in the render test and assert each starts with https://."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review was read-only against bf4b9da8346d273057ee6ce14b8c9c52a1f32aa6 with clean worktree; no code was changed by lenses, judge, or report author.",
+      "impact": "low",
+      "validation": "git status clean and head matched."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All four lenses and judge reviewed the full diff; round 1 functional findings are verified fixed. Only two test robustness gaps remain, both directly fixable in the existing test file. Residual risk after fix is fresh round 3 review confirming the new assertions actually fail on drift. No missing audits.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 2,
+    "review.findings_accepted": 2,
+    "review.findings_rejected": 0,
+    "review.confidence": 91,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Revised release plan for cdierkens/pokedojo#637 feat(web): publish 2026 Pokemon TCG Wrapped article on branch feat/637-pokemon-tcg-wrapped at 1d7b9004fa95b3ff351afd78c7d1e173b4950768 (round 2)",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md, .github/workflows/ci.yml, release.yml, deploy-infra.yml, AGENTS.md, issue-tracker.md, ticket #637, active plan and spec, round 3 review, and verify-change-637. The revised plan now matches the contract: merge to main runs CI with packages/** triggering both Deploy Web (pokedojo-web-dev) and Deploy Ingest while Deploy Infra is skipped (ci.yml detect-changes filters and deploy jobs; branch diff changes packages/ui/** and apps/web/** but no infra/**); production web is a lightweight v* tag on a main commit running release.yml typecheck/lint/unit/build/update pokedojo-web-prod; release notes are manual after the tag via draft/show/publish-or-no-draft and write Firestore release_notes documents; rollback and 24h web / 7d ingest follow-up match the contract. Round 1 F1 contract disagreement is fixed."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Live gh issue #637 is OPEN with labels enhancement, area:content, stage:release and no blocked label. Active plan docs/plans/2026-12-31-pokemon-tcg-wrapped.md (status active, challenge round 3 pass 86, 0 findings) and active spec docs/specs/2026-12-31-pokemon-tcg-wrapped.md (status active, challenge round 4 pass 86, 0 findings). Review docs/reports/review-change-637-round-3.report.json is pass/proceed confidence 94 with 0 findings and 0 missing audits on reviewed commit 6632d75e4bbef02c2c21a0471137a4717e12bdf3. Verify docs/reports/verify-change-637.report.json is pass/proceed confidence 94 with 13 checks/0 failed, 10/10 criteria, 0 missing audits; criterion 10 post-deploy live QA is deferred with recorded human acceptance by Chris 2026-12-31 and ticketed Manual QA. git diff 6632d75e..HEAD -- apps packages docs/INDEX.md is empty, so reviewed code is unchanged; git diff 90cf3cce..HEAD is docs/reports plus docs/infrastructure.md and infra/Pulumi.dev.yaml only. Explicit human release approval is pending and is the next gate, not a missing prerequisite."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "Branch diff origin/main...HEAD is limited to apps/web article/route/test content, packages/ui Stat/StatGrid and workshop migration, docs/INDEX.md, and docs plans/specs/reports; no Firestore rules, schema, index, seed, migration, dataset, or persistence changes. The plan now discloses that `pnpm ops release-notes draft v0.22.2` calls queries.saveDraft (scripts/commands/release-notes.ts lines 44-72) and writes a draft release_notes Firestore document, show reads it, and conditional publish calls queries.publishNote updating publishedAt (lines 82-97), with manual Firestore edit/delete for leftover draft or bad published entries. Round 1 F3 is fixed; no schema/application data migration is required."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "The branch diff touches no .env files, secrets, IAM, infra/, .github/workflows, package.json, pnpm-lock.yaml, Dockerfile, feature-flag defaults, or server config; apps/web/app/lib/feature-flags.server.ts and POKEDOJO_ENV are unchanged. release.yml builds us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web:v0.22.2 and updates pokedojo-web-prod using existing WIF_PROVIDER, WIF_SERVICE_ACCOUNT, GCP_REGION, GOOGLE_CLOUD_PROJECT, and VITE_FIREBASE variables; ci.yml deploys dev web and ingest with existing variables. Release-notes commands use existing local Vertex ADC and Firestore access. No flag, secret, or service configuration change is introduced."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "The revised plan states the main merge triggers Deploy Web (web.dev) and Deploy Ingest because packages/** matches both ci.yml path filters and Deploy Infra is skipped, and step 3 requires Detect Changes, Type Check, Lint, Unit Tests, E2E Tests, Deploy Web, Deploy Ingest, and Success green plus pokedojo-web-dev and pokedojo-ingest revision/image/serving readback, dev article 200, and dev sitemap. Step 4 creates the v0.22.2 tag and watches Release (Production) typecheck/lint/unit/build/deploy prod with prod revision/image readback. All-at-once deploy matches contract; no flags or staged rollout. (Remaining release-actions/rollback detail gaps are recorded under their own checks.)"
+    },
+    {
+      "id": "release-rollback",
+      "status": "fail",
+      "evidence": "The plan now covers web prod rollback (rerun prior v0.22.1 Release run 53001046732, verified success on tag v0.22.1 f9f1b775..., or `gcloud run services update pokedojo-web-prod --project pokemon-496719 --region us-central1 --image .../web:v0.22.1` or prior digest), ingest rollback to prior revision/image, dev revert-merge/CI redeploy, and manual Firestore edit/delete for release-note draft/published docs. However the ingest rollback clause says only \"`ingest@sha256:3c6e269...` via gcloud services update pokedojo-ingest with prior image tag/digest or revert merge commit\" and omits the contract-required `--project pokemon-496719 --region us-central1` flags and exact prior image reference. docs/agents/release.md lines 49-50 state local gcloud defaults to another project and always requires both flags; live gcloud shows prior revision pokedojo-ingest-00315-dzq image tag 6a6b5a9e0b957ebd65f7fab2c1842e89c3c3745e resolved to digest sha256:3c6e269107e5225e9128e102605f95558d5fb232172cc22dac8dd8c13129dc3c. During an ingest rollback the operator could target the wrong default project or fail on an incomplete image reference (F1)."
+    },
+    {
+      "id": "release-observability",
+      "status": "fail",
+      "evidence": "The plan checks GitHub main CI and Release (Production), revision/image status for pokedojo-web-dev, pokedojo-ingest, and pokedojo-web-prod, HTTP/content/sitemap on dev and prod, Playwright at 375/1280, pokedojo-web-prod and pokedojo-ingest Cloud Run error logs, and follow-up windows. It omits Cloud Run logs for pokedojo-web-dev; docs/agents/release.md line 82 explicitly lists Cloud Run revision status and logs for pokedojo-web-prod, pokedojo-web-dev, and pokedojo-ingest. Step 3 covers dev revision status, article, and sitemap but no dev error-log check (F4)."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "The plan includes post-tag `pnpm ops release-notes draft v0.22.2`, show, conditional publish only when draft is non-empty and player-facing, record no-draft output, and verify /release-notes and sitemap; it discloses draft saveDraft and publish Firestore writes and manual correction/delete. Step 1 runs `git fetch origin main --tags` and verifies local v0.22.1 equals f9f1b7755e44e8d32963e8c67079bf288ddedbf8 and v0.22.2 is absent locally/remotely; step 4 fetches tags again and confirms v0.22.1 still resolves the previous release before creating `git tag v0.22.2 <main-sha>`. Live checks: local tags only v0.22.0, `git ls-remote --tags origin 'v0.22*'` shows v0.22.1 at f9f1b775 and no v0.22.2; scripts/lib/release-notes.ts resolvePreviousTag uses git describe on tag^, so fetched v0.22.1 resolves the correct range. Round 1 F3 and F4 are fixed."
+    },
+    {
+      "id": "release-actions",
+      "status": "fail",
+      "evidence": "Ordering is otherwise sound (snapshot/fetch baseline, push/PR/checks/merge, main CI dev+ingest readback, fetch/verify/tag/push, Release workflow readback, release-notes flow, prod live validation, ticket updates/follow-up, cleanup) and web prod baseline/prior run id and all exact endpoints match live read-only state. Two exact-action gaps remain. (1) Step 2 still merges with `gh pr merge <n> --repo cdierkens/pokedojo --squash --delete-branch` without `--match-head-commit`, and it does not commit or pin the readiness reports or the actual pushed PR head SHA; docs/agents/issue-tracker.md line 113 documents `--match-head-commit <sha>`, round 1 flagged this in release-actions evidence, and `git status --short` shows docs/reports/challenge-artifact-release-637-round-1.report.json is still untracked (this round-2 report is also untracked), so \"with summary/checks/reports\" cannot include them on the remote PR unless committed. (2) Step 7 cleanup says run `pnpm dev worktree --remove feat/637-pokemon-tcg-wrapped --merged-head ...` from the main checkout, but package.json line 6 defines `dev` as `turbo dev` and no worktree subcommand exists in scripts/ or package.json; the command will fail and force cleanup-pending (F2, F3)."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "The plan sets the web production 24h window starting when Release (Production) succeeds, dev 24h from main CI success, and ingest window until the next scheduled source run and next weekly newsletter (up to 7 days) with `pnpm ops status`/watermark checks, matching docs/agents/release.md lines 98-103 and the ingest deploy triggered by packages/**. Follow-up checklist on ticket update covers web 24h and ingest next source run/weekly newsletter. Round 1 F1 follow-up gap is fixed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "location": "Revised release plan: Rollback (ingest rollback clause)",
+      "summary": "Ingest rollback is described as `ingest@sha256:3c6e269...` via `gcloud services update pokedojo-ingest` with prior image tag/digest or revert merge commit, without the required `--project pokemon-496719 --region us-central1` flags and without the full registry image path. Trigger: during a failed ingest rollout the operator runs the shorthand gcloud command in a local environment whose default gcloud project differs. Consequence: the rollback fails or targets the wrong project, delaying recovery of pokedojo-ingest after the main merge triggers Deploy Ingest. Fix direction: include the exact command `gcloud run services update pokedojo-ingest --project pokemon-496719 --region us-central1 --image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/ingest@sha256:3c6e269107e5225e9128e102605f95558d5fb232172cc22dac8dd8c13129dc3c` (prior revision pokedojo-ingest-00315-dzq, prior tag 6a6b5a9e0b957ebd65f7fab2c1842e89c3c3745e), alongside the revert-merge/CI redeploy option.",
+      "evidence": "docs/agents/release.md lines 49-50 and 75; live `gcloud run services describe pokedojo-ingest --project pokemon-496719 --region us-central1` and revisions list show latest ready 00315-dzq with tag 6a6b5a9e0b957ebd65f7fab2c1842e89c3c3745e and digest sha256:3c6e269107e5225e9128e102605f95558d5fb232172cc22dac8dd8c13129dc3c; revised plan rollback text omits flags and full image path."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "location": "Revised release plan: Exact actions step 2 (push/PR/merge) and worktree record step 7",
+      "summary": "Step 2 opens the PR \"with summary/checks/reports\" and merges using `gh pr merge <n> --repo cdierkens/pokedojo --squash --delete-branch`, but it never commits the readiness reports, pins the actual pushed PR head SHA, or uses `--match-head-commit <sha>`. Trigger: the operator pushes the branch without committing the untracked round-1/round-2 readiness reports, then merges without pinning the head. Consequence: PR/release evidence links to reports absent from the remote, the branch can move between check and merge so a different head than the one checked is merged, and untracked report files can block later worktree removal. Fix direction: add an explicit step to commit the readiness reports on the branch, push, capture the resulting head SHA, and merge with `gh pr merge <n> --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit <pushed-head-sha>` after checks pass; record that head SHA in the release report/ticket.",
+      "evidence": "docs/agents/issue-tracker.md line 113 documents `gh pr merge <number> --squash --delete-branch --match-head-commit <sha>`; docs/reports/challenge-artifact-release-637-round-1.report.json release-actions evidence already noted the missing match-head-commit and untracked readiness report; this worktree's `git status --short` shows `?? docs/reports/challenge-artifact-release-637-round-1.report.json`; revised plan step 2 has no commit or head-pin instruction."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "location": "Revised release plan: Exact actions step 7 (worktree cleanup)",
+      "summary": "The cleanup command `pnpm dev worktree --remove feat/637-pokemon-tcg-wrapped --merged-head 1d7b9004fa95b3ff351afd78c7d1e173b4950768` does not exist in this repository. Trigger: after readback the operator runs the stated command from the main checkout; pnpm runs the root `dev` script (`turbo dev`) with unexpected arguments instead of a worktree cleanup command. Consequence: cleanup fails and the ticket is left cleanup-pending with the worktree and branch remaining (the plan's fallback prevents a release disaster, but the command is unusable). Fix direction: use repo-supported git commands from the main checkout after merge/readback (for example `git worktree remove .worktrees/feat-637-pokemon-tcg-wrapped` and delete the local branch, handling untracked report files first), or add/fix the worktree CLI; keep recording cleanup-pending with one-line evidence if cleanup still fails.",
+      "evidence": "package.json line 6 `\"dev\": \"turbo dev\"`, turbo.json `dev` persistent task; grep of scripts/, package.json, and repo shows no `dev worktree` or `--merged-head` subcommand; release-change SKILL.md names the command but the repository has no implementation."
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "location": "Revised release plan: Exact actions step 3 (dev readback) and Observability/follow-up",
+      "summary": "The plan checks Cloud Run error logs for pokedojo-web-prod and pokedojo-ingest but not pokedojo-web-dev after the main merge deploys dev web. Trigger: the dev deployment serves the article/sitemap correctly but logs loader or runtime errors on other routes; the operator follows step 3's readback and step 6's log checks and never inspects dev logs. Consequence: a dev-only server error signal listed in the release contract is missed before the prod tag. Fix direction: add a read-only Cloud Run pokedojo-web-dev error-log check (same --project pokemon-496719 --region us-central1) during step 3 readback, alongside the revision/serving status and dev article/sitemap checks.",
+      "evidence": "docs/agents/release.md line 82 lists Cloud Run revision status and logs for pokedojo-web-prod, pokedojo-web-dev, and pokedojo-ingest; revised plan step 3 lists dev revision/image/serving status and URL checks only, and step 6 lists error logs only for pokedojo-web-prod and pokedojo-ingest."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Explicit human release approval is a separate gate after this readiness check and is not recorded yet; this report authorizes no push, PR, merge, tag, deploy, release-note/Firestore write, or tracker change.",
+      "impact": "high",
+      "validation": "Live gh issue #637 is OPEN with stage:release and no approval record; revised plan states approval pending and required before outward actions."
+    },
+    {
+      "text": "Reviewed code is unchanged since review round 3 on 6632d75e4bbef02c2c21a0471137a4717e12bdf3; branch head 1d7b9004fa95b3ff351afd78c7d1e173b4950768 differs only in docs/reports and main-merge docs/infra files.",
+      "impact": "medium",
+      "validation": "git diff 6632d75e..HEAD -- apps packages docs/INDEX.md empty; git diff 90cf3cce..HEAD shows docs/infrastructure.md, infra/Pulumi.dev.yaml, and reports only; origin/main e01a8181a89028f83894c99b1d225dd7b6c19efb."
+    },
+    {
+      "text": "Live release baselines in the revised plan are accurate as of this check: pokedojo-web-prod latest ready 00060-qbl created 2026-12-31T17:19:42Z at 100% traffic on web:v0.22.1 digest sha256:33db4b8eec672287881581238f7a2333f42a693ba2e1753a08acecf9a43d1686; prior v0.22.1 Release (Production) run 53001046732 success; pokedojo-ingest latest ready 00315-dzq created 17:19:43Z at 100% traffic on digest sha256:3c6e269107e5225e9128e102605f95558d5fb232172cc22dac8dd8c13129dc3c; remote v0.22.1 at f9f1b7755e44e8d32963e8c67079bf288ddedbf8 and v0.22.2 absent.",
+      "impact": "medium",
+      "validation": "Read-only gcloud run services describe/revisions list for pokedojo-web-prod, pokedojo-web-dev, pokedojo-ingest; gh run view 53001046732 and Release runs list; git ls-remote --tags origin 'v0.22*'; local git tag shows only v0.22.0."
+    },
+    {
+      "text": "The plan's release-notes disclosure matches the CLI: draft calls queries.saveDraft when notes are non-empty and writes a Firestore draft, show reads the note, publish calls queries.publishNote setting publishedAt, and no automatic unpublish exists.",
+      "impact": "medium",
+      "validation": "scripts/commands/release-notes.ts draftReleaseNotes/publishReleaseNote and scripts/lib/release-notes.ts resolvePreviousTag; docs/agents/release.md release-notes section."
+    },
+    {
+      "text": "This check was read-only apart from writing this report; it did not run deploy, merge, tag/push, release-notes/Firestore, Playwright, or build/test commands again, relying on the passing review/verify evidence and static source/workflow inspection.",
+      "impact": "medium",
+      "validation": "Only file reads, git plumbing, gh/gcloud reads, and report write were performed; no remote or Firestore mutations."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context release-readiness check against ticket #637, docs/agents/release.md, .github/workflows/ci.yml/release.yml/deploy-infra.yml, active plan and spec, review round 3 pass 94, verify pass 94, round 1 report, release-notes scripts, git refs, and live read-only gcloud/gh state. Round 1 F1-F4 are fixed: plan now covers the packages/**-triggered Deploy Ingest with rollout/rollback/observability/follow-up, correct live prod and ingest baselines plus prior Release run 53001046732, draft/publish Firestore writes with manual correction, and explicit tag fetch/previous-tag verification before tag and draft. Remaining findings are mechanical release-plan details: F1 medium ingest rollback command omits required gcloud project/region flags and full image path; F2 medium PR merge action lacks --match-head-commit and readiness-report commit/head pin; F3 low nonexistent `pnpm dev worktree` cleanup command (fallback exists); F4 low dev Cloud Run error-log check missing from observability. No missing audits. Risks open: explicit human release approval pending; unexercised rollback; post-release 24h web/7d ingest follow-up windows; untracked readiness reports. What would raise confidence: add exact ingest rollback command with project/region and digest, commit readiness reports and pin pushed head with --match-head-commit, use an existing cleanup command, add dev log check, then obtain fresh challenge pass before requesting explicit human release approval.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No high/critical findings, no missing audits, confidence 84 is above the default 80 threshold, and all round-1 findings F1-F4 are fixed; remaining medium/low findings are mechanical fixes for the producer before a fresh round-3 check.",
+      "Explicit human release approval remains a separate required gate after the readiness check passes; this report authorizes no outward action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 84,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 3
+  }
+}

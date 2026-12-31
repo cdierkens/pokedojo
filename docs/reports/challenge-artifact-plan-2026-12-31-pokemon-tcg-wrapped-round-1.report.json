@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a5c1b56af5646db1013f19afba9dce2497a9addb0d0a55664078bb00d1b9e549",
+  "subject": "docs/plans/2026-12-31-pokemon-tcg-wrapped.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Issue #637 (title 'feat(web): publish 2026 Pokémon TCG Wrapped article', labels enhancement/area:content/stage:plan) asks for one static MDX article, no new route or data system, every stat/award linked to a verified source, Wrapped structure, mobile/desktop rendering, passing web checks, and live URL after deploy. Plan lines 13-15, 18-33, 112-135 and 129-132 preserve each done criterion and match the ticket's scope without broadening beyond the reusable stat primitive required by the ticket. Plan line 147 says no open questions."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Plan lines 35-58 choose static MDX plus Stat/StatGrid in packages/ui and MDX overrides, with runtime fetching rejected and the tradeoff stated. Repo confirms articles are discovered from apps/web/app/content/articles (articles._index.tsx lines 33-56, sitemap[.]xml.ts lines 29-39, _index.tsx lines 149-156), parseArticleFile uses ArticleFrontmatterSchema in apps/web/app/lib/frontmatter.ts, and articles.$slug.tsx lines 32-70 maps Markdown plus Callout/Card/CardStrip/Figure/YouTube/LogicNode overrides. packages/ui/src/index.ts exports Callout and the existing component patterns. The approach is grounded in the current article system."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Live Limitless fetches on 2026-12-31 reproduce 37 calendar-2026 events, 19 countries, 67,973 player entries, and Hedrick with 3 first-place finishes, but contradict three plan claims: (1) line 97 says 12 events in January and February are absent from BQ; the fetched list has 8 events before 2026-03-01 (Toronto 01-17, Auckland/Merida/Birmingham 01-24, Santiago/Sydney 02-07, EUIC London 02-13, Seattle 02-28), only 7 if BQ starts 2026-02-28, and 37 total minus that gap does not reconcile with '34 BigQuery rows'; (2) line 98 says 2 players have 2 finishes, while the list shows only Matias Matricardi with exactly 2 wins (Hedrick has 3; two players have 2 or more if Hedrick is included); (3) line 97 says Limitless standings pages expose all ranked players through data-rank/data-name/data-deck, but /tournaments/587 (2,876 players) exposes 516 data-rank rows (max rank 516) and /tournaments/515 (797 players across divisions) exposes 143 Masters rows, while labs.limitlesstcg.com/0083/standings is JS-rendered with zero data-rank/data-name/data-deck attributes in HTML. See findings F1, F2, F4. Plan line 95's Worlds facts (Hedrick 2-0 Masters final) resolve to worlds-2026-tcg-recap.mdx lines 514-530."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Plan lines 60-77 record period, event scope, awards criteria, presentation, metadata, outline, moment pick, primitive names, data pipeline, link style, and fact-ledger approach, with reasonable options rejected explicitly in lines 79-86. No hidden routine choice changes scope beyond the recorded decisions. Plan lines 64-70 match the ticket's Wrapped sections."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Plan lines 62-70 attribute period, event scope, award rules, primitive-vs-plain-MDX choice, metadata, outline, and moment pick to human decisions, and lines 79-86 record rejected alternatives. The moment pick limits editorial choice to 'unless changed during drafting', which is an explicit human-granted branch rather than a silent assumption. No hard-to-reverse product decision is made without the human in this plan."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "Plan lines 43-48 cover static article failures, missing detail, blank required values, external link failures, and omission of unverifiable claims. But the StatGrid MDX path is under-specified: markdown-to-jsx 9.8.0 (apps/web/package.json line 50) drops every child after the first when Stat tags are on separate lines; a direct renderToStaticMarkup check with overrides produced '<dl>' containing only the first Stat for multiline input, dropped the second Stat, and rendered both only when the entire StatGrid was on one line. Plan line 142 lists the risk but gives no supported authoring form or component contract for it, and line 118's blank-required behavior would silently hide a dropped stat. See F3."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Slice 1 (lines 114-123) adds a shared presentational primitive with Storybook/tests and independent verification; Slice 2 (lines 125-135) delivers the observable article and MDX wiring, depends on Slice 1, and can ship or roll back independently. The primitive-first order matches docs/agents/ui-guidelines.md lines 45-57 and ticket done criteria. Both slices state value, scope, acceptance, verification, dependency, and rollback."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Slice 1 verification lists ui test/typecheck/lint/story build; Slice 2 lists web test/typecheck/lint/build, route smoke, link/content audit, and post-deploy check. It lacks an article-level MDX rendering test for StatGrid children (F3), and the article's 'all stated stats match the extracted data' claim has no reproducible check because the extraction script and fact ledger are intentionally outside the repo and aggregate limits list pages are mutable (F4). The plan's baseline test counts (99 files/832 tests, 27 files/92 tests) were not re-run; test file counts are 99 under apps/web/app and 27 under packages/ui/src."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Risks lines 137-143 cover data mismatch, deck-label grouping, scope creep, MDX nesting, and date cutoff, with rollback/stop points at lines 123 and 135. The MDX risk mitigation is understated against the observed parser behavior: 'stop and adjust the MDX mapping' cannot stop markdown-to-jsx from dropping multiline child tags, and the data-mismatch risk is paired with plan counts that do not reconcile with the 37-event list (F1, F3). Aggregate source links are not protected against Limitless list drift (F4)."
+    },
+    {
+      "id": "plan-docs",
+      "status": "fail",
+      "evidence": "docs/INDEX.md line 54 tracks 'Articles (13 MDX files, full rendering)' and lines 269-271 instruct updating Feature Status on a status change. Adding the Wrapped article makes that count stale. Plan line 133 only says to update docs/INDEX.md 'only if the new article or primitive inventory is tracked there', without naming the existing count or committing the update. docs/agents/ui-guidelines.md's primitive table does not list Panel/Typography, so not adding Stat there is defensible; the article count is not. See F6."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "fail",
+      "evidence": "Plan lines 101-110 cite resolved files and justify Stat/StatGrid via the ticket and primitive-first rule, and the cited Panel/Callout/Badge/Typography/articles.$slug.tsx paths exist and match their described roles. However, the reuse inventory omits an existing route-local Stat component at apps/web/app/routes/toolbelt.workshop.$deckId.$gameId.tsx:175 with the same label/value card shape and a 2/4-column grid at lines 62-73. Adding a second shared Stat without noting or migrating the existing one leaves duplicate components. See F5."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter lines 1-5 has title, status draft, date 2026-12-31 matching docs/plans/2026-12-31-pokemon-tcg-wrapped.md. Worktree branch feat/637-pokemon-tcg-wrapped matches ticket and plan line 16. No earlier dated plan was rewritten. docs/reports had no prior challenge report for this artifact; this is round 1."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "location": "docs/plans/2026-12-31-pokemon-tcg-wrapped.md:97-98, 52",
+      "summary": "The plan's Limitless-to-BigQuery reconciliation counts are wrong and internally inconsistent. Location: Repo facts lines 97-98 and data collection boundary line 52. Trigger: live Limitless official tournament list pages 1-2 fetched on 2026-12-31 contain 37 calendar-2026 events, but only 8 before 2026-03-01 and only 7 absent if BQ starts at Seattle on 2026-02-28; 37 total minus that gap cannot leave 34 BQ events. The same line also says 2 players have 2 finishes when only Matias Matricardi has exactly 2 (Hedrick has 3). Consequence: the fact ledger and Method section can inherit wrong coverage counts, undermining the acceptance criterion that all stated stats match extracted data. Fix direction: re-derive the list and BQ counts with exact filters, record the 8 January/February events and explain any extra BQ rows (duplicates, other years, or out-of-scope events), and write 'two players with 2 or more wins' or name Matricardi.",
+      "evidence": "Live fetch 2026-12-31: https://limitlesstcg.com/tournaments?type=regional%2Cinternational%2Cworlds%2Cspecial&format=standard pages 1 and 2. 37 data-date rows in 2026; Jan/Feb rows are 2026-01-17 Regional Toronto, 2026-01-24 Special Event Auckland, 2026-01-24 Regional Merida, 2026-01-24 Regional Birmingham, 2026-02-07 Regional Santiago, 2026-02-07 Regional Sydney, 2026-02-13 EUIC 2026 London, 2026-02-28 Regional Seattle (8). Winner counts: US-Andrew Hedrick 3, AR-Matias Matricardi 2, all others 1. Source code apps/ingest/src/sources/limitless-tournament-source.ts lines 78-110 shows row attributes and lines 210-230 show BQ metadata fields."
+    },
+    {
+      "id": "F2",
+      "severity": "high",
+      "location": "docs/plans/2026-12-31-pokemon-tcg-wrapped.md:97, 52",
+      "summary": "The plan claims Limitless standings pages expose all ranked players through data-rank/data-name/data-deck, but the HTML pages do not. Location: Repo facts line 97 and data collection boundary line 52. Trigger: /tournaments/587 (Las Vegas, data-players 2876) contains 516 tr[data-rank][data-name][data-deck] rows with max rank 516; /tournaments/515 (Worlds, 797 players across divisions) contains 143 Masters rows; the full labs.limitlesstcg.com/0083/standings page is a JS-rendered app with no data-rank, data-name, or data-deck strings in its HTML; /tournaments/515/standings returns 404. Consequence: any metric requiring deeper standings than the truncated HTML rows cannot be verified by the stated parse method, and 'all ranked players' in the plan is false. Fix direction: state the actual row limit and use only Top 8 (or the explicitly available rows) from tournament pages, define 'top cut' as Top 8 (or specify the per-event cut source), and remove or re-scope the all-ranked-players claim; if deeper standings are needed, add a lab page extraction method.",
+      "evidence": "curl 2026-12-31: GET https://limitlesstcg.com/tournaments/587 -> 200, 516 data-rank rows, max rank 516, list data-players=2876. GET https://limitlesstcg.com/tournaments/515 -> 200, 143 data-rank rows. GET https://labs.limitlesstcg.com/0083/standings -> 200, 1,616,026 bytes, 0 occurrences of data-rank/data-name/data-deck. GET https://limitlesstcg.com/tournaments/515/SR and /JR -> 200 with rank 1/2 rows. Existing scraper apps/ingest/src/sources/limitless-tournament-source.ts lines 152-166 only reads topCut up to 8 rows."
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-31-pokemon-tcg-wrapped.md:117-118, 131-132, 142",
+      "summary": "StatGrid nested in article MDX relies on markdown-to-jsx behavior that drops multiline children, and the plan has no concrete authoring constraint or integration test. Location: Slice 1 scope line 117, Slice 2 acceptance/verification lines 131-132, risk line 142. Trigger: markdown-to-jsx 9.8.0 with `Stat`/`StatGrid` overrides rendered `<StatGrid>` containing two `<Stat ... />` lines on separate lines as an empty second child and only the first Stat in the output; putting all children on one line rendered both. The plan's risk says to adjust the MDX mapping after verifying, but markdown-to-jsx strips the children before a component mapping can receive them. Consequence: the published article can silently lose stat cards, and the slice acceptance 'stat components render in article prose' can pass with only one card or no automated check. Fix direction: specify a working authoring/contract shape (single-line Stat tags, or a data-array props API such as `<StatGrid items={[...]} />`, or a remark/markdown-to-jsx configuration that preserves children), and add an automated test rendering the article's MDX (or a representative fixture through the same overrides) asserting every Stat label/value renders.",
+      "evidence": "Node render check in apps/web against markdown-to-jsx 9.8.0 + react-dom/server: multiline `<StatGrid>\\n  <Stat label=\"Events\" value=\"37\" />\\n  <Stat label=\"Countries\" value=\"19\" />\\n</StatGrid>` produced `<dl><div>Events: 37</div></dl>`; single-line produced both divs. Plan line 142 already names the risk but lines 131-132 only list route smoke and content audit, no MDX component test. Existing apps/web/app/features/articles/article-figures.test.ts shows the repo's article-content test pattern."
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-31-pokemon-tcg-wrapped.md:47-48, 52, 128-130",
+      "summary": "The plan does not specify durable source links for aggregate stats and makes the fact ledger non-reproducible. Location: states/failure paths lines 47-48, data collection boundary line 52, Slice 2 content structure lines 128-130. Trigger: the 'yet every numeric claim links to the corresponding Limitless page' requirement is paired with a Method section containing only a Limitless list link, while the list is paginated and changes as events are added; 2026 events already span pages 1-2 on 2026-12-31 and will shift after publication. The plan also keeps the fact ledger outside the repo and allows a throwaway extraction script, so reviewers cannot reproduce 37/19/67,973 or the award counts. Consequence: post-publication link checks and source verification cannot confirm aggregate numbers, and the article's 'every stat linked to a verified source' ticket requirement is only partly satisfied. Fix direction: name a stable per-event citation approach (for example a table of all 37 Limitless tournament URLs) for aggregate stats and the Method section, record the extraction date/filter/pages, and either commit a small verification note/test or include the per-event table in the MDX so each event total is checkable from cited pages.",
+      "evidence": "Live list pages fetched 2026-12-31: page 1 has 25 2026 rows from 2026-12-03 to 2026-03-28, page 2 has 12 2026 rows plus 13 2025 rows; the list has page 2 and page 3 pagination links. Ticket done criterion requires every stat, winner, and award linked to a verified source. Plan lines 48, 77, and 130 put the fact ledger outside the repo and say omit unverifiable claims."
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-31-pokemon-tcg-wrapped.md:101-110",
+      "summary": "The planning lens inventory misses an existing route-local Stat component that duplicates the proposed shared primitive. Location: Planning lenses Missing shared pieces line 110 and Reused pieces lines 104-109. Trigger: apps/web/app/routes/toolbelt.workshop.$deckId.$gameId.tsx lines 175-182 defines `function Stat({ label, value })` with a rounded raised surface and label/value card, and lines 62-73 lay out four Stat cards in a 2/4-column grid. The plan lists Stat/StatGrid as wholly missing from packages/ui without citing this existing implementation. Consequence: the codebase will have two Stat components with the same name and near-identical markup, and the new primitive's contract may diverge from the workshop game review. Fix direction: add the workshop route Stat to Planning lenses, decide whether Slice 1 migrates that route to the shared Stat/StatGrid (with re-verification of the workshop route) or record why it stays local, and cite that decision.",
+      "evidence": "apps/web/app/routes/toolbelt.workshop.$deckId.$gameId.tsx lines 62-73 render four `<Stat label=... value=... />` cards inside grid-cols-2 md:grid-cols-4; lines 175-182 define the component with `rounded-xl border border-border/50 bg-surface-raised p-4`, `text-xs text-content-subtle uppercase tracking-wide`, `text-xl font-bold mt-1`. Plan line 110 says 'Missing shared pieces: Stat and StatGrid in packages/ui' with no mention of the local component."
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "location": "docs/plans/2026-12-31-pokemon-tcg-wrapped.md:133",
+      "summary": "The docs update instruction leaves the existing tracked article count stale. Location: Slice 2 Docs updates line 133. Trigger: docs/INDEX.md line 54 tracks 'Articles (13 MDX files, full rendering)' and the maintenance section lines 269-271 says feature status changes must update Feature Status. Adding 2026-pokemon-tcg-wrapped.mdx makes the count 14. Plan line 133's conditional 'only if the new article or primitive inventory is tracked there' is not resolved, and the article count is tracked. Consequence: after implementation docs/INDEX.md contradicts the content directory. Fix direction: state explicitly that Slice 2 updates docs/INDEX.md's article count from 13 to 14 (and does not need a primitive-inventory row unless the inventory table is expanded to non-control primitives).",
+      "evidence": "docs/INDEX.md line 54: 'Articles (13 MDX files, full rendering)'. Existing apps/web/app/content/articles contains 13 .mdx files. docs/INDEX.md lines 267-271 list maintenance rules. Plan line 133 has only the conditional sentence."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Live Limitless fetches on 2026-12-31 used the unfiltered official tournament list URL `https://limitlesstcg.com/tournaments?type=regional%2Cinternational%2Cworlds%2Cspecial&format=standard` pages 1-2, which reproduce the plan's 37-event calendar-2026 count. The plan does not state whether it used a `time` filter; the existing scraper's `time=3months` URL returns only 9 rows (from 2026-10-03 onward), so the 37-event claim must come from the unfiltered list.",
+      "impact": "low",
+      "validation": "Confirm the exact list URL and snapshot date in the Method section when revising the plan."
+    },
+    {
+      "text": "BigQuery was not queried during this check. The 34-row claim could include superseded/duplicate append-only rows or events outside calendar 2026, which would make the arithmetic mismatch a documentation/query-scope error rather than proof that the BQ query was never run.",
+      "impact": "medium",
+      "validation": "Run the intended BQ slice for source=limitless, content_type=tournament_result, 2026 date bounds and count distinct event identities."
+    },
+    {
+      "text": "The plan's baseline test counts (99 web files/832 tests; 27 ui files/92 tests) were not executed. File counts were checked statically: 99 test files under apps/web/app and 27 under packages/ui/src.",
+      "impact": "low",
+      "validation": "Run `pnpm --filter web test` and `pnpm --filter @pokedojo/ui test` before implementing if the baseline matters."
+    },
+    {
+      "text": "The plan's recorded metadata title '2026 Pokemon TCG Wrapped' (ASCII) is treated as an intentional human decision even though the ticket text uses 'Pokémon'.",
+      "impact": "low",
+      "validation": "Confirm title spelling with the human during plan approval."
+    }
+  ],
+  "openQuestions": [
+    "Which exact Limitless list URL, date cutoff, and filter produced the 37/34 reconciliation counts, and how are BQ rows counted (events, rows, distinct source_item_id)?",
+    "Does 'top-cut counts' mean Top 8 only, or the per-event cut size, and which Limitless rows will be extracted for it?",
+    "What stable citations will back aggregate stats after the Limitless list pages shift, and will the per-event URL table live in the article Method?",
+    "Should the existing workshop route Stat be migrated to the new shared primitive in Slice 1, or intentionally left local?",
+    "Should the published title use the ticket's accented 'Pokémon' spelling or the plan's ASCII 'Pokemon' metadata?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified: full plan (SHA-256 e1aa38221af64d3a01af553bea3db24b8253dddf47e99fc32e0037bd25ade413), issue #637 via gh, all cited repo files (articles route/index/sitemap/home, frontmatter, UI primitives and exports, ui-guidelines, existing Worlds and Zoroark articles, limitless tournament source, route-local Stat), static test-file counts, live Limitless list pages 1-3, tournament pages 515/515SR/515JR/587/570, SR/JR pages, labs standings HTML, and a direct markdown-to-jsx 9.8.0 render check. Not verified: BigQuery contents (not queried), test baseline execution (not run), post-publication Limitless list state (only 2026-12-31 snapshot), and any future Senior/Junior name-normalization needs. Risks left open: data count reconciliation, aggregate source drift, multiline MDX child loss, duplicate local Stat, and stale docs count. No required audits are missing for a plan checklist. Fixing the data counts and URL scope, adding an MDX StatGrid rendering contract/test, resolving the local Stat decision, and making the docs update explicit would raise confidence.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Two high-severity findings on false or inconsistent Limitless/BigQuery data claims (F1, F2)",
+      "Medium findings on MDX StatGrid rendering, aggregate source durability, and missing local Stat reuse (F3, F4, F5)",
+      "Revision circles back for a fresh challenge check in a new context"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 64,
+    "challenge.findings_total": 6,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0
+  }
+}

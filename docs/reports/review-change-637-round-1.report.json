@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#637 feat(web): publish 2026 Pokemon TCG Wrapped article @ ca328cf3ed3bc54ffb956bd01b0a691225bae0e4",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed commit ca328cf3ed3bc54ffb956bd01b0a691225bae0e4 matches worktree HEAD and branch feat/637-pokemon-tcg-wrapped; git status --porcelain --untracked-files=all was clean before writing this report."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context lenses ran: behavior-and-plan-conformance (confidence 85-95 on findings), architecture-and-maintainability (58-92 on findings), tests-and-edge-cases (85-97 on findings), security-and-data-safety (97-99 on data findings). Each lens read ticket #637, active plan, active spec, checker reports, report, and diff f9f1b775..ca328cf3."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate judge merged one duplicate, rejected 2 findings with reasons, accepted 9 findings (8 fix/block plus 1 low advisory), and returned verdict revise at overall confidence 93. Revision stays inside approved plan/spec and routes to write-spec plus implement-ticket."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected #6 local ArticleLoaderShape duplication: spec section 3 explicitly mandates minimal loader shape and unchanged pre branching; current article has no code fences and renders through shared map (spec-conformant). Rejected #12 missing workshop route automated test: plan explicitly records no dedicated route test and spec verification uses UI tests, web checks, and rg check for removed local function Stat; rg returns no match."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "fail",
+      "evidence": "Accepted F1 Slowking link points to /tournaments/550 Melbourne won by Dragapult instead of /584 or /586; F2 2027 outlook credits Basic Box with Frankfurt /579 won by Tomasz Chalupka on Alakazam Dusknoir; F3 first twelve events contain 8 distinct winning deck labels, not 9; F4 additional Top 8 counts beyond the two required have no inline source and are absent from the appendix ledger and test."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "fail",
+      "evidence": "Accepted F5 Tailwind Typography prose rules style dl/dt/dd inside Stat/StatGrid because article route renders inside .prose and StatGrid lacks not-prose or resets; other article components use not-prose. Advisory F7 raw wrapper classes rely on incidental Tailwind scanning because tailwind config excludes .mdx."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "fail",
+      "evidence": "Accepted F8 content tests check only Hedrick/Matricardi and four deck counts, letting 34 distinct champions, repeat winner structure, remaining deck distribution, and year-in-numbers table content drift; accepted F10 event-cell link URLs, Hedrick link URLs, valid date range, and absolute-https links are not validated; accepted F11 rendered MDX test does not pin route import of shared MDXComponents."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "fail",
+      "evidence": "No security vulnerability found; data integrity defects F1-F3 accepted from this lens with confidence 97-99. All links are HTTPS, YouTube embed is nocookie/validated, no secrets or unsafe raw HTML beyond intended overflow wrappers."
+    },
+    {
+      "id": "accepted-findings",
+      "status": "fail",
+      "evidence": "9 accepted findings: F2 block/high (Frankfurt winner misattribution); F1, F3, F4, F5, F8, F10 medium/fix; F11 low/fix; F7 low/advisory. No critical or escalate dispositions."
+    },
+    {
+      "id": "fix-route",
+      "status": "pass",
+      "evidence": "Corrections stay inside approved plan/spec: fix article facts and links, add not-prose/reset to Stat/StatGrid or grid styling, strengthen content test assertions, and pin route shared-map wiring. No route, data contract, or scope change; route to write-spec update then implement-ticket and fresh review round 2."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "disposition": "fix",
+      "confidence": 95,
+      "impact": "medium",
+      "location": "apps/web/app/content/articles/2026-pokemon-tcg-wrapped.mdx:62",
+      "summary": "Slowking source link points to /tournaments/550 Melbourne, won by Hiromu Sasaki on Dragapult, rather than Slowking's wins /584 Gdansk and /586 Stuttgart.",
+      "evidence": "Appendix rows show /550 Melbourne winner Dragapult; /584 Gdansk Aarni Karjala Slowking; /586 Stuttgart Leander Andreichuk Slowking.",
+      "fixDirection": "Link Slowking's two wins (/584 and /586) or point the label at one correct Slowking win, matching the appendix."
+    },
+    {
+      "id": "F2",
+      "severity": "high",
+      "disposition": "block",
+      "confidence": 98,
+      "impact": "high",
+      "location": "apps/web/app/content/articles/2026-pokemon-tcg-wrapped.mdx:92",
+      "summary": "What to watch in 2027 says Basic Box won Baltimore, Frankfurt, and Las Vegas; Frankfurt was won by Tomasz Chalupka on Alakazam Dusknoir.",
+      "evidence": "Appendix /579 Frankfurt winner Tomasz Chalupka Alakazam Dusknoir; Basic Box won /577 Baltimore, /582 Nice, /587 Las Vegas; existing Frankfurt recap confirms Chalupka.",
+      "fixDirection": "Replace Frankfurt with Nice or name Frankfurt's actual winner and deck, preserving verified links."
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "disposition": "fix",
+      "confidence": 95,
+      "impact": "medium",
+      "location": "apps/web/app/content/articles/2026-pokemon-tcg-wrapped.mdx:70",
+      "summary": "Nine different decks won the first twelve events is false; the first twelve appendix rows have 8 distinct winning deck labels.",
+      "evidence": "First twelve chronological rows: Gardevoir Jellicent, Gholdengo Lunatone, Grimmsnarl Froslass, Dragapult Dusknoir, Gardevoir, Gholdengo Lunatone, Mega Absol Box, Charizard Noctowl, Ceruledge, Gholdengo Lunatone, Mega Absol Box, Gardevoir; N's Zoroark first appears at the 15th event.",
+      "fixDirection": "Change the claim to eight different decks, or qualify a different verified window."
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "disposition": "fix",
+      "confidence": 85,
+      "impact": "medium",
+      "location": "apps/web/app/content/articles/2026-pokemon-tcg-wrapped.mdx:31,72,94,96",
+      "summary": "Extended Top 8 counts (296 slots, 55 Dragapult, 29 Dragapult Dusknoir, 14 Gholdengo Lunatone, 13 Mega Absol Box, 13 Crustle, 12 Grimmsnarl Froslass, 12 N's Zoroark, 11 Basic Box, no other label reached 30) are unlinked and absent from appendix and tests.",
+      "evidence": "Plan fact-check gate and spec require inline links for every numeric claim; appendix records only rank-1 winners and player counts.",
+      "fixDirection": "Add durable inline citations to the Limitless source pages for these counts and cover them in tests, or remove unsupported counts."
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "disposition": "fix",
+      "confidence": 92,
+      "impact": "medium",
+      "location": "packages/ui/src/components/StatGrid.tsx:11; Stat.tsx:15-20; apps/web/app/routes/articles.$slug.tsx:164",
+      "summary": "Tailwind Typography prose rules leak into Stat and StatGrid: dl margins, dt top margin and weight, dd padding-inline-start indent the cards inside article prose.",
+      "evidence": "@tailwindcss/typography 0.5.19 styles dl, dt, and dd; article route uses prose prose-invert; other embedded article components set not-prose; StatGrid omits it.",
+      "fixDirection": "Add not-prose to StatGrid defaults (or reset prose-affected properties) and verify card layout in article prose; keep workshop styling neutral."
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "disposition": "advisory",
+      "confidence": 60,
+      "impact": "low",
+      "location": "apps/web/tailwind.config.ts:9-12; article MDX table wrappers",
+      "summary": "Tailwind content globs exclude .mdx, so raw wrapper utility classes are emitted only because the same classes appear in scanned TSX today.",
+      "evidence": "Current wrapper classes my-6, w-full, overflow-x-auto also occur in scanned TSX; future MDX-only utility classes would not generate.",
+      "fixDirection": "Consider adding mdx to Tailwind content globs or documenting the constraint; advisory only."
+    },
+    {
+      "id": "F8",
+      "severity": "medium",
+      "disposition": "fix",
+      "confidence": 95,
+      "impact": "medium",
+      "location": "apps/web/app/features/articles/pokemon-tcg-wrapped.test.ts:137-148,186-201",
+      "summary": "Content tests allow aggregate and prose drift: they assert only Hedrick 3, Matricardi 2, and four deck counts, not 34 distinct champions, repeat structure, remaining deck distribution, Top 8 counts, or year-in-numbers table values.",
+      "evidence": "Spec test case 9 requires failure if any aggregate, citation table value, or required section drifts; false prose claims F1-F3 pass current tests.",
+      "fixDirection": "Add assertions for distinct winner count 34, only Hedrick/Matricardi repeat, complete rank-1 and Top 8 deck distributions, and year-in-numbers table aggregates derived from the appendix; assert prose claims against appendix-derived values where feasible."
+    },
+    {
+      "id": "F10",
+      "severity": "medium",
+      "disposition": "fix",
+      "confidence": 90,
+      "impact": "medium",
+      "location": "apps/web/app/features/articles/pokemon-tcg-wrapped.test.ts:44-66,68-98,177-181",
+      "summary": "Content test discards Event-cell and Hedrick table link URLs, accepts impossible dates, does not check inclusive 2026 calendar range, and has no absolute-https link assertion.",
+      "evidence": "extractEventRows reads only final URL cell; extractHedrickRows strips links; date regex /^2026-\\d{2}-\\d{2}$/ accepts 2026-99-99; no link scheme test.",
+      "fixDirection": "Assert Event-cell link equals Limitless URL column, Hedrick links point to expected tournament IDs, dates are real calendar dates from 2026-01-01 through 2026-12-31, and all markdown links are absolute https URLs."
+    },
+    {
+      "id": "F11",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 85,
+      "impact": "low",
+      "location": "apps/web/app/features/articles/pokemon-tcg-wrapped.test.ts:132-135; apps/web/app/routes/articles.$slug.tsx:15,165-167",
+      "summary": "Rendered MDX test imports MDXComponents directly and never pins the route's use of the shared map, so route-local override drift can ship green.",
+      "evidence": "Test constructs Markdown directly from shared export; route currently imports it correctly, but no test renders route or checks route wiring.",
+      "fixDirection": "Add a route/shared-map wiring assertion or route render test covering the shared override map and article output."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review was performed read-only against commit ca328cf3ed3bc54ffb956bd01b0a691225bae0e4 with a clean worktree; no code was changed by lenses, judge, or report author.",
+      "impact": "low",
+      "validation": "git status was clean before writing this report and head matched."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four default lenses and an independent judge evaluated the full diff against ticket #637, active plan, and active spec. Nine supported findings were accepted (including advisory F7); the main defects are directly reproducible in the article table and prose. Residual risk is that fixes need a fresh round-2 review to verify factual corrections, chase typography fix, and strengthened tests. No missing audits.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 12,
+    "review.findings_accepted": 9,
+    "review.findings_rejected": 2,
+    "review.confidence": 93,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "subject": "cdierkens/pokedojo#637 feat(web): publish 2026 Pokemon TCG Wrapped article",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #637 Worktree record matches branch feat/637-pokemon-tcg-wrapped at .worktrees/feat-637-pokemon-tcg-wrapped; initial tree had only the untracked plan/spec/report docs from this workflow. Plan docs/plans/2026-12-31-pokemon-tcg-wrapped.md status active and approved 2026-12-31. Spec docs/specs/2026-12-31-pokemon-tcg-wrapped.md approved by Chris on 2026-12-31 and set to status active."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge round 3 outcome pass, recommendation proceed, confidence 86, 0 findings, 0 missing audits. Spec challenge round 4 outcome pass, recommendation proceed, confidence 86, 0 findings, 0 missing audits. Human decision on table overflow: Option A, article-only raw div wrappers, no shared table override."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Added packages/ui/src/components/Stat.test.tsx and apps/web/app/features/articles/pokemon-tcg-wrapped.test.ts before implementing components and article. Initial UI run failed resolving ./Stat and ./StatGrid; initial web run failed resolving ~/features/articles/mdx-components. After partial implementation, article render test failed 2/5: StatGrid rendered only the first Stat, and prose word count was 1171 before expanding the body to 1762 words. Then all passed."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ui test passed 28 files / 97 tests (including 5 new Stat/StatGrid tests). pnpm --filter web test passed 100 files / 837 tests (including 5 new wrapped article tests). Targeted wrapped test 5/5 and targeted Stat test 5/5."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ui typecheck, lint, and build-storybook pass. pnpm --filter web typecheck, lint, and build pass. rg found no local function Stat in the workshop route. Dev server route /articles/2026-pokemon-tcg-wrapped returned 200 with title, four stat cards, Player of the Year Callout, KQ-32rHXKM8 embed, and 37-row appendix; /articles, /, and /sitemap.xml returned 200 and included the article. Link audit checked 46 unique https URLs including 37 Limitless tournament pages, list URL, PokeDojo article/academy links, and YouTube watch/embed URLs: 46/46 returned 200. Playwright at 375px and 1280px showed article table wrappers present for all 3 tables, appendix table scrolls inside its wrapper at 375px, document scrollWidth equals viewport width at both sizes, and 37 appendix rows render after opening details. Post-deploy live check remains for release."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "11 files changed in implementation commits: 6 Slice 1 files (Stat/StatGrid components, story, test, package export, workshop route migration) and 5 Slice 2 files (shared mdx-components, article route import, 2026-pokemon-tcg-wrapped.mdx, content test, docs/INDEX.md count 13 to 15). No new route, loader contract, database/API dependency, shared table override, or unrelated article edits."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The markdown-to-jsx 9.8.0 StatGrid render works when the single-line StatGrid sits on the line immediately after the intro paragraph inside the same paragraph block; this keeps all four Stat children in the rendered output. The content test enforces all four labels/values and will fail if the form regresses.",
+      "impact": "medium",
+      "validation": "Article render test asserts all four labels/values and the StatGrid dl; dev-server render and Playwright confirmed 4 stat cards at 375px and 1280px."
+    },
+    {
+      "text": "Post-deploy live verification at https://pokedojo.pro/articles/2026-pokemon-tcg-wrapped and sitemap check are release-stage actions, not run during implementation.",
+      "impact": "low",
+      "validation": "Release workflow should run the spec post-deploy live check after merge and deploy."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All spec tests, lint, typecheck, Storybook build, web build, dev route smoke, discovery surfaces, full link audit, and 375px/1280px Playwright overflow checks passed. Remaining verification is independent review and release-stage post-deploy live check; no missing implementation audits.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 2,
+    "implement.tests_passed": 934,
+    "implement.files_changed": 11,
+    "implement.fix_round": 1,
+    "implement.confidence": 94,
+    "implement.audits_missing": 0
+  }
+}

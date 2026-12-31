@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "subject": "cdierkens/pokedojo#637 feat(web): publish 2026 Pokemon TCG Wrapped article @ 5e135c15ac77dc5da7fd6742a1e4834c664c0b16",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree clean at HEAD 5e135c15ac77dc5da7fd6742a1e4834c664c0b16 on branch feat/637-pokemon-tcg-wrapped. Verification commands ran at 90cf3cce and were committed in fadb41ef; branch then merged origin/main (c1ed8f6c release reports and e01a8181 infra docs/Pulumi secrets only, no apps/packages/docs/INDEX changes). Latest review report round 3 passed at confidence 94 with no findings and no missing audits on reviewed commit 6632d75e4bbef02c2c21a0471137a4717e12bdf3."
+    },
+    {
+      "id": "command-ui-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ui test exit 0; 28 files / 97 tests passed including 5 Stat/StatGrid tests."
+    },
+    {
+      "id": "command-ui-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ui typecheck exit 0; tsc --noEmit passed."
+    },
+    {
+      "id": "command-ui-lint",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ui lint exit 0; eslint passed."
+    },
+    {
+      "id": "command-ui-build-storybook",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ui build-storybook exit 0; static Storybook built including Stat/StatGrid story."
+    },
+    {
+      "id": "command-web-test",
+      "status": "pass",
+      "evidence": "pnpm --filter web test exit 0; 100 files / 840 tests passed including 8 wrapped article tests."
+    },
+    {
+      "id": "command-web-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter web typecheck exit 0; tsc passed."
+    },
+    {
+      "id": "command-web-lint",
+      "status": "pass",
+      "evidence": "pnpm --filter web lint exit 0; eslint passed."
+    },
+    {
+      "id": "command-web-build",
+      "status": "pass",
+      "evidence": "pnpm --filter web build exit 0; React Router client and SSR builds completed."
+    },
+    {
+      "id": "command-rg-no-local-stat",
+      "status": "pass",
+      "evidence": "rg -n \"function Stat\" apps/web/app/routes/toolbelt.workshop.$deckId.$gameId.tsx returned no matches (exit 1 expected)."
+    },
+    {
+      "id": "command-link-audit",
+      "status": "pass",
+      "evidence": "Extracted all unique https URLs from 2026-pokemon-tcg-wrapped.mdx plus generated YouTube watch and nocookie embed URLs: 46 unique URLs checked, all 46 returned HTTP 200, 0 failures. All markdown links are https."
+    },
+    {
+      "id": "command-dev-route-and-discovery",
+      "status": "pass",
+      "evidence": "Local dev server on 5173: /articles/2026-pokemon-tcg-wrapped returned 200 with title, four stat cards, Player of the Year Callout, KQ-32rHXKM8 embed, 37-row appendix, three tables with wrappers. /articles, / and /sitemap.xml returned 200 and contained slug 2026-pokemon-tcg-wrapped."
+    },
+    {
+      "id": "command-responsive-playwright",
+      "status": "pass",
+      "evidence": "Playwright at 375px and 1280px on local dev: document scrollWidth equals innerWidth (375/375, 1280/1280), 4 stat cards, dl class includes not-prose, every table has parent my-6 w-full overflow-x-auto, appendix wrapper scrolls (clientWidth 327, scrollWidth 761) at 375px, details opens with 37 rows, iframe src and Callout present. Element screenshots of the stat grid at both widths visually confirmed aligned labels/values without prose indentation."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Stat/StatGrid APIs, token classes, dl/dt/dd semantics, optional detail, blank label/value null return, className merge, exports, Storybook story, and 5 unit tests verified by tests and diff; grid includes not-prose so article prose Typography rules do not apply."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "Workshop game review imports Stat/StatGrid from @pokedojo/ui, preserves Result/Turns/Prizes/KOs labels and values, uses StatGrid className mb-8, has no local function Stat, and web typecheck/tests pass."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "MDXComponents and helper components extracted to apps/web/app/features/articles/mdx-components.tsx; article route imports shared map and passes options={{ overrides: MDXComponents }} with no local override object or table override; existing article overrides preserve prior behavior and existing articles contain no Stat/StatGrid/Callout usage."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "Article frontmatter exact title/category/description/publishedAt; required headings present; prose body before Method and sources is 1,724 words (within 1,500-2,000); exact Player of the Year Callout, single-line four-stat StatGrid, Hedrick Top 8 table with correct links, 37-row appendix, 55/29 Top 8 counts linked, Worlds YouTube embed id KQ-32rHXKM8 start 13, Senior/Junior champions, Method and sources, and all three tables wrapped in article-only overflow divs; no runtime fetch/import markers."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "Content tests pass 8/8: frontmatter exact; rendered MDX asserts stats, Callout, YouTube URL/title, not-prose dl, wrapped tables, rendered href/src https; route wiring pinned; appendix asserts 37 rows, unique matching Event-cell and Limitless URLs, valid sorted 2026 dates, sum 67,973, 19 host countries, 34 distinct winners, only Hedrick 3 and Matricardi 2 repeat, full rank-1 deck distribution, first-twelve 8 distinct decks; year-in-numbers table aligned; Hedrick rows exact with URLs; prose claims and citations pinned to appendix."
+    },
+    {
+      "id": "criterion-6",
+      "status": "pass",
+      "evidence": "/articles returned 200 and links /articles/2026-pokemon-tcg-wrapped; / returned 200 and includes article slug; /sitemap.xml returned 200 and includes slug; dev route 200 renders full article."
+    },
+    {
+      "id": "criterion-7",
+      "status": "pass",
+      "evidence": "All 46 unique article/embed URLs returned 200; all markdown links use absolute https."
+    },
+    {
+      "id": "criterion-8",
+      "status": "pass",
+      "evidence": "Playwright 375px and 1280px no page horizontal overflow; article table wrappers present and appendix table scrolls inside wrapper at 375px; stat grid aligns without prose indentation at both widths; local screenshots reviewed."
+    },
+    {
+      "id": "criterion-9",
+      "status": "pass",
+      "evidence": "docs/INDEX.md line says Articles (15 MDX files, full rendering); apps/web/app/content/articles contains 15 .mdx files."
+    },
+    {
+      "id": "criterion-10",
+      "status": "pass",
+      "evidence": "Post-deploy live check at https://pokedojo.pro/articles/2026-pokemon-tcg-wrapped and live sitemap confirmation require merge/deploy; human accepted deferring them to production follow-up on 2026-12-31. Steps are recorded on ticket #637 Manual QA checklist."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "Human accepted deferring post-deploy live QA to release/production follow-up on 2026-12-31; no pre-release manual QA remains. Ticket #637 Manual QA checklist records the live URL, sitemap, and responsive visual checks to run after deploy."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Post-deploy live article and sitemap verification cannot run before merge/deploy and is deferred to release/production follow-up with human acceptance on 2026-12-31.",
+      "impact": "low",
+      "validation": "Recorded as Manual QA checklist on ticket #637 and run in production-follow-up."
+    },
+    {
+      "text": "All local automated verification ran against reviewed code head 6632d75e with only report commits after it; merging origin/main added docs/release reports and infra/Pulumi secrets rotation with no application, UI, article, or docs/INDEX changes.",
+      "impact": "low",
+      "validation": "git diff 90cf3cce..5e135c15 -- apps packages docs/INDEX.md is empty; worktree clean."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All 13 local required commands/checks and all 10 criteria are covered: 9 verified locally and criterion 10 explicitly deferred to post-deploy production follow-up with human acceptance on 2026-12-31. Review round 3 passed at 94 with zero findings and zero missing audits. No failed local checks. Residual risk is the live deployed page rendering and sitemap inclusion, checked in follow-up.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Human accepted post-deploy QA deferral on 2026-12-31 and agreed to proceed to release prep."
+    ]
+  },
+  "metrics": {
+    "verify.checks_run": 13,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 10,
+    "verify.criteria_verified": 10,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 94,
+    "verify.audits_missing": 0
+  }
+}

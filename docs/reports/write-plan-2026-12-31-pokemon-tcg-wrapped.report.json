@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-pokemon-tcg-wrapped.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #637 is a direct ticket with Source artifact None, claimed by cdierkens, labeled stage:plan and stage:spec after approval, and tracked on project 4. Ticket worktree feat/637-pokemon-tcg-wrapped is active at .worktrees/feat-637-pokemon-tcg-wrapped; no prior plan existed for this ticket."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, CONTEXT.md, docs/agents/ui-guidelines.md, docs/INDEX.md, article frontmatter/route/index/sitemap code, article feature components and tests, packages/ui components/stories/tests, the workshop game review route, the worlds 2026 recap and Zoroark guide, the Limitless tournament source, live Limitless official list pages 1-2 and tournament pages, and BigQuery raw_items rows. Baseline measured in this worktree: web 99 files / 832 tests pass; ui 27 files / 92 tests pass."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "Two planning rounds resolved product decisions: calendar-2026 official Limitless scope, Masters lens plus Senior/Junior Worlds champions, data-backed awards with explicit criteria, shared Stat/StatGrid primitive adoption including workshop migration, metadata, outline, reusable MDX overrides module, single-line StatGrid MDX contract, per-event citation table, host-country definition, and docs count update. Open questions: none."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan has frontmatter title/status/date, Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses, Slices, Risks and stop points, and Open questions. Fresh challenge-artifact plan rounds: revise (64), revise (78), pass (86) with no findings and no missing audits."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Plan selects static MDX plus shared Stat/StatGrid primitive and shared MDXComponents module, rejects runtime fetch, one-off component, extra AwardCard, plain MDX only, championship-season-only, community-event inclusion, and multiline Stat children. UI lens records triggers, reused pieces, and missing shared pieces. Two vertical slices include verification, docs, rollback, and stop points."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No root GLOSSARY.md exists and no new domain term was confirmed. No ADR was written because the new presentational primitives and static article are reversible and do not settle a hard-to-reverse architecture tradeoff."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Limitless data fetched on 2026-12-31 is stable for article drafting; event list pages can shift later, so the article includes a per-event URL table and the extraction date.",
+      "impact": "medium",
+      "validation": "Content test checks internal consistency of the event table and aggregate stats; implementation verifies live links."
+    },
+    {
+      "text": "markdown-to-jsx 9.8.0 single-line nested StatGrid contract remains the supported authoring form until a parser change or shared component contract changes.",
+      "impact": "medium",
+      "validation": "Article content test renders the MDX through the shared MDXComponents and asserts every Stat label/value."
+    },
+    {
+      "text": "BigQuery official row reconciliation and implementation checks (lint, typecheck, tests, build, dev route smoke) have not run at plan approval; they are required in the slices.",
+      "impact": "low",
+      "validation": "Slice verification lists ui/web tests, lint, typecheck, build, route smoke, and post-deploy live check."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh challenge-artifact plan round 3 passed with confidence 86, 0 findings, and 0 missing audits after correcting event counts, Top 8 scope, MDX authoring contract, durable citations, workshop Stat migration, and docs count. Residual risk is deferred implementation verification and live Limitless page drift. What would raise confidence: implementation test/lint/build outputs and live route smoke.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approved by Chris on 2026-12-31 after the decision overview."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 2,
+    "plan.questions": 10,
+    "plan.rounds": 2,
+    "plan.confidence": 86,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}
