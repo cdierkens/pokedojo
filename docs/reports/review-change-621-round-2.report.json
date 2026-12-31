@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#621 fix/621-session-json-cap round-2 @ 3357e0586b4fa1dce608b7eb8051a2a3e6430869",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD 3357e0586b4fa1dce608b7eb8051a2a3e6430869 on branch fix/621-session-json-cap matches the supplied reviewed head and ticket #621 Worktree branch/path (.worktrees/fix-621-session-json-cap). Working tree was clean before and after reads, tests, and the read-only probe (git status --porcelain --untracked-files=all empty). Diff 2952e34..HEAD touches apps/web/app/lib/auth/session-handler.server.ts and apps/web/app/lib/auth/identity.server.test.ts for code (commits 25884f4 and c89419d), plus committed plan/spec/report docs. Plan docs/plans/2026-12-30-session-json-cap.md is active with plan challenge round 2 pass/proceed confidence 92, 0 findings, 0 missing audits. Active review-1 spec docs/specs/2026-12-30-session-json-cap-review-1.md has spec challenge round 1 pass/proceed confidence 93, 0 findings, 0 missing audits. Ticket stage label is stage:review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh-context lenses ran: behavior and plan conformance (0 findings), architecture and maintainability (0 findings), tests and edge cases (0 findings), security and data safety (0 findings), and auth and public API risk (1 finding on reader.cancel destroying the production Express request stream so chunked over-limit POST /auth/session yields ECONNRESET instead of 413; risk-specific lens for the auth and public API surface)."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge independently read session-handler.server.ts, request-body.ts, request-body.test.ts, identity.server.test.ts, server.js, ticket #621, active plan, active review-1 spec, round-1 review report, and installed dependency sources for @react-router/express 8.3.1 and @react-router/node 8.3.1. Judge verified round-1 F1 is fixed (constant lock at identity.server.test.ts:206-208 and exact 16 KiB acceptance at :210-220) and reran targeted vitest 27/27 pass; reran pnpm lint (9/9), pnpm typecheck (11/11), and pnpm test (11/11) with exit 0 via turbo cache replay. Judge ran a read-only Node v26.5.0 Express 5.2.1 probe mirroring the production adapter (createReadableStreamFromReadable(req) wrapper plus real handleSessionRequest with spy verifier): declared Content-Length 16385 returned HTTP 413 Payload Too Large with Cache-Control no-store; chunked Transfer-Encoding body of 20 KiB produced handler Response 413 but req was destroyed and res closed before writableEnded, adapter write failed WritableClosedError, and client received ECONNRESET/socket hang up. Judge accepted the single lens finding as R2-F1 medium/fix; no duplicate candidates to merge."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected findings: none (0). Four lenses returned no findings; the single auth/public API risk lens finding was independently supported by dependency source (apps/web node_modules @react-router/express dist/index.js:33-53 createRemixRequest and @react-router/node dist/index.js:235-238,265-271 StreamPump.cancel -> stream.destroy) and by the production-adapter-shaped probe, so it was accepted as R2-F1. No duplicate candidates."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "fail",
+      "evidence": "Behavior and plan conformance lens found 0 findings and judge confirmed handler code follows plan lines 24-44 and active review-1 spec lines 17-19, including preserved 405/403/204/415/400/401/503/204 behavior and F1's exact-limit tests. However accepted R2-F1 means production behavior does not satisfy the ticket intended outcome and plan acceptance criteria that chunked oversized POST /auth/session returns 413: through apps/web/server.js and @react-router/express createRemixRequest the client receives ECONNRESET because reader.cancel() destroys the underlying req stream. Plan behavior line 32 itself prescribes cancelling the reader, so resolving R2-F1 requires planning/spec revision and human approval rather than a mechanical in-scope handler edit."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture and maintainability lens found 0 findings. Judge confirmed reuse of readCappedBytes follows plan D2 and existing request-body patterns; MAX_SESSION_BODY_BYTES is exported beside ExchangeBody and decodeExchangeBody; two-stage Schema.decodeUnknown(Schema.parseJson()) then decodeExchangeBody follows tracker-sync envelope pattern and D3; no coupling, boundary, duplication, or contract drift; no new dependencies; only the two in-scope code files changed. The shared-helper cancel behavior defect is captured in R2-F1 and noted as a fix-layer/scope decision."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Tests and edge cases lens found 0 findings; judge reran targeted identity.server.test.ts 27/27 pass and confirmed round-1 F1 is addressed, exact-limit acceptance covers streamed and declared equal paths, and declared/chunked oversized, absent body, malformed JSON, schema-invalid, same-origin, content-type, method, DELETE, and verifier error tests assert expected results and zero verifier calls. However the chunked oversized test at identity.server.test.ts:189-197 uses a synthetic Blob Request that passes even though the production Express adapter returns ECONNRESET, so the suite does not prove the 413 public API contract through production wiring. R2-F1 fix direction requires a production-adapter-shaped Express/raw HTTP chunked test asserting the client sees 413, which is outside the current plan/spec touchpoints."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security and data safety lens found 0 findings. Judge confirmed readCappedBytes enforces a 16 KiB byte cap before TextDecoder/JSON parsing and rejects declared Content-Length above limit before reading; streamed overflow stops after one chunk crosses the cap without retaining that chunk; no IdentityVerifier is resolved before cap, parse, and schema validation pass; error responses keep Cache-Control no-store and no Set-Cookie; same-origin and JSON content-type CSRF guards are unchanged; no secrets, permissions, dependencies, or migrations change. In the probe the chunked path still bounded memory and never reached the verifier; the defect is the destroyed response/socket and wrong client error contract, not an auth bypass or memory exhaustion."
+    },
+    {
+      "id": "concern-auth-public-api",
+      "status": "fail",
+      "evidence": "Auth and public API risk lens finding accepted as R2-F1 (medium/fix). Verified with installed @react-router/express@8.3.1 createRemixRequest wrapping req via createReadableStreamFromReadable(req) and @react-router/node@8.3.1 StreamPump.cancel calling this.stream.destroy(reason), plus Node v26.5.0 Express probe: valid same-origin application/json chunked POST /auth/session above 16 KiB yields ECONNRESET at the client instead of HTTP 413 Payload Too Large; declared over-limit still yields 413 and exact-limit valid bodies still succeed. Existing wire behavior for normal valid, malformed, cross-site, content-type, method, DELETE, 401, and 503 cases remains preserved."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits (0). Plan challenge round 2 is pass/proceed at confidence 92 with 0 missing audits; active review-1 spec challenge round 1 is pass/proceed at confidence 93 with 0 missing audits; judge independently ran targeted 27/27, lint, typecheck, and full test commands exit 0, plus the adapter probe. Ticket Manual QA for dev sign-in and sign-out remains a release-stage item and is not a missing review audit. The missing production-adapter regression test is part of accepted R2-F1 fix direction, not a missing checker audit."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R2-F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Route: write-plan and human (behavior/scope change outside approved plan/spec). A chunked POST /auth/session with no Content-Length, valid same-origin provenance and application/json content type, and a body above 16 KiB served through apps/web/server.js cannot return HTTP 413 because readCappedBytes overflow handling calls reader.cancel(); @react-router/express wraps the Express IncomingMessage with createReadableStreamFromReadable(req) and @react-router/node StreamPump.cancel calls this.stream.destroy(reason), destroying req/socket before the handler's 413 response can be written, so the client sees ECONNRESET/network failure instead of 413 Payload Too Large. Memory stays bounded and the verifier is never called, but the public API error contract and ticket/plan acceptance criterion that chunked oversized bodies return 413 fail. Fix direction: stop cancelling the underlying request stream on streamed overflow so the 413 can complete (for example release the reader lock without reader.cancel or otherwise avoid destroying the adaptor-owned stream), or enforce the streamed cap before React Router wraps req or at the Express server.js layer; add a production-adapter-shaped Express/raw HTTP chunked test asserting the client sees 413. Because this changes shared readCappedBytes behavior (also consumed by form routes), or touches plan non-goal server.js, and adds an adapter test outside the approved plan/spec touchpoints, route to write-plan and the human before write-spec/implement.",
+      "evidence": "apps/web/app/lib/request-body.ts:25-28 calls Effect.ignore(Effect.tryPromise({try: () => reader.cancel()})) when next > limit; apps/web/app/lib/auth/session-handler.server.ts:64-70 consumes readCappedBytes(request, MAX_SESSION_BODY_BYTES); apps/web/server.js:27 installs createRequestHandler from @react-router/express 8.3.1, whose dist/index.js:33-53 createRemixRequest sets init.body = createReadableStreamFromReadable(req) for non-GET/HEAD, and @react-router/node 8.3.1 dist/index.js:235-238,265-271 wraps StreamPump whose cancel(reason) calls this.stream.destroy(reason). Read-only Node v26.5.0 Express 5.2.1 probe mirroring that adapter with real handleSessionRequest and spy verifier: declared Content-Length 16385 returned status 413 body Payload Too Large with Cache-Control no-store; chunked body of 20 KiB returned handler Response 413 but req aborted/destroyed true, res closed with writableEnded false, adapter write threw WritableClosedError, and client received ECONNRESET socket hang up. Targeted identity.server.test.ts passed 27/27, including Blob chunked test at :189-197 which cannot observe adapter socket destruction. Active review-1 spec line 120 says stop and return to planning if readCappedBytes must change behavior or signature; plan scope lines 20-21 and non-goal line 21 exclude server.js changes.",
+      "location": "apps/web/app/lib/request-body.ts:25-28; apps/web/app/lib/auth/session-handler.server.ts:64-70; apps/web/app/lib/auth/identity.server.test.ts:189-197; apps/web/server.js:27 via @react-router/express@8.3.1 and @react-router/node@8.3.1"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Round-1 F1 is resolved: MAX_SESSION_BODY_BYTES is locked to 16 * 1024 and exact-limit streamed and declared-equal requests are accepted with 204, Set-Cookie, Cache-Control no-store, and one verifier call; handler-level behavior matches the approved plan and active review-1 spec.",
+      "impact": "low",
+      "validation": "Read identity.server.test.ts:206-220 and session-handler.server.ts; judge reran targeted vitest 27/27 pass."
+    },
+    {
+      "text": "Fixing R2-F1 changes shared readCappedBytes behavior or plan-non-goal server.js wiring, or adds an adapter test outside the approved plan/spec touchpoints, so it cannot be handled by an in-scope spec fix loop without human planning approval.",
+      "impact": "medium",
+      "validation": "Plan scope and non-goals lines 20-22, plan D5 line 58, active review-1 spec touchpoints and stop point line 120; request-body.ts readCappedFormData usage."
+    },
+    {
+      "text": "The probe faithfully mirrors the production adapter by copying @react-router/express createRemixRequest body wrapping and passing the resulting Request to the real handleSessionRequest; it did not launch the compiled production build/server bundle or Cloud Run TLS proxy.",
+      "impact": "low",
+      "validation": "Inspected @react-router/express 8.3.1 and @react-router/node 8.3.1 installed dist sources and reproduced declared 413 versus chunked ECONNRESET with same-origin headers on Node v26.5.0 Express 5.2.1."
+    },
+    {
+      "text": "The same reader.cancel() pattern may also affect other routes using readCappedBytes/readCappedFormData and tracker-sync's separate readCappedBody on chunked overflow; this review only accepted the session route finding under ticket #621.",
+      "impact": "medium",
+      "validation": "grep found reader.cancel() in request-body.ts:26 and tracker-sync/envelope.ts:97; planning should decide shared-fix scope."
+    }
+  ],
+  "openQuestions": [
+    "Fix-layer choice for R2-F1: change shared readCappedBytes/readChunks overflow handling for all callers (including form routes) so 413 responses can complete, or enforce the streamed cap in apps/web/server.js/Express before React Router wraps req? Requires write-plan and human decision because it changes shared behavior or a plan non-goal.",
+    "Should other routes using readCappedBytes/readCappedFormData and tracker-sync's separate readCappedBody reader.cancel() pattern be fixed in the same planning slice or tracked as follow-up, given their chunked overflow paths likely show the same ECONNRESET behavior in production?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Five fresh lenses and a separate judge reviewed diff 2952e34..3357e0586b4fa1dce608b7eb8051a2a3e6430869, active plan, active review-1 spec, round-1 review report, all touched source files, installed @react-router/express 8.3.1 and @react-router/node 8.3.1 sources, and package versions. Judge reran targeted vitest 27/27 pass and pnpm lint (9/9), pnpm typecheck (11/11), pnpm test (11/11) exit 0 via turbo cache replay, and ran a read-only Node v26.5.0 Express 5.2.1 production-adapter-shaped probe: declared over-limit returned HTTP 413 Payload Too Large; chunked 20 KiB body produced handler Response 413 but req destroyed and res closed, adapter WritableClosedError, client ECONNRESET. Accepted R2-F1 medium/fix. Residual risks: shared readCappedBytes and tracker-sync readCappedBody cancelling the request stream likely affects other routes on chunked overflow; fix layer and planning scope unresolved; probe mirrored adapter rather than launching the compiled production build; manual dev sign-in and sign-out QA remains for release. Missing audits: none. What would raise confidence: human/write-plan decision on fix layer and scope, revised spec with Express/raw HTTP adapter-shaped test asserting 413 for chunked oversized requests, implementation fix, fresh review round 3, and green CI/deploy smoke.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Accepted R2-F1 (medium/fix) changes approved-plan behavior/scope: fixing it requires changing shared readCappedBytes behavior (consumed by form routes), or touching plan non-goal apps/web/server.js, or adding an Express/raw HTTP adapter test outside approved plan/spec touchpoints. Active review-1 spec stop point line 120 says return to planning if readCappedBytes must change behavior or signature, and plan scope/non-goals exclude server.js; per review-change routing this goes to write-plan and the human before write-spec/implement.",
+      "Production public API contract fails: a chunked oversized POST /auth/session through apps/web/server.js receives ECONNRESET instead of HTTP 413 Payload Too Large, contradicting the ticket intended outcome and plan acceptance criteria; the review cannot pass until fixed.",
+      "Unresolved fix-layer question: choose a shared readCappedBytes behavior change versus server.js/Express-layer enforcement, and decide whether other routes using the same reader.cancel() pattern are in scope."
+    ]
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 5,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.confidence": 93,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}
