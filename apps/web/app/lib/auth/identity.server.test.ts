@@ -203,6 +203,22 @@ describe("handleSessionRequest", () => {
     expect(calls).toBe(0);
   });
 
+  it("locks the session body cap at 16 KiB", () => {
+    expect(MAX_SESSION_BODY_BYTES).toBe(16 * 1024);
+  });
+
+  it("accepts a valid body at the exact 16 KiB limit", async () => {
+    const raw = JSON.stringify({ idToken: "x".repeat(MAX_SESSION_BODY_BYTES - 14) });
+    expect(new TextEncoder().encode(raw).byteLength).toBe(MAX_SESSION_BODY_BYTES);
+    for (const request of [post(raw), post(raw, { "content-length": String(MAX_SESSION_BODY_BYTES) })]) {
+      const { calls, result: response } = await runWithVerifierSpy(handleSessionRequest(request));
+      expect(response.status).toBe(204);
+      expect(response.headers.get("Set-Cookie")).toContain("session:alice");
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(calls).toBe(1);
+    }
+  });
+
   it("rejects an invalid ID token with 401 and no cookie", async () => {
     const response = await run(handleSessionRequest(post(JSON.stringify({ idToken: "bad-token" }))));
     expect(response.status).toBe(401);
