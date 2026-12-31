@@ -39,10 +39,16 @@ const ipFor = (name: string) => `198.51.100.${Math.floor(Math.random() * 200) + 
 const docId = (bucket: CardSearchQuotaBucket, subject: string) =>
   hashCardSearchQuotaSubject(bucket, subject);
 
-const seed = async (bucket: CardSearchQuotaBucket, subject: string, count: number, windowKey: string) => {
+const seed = async (
+  bucket: CardSearchQuotaBucket,
+  subject: string,
+  count: number,
+  windowKey: string,
+  expireAtMs = NOW + CARD_SEARCH_QUOTA_RETENTION_MS,
+) => {
   await col.doc(docId(bucket, subject)).set({
     count,
-    expireAt: Timestamp.fromMillis(NOW + CARD_SEARCH_QUOTA_RETENTION_MS),
+    expireAt: Timestamp.fromMillis(expireAtMs),
     windowKey,
   });
 };
@@ -54,7 +60,6 @@ describe("Card Search quota subject hashing", () => {
     expect(hashed).not.toContain("raw-uid");
     expect(hashCardSearchQuotaSubject("ip", "203.0.113.9")).toMatch(/^ip_[0-9a-f]{64}$/u);
   });
-});
 
   it("canonicalizes IPv6 /64 subjects and preserves uid/IPv4 hashing", () => {
     expect(hashCardSearchQuotaSubject("uid", "raw-uid")).toBe(
@@ -81,6 +86,7 @@ describe("Card Search quota subject hashing", () => {
     expect(hashCardSearchQuotaSubject("ip", "::ffff:cb00:7109")).toBe(mapped);
     expect(hashCardSearchQuotaSubject("ip", "203.0.113.10")).not.toBe(mapped);
   });
+});
 
 describeEmulator("Firestore CardSearchQuotaStore (emulator)", () => {
   it("creates hashed uid and ip docs with count, windowKey, and 24h expireAt", async () => {
@@ -145,36 +151,50 @@ describeEmulator("Firestore CardSearchQuotaStore (emulator)", () => {
     expect((await col.get()).size).toBe(before);
   }, 30_000);
 
-  it("reports uid before ip when both buckets are limited and leaves counts unchanged", async () => {
+  it("reports uid before ip when both buckets are limited and leaves docs unchanged", async () => {
     const uid = uidFor("both");
     const ip = ipFor("both");
     const windowKey = rateWindowKey(NOW);
-    await seed("uid", uid, CARD_SEARCH_QUOTA_UID_LIMIT_PER_HOUR, windowKey);
-    await seed("ip", ip, CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR, windowKey);
+    const seededExpireAt = NOW + CARD_SEARCH_QUOTA_RETENTION_MS - 60_000;
+    await seed("uid", uid, CARD_SEARCH_QUOTA_UID_LIMIT_PER_HOUR, windowKey, seededExpireAt);
+    await seed("ip", ip, CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR, windowKey, seededExpireAt);
 
     const blocked = await Effect.runPromise(Effect.either(store.consume({ ip, now: NOW, uid })));
     expect(blocked).toMatchObject({
       _tag: "Left",
       left: { _tag: "CardSearchQuotaExceededError", bucket: "uid", retryAfterSeconds: 1800 },
     });
-    expect((await col.doc(docId("uid", uid)).get()).get("count")).toBe(60);
-    expect((await col.doc(docId("ip", ip)).get()).get("count")).toBe(600);
+    const uidDoc = await col.doc(docId("uid", uid)).get();
+    const ipDoc = await col.doc(docId("ip", ip)).get();
+    expect(uidDoc.get("count")).toBe(60);
+    expect(ipDoc.get("count")).toBe(600);
+    expect(uidDoc.get("windowKey")).toBe(windowKey);
+    expect(ipDoc.get("windowKey")).toBe(windowKey);
+    expect(uidDoc.get("expireAt").toMillis()).toBe(seededExpireAt);
+    expect(ipDoc.get("expireAt").toMillis()).toBe(seededExpireAt);
   }, 30_000);
 
-  it("reports the ip limit without incrementing uid when uid has room", async () => {
+  it("reports the ip limit without changing uid or either doc when uid has room", async () => {
     const uid = uidFor("ip-only");
     const ip = ipFor("ip-only");
     const windowKey = rateWindowKey(NOW);
-    await seed("uid", uid, 1, windowKey);
-    await seed("ip", ip, CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR, windowKey);
+    const seededExpireAt = NOW + CARD_SEARCH_QUOTA_RETENTION_MS - 60_000;
+    await seed("uid", uid, 1, windowKey, seededExpireAt);
+    await seed("ip", ip, CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR, windowKey, seededExpireAt);
 
     const blocked = await Effect.runPromise(Effect.either(store.consume({ ip, now: NOW, uid })));
     expect(blocked).toMatchObject({
       _tag: "Left",
       left: { _tag: "CardSearchQuotaExceededError", bucket: "ip", retryAfterSeconds: 1800 },
     });
-    expect((await col.doc(docId("uid", uid)).get()).get("count")).toBe(1);
-    expect((await col.doc(docId("ip", ip)).get()).get("count")).toBe(600);
+    const uidDoc = await col.doc(docId("uid", uid)).get();
+    const ipDoc = await col.doc(docId("ip", ip)).get();
+    expect(uidDoc.get("count")).toBe(1);
+    expect(ipDoc.get("count")).toBe(600);
+    expect(uidDoc.get("windowKey")).toBe(windowKey);
+    expect(ipDoc.get("windowKey")).toBe(windowKey);
+    expect(uidDoc.get("expireAt").toMillis()).toBe(seededExpireAt);
+    expect(ipDoc.get("expireAt").toMillis()).toBe(seededExpireAt);
   }, 30_000);
 
   it("resets the ip window in the next UTC hour for uid and pre-cookie requests", async () => {
@@ -286,6 +306,9 @@ describeEmulator("Firestore CardSearchQuotaStore (emulator)", () => {
     const ipv4 = "198.51.100.42";
     const mapped = "::ffff:198.51.100.42";
     const separate = "198.51.100.43";
+    const windowKey = rateWindowKey(NOW);
+    await seed("ip", ipv4, 0, windowKey);
+    await seed("ip", separate, 0, windowKey);
 
     await Effect.runPromise(store.consume({ ip: ipv4, now: NOW, uid: null }));
     await Effect.runPromise(store.consume({ ip: mapped, now: NOW, uid: null }));
