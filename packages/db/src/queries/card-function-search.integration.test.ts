@@ -1,4 +1,4 @@
-import type { CardRepository } from "@pokedojo/logic";
+import type { CardRepository, CardSearchQuotaContext, CardSearchQuotaStoreService } from "@pokedojo/logic";
 /**
  * Integration test: proves the CardFunctionSearch pipeline fits together over
  * a small in-memory corpus — real `makeEmbeddingIndex` (real cosine), real
@@ -345,6 +345,9 @@ const REPOSITORY: CardRepository = {
   getStandardPrintsByName: () => Effect.die("not used"),
 };
 
+const QUOTA: CardSearchQuotaStoreService = { consume: () => Effect.void };
+const CTX: CardSearchQuotaContext = { ip: "203.0.113.9", now: Date.UTC(2026, 9, 12, 14, 30), uid: "uid-1" };
+
 function makeSearch() {
   return makeCardFunctionSearch({
     cards: CARD_SEARCH,
@@ -353,6 +356,7 @@ function makeSearch() {
     parser: PARSER,
     pool: makeStandardCardPool({ cards: CARD_SEARCH, repository: REPOSITORY }),
     profiles: PROFILES,
+    quota: QUOTA,
     vertex: VERTEX,
   });
 }
@@ -364,7 +368,7 @@ function makeSearch() {
 describe("CardFunctionSearch (integration)", () => {
   it("returns only cards matching the parsed function, ranked by fused score", async () => {
     const search = makeSearch();
-    const { results } = await Effect.runPromise(search.search({ ruleset: "standard", text: "what heals a big ex" }));
+    const { results } = await Effect.runPromise(search.search({ ruleset: "standard", text: "what heals a big ex" }, CTX));
 
     // Structured hard-filter: only the two heal cards survive.
     expect(results.map((r) => r.cardId).sort()).toEqual(["HEAL-001", "HEAL-002"]);
@@ -379,7 +383,7 @@ describe("CardFunctionSearch (integration)", () => {
   it("attaches usage archetype info to member cards when requested", async () => {
     const search = makeSearch();
     const { results } = await Effect.runPromise(
-      search.search({ ruleset: "standard", text: "what heals a big ex", usageArchetype: "Heal" }),
+      search.search({ ruleset: "standard", text: "what heals a big ex", usageArchetype: "Heal" }, CTX),
     );
 
     const wallys = results.find((r) => r.cardId === "HEAL-002");
@@ -392,10 +396,13 @@ describe("CardFunctionSearch (integration)", () => {
   it("filters by an explicit facet", async () => {
     const search = makeSearch();
     const { results, totalMatching } = await Effect.runPromise(
-      search.search({
-        facets: { category: new Set(["energy"]), functions: new Set([{ function: "heal" }]) },
-        ruleset: "standard",
-      }),
+      search.search(
+        {
+          facets: { category: new Set(["energy"]), functions: new Set([{ function: "heal" }]) },
+          ruleset: "standard",
+        },
+        CTX,
+      ),
     );
 
     // Both heal cards are trainers, not energy — the facet drops them.
@@ -406,7 +413,7 @@ describe("CardFunctionSearch (integration)", () => {
   it('surfaces a water-energy attack card for "water energy attack with retreat lock"', async () => {
     const search = makeSearch();
     const { results } = await Effect.runPromise(
-      search.search({ ruleset: "standard", text: "water energy attack with retreat lock" }),
+      search.search({ ruleset: "standard", text: "water energy attack with retreat lock" }, CTX),
     );
 
     expect(results.map((r) => r.cardId)).toContain("LOCK-001");
@@ -415,7 +422,7 @@ describe("CardFunctionSearch (integration)", () => {
   it('surfaces a darkness-type draw card for "dark pokemon with draw"', async () => {
     const search = makeSearch();
     const { results } = await Effect.runPromise(
-      search.search({ ruleset: "standard", text: "dark pokemon with draw" }),
+      search.search({ ruleset: "standard", text: "dark pokemon with draw" }, CTX),
     );
 
     expect(results.map((r) => r.cardId)).toContain("DARK-001");

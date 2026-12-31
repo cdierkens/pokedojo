@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-card-search-rate-limit.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket cdierkens/pokedojo#630 (OPEN, labels bug, area:web, stage:plan) states the problem at toolbelt.card-search.tsx:28-74 and card-function-search-live.ts:151-183, asks for a shared or edge quota before Gemini or Vertex work, 429 with Retry-After, anonymous first-query and pre-cookie handling, explicit count=1 decision, tests for those paths, and documented chosen limits. Plan lines 14-16, 22-26, 42-51, 83-93, and 129-160 match all of those: Firestore transactional windows shared across Cloud Run instances, 60/hour uid plus 600/hour IP, 429 with Retry-After, count=1 consuming quota only on a paid embed cache miss and degrading to NO_COUNT, and tests for first query, limit, window reset, pre-cookie, materialized/cached, facet-only, and count=1. Non-goals stay within ticket scope. Ticket source artifacts docs/discoveries/2026-12-30-post-public-next-work.md, docs/reports/discover-2026-12-30-post-public-next-work.report.json, and docs/reports/challenge-artifact-discovery-2026-12-30-post-public-next-work-round-3.report.json exist in the worktree; discovery report outcome pass recommendation proceed confidence 88, challenge round 3 pass confidence 88 findings 0 audits_missing 0, candidate 2 is Card Search rate limiting."
+    },
+    {
+      "id": "plan-approach",
+      "status": "fail",
+      "evidence": "The Firestore transactional store and cache-miss charging choice are grounded in tracker-token-store-firestore.ts:60-93 and card-function-search-live.ts:165-184, but the approach has two material defects. The IP key is the first X-Forwarded-For entry (plan lines 45, 90, 167); behind Cloud Run the leftmost entry is client-controlled while Cloud Run appends the real peer on the right, so an attacker can rotate spoofed leading entries and bypass the IP bucket, defeating the claimed pre-cookie and uid-rotation bound (plan lines 68, 75). Also the plan places charging in cachedParse and cachedEmbed without addressing the existing Effect.either fallbacks at card-function-search-live.ts:200 and 231-237 or the catchIf wrapper at 371-378, so the chosen approach as written cannot surface typed limit and store errors. The 429 response path relies on runLoader, which only maps a tag to a status and throws Response(tag,{status}) with no headers or statusText (run-effect.ts:52-57)."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Verified correct citations: plan lines 107-109 (toolbelt.card-search.tsx:28-74 and :21-23, route-error-boundary.tsx switch and statusText default, card-function-search.ts:5-9); line 111 (card-function-search-live.ts:161-184); line 112 static counts 34 live tests and 10 route tests; lines 113-114 (tracker-token-store.ts:13-54 and :50-54, tracker-token-store-firestore.ts:60-93, emulator test :70-99); line 115 identity.server.ts:149-199; line 117 server.js:14 trust proxy; line 118 db test:integration and CI use at .github/workflows/ci.yml:131. Failing citations and claims: plan line 110 says card-function-search-live.ts:371-410 shows Live layer wiring and cached search singleton, but 371-379 is the catchIf wrapper and wiring plus singleton are at 406-444; line 119 says route tests assert exact query arguments at card-search-route.test.ts:84, but :84 is the CardFunctionSearchLive Layer mock while assertions are at :151, :187, :274, and :303; line 116 describes run-effect.ts only as a status map and omits that it discards headers and statusText; line 51 says query text is not written to logs, contradicted by card-function-search-live.ts:219-221 logging raw freeText at debug; line 112 baseline omits the 5 default-run tests in card-function-search.integration.test.ts."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "fail",
+      "evidence": "Human decisions on Firestore transactional windows, 60/hour uid and 600/hour IP, cache-miss charged at most once per request, count=1 consuming on a paid embed and degrading to NO_COUNT, fail-closed store errors, and no raw query text logging are recorded at plan lines 81-85. Routine decisions are recorded at lines 89-93. However line 85 says facet-only, materialized, cached, and most count=1 requests stay free, while line 47 only frees materialized requests whose free text embeds are cached. Source card-function-search-live.ts:194-232 shows a materialized query skips the parser but still calls cachedEmbed when free text is non-empty, and freeText can fall back to text at :213-214. A literal materialized exemption would make uncached Vertex embed calls free, contradicting the settled charge-on-actual-call rule; if line 47 governs, line 85 misstates the decision."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "All human-owned choices from the 2026-12-31 conversation appear in Settled with the human at plan lines 81-85: Firestore transactions instead of edge controls, 60 per uid and 600 per IP hourly limits, cache-miss-only charging at most once per search request, count=1 paid embed consuming and degrading to empty count when limited, fail-closed store errors, and limited logging without raw query text. Routine reversible choices (window document shape, dual buckets, client IP header and unknown fallback, 503 mapping, log fields, error boundary wording) are recorded as agent decisions at lines 87-93. Open questions is None. The IP header choice is wrong on security grounds and the model summary phrase for materialized queries is inconsistent, both tracked under approach, behavior paths, and decisions; no human-owned product or scope branch was silently decided."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "Plan lines 42-58 and 143-155 describe allowed, limited, count-only, pre-cookie, store failure, and window reset paths, but three concrete paths are missing or wrong. First, quota errors raised inside cachedParse or cachedEmbed are swallowed by the existing Effect.either at card-function-search-live.ts:200 and 231-237, and errors that escape are wrapped into CardFunctionSearchError by catchIf at 371-378; the plan does not say how limit and store errors escape to the loader, so a limited parser miss can continue to the embed step and an embed limit can degrade to empty dense results with 200 instead of 429 or 503. Second, an attacker-supplied leading X-Forwarded-For value yields a fresh IP bucket per request, so pre-cookie limits and uid rotation are not bounded as claimed. Third, the 429 headers and busy text path is incomplete: runLoader throws Response(tag,{status}) with no Retry-After, Cache-Control, or statusText, and React Router v8.3.1 getDocumentHeaders only forwards Set-Cookie from thrown error headers unless the route exports headers; toolbelt.card-search.tsx exports no headers function."
+    },
+    {
+      "id": "plan-slices",
+      "status": "fail",
+      "evidence": "Slices 1 through 3 are ordered and each has value, scope, verification, and rollback, but Slice 2 scope at plan lines 143-146 becomes a required breaking change to CardFunctionSearchDeps and the search signature and omits existing callers. card-function-search.integration.test.ts is not an emulator test (vitest.config.ts excludes only **/*.emulator.test.ts), so pnpm --filter @pokedojo/db test runs its 5 tests; it constructs makeCardFunctionSearch with deps at :348-359 and calls search.search(query) without request context at :367, :382, :395, :409, and :418. Those calls will fail typecheck and tests unless the slice scopes fixture updates. Slice 2 also does not scope the necessary changes to the parser/embed either fallbacks and catchIf wrapper at card-function-search-live.ts:200, :231-237, and :371-378, which are required to meet its own behavior claims. Slice 3 route mocks use a unary searchMock typed at card-search-route.test.ts:70-77 and will need context-aware updates, only loosely implied."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Commands resolve against package scripts: @pokedojo/logic has test, @pokedojo/db has test, test:integration, and typecheck, web is the package name and has vitest, root has lint, typecheck, and test; emulator script exists and CI runs db test:integration. Static counts confirm 34 tests in card-function-search-live.test.ts and 10 in card-search-route.test.ts, but the 5 default-run tests in card-function-search.integration.test.ts are omitted from baseline and plan. Slice 2 acceptance (line 145) does not require dedicated tests for a parser-miss limit, a parser-hit plus embed-miss limit, or store failure at each charging site, which are the cases that expose the existing Effect.either and catchIf swallowing. Slice 3 route tests call the loader directly (lines 97-106 of the test file), so thrown Response headers and statusText can pass while the real React Router document and .data responses drop Retry-After and Cache-Control; no router-level or headers-export test is specified. Slice 1 acceptance omits tests for Firestore read/write error mapping to the typed store error and for concurrent transactions despite the behavior line claiming both. Static check only; no target tests or commands were executed."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Rollback is clear (slice revert, no migration or deployed state), and risks cover latency, uid rotation, proxy header consistency, error boundary, and scope overlap. Two risks are misstated or unresolved. Pre-cookie and proxy header trust at lines 167 and 45/90 uses the first X-Forwarded-For entry and only stops if the header is missing or inconsistent; Cloud Run appends the real client IP to the right of any client-supplied values, so spoofing a leading entry per request bypasses the IP bucket and the claimed bound at lines 68 and 75 is false. Quota document accumulation at line 77 and 166 says volume is bounded by distinct subjects per hour, but the single document per subject with in-place windowKey reset at line 48 means documents accumulate for all cumulative distinct uids and IPs ever seen, with no TTL, so volume is not hourly-bounded and mintable anonymous uids can grow it without limit. The 429 risk at line 168 notes a stop if single-fetch requests swallow Retry-After; current installed React Router v8.3.1 behavior plus the route's missing headers export means non-cookie error headers are dropped unless the plan adds a route headers export, so the plan does not resolve the risk it names."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan lines 136, 147, 154, and 158 set docs updates to None in repo and record quota constants and tuning notes in the pure logic module, plan/report, and final ticket body, matching ticket done criteria for documenting the chosen limits and operator behavior. No root GLOSSARY.md exists and no accepted docs/adr decision governs Card Search public quotas (ADR 0015 covers personal tracker tokens), so no glossary or ADR update is required. No generated files or migrations are touched; historical dated plans, audits, discoveries, and reports are not rewritten. Existing raw query debug logging is a behavior/evidence contradiction rather than a missing docs update."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Planning lenses section exists at plan lines 121-125 with API and Data lenses selected, concrete trigger areas and reasons, and UI limited to existing error boundary text; no required table format is missing. Reused pieces cite paths that resolve: tracker-token-store.ts:13-54 provides RateLimitedError, rateWindowKey, secondsUntilWindowEnd, and store service pattern and these are exported through packages/logic/src/tracker-sync/index.ts and logic index; tracker-token-store-firestore.ts:60-93 supplies the Firestore runTransaction window pattern; identity.server.ts:174-199 supplies getVerifiedUidEffect and getVerifiedUid; card-function-search-live.ts:151-184 and 406-444 hold the caches and Live layer; toolbelt.card-search.tsx:28-74 holds route error and count-only handling; scripts/with-firebase-emulators.sh exists. Missing shared pieces states no generic Card Search quota contract exists and maps the new pure policy/service tag and Firestore store to Slice 1 and Slice 2, with tracker retaining its own implementation, giving recorded justification for the new shared contract and store."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter lines 1-5 has title Rate-limit paid Card Search queries across Cloud Run instances, status draft, and date 2026-12-31 matching filename docs/plans/2026-12-31-card-search-rate-limit.md. Worktree branch is fix/630-card-search-rate-limit at HEAD c1ed8f6, matching base and ticket Worktree block; git status shows only untracked source artifacts, the plan, and no tracked modifications, so no earlier dated record was rewritten. No docs/reports/challenge-artifact-plan-2026-12-31-card-search-rate-limit-round-*.report.json exists, so this is round 1 for artifact key 2026-12-31-card-search-rate-limit. docs/reports resolves to a real directory inside the worktree with no symlink redirect; the report destination did not exist and is written through a temp file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CA-1",
+      "severity": "critical",
+      "summary": "The plan keys the IP bucket on the first X-Forwarded-For entry and claims that bucket bounds pre-cookie requests and uid rotation. Trigger: a caller sends arbitrary leading X-Forwarded-For values to Cloud Run, which appends the real client address on the right rather than overwriting; each request can present a fresh leftmost IP and get a fresh 600/hour bucket. Consequence: pre-cookie paid search is unbounded and a rotated anonymous uid plus spoofed leading IP defeats both buckets, creating a false security claim at the core of the ticket. Fix: derive IP only from the trusted proxy-appended suffix using a documented trusted hop count or rightmost trusted entry, parse every X-Forwarded-For header, apply malformed or absent fallback without fail-open, add a test proving spoofed leading values share one bucket, and read back the real header chain on the deployment path before implementation.",
+      "evidence": "Plan lines 45, 68, 75, 90, and 167; apps/web/server.js:14 sets trust proxy true and the repo has no other X-Forwarded-For parsing; Cloud Run appends the client address to the right of client-supplied X-Forwarded-For values.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 45, 68, 75, 90, 167"
+    },
+    {
+      "id": "CA-2",
+      "severity": "high",
+      "summary": "The plan charges inside cachedParse and cachedEmbed but does not address the existing error swallowing and catchIf wrapper, so limit and store errors will not reach the loader as typed failures. Trigger: cachedParse(text).pipe(Effect.either) at card-function-search-live.ts:200 catches any quota limit or store failure and sets parsed to null, after which the search continues to the embed step; cachedEmbed at :232 is wrapped in Effect.either at :234-237, turning a quota error into empty dense results and a 200 response; any error that escapes both either blocks is caught by catchIf at :371-378 and wrapped into CardFunctionSearchError consumed by the route's existing catch. Consequence: interactive over-limit and store-outage requests can return 200 degraded results instead of 429 or 503, and the plan's claims of no parser or embed calls on limit or store failure and typed failure surfacing are unsupported. Fix: check cache membership and charge before calling the provider, keep provider-only failures inside the either fallbacks, let quota limit and store errors bypass the fallbacks, exclude those tags from catchIf, and test parser-miss limit, parser-hit plus embed-miss limit, and store failure at both sites with zero provider calls and exact typed failure.",
+      "evidence": "Plan lines 47, 50, 92, 143-145, 149; packages/db/src/queries/card-function-search-live.ts:198-201, :230-237, :370-379.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 47, 143-145, 149"
+    },
+    {
+      "id": "CA-3",
+      "severity": "high",
+      "summary": "The plan requires a 429 response with Retry-After and Cache-Control: no-store and a short Card Search busy status text, but the chosen path cannot deliver those on real React Router responses. Trigger: runLoader maps a tag to a status and throws Response(tag,{status}) with no headers or statusText at run-effect.ts:52-57, and React Router v8.3.1 getDocumentHeaders only forwards Set-Cookie from thrown error headers when a route has no headers export; toolbelt.card-search.tsx exports no headers function. A direct loader unit test catches the thrown Response with headers and passes while the actual document response and .data response drop Retry-After and Cache-Control and the error boundary shows the generic fallback because statusText is empty. Consequence: the ticket's 429 and Retry-After contract is not met in production, and the plan's own stop point at line 168 is already true. Fix: specify the exact mechanism, for example a route headers export returning errorHeaders and loaderHeaders merged with the existing security headers, plus statusText or a route-specific 429 boundary message; add a React Router server handler test for both document and .data requests asserting wire status, Retry-After, Cache-Control, and status text, not only direct loader invocation.",
+      "evidence": "Plan lines 49, 93, 116, 154-157, 168; apps/web/app/lib/run-effect.ts:52-57; apps/web/app/routes/toolbelt.card-search.tsx:21-23; apps/web/app/root.tsx:80-89; node_modules React Router 8.3.1 single-fetch.js and headers.js behavior; apps/web/app/features/card-search/card-search-route.test.ts:96-106 calls loader directly.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 49, 93, 154-157, 168"
+    },
+    {
+      "id": "CA-4",
+      "severity": "medium",
+      "summary": "The decision and approach text says materialized requests stay free, which conflicts with cache-miss charging and with the code. Trigger: a materialized free-text query reaches card-function-search-live.ts with facetsMaterialized true, skips the parser, and still calls cachedEmbed when free text is non-empty because base can fall back to text at :213-214 and :230-233; on a cold or different Cloud Run instance the embed cache misses and a paid Vertex call runs. Consequence: if implemented as written in line 85, materialized free-text queries get unlimited free paid calls; if line 47 governs, the decision record is wrong and tests are ambiguous. Fix: state that facet-only, cached, and materialized queries without free-text embeds stay free, while a materialized free-text embed cache miss consumes one unit, and add a Slice 2 test for the materialized embed miss case.",
+      "evidence": "Plan lines 47, 62, 67, 85; packages/db/src/queries/card-function-search-live.ts:194-232, especially :213-214 and :230-233.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 62, 67, 85"
+    },
+    {
+      "id": "CA-5",
+      "severity": "medium",
+      "summary": "The quota document growth risk understates accumulation. Trigger: each bucket document stores { count, windowKey } and resets in place on a new UTC hour, so one document remains for every distinct hashed uid and IP ever seen; mintable anonymous uids and many client IPs can create permanent documents with no TTL. Consequence: the claim that volume is bounded by distinct subjects per hour is false, and Firestore document growth is cumulative without a cleanup path in this ticket. Fix: correct the risk to cumulative distinct subjects, and either add an expiry field with a Firestore TTL policy or an explicit cleanup and stop threshold in this ticket, or record a quantified bounded follow-up and monitoring trigger before implementing.",
+      "evidence": "Plan lines 48, 58, 77, 166; tracker-token-store-firestore.ts uses separate hourly window documents whereas this plan uses one resettable document per subject.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 48, 77, 166"
+    },
+    {
+      "id": "CA-6",
+      "severity": "medium",
+      "summary": "The plan claims raw query text is not written to logs, but the current service already logs raw free-text query content at debug level. Trigger: every parsed search calls Effect.logDebug with freeText at card-function-search-live.ts:219-221; adding a limited-request warning does not remove that existing log. Consequence: the logging decision from the human and the ticket's manual QA expectation that logs identify limited requests without storing raw query text are contradicted, and the planned route log tests will not catch the existing log path. Fix: either scope the no-query-text claim to quota documents and new limited-request logs, or remove or redact the existing freeText debug log and add a test asserting no query text at any log level, and ensure runLoader console.error of quota errors carries no request context.",
+      "evidence": "Plan lines 51, 92, 155-156; packages/db/src/queries/card-function-search-live.ts:219-221; apps/web/app/lib/run-effect.ts:55 logs the full failure object.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 51, 92, 155-156"
+    },
+    {
+      "id": "CA-7",
+      "severity": "medium",
+      "summary": "Slice 2 breaks existing default-run tests and callers without scoping their updates. Trigger: making the quota store dependency and request context required changes the makeCardFunctionSearch fixture and search calls in packages/db/src/queries/card-function-search.integration.test.ts at :348-359 and :367, :382, :395, :409, and :418; that file is not excluded by vitest.config.ts, which excludes only emulator tests, so pnpm --filter @pokedojo/db test runs its 5 tests. Route tests also mock a unary search function at card-search-route.test.ts:70-77 and assert single-argument calls. Consequence: Slice 2 and Slice 3 cannot pass their stated verification commands without unplanned test fixture edits, and the baseline count of 34 live tests omits 5 integration tests. Fix: add the integration test fixture and assertions to Slice 2 scope and verification, add route mock signature and argument updates to Slice 3 scope, and record the integration suite in baseline and acceptance criteria.",
+      "evidence": "Plan lines 112, 119, 143-146, 149, 154-157; packages/db/src/queries/card-function-search.integration.test.ts:348-359, :367, :382, :395, :409, :418; packages/db/vitest.config.ts:4-9; apps/web/app/features/card-search/card-search-route.test.ts:70-77, :151, :187, :274, :303.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 112, 143-146, 154-157"
+    },
+    {
+      "id": "CA-8",
+      "severity": "low",
+      "summary": "Several repo-fact citations do not resolve to the claimed fact or omit material behavior. Trigger: line 110 cites card-function-search-live.ts:371-410 for Live layer wiring and cached search singleton, but that range is the catchIf wrapper plus helper functions and the singleton and wiring are at 406-444; line 119 cites card-search-route.test.ts:84 for exact query argument assertions, but :84 is the Layer mock and assertions are at :151, :187, :274, and :303; line 116 describes run-effect.ts only as a status map while its throw discards headers and statusText. Consequence: readers and implementers following the citations miss the catchIf error-cloning behavior and the header gap. Fix: update the citations to card-function-search-live.ts:371-379 and :406-444, card-search-route.test.ts:70-85 and :151-161, :187-194, :274-283, :303-312, and run-effect.ts:14-62, and state the catchIf and missing-headers behavior in the corresponding facts.",
+      "evidence": "Plan lines 110, 116, 119; packages/db/src/queries/card-function-search-live.ts:371-444; apps/web/app/features/card-search/card-search-route.test.ts:70-85, :151, :187, :274, :303; apps/web/app/lib/run-effect.ts:14-62.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 110, 116, 119"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "This challenge was static and read-only: target lint, typecheck, unit tests, emulator tests, and commands were not executed. Baseline test counts 34, 10, and 5 were counted from source, and script existence was checked in package files and CI workflow.",
+      "impact": "low",
+      "validation": "Run the plan verification commands during implementation after the findings are fixed."
+    },
+    {
+      "text": "The human decisions from the 2026-12-31 conversation are as supplied by the caller and are recorded at plan lines 81-85; the conversation itself is outside the repo.",
+      "impact": "low",
+      "validation": "Matches plan settled decisions and ticket #630 constraints; raw conversation not independently read."
+    },
+    {
+      "text": "Cloud Run appends the client peer address to the right side of any client-supplied X-Forwarded-For header, and the deployment path through which this app is reached (direct run.app, Firebase Hosting rewrite, or load balancer) determines the trusted hop count.",
+      "impact": "medium",
+      "validation": "Independently verified by public Cloud Run and X-Forwarded-For documentation and reports, not by a live deployment readback; plan itself calls for staging header readback and should add explicit hop-count validation before choosing the IP key."
+    },
+    {
+      "text": "React Router 8.3.1 in node_modules is the runtime used by apps/web; its thrown error response handling and headers export behavior were inspected directly in installed source.",
+      "impact": "low",
+      "validation": "apps/web/package.json declares react-router ^8.0.0 and installed version is 8.3.1; route has no headers export and root headers returns only static security headers."
+    },
+    {
+      "text": "The discovery report and round-3 challenge report artifacts are untracked files in the worktree but are valid source inputs for this plan.",
+      "impact": "low",
+      "validation": "Read both JSON files and discovery markdown directly; round 3 outcome pass, confidence 88, findings 0, audits_missing 0, candidate 2 Card Search rate limiting."
+    }
+  ],
+  "openQuestions": [
+    "How is the web service reached in production (direct Cloud Run run.app, Firebase Hosting rewrite, or custom domain load balancer), and how many trusted proxies append to X-Forwarded-For? This fixes the trusted hop count or rightmost-entry rule for the IP bucket.",
+    "Should signed-in verified email accounts share the 60/hour uid bucket with anonymous accounts, or have a separate or exempt quota? getVerifiedUid returns any verified uid, including non-anonymous identities.",
+    "Should the existing card-function-search-live.ts debug log of raw freeText be removed or redacted under the no-raw-query-text logging requirement?"
+  ],
+  "uncertainty": {
+    "level": "high",
+    "basis": "Fresh-context static check read the full plan, ticket #630 via gh issue view, source discovery artifacts, all cited repo code and tests, package scripts, CI workflow, worktree state, and installed React Router 8.3.1 server source. Eight supported findings remain: one critical X-Forwarded-For trust flaw, three high findings on quota error propagation, 429 header and status delivery, and materialized free-text charging, three medium findings on quota document accumulation, existing raw query logging, and omitted integration and route test updates, and one low citation finding. Verified ticket fit, human decision coverage, planning lenses and reuse paths, docs obligations, and status metadata. All 12 plan checklist ids were evaluated; 7 fail and 5 pass. Risks open: real Cloud Run hop chain unverified until staging readback; quota errors must be refactored out of existing Effect.either and catchIf paths; 429 headers require route headers export or middleware plus router-level tests; quota documents accumulate without TTL; existing debug log writes raw query text. Missing audits: none required (challenge.audits_missing=0), though an independent security review of client IP trust and staging header readback would raise confidence. What would raise confidence: fix all findings, add tests for spoofed X-Forwarded-For, parser-miss and embed-miss limit and store failures, materialized embed cache misses, and React Router document and .data 429 responses, update integration test fixtures and documentation of chosen limits, then re-run targeted, emulator, lint, typecheck, and full test commands.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Critical finding CA-1: the first X-Forwarded-For entry is spoofable behind Cloud Run, so the IP bucket and pre-cookie/uid-rotation bounds are bypassable.",
+      "High findings CA-2 and CA-3: quota errors are swallowed by existing Effect.either and catchIf paths, and 429 Retry-After, Cache-Control, and status text are dropped by runLoader and React Router without a route headers export and router-level tests.",
+      "Confidence is 38, below the 80 threshold, and seven checklist checks fail; the plan needs revision and a fresh challenge round before write-spec."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 38,
+    "challenge.findings_total": 8,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0
+  }
+}

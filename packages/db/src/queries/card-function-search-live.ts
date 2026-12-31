@@ -6,12 +6,16 @@
 import type {
   CardFunctionResult,
   CardFunctionSearchResponse,
+  CardSearchQuotaExceededError,
+  CardSearchQuotaStoreError,
+  CardSearchQuotaStoreService,
   FacetSpec,
   ParsedCardFunctionQuery,
 } from "@pokedojo/logic";
 import type { CardFunctionEntry } from "@pokedojo/types";
 
 import {
+  CardSearchQuotaStore as CardSearchQuotaStoreTag,
   comparePrintingResults,
   entryMatchesSelector,
   fuseScore,
@@ -51,6 +55,7 @@ import { CardFunctionSearchError, CardFunctionSearch as CardFunctionSearchTag } 
 import { CardFunctionQueriesLayer } from "./card-functions-firestore.js";
 import { CardFunctionQueries as CardFunctionQueriesTag } from "./card-functions.js";
 import { CardSearchLayer } from "./card-search-firestore.js";
+import { CardSearchQuotaStoreLive } from "./card-search-quota-firestore.js";
 import { CardSearch as CardSearchTag } from "./card-search.js";
 import { toPrintingInfo } from "./printing-info.js";
 import { StandardCardPool, StandardCardPoolLive } from "./standard-card-pool.js";
@@ -67,6 +72,7 @@ export interface CardFunctionSearchDeps {
   readonly parser: CardFunctionQueryParser;
   readonly pool: StandardCardPoolService;
   readonly profiles: ArchetypeProfileQueries;
+  readonly quota: CardSearchQuotaStoreService;
   readonly vertex: VertexAiService;
 }
 
@@ -121,7 +127,7 @@ export function computePlayRates(
 }
 
 export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFunctionSearch {
-  const { cards, functions, index, parser, pool, profiles, vertex } = deps;
+  const { cards, functions, index, parser, pool, profiles, quota, vertex } = deps;
 
   // The classification map changes on set release / the daily indexer, so cache
   // it with a TTL. The legal pool is owned by the shared StandardCardPool.
@@ -165,27 +171,50 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
   const parseCache = new Map<string, ParsedCardFunctionQuery>();
   const embedCache = new Map<string, readonly number[]>();
 
-  const cachedParse = (text: string) =>
-    Effect.gen(function* () {
-      const hit = parseCache.get(text);
-      if (hit !== undefined) return hit;
-      const result = yield* parser.parse(text);
-      cacheSet(parseCache, text, result);
-      return result;
-    });
-
-  const cachedEmbed = (text: string) =>
-    Effect.gen(function* () {
-      const hit = embedCache.get(text);
-      if (hit !== undefined) return hit;
-      const result = yield* vertex.embedText(text);
-      cacheSet(embedCache, text, result);
-      return result;
-    });
-
   return {
-    search: (query) =>
+    search: (query, context) =>
       Effect.gen(function* () {
+        let charged = false;
+        const chargeOnce: Effect.Effect<
+          void,
+          CardSearchQuotaExceededError | CardSearchQuotaStoreError
+        > = Effect.suspend(() => {
+          if (charged) return Effect.void;
+          charged = true;
+          return quota.consume(context);
+        });
+
+        const cachedParse = (
+          text: string,
+        ): Effect.Effect<
+          null | ParsedCardFunctionQuery,
+          CardSearchQuotaExceededError | CardSearchQuotaStoreError
+        > =>
+          Effect.gen(function* () {
+            const hit = parseCache.get(text);
+            if (hit !== undefined) return hit;
+            yield* chargeOnce;
+            const attempt = yield* parser.parse(text).pipe(Effect.either);
+            if (attempt._tag === "Left") return null;
+            cacheSet(parseCache, text, attempt.right);
+            return attempt.right;
+          });
+
+        const cachedEmbed = (
+          text: string,
+        ): Effect.Effect<
+          null | readonly number[],
+          CardSearchQuotaExceededError | CardSearchQuotaStoreError
+        > =>
+          Effect.gen(function* () {
+            const hit = embedCache.get(text);
+            if (hit !== undefined) return hit;
+            yield* chargeOnce;
+            const attempt = yield* vertex.embedText(text).pipe(Effect.either);
+            if (attempt._tag === "Left") return null;
+            cacheSet(embedCache, text, attempt.right);
+            return attempt.right;
+          });
         if (!POPULATED_RULESETS.has(query.ruleset)) {
           return yield* Effect.fail(new RulesetNotPopulatedError({ ruleset: query.ruleset }));
         }
@@ -197,8 +226,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         // `query.textFacets`, so `text` only feeds dense/sparse retrieval.
         let parsed: null | ParsedCardFunctionQuery = null;
         if (text !== "" && !materialized) {
-          const attempt = yield* cachedParse(text).pipe(Effect.either);
-          parsed = attempt._tag === "Right" ? attempt.right : null;
+          parsed = yield* cachedParse(text);
         }
         // Where the query and a clicked filter name the same facet, the query
         // wins outright — never a union, which would widen a range the user
@@ -217,7 +245,7 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         const tokens = tokenize(freeText);
 
         yield* Effect.logDebug(
-          `cardSearch parsed: functions=[${selectors.map((f) => f.function).join(", ")}] freeText="${freeText}" tilt=${effectiveTilt} facetsActive=${facetsActive}`,
+          `cardSearch parsed: functions=[${selectors.map((f) => f.function).join(", ")}] tokens=${tokens.length} tilt=${effectiveTilt} facetsActive=${facetsActive}`,
         );
 
         // Phase 1 — retrieval and cached lookups in parallel.
@@ -230,11 +258,14 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
               freeText !== ""
                 ? Effect.gen(function* () {
                     const vec = yield* cachedEmbed(freeText);
-                    return yield* index.search(vec, DENSE_TOPK);
-                  }).pipe(
-                    Effect.either,
-                    Effect.map((attempt) => attempt._tag === "Right" ? attempt.right : []),
-                  )
+                    if (vec === null) {
+                      const empty: readonly ScoredCard[] = [];
+                      return empty;
+                    }
+                    return yield* index.search(vec, DENSE_TOPK).pipe(
+                      Effect.catchTag("EmbeddingIndexError", () => Effect.succeed<readonly ScoredCard[]>([])),
+                    );
+                  })
                 : Effect.succeed<readonly ScoredCard[]>([]),
               pool.get({ includeBasicEnergy: query.includeBasicEnergy === true, ruleset: query.ruleset }),
               getEntries(),
@@ -369,7 +400,15 @@ export function makeCardFunctionSearch(deps: CardFunctionSearchDeps): CardFuncti
         } satisfies CardFunctionSearchResponse;
       }).pipe(
         Effect.catchIf(
-          (e): e is Exclude<typeof e, RulesetNotPopulatedError> => e._tag !== "RulesetNotPopulatedError",
+          (
+            e,
+          ): e is Exclude<
+            typeof e,
+            CardSearchQuotaExceededError | CardSearchQuotaStoreError | RulesetNotPopulatedError
+          > =>
+            e._tag !== "RulesetNotPopulatedError" &&
+            e._tag !== "CardSearchQuotaExceededError" &&
+            e._tag !== "CardSearchQuotaStoreError",
           (cause) =>
             Effect.fail(new CardFunctionSearchError({
               cause,
@@ -411,16 +450,17 @@ let cachedSearch: CardFunctionSearch | null = null;
 
 const makeCachedSearch = Effect.gen(function* () {
   if (cachedSearch !== null) return cachedSearch;
-  const [cards, functions, index, parser, pool, profiles, vertex] = yield* Effect.all([
+  const [cards, functions, index, parser, pool, profiles, quota, vertex] = yield* Effect.all([
     CardSearchTag,
     CardFunctionQueriesTag,
     EmbeddingIndexTag,
     ParserTag,
     StandardCardPool,
     ArchetypeProfilesTag,
+    CardSearchQuotaStoreTag,
     VertexAiTag,
   ]);
-  cachedSearch = makeCardFunctionSearch({ cards, functions, index, parser, pool, profiles, vertex });
+  cachedSearch = makeCardFunctionSearch({ cards, functions, index, parser, pool, profiles, quota, vertex });
   return cachedSearch;
 });
 
@@ -440,5 +480,6 @@ export const CardFunctionSearchLive = CardFunctionSearchLayer.pipe(
   Layer.provide(CardFunctionQueryParserLive),
   Layer.provide(CardSearchLayer),
   Layer.provide(VertexAiLive),
+  Layer.provide(CardSearchQuotaStoreLive),
   Layer.provide(FirestoreClientLive),
 );

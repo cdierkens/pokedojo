@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#630 fix(web): rate-limit /toolbelt/card-search LLM queries",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-31-card-search-rate-limit.md (status active; approved 2026-12-31) and spec docs/specs/2026-12-31-card-search-rate-limit.md (status active; approved 2026-12-31; sha256 6b649bb351519da98d7ccb7b5662478f3d5901a138c6b29fd3cd9642dc94387f) are committed on branch fix/630-card-search-rate-limit in worktree .worktrees/fix-630-card-search-rate-limit; branch rebased onto live origin/main 6092215a195057d2e851c6160ba0637024bd64b1 before implementation. Working tree clean before edits after baseline logic tests 675 passed."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge round 4 pass/proceed confidence 87 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-plan-2026-12-31-card-search-rate-limit-round-4.report.json); spec challenge round 4 pass/proceed confidence 87 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-spec-2026-12-31-card-search-rate-limit-round-4.report.json)."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Tests from the spec were written before implementation per slice: logic quota test failed module missing (1 failed suite) before quota.ts; emulator quota test failed module missing before store; CardFunctionSearch live tests failed 10 new behavior tests before quota wiring (red log showed freeText leakage and zero charges); web quota/route/response tests failed 14 route tests plus missing quota-subject module before route implementation. All later passed after implementation."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "Logic 91 files/679 tests pass; db unit 41 files/372 tests pass; db emulator integration 7 files/79 tests pass including 8 quota store tests; targeted CardFunctionSearch live+integration 49 tests pass; web 103 files/861 tests pass including 30 targeted card-search route/quota/response tests; scripts 13 files/112 tests pass after rerun (first full workspace run hit an unrelated release-guard.sh 5s timeout under load; targeted release-guard 6/6 passed and full pnpm test then passed 11 tasks)."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0 (9 workspace lint tasks); pnpm typecheck exit 0 (11 tasks); pnpm test exit 0 (11 tasks); pnpm --filter @pokedojo/scripts typecheck exit 0; pnpm --filter infra typecheck exit 0; git diff --check clean."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Code head f5c6dfe0852ffbb4d7f2651a24996ac8516b57ae on branch fix/630-card-search-rate-limit; commits aa545b6 (logic quota policy/tests), 4afd556 (Firestore quota store/TTL/tests), e35e577 (CardFunctionSearch quota wiring/tests and CLI caller), f5c6dfe (web quota context/429/headers/tests) sit atop plan 235efff and spec 8692b18."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "17 code/test/infra files changed from spec commit 8692b18 to code head: packages/logic/src/card-function/{quota.ts,quota.test.ts,index.ts}; packages/db/src/queries/{card-search-quota-firestore.ts,card-search-quota-firestore.emulator.test.ts,card-function-search.ts,card-function-search-live.ts,card-function-search-live.test.ts,card-function-search.integration.test.ts}, packages/db/src/index.ts; infra/index.ts; scripts/commands/cards.ts; apps/web/app/routes/toolbelt.card-search.tsx; apps/web/app/features/card-search/{quota-subject.server.ts,quota-subject.server.test.ts,card-search-route.test.ts,card-search-route-response.test.ts}. No changes to release scripts, workflows, builder API, parse caches, ranking logic, gemini/vertex models, or unrelated code. No infra preview/deploy run at implementation stage."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Quota limits and UTC window semantics are implemented as approved: 60 paid searches/hour per verified uid, 600/hour per IP, charge once immediately before first paid parser/embed cache miss, fail closed on store failure, uid precedence over ip.",
+      "impact": "high",
+      "validation": "Logic, emulator store, CardFunctionSearch unit/integration, route, and router-response tests cover limits, reset, concurrency, fail-closed 503, 429 headers, count-only degradation, and redacted logs."
+    },
+    {
+      "text": "Card Search route headers export merges root parent headers with Cache-Control/Retry-After from errorHeaders or loaderHeaders; redirects remain outside route headers per React Router behavior.",
+      "impact": "medium",
+      "validation": "Router-level tests verify document 429, single-fetch .data 429, allowed document 200 root security headers, and redirect 302."
+    },
+    {
+      "text": "Manual dev readback gate (spoofed leading X-Forwarded-For map to one quota bucket; document and .data 429 headers) remains for release stage before production.",
+      "impact": "medium",
+      "validation": "Spec requires dev readback or explicit human acceptance before production release; not performed at implementation stage."
+    },
+    {
+      "text": "First full workspace pnpm test run had an unrelated release-guard.sh timeout under load; rerunning targeted release-guard and full pnpm test passed.",
+      "impact": "low",
+      "validation": "pnpm --filter @pokedojo/scripts exec vitest run lib/release-guard.test.ts 6/6 pass; pnpm test 11 tasks pass."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Plan and spec both active with passing round-4 challenges at confidence 87; spec tests were red before implementation and all green after; targeted suites, db unit, emulator integration, scripts/infra typecheck, and full lint/typecheck/test pass. Missing audits: none. Residual risks are release-stage dev X-Forwarded-For/429 readback and independent review; not verified here.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 24,
+    "implement.tests_passed": 2024,
+    "implement.files_changed": 17,
+    "implement.fix_round": 0,
+    "implement.confidence": 91,
+    "implement.audits_missing": 0
+  }
+}

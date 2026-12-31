@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#630 fix/630-card-search-rate-limit round-3 @ 5472f7119eeca1df4c7f1f095e2983cd95431eaa",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "git rev-parse HEAD in the ticket worktree reports 5472f7119eeca1df4c7f1f095e2983cd95431eaa, matching the supplied reviewed head. Its parent is code head a7ec08f38c77210f790196a753264424ec518329 (stale-window fix plus 2 emulator regression tests), whose parent is 2076d1d5166cb0bee46adb1648430a6077d8df0d (review-2 plan/spec amendment and challenge reports). origin/main base 6092215a195057d2e851c6160ba0637024bd64b1 is an ancestor of HEAD; branch is fix/630-card-search-rate-limit. git status --porcelain --untracked-files=all was empty before this report was written."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh lenses ran round 3: behavior/plan (0 findings; stale effective window, count, retry 5400, max expireAt, no lower windowKey write, denial no writes, same-hour/older/absent behavior, F2-F4 fixes, IPv6 /64, routes, and charging verified), architecture (production clean; 1 low-confidence hardening finding on three remaining denial tests lacking expireAt/windowKey assertions), tests (0 findings; stale tests meaningful, F2-F4 present, emulator 15/15 fresh and 3x persistent, targeted suites green), security/data (0 findings; stale race closed, denial no writes in new tests, max expireAt, retry, transaction, fail-closed, redaction, IPv6 intact), public-route risk (0 findings; limits, charging, route, IPv6, fail-closed unchanged; accepted non-goals unchanged). One finding reported, accepted only as low-impact advisory, 0 rejected."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge independently read reviewed head and parent chain, active plan docs/plans/2026-12-31-card-search-rate-limit-review-2.md and active spec docs/specs/2026-12-31-card-search-rate-limit-review-2.md, review-2 challenge reports (plan pass/proceed confidence 88, spec pass/proceed confidence 90, 0 findings, 0 missing audits), implement report docs/reports/implement-ticket-630-review-2.report.json, round-1 and round-2 review reports, packages/db/src/queries/card-search-quota-firestore.ts, packages/db/src/queries/card-search-quota-firestore.emulator.test.ts, and the d047f3b/a7ec08f diffs. Verified store lines 55-74 derive effectiveWindowKey = storedWindowKey > requestWindowKey ? storedWindowKey : requestWindowKey, count only when storedWindowKey === effectiveWindowKey, expireAtMs = max(now + retention, storedExpireAtMs); lines 94-140 check uid then ip limits and return outcome before any tx.set, write count+1 with effectiveWindowKey on allowance, and compute retry from windowEndMs for a newer effective window (5400 for 14:30 vs 2026101215). Verified tests 324-372 seed old-hour limits, consume nextHour then stale NOW (count 2 both docs, windowKey 2026101215, expireAt nextHour+retention preserved, then nextHour count 3), and stale-limited uid count 60/ip 1 at 2026101215 with distinct expireAt yields Left uid retry 5400 with counts/windowKey/expireAt unchanged. Verified F2 describe closes at line 89, F3 seeds IPv4 docs at 310-311, F4 hardening at 154-198 with seededExpireAt NOW+retention-60_000 asserting counts/windowKey/expireAt for both docs. Reran targeted suites read-only: logic quota 7/7 pass, db live+integration 49/49 pass, web quota-subject/route/route-response 30/30 pass. FIRESTORE_EMULATOR_HOST was unset and firebase CLI was not installed, so the judge did not rerun the emulator suite; lenses and implement report record 15/15 quota emulator tests passing fresh and 3x against a persistent emulator."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No finding was rejected. The single architecture finding was verified factually: tests at 115-133 (uid-limit), 135-152 (pre-cookie), and 222-243 (reset) still assert counts or collection size only, and the first two seed expireAt at NOW+retention, the same value a write at NOW would produce. However, its claimed suite-level consequence does not hold: the shared denial-no-write branch in the transaction is already pinned with distinct expireAt values and windowKey/count assertions in the both-limited test (154-175, uid denial, both docs checked), the ip-only test (177-198, ip denial, both docs checked, uid untouched), and the stale-denied test (349-372, newer-window uid denial, both docs checked). Any generic write-on-denial regression (refreshed expireAt, rewritten windowKey, incremented count) fails those tests. Accepted only as low-impact advisory hardening, not a required fix."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Change matches every acceptance criterion of the active review-2 plan and spec and stays inside scope (quota store plus emulator tests). No scope drift: canonicalization, limits (60 uid / 600 ip), charging points, routes, headers, TTL schema, logging, single transaction, tx.getAll before writes, maxAttempts 10, typed errors, hashing, and Layer exports are unchanged in the a7ec08f diff. Stale allowed request charges the newer stored window (count+1, effective windowKey, expireAt max), stale limited request returns Left CardSearchQuotaExceededError with retry from effective newer hour end (5400 for the spec example) and writes nothing, and a lower windowKey is never written. Same-hour, older-stored-window, and absent-doc behavior are preserved. Tests 324-372 pin both new cases and would fail the old code because old behavior returned Right and overwrote windowKey 2026101215 with 2026101214/count 1/earlier expireAt."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Production architecture is clean: effective-window derivation is local to the db quota store, windowEndMs is a private helper, logic package contracts and exports are untouched, transaction shape and Effect error mapping match the spec, and no new coupling or shared state is added. The only architecture-lens observation is test-only and advisory (F1): three remaining denial tests (115-152, 222-243) do not repeat expireAt/windowKey unchanged assertions. Denial no-write is already covered at suite level on both uid and ip denial branches with distinct expireAt seeds at 154-198 and on the stale newer-window denial path at 349-372, so this is optional redundancy rather than a required regression guard. F2-F4 fixes from round 2 are present: hashing describe spans lines 56-89, IPv4/mapped test seeds both docs at 310-311, and denial tests 154-198 use distinct expireAt with full field assertions."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "Tests are meaningful and pass on reviewed head. New stale tests at 324-347 (allowed stale charges newer window, preserves expireAt, next newer-hour consume is count 3) and 349-372 (stale limited uid retry 5400, counts/windowKey/expireAt unchanged) assert the exact spec semantics and fail old behavior. Existing 13 quota tests remain, F2-F4 fixes are verified in file (describe scope 56-89, seeded IPv4 docs 310-311, distinct expireAt no-write assertions 154-198), pinned sha256 digests are unchanged, IPv6 /64 sharing at 287-303 is rerun-safe because it seeds 599 first, and the fixed IPv4/mapped test is rerun-safe because it seeds count 0 first. Judge reran logic quota 7/7, db live+integration 49/49, and web targeted 30/30; lenses/implement report emulator quota run 15/15 fresh and 3x persistent."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security and data-safety properties intact: doc ids remain sha256(bucket:canonicalSubject) with uid_/ip_ prefix and only count/expireAt/windowKey stored, no raw uid/IP logged or written; limits fail closed via CardSearchQuotaStoreError mapped to 503; single transaction reads both refs before writes and checks uid before ip; denied requests never reach tx.set (lines 104-109 return outcome before writes at 111-123); allowed stale write uses effectiveWindowKey and max expireAt so newer quota data and TTL are never lost; retry uses effective window end; IPv6 /64 canonicalization and pinned digests unchanged; redaction and headers unchanged. The stale-window race from round-2 F1 is closed."
+    },
+    {
+      "id": "concern-public-route-risk",
+      "status": "pass",
+      "evidence": "Public-route surface is unchanged in the a7ec08f diff and matches approved boundaries: clientIpForQuota still validates and returns the final X-Forwarded-For token verbatim, canonicalization happens at hashing for ip bucket only, IPv6 /64 aggregation shares one 600/hour bucket per /64, IPv4-mapped folds into IPv4, IPv4 remains exact (/24 aggregation is accepted non-goal), /56 or /48 rotation remains accepted non-goal, old exact IPv6 docs expire via 24h TTL, cache hits and facet-only searches stay free, approved charging/fail-closed behavior and 429/503 headers are unchanged. No new bypass is introduced by the stale-window fix."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required lens audit is missing. All five lenses ran in fresh contexts and the judge independent verification covered code, tests, diffs, plan/spec, prior reports, and targeted unit suites. The Firestore emulator suite was not rerun by the judge because FIRESTORE_EMULATOR_HOST was unset and firebase was unavailable; the emulator tests were verified by reading the test code and store, and the lenses plus implement report record 15/15 quota emulator tests passing fresh and 3x persistent. Release-stage dev X-Forwarded-For/429 readback remains a release gate, not a missing review-stage audit."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "disposition": "advisory",
+      "confidence": 65,
+      "impact": "low",
+      "location": "packages/db/src/queries/card-search-quota-firestore.emulator.test.ts:115-152,222-243",
+      "summary": "Disposition: advisory. Three remaining denial cases (uid-limit, pre-cookie, reset) still assert only counts or collection size rather than expireAt and windowKey unchanged. Confidence 65 is confidence that this is a required regression gap: the factual assertion absence is certain, but suite-level denial-no-write is already covered with distinct expireAt seeds on both uid and ip denial branches and the stale newer-window denial path, so adding per-case assertions is optional hardening only. Fix direction if touched later: seed a distinct expireAt (for example NOW+retention-60_000) or deny at a later same-hour time, then assert count, windowKey, and expireAt unchanged on all affected docs; test-only, no spec amendment.",
+      "evidence": "Uid-limit test lines 118-132 seeds default expireAt NOW+retention, consumes at NOW (same expireAt a write would produce), denies at NOW, and asserts only counts 60 and 1. Pre-cookie test lines 137-151 similarly seeds default expireAt, denies at NOW, and asserts count 600 plus collection size unchanged. Reset test lines 233-242 seeds uid 59 default expireAt, consumes at halfPast so a denial write would set halfPast+retention, denies at halfPast, and asserts only Left uid retry 1800. Against that, tests 154-175 (both buckets limited, uid denied) and 177-198 (ip denied with uid room) seed seededExpireAt = NOW+retention-60_000 and assert count, windowKey, and expireAt unchanged for both uid and ip docs; stale-denied test 349-372 seeds newer-window expireAt and asserts both docs unchanged after denial. Store code lines 104-109 returns the denial outcome before any tx.set at 111-123, a single shared early-return branch, so any generic denial-write regression fails the strengthened tests and cannot pass the suite."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review target is worktree .worktrees/fix-630-card-search-rate-limit at 5472f7119eeca1df4c7f1f095e2983cd95431eaa (code head a7ec08f38c77210f790196a753264424ec518329 plus implement review-2 report commit 5472f71) against origin/main 6092215a195057d2e851c6160ba0637024bd64b1, clean before writing this report.",
+      "impact": "low",
+      "validation": "Rechecked HEAD, parent chain, branch, base ancestry, and git status before writing; only this report file is added."
+    },
+    {
+      "text": "Denial no-write is satisfied at suite level by the shared early-return branch and the strengthened distinct-expireAt tests, so the remaining per-case assertions are advisory hardening rather than a required fix under the review-change disposition rules.",
+      "impact": "low",
+      "validation": "Store lines 104-123 show one denial early return before any write; tests 154-198 and 349-372 pin unchanged count/windowKey/expireAt on both denial branches with distinct seeds."
+    },
+    {
+      "text": "The Firestore emulator suite was not rerun by the judge because FIRESTORE_EMULATOR_HOST was unset and firebase was not installed. The emulator tests were verified by code reading and the lenses/implement report record 15/15 quota emulator tests passing fresh and 3x persistent; targeted logic, db live/integration, and web suites passed on reviewed head in judge reruns.",
+      "impact": "low",
+      "validation": "Judge reran logic quota 7/7, db live+integration 49/49, web quota-subject/route/route-response 30/30; verify-change should rerun full emulator, lint, typecheck, and test."
+    },
+    {
+      "text": "Accepted non-goals remain unchanged: IPv4 /24 not aggregated; IPv6 /56 or /48 rotation across /64 buckets accepted; old exact IPv6 quota docs expire via 24h TTL.",
+      "impact": "low",
+      "validation": "No route, canonicalization, or hashing code changed in the review-2 fix commits; review-2 plan/spec and prior accepted decisions confirm."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh judge read reviewed head and parent commits, active review-2 plan/spec and their pass/proceed challenge reports (88/90, 0 findings, 0 missing audits), round-1/round-2 reports, quota store, full quota emulator test file, and the a7ec08f/d047f3b diffs; reran logic quota 7/7, db live+integration 49/49, and web targeted 30/30; verified stale-window semantics and F2-F4 test fixes by inspection. Residual risks: the Firestore emulator suite was not rerun by the judge (emulator unavailable; lenses and implement report record 15/15 fresh and 3x persistent); three remaining denial tests lack redundant expireAt/windowKey assertions (advisory F1); release-stage dev X-Forwarded-For/429 readback remains a release gate. Missing audits: none. What would raise confidence: verify-change rerunning the full Firestore emulator suite, lint, typecheck, and workspace tests plus the release-stage dev readback.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 3,
+    "review.lenses": 5,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.findings_merged": 0,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

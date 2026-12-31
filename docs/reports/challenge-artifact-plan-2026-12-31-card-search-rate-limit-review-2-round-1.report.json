@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-card-search-rate-limit-review-2.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket cdierkens/pokedojo#630 (OPEN, labels bug, area:web, blocked, stage:review) asks for a bounded quota shared across Cloud Run instances before paid work, 429 with Retry-After, anonymous first-query and pre-cookie behavior, tests, and documented limits. Review-change round 2 (docs/reports/review-change-630-round-2.report.json, fail/revise, confidence 90) accepted F1 hour-boundary stale-window race; F2-F4 test-only findings are fixed in d047f3b (only packages/db/src/queries/card-search-quota-firestore.emulator.test.ts changed, 36 insertions / 13 deletions). Review-2 plan lines 17-30 scope only the F1 semantics change with human approval recorded; it does not drop or broaden ticket outcomes, limits (60 uid / 600 ip), charging points, route 429/503/headers/logging, or done criteria, and keeps same-hour, absent-doc, and older-window behavior unchanged."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Approach is grounded in current code: packages/db/src/queries/card-search-quota-firestore.ts:34-39 returns 0 on any windowKey mismatch and lines 70-73 unconditionally write the request windowKey. Plan lines 25-30 and 41-49 choose charging a stale request against a stored newer window per bucket (effective window, stored count, effective retry end, max expireAt, never lower windowKey, increment only on allowance) and record rejected alternatives (reject with 429/transaction error, accept race as limitation, keep request hour, move route clock). Decisions lines 41-42 align with the human-approved newer-window charging semantics and active review-2 spec lines 26-38: lexicographic fixed-width YYYYMMDDHH compare, effective count for uid and ip checks, retry from effective hour end, expireAt max(existing ms, now + retention), single transaction with getAll before writes. Accepted tradeoff: stale request consumes newer-hour quota and can receive a Retry-After beyond one hour (example 5400 seconds for 14:30 vs stored 2026101215), which is the approved semantics."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Material citations resolve to cited facts. packages/db/src/queries/card-search-quota-firestore.ts:34-39 countForWindow and :70-73 tx.set match plan line 34. packages/db/src/queries/card-search-quota-firestore.emulator.test.ts has seed helper lines 42-54, denial tests lines 115-198, hour reset lines 200-243, same-hour concurrency lines 245-266, IPv6 /64 and IPv4/mapped tests lines 287-322, and no stale-newer-window test, matching line 35; 13 tests in file, 11 emulator + 2 hash. rateWindowKey and secondsUntilWindowEnd live at packages/logic/src/tracker-sync/tracker-token-store.ts:20-22 and are re-exported through tracker-sync/index.ts:4 and root logic index, matching line 36. Quota constants/errors, CardSearchQuotaContext, and canonicalizeCardSearchQuotaIp are in packages/logic/src/card-function/quota.ts:53-107, matching line 36. F2-F4 fixes are present at d047f3b: describe closes after line 89, fixed IPv4 docs seeded at lines 310-311, denial cases seed distinct expireAt and assert expireAt/windowKey unchanged at lines 158-174 and 181-197. Review-2 spec lines 27-46 pins the per-document effective-state derivation, the 5400-second retry example, max expireAt, and two emulator tests matching plan lines 25-30."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Plan lines 41-42 record the human-approved 2026-12-31 'Follow recommendations' decision for newer-window charging (line 17) and routine choices consistent with prompt and active spec: compare fixed-width YYYYMMDDHH keys lexicographically, use effective window count for both uid/ip limit checks, compute retry seconds from effective window end, expireAt = max(existing Timestamp ms, now + retention) on allowed writes, never write lower windowKey, deny without writing, and no changes outside quota store/spec/tests. Same-hour reads stored count; absent or older stored window starts fresh at 0 and writes 1 (line 27). No contradiction with settled limits, charging points, UTC windows, TTL retention, 429/503 or headers; review-change round-2 recommendation chose newer-window charging and plan records it."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Human decision is recorded in plan lines 17 and 41 (Chris replied 'Follow recommendations' on 2026-12-31 approving newer-window charging semantics) and in active review-2 spec line 15. The rejected alternative of rejecting stale requests or accepting the race is explicitly recorded at lines 46-48 rather than silently assumed. Ticket #630 shows comments 0 and still reads blocked pending choice; the approval is supplied by the caller and recorded in plan/spec, with ticket update remaining a tracker action, not a missing product decision. No scope, behavior, or hard-to-reverse tradeoff is decided without the human."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Plan lines 25-30 cover the required paths: stored newer windowKey > request hour is effective for that bucket, reads stored count, enforces 60/600, increments on allowance, reports retry from effective hour end, preserves expireAt via max(existing, now + retention), and never writes lower windowKey; same-hour, absent-doc, and older-window cases keep existing behavior; denied stale request (stale limited retry) writes nothing and keeps newer counts/windowKey/expireAt; allowed stale write increments newer count and key. Active spec lines 27-38 makes per-document derivation explicit (storedWindowKey string, storedCount number, storedExpireAtMs Timestamp, per-bucket mixed windows, uid checked before ip, denial no write, retry formula Date.UTC(Y, M-1, D, H+1) with max 1 ceil and 5400 example). Existing transaction shape, maxAttempts 10, typed CardSearchQuotaExceededError/CardSearchQuotaStoreError, and hash canonicalization stay unchanged."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "The amendment is one atomic vertical slice: update the Firestore quota transaction in packages/db/src/queries/card-search-quota-firestore.ts and add two regression tests in the existing emulator test file, producing observable behavior (stale allowed charges newer window; stale limited returns 429 retry from newer hour end). No logic helper change or cross-layer dependency is required, existing 13 quota tests remain the regression guard, and order is coherent: tests fail before implementation and pass after, then full suites. No horizontal-layer split or impossible ordering."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Plan line 30 requires emulator regression tests for stale allowed charging and stale limited retry with existing quota behavior unchanged, and lines 59-60 require new tests fail before / pass after, full quota emulator suite plus logic/db/web/scripts/infra checks, pnpm lint, pnpm typecheck, and pnpm test pass. Active review-2 spec lines 40-59 pins exact cases and commands: test 1 seeds old-hour uid/ip at 60/600, consumes nextHour -> count 1, stale consume at 14:30 succeeds -> both docs count 2 windowKey 2026101215 expireAt preserved, next consume at nextHour -> count 3; test 2 seeds uid 60 / ip 1 at 2026101215 with distinct expireAt, stale consume -> Left CardSearchQuotaExceededError bucket uid retryAfterSeconds 5400 with both docs unchanged; commands target quota emulator file (15 tests), full emulator integration, logic 682, live+integration 49, db unit 372, targeted web 30, scripts/infra typecheck, lint, typecheck, test, git diff --check. This static challenge did not execute target commands."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Rollback lines 61-62 are explicit: revert the quota-store transaction commit and test commit, no migration or data rewrite, existing documents with newer window keys remain readable by current code (race returns, schema unchanged). Risks are bounded: no schema/collection/TTL/index change, single transaction preserved, same-hour/older behavior unchanged, and active spec line 67 carries stop points (same-hour/older regression, any denial write, wrong effective Retry-After) enforced by the new tests. Residual non-blocking risks noted: during a mixed old/new Cloud Run rollout, old revisions still execute the race until drained, and the plan does not state rollout sequencing; a stale-limited request can return Retry-After up to about two hours (approved semantics)."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Worktree git diff shows review-1 plan and review-1 spec changed only from status active to superseded; base plan/spec are already superseded. Review-2 plan frontmatter has Supersedes docs/plans/2026-12-31-card-search-rate-limit-review-1.md and review-2 spec frontmatter supersedes review-1 spec with status active (both new files untracked pending commit). Plan lines 37 and 42 scope only quota store/spec/tests with no schema, collection, route, or UI change, so no glossary, ADR, migration, or generated-file update is required. Active spec line 63 records plan/spec status updates and ticket #630 review-2 decision/fix records; historical plan/spec content is not rewritten. No accepted doc is contradicted."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Plan includes ## Planning lenses at lines 51-55. Lens selection is Data only with trigger/reason: Firestore quota document window semantics and transaction dominance, no API/UI/request extraction change (line 53). Reused pieces resolve: quota store transaction/error patterns in packages/db/src/queries/card-search-quota-firestore.ts:41-107 (cited line 34), rateWindowKey/secondsUntilWindowEnd at packages/logic/src/tracker-sync/tracker-token-store.ts:20-22 (cited line 36), emulator seed helper in packages/db/src/queries/card-search-quota-firestore.emulator.test.ts:42-54 (file cited line 35) and emulator harness scripts/with-firebase-emulators.sh (cited in active review-2 spec line 52 and review-1 records). Missing shared pieces line 55: no new shared helper module; private effective-window retry calculation justified inside quota store, logic tests only if existing helpers change, and no cross-feature quota abstraction. No new shared primitive, schema, contract, handler, or store is proposed."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Review-2 plan frontmatter lines 1-6: title Rate-limit paid Card Search queries across Cloud Run instances (review 2 plan amendment), status active, date 2026-12-31, Supersedes docs/plans/2026-12-31-card-search-rate-limit-review-1.md. Review-1 plan marked superseded via status-only change; base plan remains superseded; earlier dated record content not rewritten. Repo HEAD is d047f3bc5115e76d28ee3ba227d7f4549b37e070 on branch fix/630-card-search-rate-limit; worktree has only expected pending amendment docs (modified review-1 plan/spec statuses, untracked review-2 plan/spec). No prior challenge report exists for key 2026-12-31-card-search-rate-limit-review-2 (existing plan reports are for review-1 rounds 1-2 and base rounds 1-4), so this is round 1 and no earlier round is overwritten. docs/reports resolves to /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/fix-630-card-search-rate-limit/docs/reports, a real directory inside the worktree with no symlink redirect; destination was absent and the report was written through an exclusive temp file renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The human decision 'Follow recommendations' on 2026-12-31 approving newer-window charging semantics is supplied by the caller and recorded in review-2 plan lines 17/41 and review-2 spec line 15; ticket #630 still shows blocked/stage:review with comments 0 and does not yet record the decision.",
+      "impact": "low",
+      "validation": "Update ticket #630 with the F1 decision, review-2 plan/spec amendment records, and next-step handoff before implementation/release."
+    },
+    {
+      "text": "This challenge was static and read-only. No target lint, typecheck, unit tests, integration tests, emulator suite, builds, or code changes were executed; only this round-1 report was written atomically.",
+      "impact": "low",
+      "validation": "Implement the quota store change and the two emulator tests in a fresh context, confirm tests fail before and pass after, and run the listed emulator, logic, db, web, scripts/infra, lint, typecheck, and test commands."
+    },
+    {
+      "text": "The active review-2 spec (untracked alongside the plan) pins exact effective-state derivation, retry formula, max expireAt, and two emulator test assertions; the plan is consistent with it but is terser on formula and test details.",
+      "impact": "low",
+      "validation": "Keep plan/spec consistent when committing, and treat review-2 spec lines 26-59 as the implementation contract."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round 1 read the full review-2 plan, superseded review-1 plan/spec, active review-2 spec, ticket #630 via gh, review-change round 2 report, quota store and emulator test at HEAD d047f3b, quota logic contract, tracker-token-store window helpers and re-exports, and working-tree docs status. All 12 plan checks pass with 0 findings: plan semantics match the prompt and active spec (effective newer window per bucket, stored count, limits and retry from effective hour end with 5400 example, count+1 with effective key, max expireAt, no lower write, denial no write, same-hour/older unchanged, two emulator tests), and F2-F4 fixes are verified present in d047f3b. Residual risks open: ticket #630 is not yet updated with the decision/amendment; mixed old/new Cloud Run rollout leaves the race active on old revisions until drained and plan does not state rollout sequencing; tests are not yet implemented and this static check executed no target commands. Missing audits: none required (challenge.audits_missing=0). What would raise confidence: implement the store change and the two stale-window emulator regressions with fail-before/pass-after evidence, run full quota emulator suite plus lint/typecheck/test, update ticket #630 with the decision and records, and add rollout sequencing guidance if old Cloud Run revisions can serve during deploy.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80
+  }
+}

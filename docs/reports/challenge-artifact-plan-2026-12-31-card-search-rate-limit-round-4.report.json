@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-card-search-rate-limit.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket cdierkens/pokedojo#630 (OPEN, labels bug, area:web, stage:plan) asks for a shared or edge quota before Gemini or Vertex work, 429 with Retry-After, anonymous first-query and pre-cookie handling, an explicit count=1 decision, tests for those paths, and documented limits. Revised plan lines 14-16, 22-28, 42-61, 84-101, and 140-171 match all of those: Firestore transactional hourly windows shared across Cloud Run instances, 60 per verified uid and 600 per IP, final X-Forwarded-For token with unknown fallback, 429 with Retry-After and Cache-Control, count=1 degradation to NO_COUNT, TTL retention, and tests for first query, limit, window reset, pre-cookie, spoofed headers, materialized/cached, facet-only, and count=1. CardSearchQuotaExceededError now carries bucket and retryAfterSeconds with uid-first precedence. Non-goals stay inside the ticket scope. Source artifacts docs/discoveries/2026-12-30-post-public-next-work.md, docs/reports/discover-2026-12-30-post-public-next-work.report.json, and docs/reports/challenge-artifact-discovery-2026-12-30-post-public-next-work-round-3.report.json exist; discovery outcome pass/proceed confidence 88, discovery challenge round 3 pass confidence 88 with zero findings and zero missing audits."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "The chosen approach is grounded in repo behavior: Firestore transactional windows match packages/db/src/tracker-sync/tracker-token-store-firestore.ts:68-91; cache-miss charging at packages/db/src/queries/card-function-search-live.ts:165-184 and narrow provider fallbacks plus catchIf exclusion at :198-237 and :370-379; final X-Forwarded-For token with unknown fallback fixes CA-10; TTL retention is backed by installed @pulumi/gcp 9.23.0 ttlConfig at infra/node_modules/@pulumi/gcp/firestore/field.d.ts:203-206 and gcp.firestore.Field usage at infra/ingest.ts:346-360. The route headers export starting from new Headers(parentHeaders) matches installed react-router 8.3.1 headers.js:35-59; single-fetch.js:57 and :110 call getDocumentHeaders, so document and .data 429 responses receive route headers. CA-14 is fixed by CardSearchQuotaExceededError { bucket: uid|ip, retryAfterSeconds } with uid-first precedence instead of reusing tracker RateLimitedError."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Material citations resolve: plan lines 119-131 cite toolbelt.card-search.tsx:28-74 and :21-23, route-error-boundary.tsx:20-34 with statusText fallback for 429, run-effect.ts:17-65 with thrown Response at :52-62 carrying no custom headers or statusText, card-function-search.ts:5-9, card-function-search-live.ts:63-71, :151-184, :198-202, :219-221, :230-237, :370-379, and :406-444, baseline counts 34 live, 5 integration, and 10 route tests, integration calls at :367, :382, :395, :409, and :418, route argument assertions at :151, :187, :274, and :303, tracker-token-store.ts:13-54 and :50-52, tracker-token-store-firestore.ts:60-93 and emulator test :70-99, identity.server.ts:149-199 helper behavior, root.tsx:80-88 security headers, server.js trust proxy, installed react-router headers.js:35-59 and single-fetch.js:43-130 plus server.js:205-306, infra/index.ts:19-22, infra/ingest.ts:346-367, @pulumi/gcp field.d.ts:203-206, and packages/db test:integration with vitest.emulator.config.ts and scripts/with-firebase-emulators.sh. React Router 8.3.1 returns loader redirect Responses before getDocumentHeaders runs, matching the revised redirect statement."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Settled human decisions at plan lines 86-90 match the supplied 2026-12-31 decisions: Firestore transactional windows rather than edge infrastructure, 60/hour uid plus 600/hour IP, charge only on paid cache-miss calls at most once per search request, facet-only/cache-hit free, materialized free-text and count=1 paid embeds consuming, count=1 degradation to NO_COUNT when limited, fail closed, and no raw query, uid, or IP in logs. Routine reversible decisions at lines 92-101 record window document shape, dual buckets, final XFF token with unknown fallback, 503 store failure, quota error propagation, the bucket-carrying CardSearchQuotaExceededError with uid-first precedence, route headers starting from parentHeaders, TTL retention, and debug-log redaction. No settled decision is contradicted and the round-3 bucket-kind contract contradiction is resolved."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Product, scope, behavior, and cost choices are recorded as settled at plan lines 86-90. Routine reversible choices are separated at lines 92-101. Open Questions at lines 185-187 is None. TTL retention remains reversible with rollback at lines 150 and 181, and route header merging is a reversible implementation choice recorded with stop conditions. No open product branch was silently assumed and the fourth check was explicitly authorized by the human after the round-3 cap."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Revised behavior paths cover cache-miss charging before paid parser and embed calls, at most one charge per search request, free cache hits/facet-only/most materialized and count=1 cache-hit requests, paid materialized embed and count=1 paid embed charging, dual-bucket transactional check and increment, no increment on limit, uid-first precedence when both buckets are limited, window reset, TTL expiration, provider fallback after consuming, quota limit/store errors escaping provider either fallbacks and catchIf, 503 fail closed, count=1 limit and store failure degrading to NO_COUNT, redacted logs, and 429 responses carrying friendly status text, Retry-After, and Cache-Control. CA-13 is fixed: plan lines 51, 99, 128, 167, 168, and 178 remove the redirect 302 route-header claim and scope route headers and root security header checks to rendered document responses plus 429 document and .data responses. CA-14 is fixed: CardSearchQuotaExceededError carries bucket uid or ip and retryAfterSeconds from store through CardFunctionSearch to route logging and 429 mapping, with both-limited reporting uid."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Slices 1 through 3 are vertical, ordered, and independently verifiable. Slice 1 covers pure quota policy and contract including CardSearchQuotaExceededError bucket/retry, Firestore store and layer, TTL resource, concurrency, injected failure, and bucket precedence tests. Slice 2 covers CardFunctionSearchDeps and request context, cache-miss charging, narrow provider fallback restructure, catchIf exclusion, quota layer wiring, existing unit/integration fixture updates, bucket preservation through search errors, and log redaction. Slice 3 covers verified uid, final-XFF validation and unknown fallback, 429 and 503 mapping, count=1 degradation, route headers from parentHeaders, structured limited logging with bucket and retry seconds, route tests, and router server-handler tests for rendered 200/429 root headers and document/.data 429 quota headers. Each slice has value, scope, acceptance, commands, rollback, and stop conditions."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Commands resolve against package scripts: @pokedojo/logic has test, @pokedojo/db has test, test:integration, and typecheck, infra has typecheck, web has vitest, root has lint, typecheck, and test, and scripts/with-firebase-emulators.sh exists. Baseline counts 34 live, 5 integration, and 10 route tests are verified. Slice 1 acceptance adds uid, IP-only, dual-bucket both-limited, no increment, reset, expireAt, hashed contents, concurrency, and injected Firestore failure tests. Slice 2 acceptance adds zero/one charge, parser and embed limit/store failures with no paid calls, preserved bucket, provider fallback, and log redaction. Slice 3 acceptance adds allowed uid, pre-cookie, spoofed leading XFF, invalid final XFF with valid leading token using unknown, missing header fallback, 429 status/statusText/headers for uid/ip/both, limited log fields, count=1 degradation, quota store 503, no raw text in logs, document and .data 429 quota headers, and root security headers on allowed 200 and 429 rendered document responses, with redirects excluded from route-header assertions. The pre-release dev readback gate is explicit at line 169. This static check did not execute target commands."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks, rollback, and stop points are concrete and aligned with the revised scope: client IP trust gated by pre-release dev readback with fallback to request.ip or another trusted header if the final entry is caller-controlled or absent; quota error propagation tested at parser and embed sites; router header and root security risk scoped to document and .data 429 plus allowed 200 and 429 rendered documents with stop if tests fail; Firestore latency, anonymous uid rotation with IP bound, TTL/Pulumi preview and #605 infra/index.ts coordination, log privacy, and scope overlap with #625 all covered. Each slice has rollback and stop conditions. The round-3 false redirect risk stop is removed, and the bucket-kind contract risk is closed."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan lines 145-150, 156-161, and 165-172 set repo docs updates to None and place quota constants in the pure logic module, tuning and operator behavior in the final ticket body, and dev readback evidence in ticket follow-up, matching the ticket requirement to document chosen limits and operator behavior. TTL configuration is infrastructure code plus operator explanation; no accepted ADR or glossary governs Card Search public quotas, no generated files or migrations are touched, and historical dated records are not rewritten."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Planning lenses at plan lines 133-137 select API, Data, and minimal UI with concrete triggers and reasons. Reused pieces resolve: tracker-token-store.ts:13-54 supplies rateWindowKey, secondsUntilWindowEnd, and store conventions; tracker-token-store-firestore.ts:68-91 supplies the transactional window pattern; identity.server.ts:149-199 supplies verified uid helpers; card-function-search-live.ts:151-184 and :406-444 supply caches and Live wiring; toolbelt.card-search.tsx:28-74 supplies route error and count-only handling; route-error-boundary.tsx maps statuses and statusText; scripts/with-firebase-emulators.sh exists; infra/ingest.ts:346-360 supplies the gcp.firestore.Field pattern. Missing shared pieces maps the new pure quota contract, bucket-carrying error, and Firestore store to Slice 1, keeps tracker on its existing implementation, and keeps final-XFF extraction local to the route feature unless a second caller appears."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter lines 1-5 has title Rate-limit paid Card Search queries across Cloud Run instances, status draft, and date 2026-12-31 matching docs/plans/2026-12-31-card-search-rate-limit.md. Worktree HEAD is c1ed8f6 matching the ticket base; round-1, round-2, and round-3 reports exist intact and this round-4 destination was absent. docs/reports resolves to a real directory inside the worktree with no symlink redirect, and the round-4 report is written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "This challenge was static and read-only. No target lint, typecheck, unit tests, integration tests, emulator tests, Pulumi preview, or deployment commands were executed.",
+      "impact": "low",
+      "validation": "Run the plan verification commands during implementation and the pre-release dev readback during release."
+    },
+    {
+      "text": "The human settled decisions for 2026-12-31 are supplied by the caller and recorded at plan lines 86-90; the original conversation is outside the repo.",
+      "impact": "low",
+      "validation": "Matches ticket #630 constraints and the revised plan settled decisions."
+    },
+    {
+      "text": "Cloud Run appends the real peer address as a valid final entry to X-Forwarded-For for direct Cloud Run traffic. infra/web.ts creates direct Cloud Run services, but the production pokedojo.pro routing path is not fully recorded in infra.",
+      "impact": "medium",
+      "validation": "The pre-release dev header readback gate in Slice 3 must confirm the final entry and hop behavior before the IP bucket relies on it."
+    },
+    {
+      "text": "Installed react-router 8.3.1 headers, single-fetch, and server runtime source was inspected in node_modules, and installed @pulumi/gcp 9.23.0 Field TTL typing was inspected in infra/node_modules. No build, server handler invocation, or Pulumi preview was run.",
+      "impact": "low",
+      "validation": "Run the new router server-handler tests and Pulumi preview during implementation and release."
+    },
+    {
+      "text": "The pure logic quota module, Firestore quota store, and route wiring do not exist yet; the plan defines their contracts and the tests that will bind them.",
+      "impact": "low",
+      "validation": "Implement Slices 1 through 3 and run the listed verification commands."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check read the full revised plan, ticket #630 via gh issue view, rounds 1 through 3 reports, source discovery artifacts, all cited repo code, tests, scripts, and infra, and installed React Router 8.3.1 headers, single-fetch, and server runtime source plus @pulumi/gcp Field types. Both round-3 findings are verified fixed. CA-13: the plan removes the redirect 302 route-header claim, scopes route header assertions to rendered document 200/429 root security headers and document/.data 429 quota headers, and matches installed headers.js:35-59 and single-fetch.js:57/110 where getDocumentHeaders runs for rendered documents and single-fetch responses but loader redirects return earlier. CA-14: Slice 1 defines CardSearchQuotaExceededError { bucket: uid|ip, retryAfterSeconds }, states uid-first precedence for both-limited, Slice 2 preserves the error and bucket through CardFunctionSearch, Slice 3 logs bucket and retry seconds and maps 429, and tests cover uid, IP-only, both-limited, parser and embed limit propagation, and route log fields. All 12 checklist ids pass with no supported remaining findings. Residual risks open: production pokedojo.pro proxy hop chain must be confirmed by the pre-release dev readback; TTL resource Pulumi preview and infra/index.ts coordination with #605 are unverified; target lint, typecheck, route tests, db tests, emulator suite, server-handler test, and Pulumi preview were not executed in this static round; runtime React Router header behavior is verified in installed source but not by running a server handler. Missing audits: none required (challenge.audits_missing=0). What would raise confidence: implement the slices, run the listed route, db unit, emulator, lint, typecheck, and full test commands, run Pulumi preview, and confirm the final X-Forwarded-For entry and 429 headers in the pre-release dev readback.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 4,
+    "challenge.confidence": 87,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0
+  }
+}

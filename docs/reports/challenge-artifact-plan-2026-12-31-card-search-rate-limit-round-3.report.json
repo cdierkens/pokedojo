@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-card-search-rate-limit.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket cdierkens/pokedojo#630 (OPEN, labels bug and area:web, stage:plan) asks for a shared or edge quota before Gemini or Vertex work, 429 with Retry-After, anonymous first-query and pre-cookie handling, an explicit count=1 decision, tests for those paths, and documented limits. Revised plan lines 14-16, 22-28, 42-61, 84-100, and 140-171 match all of those: Firestore transactional hourly windows shared across Cloud Run instances, 60 per verified uid and 600 per IP, final X-Forwarded-For token with unknown fallback, 429 with Retry-After and Cache-Control, count=1 degradation to NO_COUNT, TTL retention, and tests for first query, limit, window reset, pre-cookie, spoofed headers, materialized/cached, facet-only, and count=1. Non-goals stay inside the ticket scope. Source artifacts docs/discoveries/2026-12-30-post-public-next-work.md, docs/reports/discover-2026-12-30-post-public-next-work.report.json, and docs/reports/challenge-artifact-discovery-2026-12-30-post-public-next-work-round-3.report.json exist; the discovery report records pass/proceed at confidence 88 and the round-3 challenge report records pass at confidence 88 with zero findings and zero missing audits."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "The chosen approach remains grounded: Firestore transactional windows match tracker-token-store-firestore.ts:72-90; cache-miss charging matches card-function-search-live.ts:168-184; the final X-Forwarded-For token fixes CA-10; Slice 2 restructures the parser and embed fallbacks plus catchIf for CA-2; TTL retention is backed by installed @pulumi/gcp 9.23.0 ttlConfig at infra/node_modules/@pulumi/gcp/firestore/field.d.ts:203-206 and gcp.firestore.Field usage at infra/ingest.ts:346-360; and the route headers export starting from new Headers(parentHeaders) is the correct React Router 8.3.1 merge for rendered 200 and 429 responses. The remaining false redirect header claim and quota-kind contract gap are tracked under behavior paths, verification, and risk rather than approach selection."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "All material citations resolve: plan lines 118-130 cite toolbelt.card-search.tsx:28-74 and :21-23, route-error-boundary.tsx status/statusText behavior, run-effect.ts:17-65 (the thrown Response at :52-62 has no custom headers or statusText), card-function-search.ts:5-9, card-function-search-live.ts ranges matching caches, fallbacks, the freeText debug log, catchIf, and Live wiring, baseline counts 34 live, 5 integration, and 10 route tests, integration calls at :367, :382, :395, :409, and :418, route argument assertions at :151, :187, :274, and :303, tracker logic and Firestore plus emulator citations, identity.server.ts:149-199, the React Router 8.3.1 headers.js:35-59 contract, server.js trust proxy, root.tsx:80-88 security headers, @pulumi/gcp ttlConfig, and scripts/with-firebase-emulators.sh. Existing RateLimitedError at packages/logic/src/tracker-sync/tracker-token-store.ts:50-52 carries only retryAfterSeconds, supporting CA-14."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Settled human decisions at plan lines 86-90 match the supplied 2026-12-31 decisions: Firestore transactional windows rather than edge infrastructure, 60/hour uid plus 600/hour IP, charge only on paid cache-miss calls at most once per search request, facet-only/cache-hit free, materialized free-text and count=1 paid embeds consuming, count=1 degradation to NO_COUNT when limited, fail closed, and no raw query, uid, or IP in logs. CA-4 remains fixed at lines 34, 49, 90, and 155. Routine reversible decisions at lines 92-100 record the window document shape, dual buckets, final XFF token with unknown fallback, 503 store failure, quota error propagation, parentHeaders route headers, TTL retention, and debug-log redaction. The missing bucket-kind field is an incomplete contract detail tracked under behavior paths and verification, not a contradiction of a settled human answer."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Product, scope, behavior, and cost choices are recorded as settled at plan lines 86-90. Routine reversible choices are separated at lines 92-100, including TTL retention and route header merging. Open Questions at lines 184-186 is None. TTL retention remains reversible with rollback at lines 149 and 180. No open product branch was silently assumed."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "Most behavior paths are covered, including limit and store failures escaping fallbacks, dual-bucket transaction behavior, window reset, TTL expiry, 429 headers on rendered document and .data responses, 503 fail closed, count=1 NO_COUNT, and redacted logs. Two concrete path defects remain. First, plan lines 166-168 and 177 claim root security headers remain on loader redirect 302 document responses, but React Router 8.3.1 returns loader redirects directly from staticHandler.query before getDocumentHeaders or renderHtml runs, so the route headers export cannot affect a 302 response; root headers are only applied to rendered document and .data responses. Second, plan lines 51, 53, 60, 100, and 143-144 require a structured limit log carrying limiting bucket kind and uid-first precedence, while the reused RateLimitedError carries only retryAfterSeconds and no quota result or error contract in the plan carries the bucket kind from store to loader."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Slices 1 through 3 remain vertical, ordered, and independently verifiable. Slice 1 covers pure policy, Firestore store, layer, TTL resource, and now concurrent consume plus injected Firestore error tests for CA-11. Slice 2 covers CardFunctionSearchDeps, request context, narrow provider fallback, catchIf exclusion, quota layer wiring, existing fixture updates, and log redaction. Slice 3 covers uid and final-XFF context, 429/503 mapping, count=1 degradation, route headers from parentHeaders, redacted logging, direct route tests, and router server-handler tests for CA-9 and CA-10. Each slice has value, acceptance, commands, rollback, and stop conditions. The false redirect expectation and bucket-kind contract are verification and behavior-path defects rather than slice ordering or layering issues."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Commands resolve and baseline counts remain 34 live, 5 integration, and 10 route tests; CA-11 concurrency and injected-error acceptance cases and the CA-12 pre-production dev readback gate are now explicit. Remaining gaps: Slice 3 acceptance at line 167 requires the router server-handler test to prove root security headers remain on redirect 302 document responses, which cannot pass through route headers because loader redirects bypass getDocumentHeaders; that test would fail or force unplanned server middleware. The Slice 2 and Slice 3 log tests only assert log content does not contain raw query, uid, or IP and do not assert the structured limited warning carries bucket kind or that both-limited reports uid first, leaving the plan's logging contract unverified."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Rollback and stop points are generally clear, and CA-5 TTL retention, CA-6 log redaction, CA-7 fixture updates, CA-10 XFF fallback, and CA-12 pre-release readback are addressed. The risk at line 177 still requires Slice 3 to prove root security headers on redirect 302 document responses and stops the slice if server-handler tests cannot preserve them; that stop condition is already true for loader redirects with route headers alone, so the plan either blocks unnecessarily or hides an unplanned middleware need. The XFF trust risk correctly remains gated by pre-release readback, and the bucket-kind contract gap also leaves operator tuning log behavior at risk of rework."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan lines 145-147, 156-158, and 165-169 set repo docs updates to None and place quota constants in the pure logic module, tuning notes in the final ticket body, and dev readback evidence in ticket follow-up, matching the ticket requirement to document chosen limits and operator behavior. TTL configuration is infrastructure code plus operator explanation; no accepted ADR or glossary governs Card Search public quotas, no generated files or migrations are touched, and historical dated records are not rewritten."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Planning lenses at plan lines 132-136 select API, Data, and minimal UI with trigger paths and reasons. Reused pieces resolve: tracker-token-store.ts:13-54 provides RateLimitedError, rateWindowKey, secondsUntilWindowEnd, and the store service pattern; tracker-token-store-firestore.ts:60-93 supplies the transactional window pattern; identity.server.ts:149-199 supplies verified uid helpers; card-function-search-live.ts:151-184 and :406-444 supply caches and Live layer; toolbelt.card-search.tsx:28-74 supplies route error and count-only handling; route-error-boundary.tsx maps statuses; with-firebase-emulators.sh exists; infra/ingest.ts:346-360 supplies the gcp.firestore.Field pattern. Missing shared pieces maps the new pure quota contract, error, and Firestore store to Slice 1, keeps tracker on its existing implementation, and keeps final-XFF extraction local to the route feature unless a second caller appears."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter lines 1-5 has title Rate-limit paid Card Search queries across Cloud Run instances, status draft, and date 2026-12-31 matching docs/plans/2026-12-31-card-search-rate-limit.md. Worktree HEAD is c1ed8f6 matching the ticket base; static git ls-files does not list the new plan or the card-search round reports, and no earlier dated record was observed rewritten. Round-1 and round-2 reports exist and this round-3 destination was absent. docs/reports resolves to a real directory inside the worktree with no symlink redirect, and the round-3 report was written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CA-13",
+      "severity": "medium",
+      "summary": "Slice 3 requires the router server-handler test to prove root security headers remain on a redirect 302 document response, but React Router 8.3.1 returns loader redirects before route headers run. Trigger: a free-text Card Search request on a cold or unmaterialized query hits the loader redirect at toolbelt.card-search.tsx:80-95; staticHandler.query returns the redirect Response before handleDocumentRequest calls renderHtml or getDocumentHeaders, so the new route headers export is never invoked and no parentHeaders are merged. Consequence: the required test cannot pass with the planned route headers change, root security headers remain absent on 302 responses despite the plan claim, and the risk stop point at line 177 would block Slice 3 or force unplanned server middleware. Fix: either scope a server-level response wrapper or middleware to attach root security headers to redirect responses, or remove redirect 302 from the root-header preservation claim and test; keep router assertions for root headers on rendered 200 and 429 document responses and for quota headers on document and .data 429 responses.",
+      "evidence": "Plan lines 166-168 and 177; apps/web/app/routes/toolbelt.card-search.tsx:80-95; installed react-router 8.3.1 dist/development/lib/router/router.js:1647-1653 and :1764-1766; dist/development/lib/server-runtime/server.js:213-228 and :233-234; dist/development/lib/server-runtime/headers.js:14-60.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 166-168, 177"
+    },
+    {
+      "id": "CA-14",
+      "severity": "medium",
+      "summary": "The quota limit contract does not carry the limiting bucket kind required by the loader warning and uid-first precedence. Trigger: the store checks both uid and IP buckets and must report whether uid or ip limited the request, but plan line 51 says it fails with the reused RateLimitedError carrying only retryAfterSeconds, matching packages/logic/src/tracker-sync/tracker-token-store.ts:50-52; if a uid exists but only the IP bucket is over 600, the loader cannot distinguish that from a uid-bucket limit. Consequence: structured limited logs cannot reliably include bucket kind or enforce uid-first reporting when both buckets hit, and the Slice 2 and Slice 3 log assertions only check absence of raw query, uid, or IP, not the required fields. Fix: define the quota limit error or result with bucket as uid or ip plus retryAfterSeconds, state the layer that logs it and maps it to 429, preserve it through CardFunctionSearch, and add tests for uid-limited, IP-limited with uid present, both-limited uid-first, and log field assertions with no raw identifiers or query text.",
+      "evidence": "Plan lines 51, 53, 60, 100, 143-144, 156, and 167; packages/logic/src/tracker-sync/tracker-token-store.ts:50-52; packages/db/src/queries/card-function-search.ts:5-9.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 51, 53, 60, 100, 143-144"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "This challenge was static and read-only. No target lint, typecheck, unit tests, integration tests, emulator tests, Pulumi preview, or deployment commands were executed.",
+      "impact": "low",
+      "validation": "Run the plan verification commands during implementation and release after the findings are fixed."
+    },
+    {
+      "text": "The human settled decisions for 2026-12-31 are supplied by the caller and recorded at plan lines 86-90; the original conversation is outside the repo.",
+      "impact": "low",
+      "validation": "Matches ticket #630 constraints and the revised plan settled decisions."
+    },
+    {
+      "text": "Cloud Run appends the real peer address as a valid final entry to X-Forwarded-For for direct Cloud Run traffic. infra/web.ts creates direct Cloud Run services, but the production pokedojo.pro routing path is not fully recorded in infra.",
+      "impact": "medium",
+      "validation": "The pre-release dev header readback gate in Slice 3 must confirm the final entry and hop behavior before the IP bucket relies on it."
+    },
+    {
+      "text": "Installed react-router 8.3.1 server headers, single-fetch, and router source was inspected in node_modules, and installed @pulumi/gcp 9.23.0 Field TTL typing was inspected in infra/node_modules. No build, server handler invocation, or Pulumi preview was run.",
+      "impact": "low",
+      "validation": "Run the new router server-handler tests and Pulumi preview during implementation and release."
+    },
+    {
+      "text": "The pure logic quota module does not exist yet; reusing the existing RateLimitedError shape leaves the bucket-kind transport unresolved (CA-14), and a new quota error or result field is needed.",
+      "impact": "medium",
+      "validation": "Define the quota limit contract in the spec and cover uid, IP, and both-limited log cases in tests."
+    }
+  ],
+  "openQuestions": [
+    "Should loader 302 redirect responses carry root security headers through a new server-level wrapper, or should the plan keep current React Router behavior and limit the header-preservation guarantee to rendered 200 and 429 document and .data responses?",
+    "Which production path serves pokedojo.pro (direct Cloud Run, domain mapping, or an external proxy), and does the pre-release dev header readback confirm the final X-Forwarded-For entry is the real client peer before the IP bucket relies on it?"
+  ],
+  "uncertainty": {
+    "level": "high",
+    "basis": "Fresh-context static check read the full revised plan, ticket #630 via gh issue view, round-1 and round-2 reports, source discovery artifacts, all cited repo code, tests, scripts, and infra, and installed React Router 8.3.1 headers, server, and router source plus @pulumi/gcp Field types. Round-2 findings CA-9 through CA-12 were verified: CA-10 final-token XFF fallback and test are fixed, CA-11 Slice 1 concurrency and injected-error acceptance cases are added, CA-12 dev header readback is now a pre-production gate, and CA-9 parentHeaders merging fixes rendered 200 and 429 responses but introduced a false redirect 302 root-header expectation and omitted .data root-header assertions. Two medium findings remain: CA-13 impossible redirect 302 root-header test and claim, and CA-14 missing bucket-kind contract and log field tests. All 12 checklist ids were evaluated: 9 pass and 3 fail (plan-behavior-paths, plan-verification, plan-risk). Risks open: redirect root-header mechanism or scope adjustment; bucket-kind error or result contract; production pokedojo.pro proxy hop chain unverified until pre-release dev readback; #605 infra/index.ts overlap and Pulumi TTL preview unverified; all target verification commands, emulator tests, and Pulumi preview were not run in this static check. Missing audits: none required (challenge.audits_missing=0). What would raise confidence: fix CA-13 by either scoping redirect header handling or correcting the test and claim to rendered responses, fix CA-14 with an explicit quota limit contract carrying bucket kind and log tests, then run targeted route, db unit, emulator, lint, typecheck, and full test commands and confirm dev readback before release. This is round 3 after two consecutive partial/revise rounds, so a revise result is capped to fail/escalate.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: rounds 1 and 2 were both partial/revise, and round 3 also has supported findings, so the third consecutive revise maps to fail/escalate under the challenge round cap.",
+      "Medium finding CA-13: Slice 3 acceptance and risk require root security headers on loader redirect 302 document responses, which React Router 8.3.1 returns before the route headers export runs.",
+      "Medium finding CA-14: the quota limit error or result contract does not carry the limiting bucket kind required by the structured limit log and uid-first precedence, and log tests do not assert those fields.",
+      "Confidence is 76, below the 80 threshold, and the plan needs human triage before write-spec."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 76,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0
+  }
+}

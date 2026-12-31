@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#630 fix(web): rate-limit /toolbelt/card-search LLM queries (review 2 stale-window fix)",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Active plan docs/plans/2026-12-31-card-search-rate-limit-review-2.md and active spec docs/specs/2026-12-31-card-search-rate-limit-review-2.md committed at 2076d1d; absent/older/same-hour behavior preserved; previous review-1/base plans and specs marked superseded. Human approved newer-window semantics 2026-12-31 ('Follow recommendations')."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan review-2 challenge round 1 pass/proceed confidence 88 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-plan-2026-12-31-card-search-rate-limit-review-2-round-1.report.json); spec review-2 challenge round 1 pass/proceed confidence 90 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-spec-2026-12-31-card-search-rate-limit-review-2-round-1.report.json)."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Added the two spec stale-window emulator tests before changing the store: both failed (stale allowed returned Right without charging newer window; stale limited returned Right instead of Left uid retry 5400). After implementing effective-window semantics all 15 quota emulator tests passed."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "Quota emulator 15 pass; full db emulator 7 files/86 tests pass; logic 91 files/682 tests pass; CardFunctionSearch live+integration 49 pass; db unit 41 files/372 pass; web card-search targeted 30 pass; scripts 112 pass; full workspace test 11 tasks pass on rerun (first full run hit transient parallel release-guard/release-script 5s timeouts, targeted scripts tests pass)."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint 9 tasks exit 0; pnpm typecheck 11 tasks exit 0; pnpm test 11 tasks exit 0 on rerun; pnpm --filter @pokedojo/scripts typecheck exit 0; pnpm --filter infra typecheck exit 0; git diff --check clean."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Code head a7ec08f38c77210f790196a753264424ec518329; commits 2076d1d docs amendment and a7ec08f quota-store stale-window fix plus 2 emulator regression tests."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Code changes only packages/db/src/queries/card-search-quota-firestore.ts and card-search-quota-firestore.emulator.test.ts; docs plan/spec review-2 plus challenge reports. Effective stored windowKey > request key is used for count/limits/retry/write; lower key never written; denial writes nothing; expireAt max(existing, now+retention); same-hour/older/absent/F2-F4 behavior preserved."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Stale request from earlier UTC hour charges the newer stored window rather than failing; retry seconds for limited stale request are measured from captured request now to the end of the newer stored hour (14:30 vs 2026101215 gives 5400).",
+      "impact": "medium",
+      "validation": "Two emulator regression tests cover stale allowed charging/expireAt preservation and stale limited uid retry/counts unchanged."
+    },
+    {
+      "text": "Malformed/foreign stored windowKey strings are not validated; collection is new and only this store writes it through rateWindowKey.",
+      "impact": "low",
+      "validation": "Spec review-2 risk explicitly accepted; no migration/foreign writers."
+    },
+    {
+      "text": "No new schema, collection, route, charging, IPv6 canonicalization, TTL, headers, or logging changes.",
+      "impact": "low",
+      "validation": "Diff limited to quota store and emulator test file; all prior targeted and full workspace suites pass."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Active review-2 plan/spec challenges pass at 88/90 with 0 missing audits; 2 new emulator tests failed before implementation and pass after; all targeted suites, emulator integration, lint, typecheck, and full test pass. Residual risk is fresh review round 3, release-stage dev readback, and accepted malformed-stored-key low risk. Missing audits: none.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 2,
+    "implement.tests_passed": 682,
+    "implement.files_changed": 2,
+    "implement.fix_round": 2,
+    "implement.confidence": 93,
+    "implement.audits_missing": 0
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#630 fix(web): rate-limit /toolbelt/card-search LLM queries (review 1 IPv6 quota fix)",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Active plan docs/plans/2026-12-31-card-search-rate-limit-review-1.md (approved 2026-12-31; base plan superseded) and active spec docs/specs/2026-12-31-card-search-rate-limit-review-1.md (sha256 8fa914794ceffab73f29800a33277aa22b7c81ae98f9a935b6ffce59612fd874; base spec superseded) are committed on branch fix/630-card-search-rate-limit at 97ffe1c. Human approved IPv6 quota recommendation 2026-12-31 ('Follow recommendations')."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan review-1 challenge round 2 pass/proceed confidence 89 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-plan-2026-12-31-card-search-rate-limit-review-1-round-2.report.json); spec review-1 challenge round 3 pass/proceed confidence 90 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-spec-2026-12-31-card-search-rate-limit-review-1-round-3.report.json)."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Added logic canonicalization tests before helper implementation: 3 new tests failed with canonicalizeCardSearchQuotaIp not a function; after implementing the pure helper all 7 quota tests passed. Added emulator exact-digest, IPv6 /64 identity, shared-/64 limit, and IPv4-mapped folding tests before db hash change: 3 failed (IPv6 identities and shared bucket count); after db hash canonicalization all 13 quota emulator tests passed."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "Logic 91 files/682 tests pass; CardFunctionSearch live+integration 49 tests pass; db unit 41 files/372 tests pass; db emulator integration 7 files/84 tests pass including 13 quota-store tests; web card-search targeted 30 tests pass; scripts 13 files/112 tests pass on rerun (targeted release-guard/release-script 20 tests pass; first full workspace run hit parallel timeout in those unrelated release tests)."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint 9 tasks exit 0; pnpm typecheck 11 tasks exit 0; pnpm test 11 tasks exit 0 after rerun; pnpm --filter @pokedojo/scripts typecheck exit 0; pnpm --filter infra typecheck exit 0; git diff --check clean."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Code head 6af157891bc0d4a446bf3a1712f0fcd65c7c0aab on fix/630-card-search-rate-limit; commits 97ffe1c docs amendment, 9c77bb9 logic canonicalizer, 6af1578 db /64 hash update. Previous review report/F1-F4 fixes remain at a8849b0/b213fc1/f9333a6."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Five code/test files changed from 97ffe1c to code head: packages/logic/src/card-function/{quota.ts,quota.test.ts,index.ts} and packages/db/src/queries/{card-search-quota-firestore.ts,card-search-quota-firestore.emulator.test.ts}. IPv4 exact, IPv4-mapped IPv6 folding, IPv6 /64 prefix canonicalization, and unchanged fallback for non-IP/malformed values; uid hashing/legacy IPv4 digests pinned unchanged; route clientIpForQuota, limits, charging, TTL, headers, logs, and other modules untouched."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "IPv6 prefix aggregation uses /64, accepted plan scope; callers with routed /56 or /48 can still rotate across multiple /64 buckets as a documented non-goal.",
+      "impact": "medium",
+      "validation": "Canonicalizer formats first four 16-bit groups plus '::/64'; logic and emulator tests prove same-/64 sharing and different-/64 separation."
+    },
+    {
+      "text": "Old exact-address IPv6 quota documents become unreachable after deploy and expire through the 24h TTL; IPv4 legacy digests remain identical because IPv4 canonicalization returns normalized dotted decimal.",
+      "impact": "low",
+      "validation": "Emulator exact digest test pins ip_+sha256('ip:203.0.113.9') unchanged; plan rollback notes TTL cleanup."
+    },
+    {
+      "text": "Route clientIpForQuota still returns validated final XFF token verbatim, including IPv6; canonicalization happens in quota subject hashing so existing route extraction tests remain valid.",
+      "impact": "low",
+      "validation": "Spec and unchanged quota-subject/route tests confirm verbatim IPv6 return; db hash applies canonicalization for bucket ip only."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Active review-1 plan/spec challenges pass at 89/90 with 0 missing audits; canonicalizer tests failed 3 then passed 7; emulator tests failed 3 then passed 13; all targeted suites and full workspace lint/typecheck/test pass. Residual risk is fresh review of the IPv6 fix, release-stage dev XFF/429 readback, mixed old/new revision rollout, and accepted /56+/48 non-goal. Missing audits: none.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 6,
+    "implement.tests_passed": 682,
+    "implement.files_changed": 5,
+    "implement.fix_round": 1,
+    "implement.confidence": 92,
+    "implement.audits_missing": 0
+  }
+}

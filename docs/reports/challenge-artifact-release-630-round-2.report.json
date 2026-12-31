@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#630 fix/630-card-search-rate-limit release readiness round-2 @ 574e3147128384aba2af583e215dcbedd2bb2858",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read worktree docs/agents/release.md and origin/main docs/agents/release.md (unchanged between base 6092215a195057d2e851c6160ba0637024bd64b1 and HEAD 574e3147128384aba2af583e215dcbedd2bb2858; git diff empty). Contract is current (updated 2026-12-31): merged PR pushes to main run main.yml change-detected dev web, ingest, and Pulumi dev infra; v* tag runs release.yml with production environment approval for pokedojo-web-prod only; rollback is revert merge commit on main; follow-up is 24h for web production releases and until the next scheduled source run plus next weekly newsletter edition (up to 7 days) for ingest and infra changes, starting when the deploy run succeeds. Ticket #630 Release plan matches main-only dev deploy scope, no production tag/release, pinned squash merge, revert rollback, and updated contract-aligned follow-up window."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Latest review docs/reports/review-change-630-round-3.report.json is pass/proceed confidence 90 with 0 missing audits on reviewed head 5472f7119eeca1df4c7f1f095e2983cd95431eaa; its single F1 is low/advisory test hardening with no entry point in store code. Verify docs/reports/verify-change-630.report.json is pass/proceed confidence 88 at validated head 76e6a65eac1c9868ff8e4f7c4ab68e899cc5bcf7 (report commit 574e314), checks array has 20 entries and metrics.verify.checks_run is now 20, matching ticket Validation \"All 20 checks pass\"; F4 resolved. Human acceptance 2026-12-31 (\"Accept\") of automated pre-merge evidence with live dev readback deferred to post-merge release follow-up before any production release remains recorded. Active review-2 plan/spec challenge reports pass 88/90 with 0 findings and 0 missing audits; implement-ticket-630-review-2.report.json is pass confidence 93. Ticket #630 is OPEN with labels bug, area:web, stage:validate; branch fix/630-card-search-rate-limit is unpushed (git ls-remote empty) and no PR exists; explicit human release approval is pending and is the next gate after this passing readiness check."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "git diff --name-status 6092215a195057d2e851c6160ba0637024bd64b1..HEAD adds no schema migration, backfill, seed rewrite, or data movement. It adds Firestore collection cardSearchQuota through application code in packages/db/src/queries/card-search-quota-firestore.ts and one Pulumi gcp.firestore.Field TTL resource for cardSearchQuota.expireAt in infra/index.ts. Existing files are additive app/test changes plus docs/plans, docs/specs, and docs/reports. Rollback revert loses no data; ticket rollback notes TTL field removal disables TTL and leftover quota documents need manual cleanup if reverted."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "Diff origin/main..HEAD adds no env vars, secrets, IAM bindings, feature flag defaults, or workflow config (docs/agents/release.md and .github/workflows/ci.yml/main.yml/release.yml unchanged). card-search flag default is already on in apps/web/app/lib/feature-flags.server.ts; POKEDOJO_ENV behavior unchanged. main.yml deploy jobs reuse existing WIF provider/service account and PULUMI_CONFIG_PASSPHRASE; infra/index.ts uses existing project and firestoreDb. TTL field config is gcp.firestore.Field with ttlConfig: {} matching installed @pulumi/gcp field.d.ts docs. Ticket rollback and observability now require inspecting shared Pulumi dev stack output/diff and reading back pokedojo-web-prod config and shared Firestore because stack dev manages both."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "origin/main .github/workflows/main.yml detect-changes filters match this diff: infra/index.ts triggers infra, apps/web/** and packages/** trigger web, packages/** trigger ingest, so Deploy Infra, Deploy Web, and Deploy Ingest are all expected; deploy-web and deploy-ingest require deploy-infra success or skipped; Success fails if any deploy job that ran failed. Ticket Release plan now requires Deploy Web, Deploy Ingest, and Deploy Infra ALL green and Success green, and states any deploy failure stops post-merge readback/follow-up and blocks the production gate, triggering fix or revert. The prior \"or record skip/failure\" wording is removed; F1 resolved."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Ticket rollback reverts the squash merge commit on main; main.yml redeploys dev web and ingest and Pulumi stack dev applies the reverted program. Plan now correctly states removing card-search-quota-ttl disables TTL and leftover quota docs need manual cleanup if reverted, and says no production image change unless a separate tag release occurred rather than \"no production change\". It also notes shared Pulumi dev stack manages pokedojo-web-prod service config and shared Firestore, requiring Deploy Infra output/diff inspection and prod service config readback, with stop and revert on unrelated drift or dev header/IP trust failure. F3 resolved. Rollback procedure remains undrilled but documented with no data migration and no data loss."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Ticket Observability/success covers PR checks green including Success; main CI green with E2E Tests and Deploy Web, Deploy Ingest, Deploy Infra ALL green and Success green; deploy failure stop/fix-or-revert; Cloud Run dev web and ingest latest revisions healthy; Pulumi Deploy Infra output inspection; Firestore TTL field config and quota document shape (count, expireAt, windowKey) readback with expireAt now+24h; live dev readback gate (anonymous query, controlled 429 Retry-After, materialized/facet responsiveness, redacted limited log, spoofed leading X-Forwarded-For mapping to one IP bucket, 429 headers on document and .data responses); and production release blocked until readback passes or is explicitly accepted. Prior omission of ingest revision/logs and scheduled-run/watermark was fixed; F2 resolved."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "Release action is main/dev only with no production v* tag, no Release (Production) run, and no pokedojo-web-prod image deploy. docs/agents/release.md release-notes workflow applies only after a v* tag exists, so no release notes or announcement are required for this merge. Plan keeps production web release as a separate human gate; a later production release of 429/rate-limit behavior must run the contract release-notes draft/show/publish flow if player-facing."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Verified live origin/main via gh api repos/cdierkens/pokedojo/commits/main is 6092215a195057d2e851c6160ba0637024bd64b1 matching worktree origin/main, merge-base, and ticket Release plan base; HEAD is 574e3147128384aba2af583e215dcbedd2bb2858 and branch is unpushed with no PR. Release plan order after explicit human approval: fetch origin main and confirm base or rebase and record/rerun required review, validation, and readiness with updated heads, push branch, open PR referencing #630 without closing keyword, wait PR checks Type Check, Lint, Unit Tests, E2E Tests, Success (names match ci.yml jobs), pin exact 40-char merge head SHA, squash merge with --delete-branch --match-head-commit <pinned SHA>, then monitor main.yml and record run outcome, Cloud Run revisions, and Pulumi diff/readback. No production tag, release, or deploy is prescribed."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Ticket Post-merge follow-up now matches docs/agents/release.md: follow-up starts when the main deploy run succeeds; uses 24-hour web window plus ingest/infra window until the next scheduled ingest source run and next weekly newsletter edition (up to 7 days) because Deploy Web, Deploy Ingest, and Deploy Infra run together; monitors dev web/ingest logs, next ingest source run and watermark, next newsletter edition, quota document increment/reset behavior, and TTL deletion; requires Pulumi TTL config plus expireAt readback in 24h and observing later asynchronous Firestore TTL deletion or recording explicit human acceptance if not yet deleted; records limits/tuning notes and closes #630 only after follow-up checks pass or human accepts. F2 resolved."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Live origin/main was 6092215a195057d2e851c6160ba0637024bd64b1 when checked via GitHub API, matching local origin/main, merge-base, and ticket Release plan base; branch fix/630-card-search-rate-limit is unpushed and has no PR; ticket #630 is OPEN with labels bug, area:web, stage:validate; worktree HEAD was 574e3147128384aba2af583e215dcbedd2bb2858 and clean except this round and untracked round-1 readiness reports.",
+      "impact": "low",
+      "validation": "gh api repos/cdierkens/pokedojo/commits/main; git ls-remote origin refs/heads/fix/630-card-search-rate-limit (empty); gh pr list --head fix/630-card-search-rate-limit (empty); gh issue view 630; git rev-parse HEAD origin/main; git status --porcelain --untracked-files=all."
+    },
+    {
+      "text": "Review round 3 pass and verify-change pass remain valid for current HEAD 574e314 because commits after reviewed head 5472f71 and validated head 76e6a65 modify only review/verify report records and ticket text; code head remains a7ec08f38c77210f790196a753264424ec518329 and no code, test, infra, or workflow files changed after validation.",
+      "impact": "low",
+      "validation": "git diff --name-only 76e6a65..HEAD (docs/reports/verify-change-630.report.json only); git log --oneline origin/main..HEAD; git diff --name-only 6092215..HEAD filtered for code paths."
+    },
+    {
+      "text": "Recorded 2026-12-31 human acceptance (\"Accept\") defers live dev readback manual QA to post-merge release follow-up and does not waive it for production; production web release remains a separate human gate requiring v* tag, production environment approval, and release-notes flow if user-facing.",
+      "impact": "medium",
+      "validation": "Ticket #630 Validation record; docs/reports/verify-change-630.report.json criterion-7 and manual-qa evidence; docs/agents/release.md release path and release-notes sections."
+    },
+    {
+      "text": "Deploy Infra runs pulumi up --yes --stack dev on the shared stack that manages both pokedojo-web-dev and pokedojo-web-prod plus shared Firestore; the workflow image guard should keep images unchanged, and the expected Pulumi diff is only the card-search-quota-ttl field. Ticket rollback and observability require inspecting run output/diff and reading back prod service config.",
+      "impact": "medium",
+      "validation": "infra/index.ts, infra/web.ts, main.yml deploy-infra steps. This remains a risk to inspect in run output, not independently verified by running Pulumi."
+    },
+    {
+      "text": "This readiness report authorizes no push, PR, merge, infra dispatch, tag, deploy, tracker edit, or code/test/doc change; explicit human release approval is still pending and is the next gate before any outward action.",
+      "impact": "high",
+      "validation": "Ticket Release plan says after explicit human approval; docs/agents/release.md says human approves release before outward action; ticket stage still validate."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context read-only round-2 release check on clean worktree HEAD 574e3147128384aba2af583e215dcbedd2bb2858 against live origin/main 6092215a195057d2e851c6160ba0637024bd64b1. Independently read docs/agents/release.md, ticket #630 Planning/Spec/Implementation/Review/Validation/Release plan, active review-2 plan/spec and their pass/proceed challenge reports (88/90, 0 findings/missing audits), review round 3 report (pass 90, reviewed head 5472f71), verify-change report (pass 88, validated head 76e6a65, checks_run 20, human Accept deferral), implement-ticket-630-review-2 report, full base..HEAD changed-path list, origin/main workflows main.yml/ci.yml/release.yml, infra/index.ts and infra/web.ts, quota constants/store, feature flags, and Pulumi Field type docs. All 10 release checks pass; prior round-1 findings F1-F4 are fixed in ticket Release plan/Validation and verify report metrics. Risks open: explicit human release approval pending; base may advance before approval/merge and would require rerun with updated heads; live dev readback is deferred to post-merge and production release stays blocked until it passes or is explicitly accepted; shared Pulumi dev stack owns pokedojo-web-prod service and shared Firestore so Deploy Infra output/diff and prod readback must be inspected; rollback procedure is documented but not drilled. Missing audits: none. What would raise confidence: explicit human release approval, PR checks and main.yml Deploy Web/Deploy Ingest/Deploy Infra/Success green at pinned merge head, Pulumi TTL field and expireAt readback, live dev readback evidence, and completion of contract follow-up checks.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 0,
+    "challenge.threshold": 80
+  }
+}

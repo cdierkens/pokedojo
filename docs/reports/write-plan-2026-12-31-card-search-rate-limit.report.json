@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-card-search-rate-limit.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #630 is open, claimed by cdierkens, labeled bug, area:web, stage:plan, and In progress on project 4 before approval. Source artifact docs/discoveries/2026-12-30-post-public-next-work.md is active and present in the worktree with discover report and challenge-artifact-discovery-2026-12-30-post-public-next-work-round-3.report.json pass/proceed confidence 88, 0 missing audits. Ticket worktree fix/630-card-search-rate-limit is active at .worktrees/fix-630-card-search-rate-limit and no prior plan existed for this ticket."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, card-search route and route tests, CardFunctionSearch interface/Live layer/tests/integration tests, tracker rate-limit logic and Firestore store/emulator test, identity helpers, route error boundary, root headers, run-effect, server trust proxy, infra Firestore field usage and installed @pulumi/gcp TTL support, React Router 8.3.1 header handling source, and package scripts. Recorded targeted baselines: db card-function-search-live 34 tests, integration 5 tests, web route 10 tests. Plan cites all paths/lines and current React Router behavior."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "Human decisions on 2026-12-31: Firestore transactional windows keyed by verified uid plus looser IP ceiling; 60 paid searches/hour uid and 600/hour IP; charge only when Gemini/Vertex cache-miss call is about to run, at most once per search request, with materialized paid embed miss and paid count=1 consuming and degrading to empty count when limited; fail closed; no raw query/uid/IP in logs. Agent recorded routine choices: final XFF token validation with unknown fallback, CardSearchQuotaExceededError bucket contract, TTL expireAt plus Pulumi field, route headers starting from parentHeaders, redaction of freeText debug log. Open questions: none."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-31-card-search-rate-limit.md has frontmatter title/status active/date, Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses, Slices, Risks and stop points, and Open questions. Fresh challenge rounds 1-3 found CA-1..CA-14 and were fixed; human authorized round 4, which returned pass/proceed confidence 87 with all 12 plan checks, 0 findings, and 0 missing audits."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Plan chooses shared Firestore transactional hourly quota documents per hashed uid and IP, charged at cache-miss paid boundaries, with quota failures propagated separately from provider fallbacks, 429 response headers preserved through route headers without dropping root security headers, 503 fail closed, TTL retention, and dev header readback before production release. Tradeoffs, rejected alternatives, rollback, stop points, and three vertical slices with exact verification commands are recorded; #605 infra/index.ts coordination is noted."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or hard-to-reverse architecture decision arose beyond reversible quota infrastructure with a TTL field; no glossary or ADR was written. Quota constants and TTL are documented in the plan."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Cloud Run appends the real client peer as the final X-Forwarded-For entry for direct Cloud Run traffic; production proxy header behavior is validated by dev readback before production release.",
+      "impact": "medium",
+      "validation": "Slice 3 requires dev readback with spoofed leading XFF values and confirmed 429 headers before production release."
+    },
+    {
+      "text": "Pulumi Firestore TTL field for cardSearchQuota.expireAt applies through normal infra deployment; preview and #605 infra/index.ts coordination remain implementation/release checks.",
+      "impact": "medium",
+      "validation": "Slice 1 requires infra typecheck and TTL resource inspection; release verification must run Pulumi preview/apply."
+    },
+    {
+      "text": "Firestore quotas add latency only on paid cache misses and fail closed on Firestore outage; target tests, emulator suite, Pulumi preview, and dev readback have not run at plan stage.",
+      "impact": "low",
+      "validation": "Slice verification lists targeted db/unit/integration/web tests, lint, typecheck, full test, emulator suite, infra typecheck, and pre-production dev readback."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh challenge-artifact plan round 4 passed at confidence 87 with all 12 plan checks, 0 findings, and 0 missing audits after fixing CA-1 through CA-14 against cited repo files, installed React Router 8.3.1 and @pulumi/gcp 9.23.0 source, and baselines. Residual risks: production proxy hop chain unverified until dev readback, Pulumi TTL preview and #605 infra/index.ts overlap unverified, runtime tests and emulator suite not executed yet. What would raise confidence: implementation verification commands, Pulumi preview, and dev header/429 readback.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approved by Chris on 2026-12-31 in direct conversation ('approved!') after decision overview covering limits, paid cache-miss charging, fail-closed behavior, TTL, dev readback gate, and risks. Fourth challenge round was explicitly authorized."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 3,
+    "plan.questions": 3,
+    "plan.rounds": 1,
+    "plan.confidence": 87,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}

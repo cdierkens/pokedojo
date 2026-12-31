@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-card-search-rate-limit.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 16-24, 26-175 trace approved plan slices 1-3 and decisions lines 84-101: 60/hour uid and 600/hour IP limits, uid-first precedence, charge once per search on parser or embed cache miss, final X-Forwarded-For token with unknown fallback, 429 with Retry-After/Cache-Control/friendly statusText, 503 fail closed, count=1 NO_COUNT degradation, route headers starting from parentHeaders, hashed quota docs with TTL, and log redaction. Ticket #630 via gh issue view has labels area:web, bug, stage:spec and asks for shared quota before paid work, 429 Retry-After, pre-cookie handling, count=1 decision, tests, and documented limits. Baseline test counts verified statically: card-function-search-live.test.ts has 34 it(), integration test has 5 it(), card-search-route.test.ts has 10 it(). Plan challenge round-4 report matches cited pass/proceed, confidence 87, 0 findings, 0 missing audits. Required plan behavior is not dropped; caller and test-mechanics gaps are recorded under spec-touchpoints and spec-tests."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision outside the approved plan. The exact 429 statusText wording, hash prefix format `${bucket}_${sha256(bucket:subject)}`, quota-subject helper placement, and header merge implementation are routine choices consistent with plan decisions lines 92-101 and stop points lines 176-183. Spec stop points lines 199-206 route unresolved trust, header, transaction, and provider-fallback cases back to planning. No hidden product branches; Open gaps is None."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Most cited touchpoints verify against current code: route loader toolbelt.card-search.tsx:28-108 and run-effect.ts:14-21; CardFunctionSearch interface card-function-search.ts:5-9; live deps :63-71, caches :165-184, catchIf :370-379, cachedSearch/Live :410-444; tracker helpers tracker-token-store.ts:20-22; Firestore transaction pattern tracker-token-store-firestore.ts:68-91; db index :48-52; infra/index.ts:19-23 and Field pattern infra/ingest.ts:346-360; root headers root.tsx:80-89. React Router 8.3.1 source verifies the header design: headers.js getDocumentHeadersImpl passes errorHeaders to the last route headers function, processRouteLoaderData stores thrown Response headers in loaderHeaders (router.js:2533-2536, 2672), single-fetch.js calls getDocumentHeaders, server.js renderHtml calls getDocumentHeaders. Failures: CA-S1 missing CardFunctionSearch.search caller in scripts/commands/cards.ts:309-310; CA-S3 route import list includes unused quota error values that fail noUnusedLocals. Residual unchecked risk: quota-subject.ts is not a .server module despite importing node:net."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Quota document shape (uid_<sha256(uid:uid)>, ip_<sha256(ip:ip)>, fields count/expireAt/windowKey, 24h expireAt, 60/600 limits, uid-before-ip precedence, retryAfterSeconds), CardSearchQuotaContext, both error shapes, and HTTP mapping are consistent across spec lines 155-163 and 28-55. Failure CA-S2: the CardSearchQuotaStore tag declaration at spec line 39 uses Context.Tag(\"CardSearchQuotaStore\")<CardSearchQuotaStore, CardSearchQuotaStoreService>() as a const self-reference, which fails TypeScript with TS2749 under installed Effect 3.21.2 typing."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Baseline counts and many exact cases are present: logic constants/errors/window helper assertions (1800 at Date.UTC(2026,9,12,14,30), window key 2026101214), emulator cases 1-7, live charge semantics and fallback/log tests, integration 5 calls, quota-subject cases, route 10-test update plus quota cases and direct headers tests, router-level document/.data 429 plus success and redirect cases. Failures: CA-S4 concurrency emulator test cannot collect counts or survive default Firestore maxAttempts; CA-S5 60 and 600 sequential emulator transactions lack timeout/seeding guidance against 20s default; CA-S6 log redaction test captures no debug log without minimum log level Debug; CA-S7 router success document 200 URL as implied redirects 302; CA-S8 minimal ServerBuild fixture fields unspecified."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands resolve to repo scripts: root package.json has lint/typecheck/test via turbo; packages/logic has test; packages/db has test, test:integration, typecheck with vitest.config.ts excluding emulator tests and vitest.emulator.config.ts including **/*.emulator.test.ts; scripts/with-firebase-emulators.sh exists; web package name is web with vitest and the three listed feature test paths exist or are specified as new; infra has typecheck; root verification includes full pnpm lint/typecheck/test and manual dev readback gate. Expected baseline counts 34 + 5 and 10 quoted match static counts. Note: literal pnpm typecheck outcome currently contradicted by CA-S1 and CA-S3 until spec fixes; static check did not execute target commands."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 190-194 state no glossary or ADR change, no generated files, and ticket #630 body records plan/spec/implementation/review/release/follow-up gate records, chosen limits, tuning notes, and manual QA/readback evidence. This matches plan docs updates lines 148, 159, 170 and ticket constraints. Rollback and stop points lines 196-206 are present and consistent with plan. No migration or accepted ADR requires update."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec scope stays inside plan slices 1-3: pure quota contract in logic, Firestore quota store and TTL field, CardFunctionSearch charging/propagation, Card Search loader wiring and headers, log redaction, tests. No edge infrastructure, tracker throttle change, builder search change, or shared capped reader dedupe. apps/web/app/routes/api.card-search.ts uses CardBuilderSearch, not CardFunctionSearch, so builder route remains untouched as planned. Updating scripts/commands/cards.ts for the new required context argument is mechanical fallout from the approved signature change, not scope smuggling."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None and plan Open questions is None. No hidden product, scope, or behavior gap requires routing to planning; all unresolved items are concrete mechanical spec defects listed under spec-touchpoints, spec-shapes, and spec-tests with fix directions. Stop conditions preserve plan-level trust, header, transaction, and fallback branches."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-5 has title Rate-limit paid Card Search queries across Cloud Run instances, status draft, date 2026-12-31 matching docs/specs/2026-12-31-card-search-rate-limit.md. Source cites active approved plan and existing round-4 plan challenge report with matching fields. Worktree base is c1ed8f6 with plan commit 043ba49; no prior spec challenge report exists. docs/reports resolves to a real directory inside the worktree with no symlink redirect, round-1 destination was absent, and report was written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CA-S1",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:73-74, 99-122, 124-153 (Code touchpoints and Test files)",
+      "summary": "Missing caller update: the spec changes CardFunctionSearch.search to require a second CardSearchQuotaContext argument (line 74) but only updates the route, live unit test, integration test, and route tests. scripts/commands/cards.ts:310 still calls search.search({ limit: 20, ruleset: selectedRuleset, text: searchFunctions.value }) with one argument. The scripts directory is a pnpm workspace package with typecheck tsc --noEmit over **/*.ts, so root pnpm typecheck fails with TS2554 (Expected 2 arguments, but got 1); at runtime the CLI call would pass an undefined context into quota.consume and fail with CardSearchQuotaStoreError. Fix direction: add scripts/commands/cards.ts to Code touchpoints and specify the operator context argument (for example { ip: \"operator-cli\", now: Date.now(), uid: null } or a fixed operator subject) and state whether CLI searches consume quota, or provide a no-op/permit-all CardSearchQuotaStore layer for CardFunctionSearchLayer in the CLI; note that scripts typecheck covers the caller.",
+      "evidence": "scripts/commands/cards.ts:24, 307-310; pnpm-workspace.yaml:1-5 includes 'scripts'; scripts/package.json scripts.typecheck 'tsc --noEmit'; scripts/tsconfig.json include ['**/*.ts']; packages/db/src/queries/card-function-search.ts:5-9; rg --glob '!**/node_modules/**' --glob '!**/*.test.ts' shows the only non-test CardFunctionSearch.search callers are toolbelt.card-search.tsx:51, scripts/commands/cards.ts:310, and api.card-search.ts:81 (CardBuilderSearch, unaffected)."
+    },
+    {
+      "id": "CA-S2",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:39 (packages/logic/src/card-function/quota.ts)",
+      "summary": "CardSearchQuotaStore tag declaration is not valid TypeScript as written: `export const CardSearchQuotaStore = Context.Tag(\"CardSearchQuotaStore\")<CardSearchQuotaStore, CardSearchQuotaStoreService>()` self-references the const in a type argument. Installed Effect 3.21.2 declares Context.Tag as `<const Id extends string>(id: Id) => <Self, Shape>() => TagClass<Self, Id, Shape>`; a const has no type-side declaration, so TypeScript reports TS2749 ('CardSearchQuotaStore refers to a value, but is being used as a type here'), failing packages/logic typecheck and the db live layer import of the tag. Fix direction: use the repo class pattern `export class CardSearchQuotaStore extends Context.Tag(\"CardSearchQuotaStore\")<CardSearchQuotaStore, CardSearchQuotaStoreService>() {}` (matching TrackerTokenStore and IdentityVerifier) or `export const CardSearchQuotaStore = Context.GenericTag<CardSearchQuotaStoreService>(\"@pokedojo/CardSearchQuotaStore\")` (matching FirestoreClient), keeping the service interface and logic index export.",
+      "evidence": "spec line 39; node_modules/.pnpm/effect@3.21.2/node_modules/effect/src/Context.ts:806; packages/logic/src/tracker-sync/tracker-token-store.ts:67; apps/web/app/lib/auth/identity.server.ts:38-41; packages/db/src/firestore-client.ts:11; a temporary tsc --strict snippet using the same generic Context.Tag shape returned TS2749 at the self-reference."
+    },
+    {
+      "id": "CA-S3",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:101 (route imports)",
+      "summary": "The route import instruction adds value imports `CardSearchQuotaExceededError`, `CardSearchQuotaStoreError`, etc. from @pokedojo/logic. The route uses only string tag keys in Effect.catchTags and errorMap (existing CardFunctionSearchError and RulesetNotPopulatedError are not imported as values either), so these imports are unused. apps/web/tsconfig.json extends packages/config/base.tsconfig.json with noUnusedLocals: true, so implementing the import list literally fails pnpm typecheck with TS6133 (declared but never read). Fix direction: pin the route import list to the actual used imports (Option from effect; type HeadersFunction from react-router; getVerifiedUidEffect and IdentityVerifierLive from ~/lib/auth/identity.server; clientIpForQuota from ~/features/card-search/quota-subject; existing db/logic imports) and remove quota error value imports unless an exact type-only usage is stated.",
+      "evidence": "spec line 101; apps/web/app/routes/toolbelt.card-search.tsx:1-19, 63-72; packages/config/base.tsconfig.json:14-15; apps/web/tsconfig.json extends base tsconfig."
+    },
+    {
+      "id": "CA-S4",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:48, 136",
+      "summary": "Emulator concurrency test 6 cannot pass as written. (a) `Effect.all([...], { concurrency: \"unbounded\" })` uses default fail-fast mode; the first CardSearchQuotaExceededError rejects the whole run, so the test cannot collect exactly 60 successes and 1 uid-limited failure unless mode: \"either\" is set or each consume is wrapped in Effect.either. (b) The store design calls db.runTransaction(...) with no options; installed @google-cloud/firestore default DEFAULT_MAX_TRANSACTION_ATTEMPTS is 5, so 61 concurrent transactions contending on the same uid/ip documents will exhaust retries and surface CardSearchQuotaStoreError (ABORTED) rather than 60 allowed plus 1 limited, making the assertion fail or flake. Fix direction: pin the store transaction retry policy (db.runTransaction(fn, { maxAttempts: 100 }) or an explicit retry loop) or bound concurrency in test 6 to a level safe under the chosen maxAttempts; use Effect.all with mode: \"either\" or Effect.forEach with Effect.either and assert 60 successes, 1 Left CardSearchQuotaExceededError with bucket uid, final uid count 60 and ip count 60.",
+      "evidence": "spec lines 48, 136; node_modules/.pnpm/effect@3.21.2/node_modules/effect/src/Effect.ts:1099-1102 lists mode 'default' | 'validate' | 'either'; node_modules/.pnpm/@google-cloud+firestore@8.6.0/node_modules/@google-cloud/firestore/build/src/index.js:124 and 9.1.0 copy both define DEFAULT_MAX_TRANSACTION_ATTEMPTS = 5; transaction.js:462 retry loop; existing tracker emulator test wraps the over-limit call in Effect.either rather than relying on Effect.all failure collection."
+    },
+    {
+      "id": "CA-S5",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:130-137 (emulator tests 2 and 3)",
+      "summary": "Emulator tests 2 and 3 require 60 and 600 sequential consume transactions with no per-test timeout or seeding guidance. packages/db/vitest.emulator.config.ts sets testTimeout 20000, and the existing tracker emulator allow-120 test gives an explicit 30_000 ms timeout to a 120-call sequential loop. Running 600 sequential Firestore transactions under the default 20s timeout is likely to time out and cause integration-suite rework. Fix direction: specify direct quota-document seeding at limit minus one (for example seed uid count 59 and ip count 599, then assert one allowed and the next limited) or state explicit per-test timeouts (for example 60_000 ms) and/or bounded concurrency for tests 2 and 3.",
+      "evidence": "spec lines 132-133; packages/db/vitest.emulator.config.ts testTimeout 20000; packages/db/src/tracker-sync/tracker-token-store-firestore.emulator.test.ts allow-120 test sets 30_000 ms; packages/db/vitest.config.ts excludes **/*.emulator.test.ts from default test run."
+    },
+    {
+      "id": "CA-S6",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:87, 140; packages/db/src/queries/card-function-search-live.ts:219-221",
+      "summary": "Live log-redaction test is vacuous without lowering Effect minimum log level. The spec says use a test Logger layer collecting messages while searching 'secret query', but Effect 3.21.2 default FiberRef currentMinimumLogLevel is Info (fiberRuntime.ts:1442-1446), and Effect.logDebug is filtered before any Logger layer runs. A Logger-only collector captures no cardSearch parsed debug line, so the test passes before and after implementation even if freeText stays in the debug message, failing the requirement that the test fail before implementation. Fix direction: specify the test provides Logger.replace(Logger.defaultLogger, collector) plus Logger.minimumLogLevel(LogLevel.Debug) (or Logger.withMinimumLogLevel(LogLevel.Debug)), assert at least one captured 'cardSearch parsed' message is present with tokens=<n> count, and assert no captured message contains 'secret query' or raw token text.",
+      "evidence": "spec lines 87, 140; packages/db/src/queries/card-function-search-live.ts:219-221; node_modules/.pnpm/effect@3.21.2/node_modules/effect/src/internal/fiberRuntime.ts:867-868, 1442-1446; node_modules/.pnpm/effect@3.21.2/node_modules/effect/src/Logger.ts:475-512, 855; existing live test run helper calls Effect.runPromise with default logger."
+    },
+    {
+      "id": "CA-S7",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:147-149 (router-level success case)",
+      "summary": "Router-level success document 200 case is not mechanically pinned, and for the implied request GET /toolbelt/card-search?q=heal&ruleset=standard with a normal success search the loader returns 302, not 200. toolbelt.card-search.tsx:80-95 redirects any non-materialized non-empty q when merged searchUrl params differ from current URL params, and card-search-route.test.ts:174-209 proves that redirect behavior. Fix direction: pin the success document request to a materialized URL whose params already match the stub response (for example /toolbelt/card-search?m=1&pfn=heal&q=heal&ruleset=standard&t=structured with stub parsedTilt structured, parsedFreeTextForVector heal, textFacets functions heal) or to a facet-only URL such as /toolbelt/card-search?fn=gust&ruleset=standard; assert 200 plus root security headers. Keep the redirect 302 as its own case and state the stub response shape for each router test case.",
+      "evidence": "spec lines 147-149; apps/web/app/routes/toolbelt.card-search.tsx:80-95; apps/web/app/features/card-search/card-search-route.test.ts:174-209; React Router 8.3.1 server-runtime/server.js renderHtml calls getDocumentHeaders, headers.js getDocumentHeadersImpl header merge verified; redirects return before getDocumentHeaders."
+    },
+    {
+      "id": "CA-S8",
+      "severity": "low",
+      "location": "docs/specs/2026-12-31-card-search-rate-limit.md:148-149 (minimal ServerBuild fixture)",
+      "summary": "Router-level createRequestHandler fixture is underspecified for TypeScript. React Router 8.3.1 ServerBuild requires entry.module.default, routes, assets (entry, routes, url, version), publicPath, assetsBuildDirectory, future, ssr, isSpaMode, prerender, and routeDiscovery; ServerRouteModule extends RouteModule so route modules require default. The spec says 'minimal test ServerBuild/entry stub' and pins exact fixture during implementation, but does not state required fields or the entry stub signature, inviting type errors or casts. Fix direction: list the exact minimal fixture fields and entry stub signature (request, responseStatusCode, responseHeaders) => new Response(body, { status: responseStatusCode, headers: responseHeaders }), use actual route modules for root and Card Search or supply default components, and state whether a test-boundary cast is allowed; keep production code unchanged.",
+      "evidence": "spec line 148; apps/web/node_modules/react-router/dist/development/lib/server-runtime/build.d.ts:12-39; apps/web/node_modules/react-router/dist/development/lib/dom/ssr/routeModules.d.ts:8-35; apps/web/node_modules/react-router/dist/development/lib/server-runtime/server.js derive/renderHtml/createRequestHandler; server.d.ts:7 CreateRequestHandlerFunction."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "This challenge was static and read-only. No target lint, typecheck, unit tests, integration tests, emulator tests, build, Pulumi preview, or deployment commands were executed.",
+      "impact": "low",
+      "validation": "Run the spec verification commands after fixing CA-S1 through CA-S8."
+    },
+    {
+      "text": "Installed React Router 8.3.1, Effect 3.21.2, and @google-cloud/firestore 8.6.0/9.1.0 source under node_modules was inspected statically; a temporary TypeScript snippet outside the repo confirmed the Context.Tag const self-reference error only.",
+      "impact": "low",
+      "validation": "Implement and run the route, router-level, db unit, and emulator suites."
+    },
+    {
+      "text": "Cloud Run appends the real peer address as the final valid X-Forwarded-For entry for direct Cloud Run traffic.",
+      "impact": "medium",
+      "validation": "Pre-release dev header readback gate in spec lines 188 and 206 must confirm final entry and 429 headers before production release."
+    },
+    {
+      "text": "The scripts workspace is included in root pnpm typecheck through turbo; route tests and router-level tests will import the real route module in node environment with db and identity mocks.",
+      "impact": "low",
+      "validation": "Run pnpm typecheck and the web route/router suites during implementation."
+    },
+    {
+      "text": "quota-subject.ts using node:net in a non-.server feature module was not built for the client bundle; React Router removes server route exports and dead-code-eliminates their imports, so this is recorded as residual risk rather than a proven build failure.",
+      "impact": "low",
+      "validation": "Run pnpm build or apps/web build during implementation or rename the module to quota-subject.server.ts."
+    }
+  ],
+  "openQuestions": [
+    "Should scripts/commands/cards.ts pass an operator quota context and consume the IP bucket, or use a no-op/permit-all CardSearchQuotaStore layer so operator CLI searches are not quota-limited?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check read the full draft spec, approved plan, plan challenge round-4 report, ticket #630 via gh issue view, all cited route, db, logic, infra, test, config, and script files, and installed React Router 8.3.1, Effect 3.21.2, and @google-cloud/firestore source. Eight mechanical findings remain: CA-S1 missing scripts/commands/cards.ts caller update; CA-S2 invalid Context.Tag const self-reference; CA-S3 unused route quota error imports under noUnusedLocals; CA-S4 emulator concurrency test 6 fail-fast Effect.all and Firestore maxAttempts 5; CA-S5 60/600 sequential emulator transaction timeouts; CA-S6 log redaction test vacuous without Debug minimum log level; CA-S7 router success document 200 URL redirects as implied; CA-S8 minimal ServerBuild fixture fields unspecified. Residual risks open: pre-release dev X-Forwarded-For and 429 readback not run; Pulumi TTL field preview and infra/index.ts coordination with #605 unverified; router-level createRequestHandler behavior verified in installed source but not executed; client build behavior of node:net in quota-subject not verified and no pnpm build in verification; production Firestore transaction contention with default maxAttempts 5 not measured. Missing audits: none required (challenge.audits_missing=0). What would raise confidence: fix CA-S1 through CA-S8 with the stated concrete edits, then run a fresh-context spec challenge round 2; during implementation run scripts typecheck, route and router-level tests, db unit and emulator suites, lint/typecheck/test, Pulumi preview, and the dev X-Forwarded-For/429 readback.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Round 1 revise with medium mechanical findings and confidence 62 below the 80 threshold",
+      "Fix CA-S1 through CA-S8 and re-run a fresh-context spec challenge before human spec approval"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 62,
+    "challenge.findings_total": 8,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80
+  }
+}

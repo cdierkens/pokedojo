@@ -307,7 +307,7 @@ export const cardsCommand = Command.make(
       // --- Function search ---------------------------------------------------
       if (Option.isSome(searchFunctions)) {
         const search = yield* CardFunctionSearch;
-        const { results, textFacets, totalMatching } = yield* search.search({ limit: 20, ruleset: selectedRuleset, text: searchFunctions.value });
+        const { results, textFacets, totalMatching } = yield* search.search({ limit: 20, ruleset: selectedRuleset, text: searchFunctions.value }, { ip: "cli", now: Date.now(), uid: null });
         if (json) {
           console.log(JSON.stringify({ query: searchFunctions.value, results, ruleset: selectedRuleset, textFacets: facetsToJson(textFacets), totalMatching }, null, 2));
           return;

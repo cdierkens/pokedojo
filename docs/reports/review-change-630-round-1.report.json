@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#630 fix/630-card-search-rate-limit round-1 @ 173ae1dd52fbaa086f77e6fa5a05d0501988c614",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "git rev-parse HEAD in the ticket worktree reports 173ae1dd52fbaa086f77e6fa5a05d0501988c614, matching the supplied reviewed head; branch is fix/630-card-search-rate-limit; base origin/main is 6092215a195057d2e851c6160ba0637024bd64b1. Commit 173ae1d only adds docs/reports/implement-ticket-630.report.json; its parent f5c6dfe0852ffbb4d7f2651a24996ac8516b57ae is the code head. git status --porcelain --untracked-files=all was empty before this report was written. Ticket #630 via gh is OPEN with labels area:web, bug, stage:review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh lenses ran round 1: behavior/plan (0 findings, all spec behaviors verified), architecture (1 low finding on infra comment placement), security/data (0 findings, hashing/no raw data/fail-closed/transaction integrity/headers/TTL verified), tests (3 coverage and assertion findings), public-route risk (1 medium-confidence escalation finding on IPv6 exact-address subjects). Total reported 5; all 5 were independently checked by the judge and accepted, 0 rejected."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge independently read ticket #630 via gh, active plan docs/plans/2026-12-31-card-search-rate-limit.md, active spec docs/specs/2026-12-31-card-search-rate-limit.md, implement report docs/reports/implement-ticket-630.report.json, packages/db/src/queries/{card-search-quota-firestore.ts,card-search-quota-firestore.emulator.test.ts,card-function-search.ts,card-function-search-live.ts,card-function-search-live.test.ts}, apps/web/app/features/card-search/{quota-subject.server.ts,quota-subject.server.test.ts,card-search-route.test.ts}, apps/web/app/routes/toolbelt.card-search.tsx, and infra/index.ts. Ran targeted unit suites read-only: card-function-search-live.test.ts 44/44 pass and web quota-subject plus card-search-route 26/26 pass. FIRESTORE_EMULATOR_HOST was empty, so emulator tests were verified by reading store and test code rather than rerunning the emulator suite; the implement report records 79 emulator tests passing. Confirmed the RulesetNotPopulatedError weak assertion by showing JSON.stringify of a wrapped CardFunctionSearchError carrying a RulesetNotPopulatedError cause still contains the tag string. No worktree files were changed except writing this report."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No reported finding was rejected. Architecture F4 (infra comment placement) was confirmed at infra/index.ts:77-94. Tests F1-F3 were confirmed by checking every emulator seed case and assertion in card-search-quota-firestore.emulator.test.ts and the live and route error tests. Public-route F5 was confirmed against quota-subject.server.ts and spec lines 95-98/147/185; it is accepted as an escalation rather than a code fix because the approved spec explicitly requires returning the final IPv6 token verbatim and has a test asserting that exact behavior. Nothing was silently expanded into code scope."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Behavior matches the approved plan and spec on reviewed head: 60/hour uid and 600/hour IP limits, charge once before first paid cache-miss parser/embed call, cache hits and facet-only free, materialized embed miss charged, uid precedence over ip, fail closed with CardSearchQuotaStoreError and 503 non-count, 429 with Retry-After and Cache-Control no-store on document and .data, parent security headers preserved via route headers, count=1 degrades to NO_COUNT, raw free text removed from debug log, CLI caller passes context, TTL field added. No current runtime behavior defect was found. The accepted test gaps F1-F3 and infra comment nit F4 are recorded separately."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "One low finding F4: in infra/index.ts the new card-search-quota-ttl gcp.firestore.Field at lines 79-85 is inserted between the // Dojo: look up a single Belt by slug comment (lines 77-78) and its belts-slug-index (lines 87-94), so the comment appears to document the quota TTL field and the field appears to belong to the Dojo belt lookup. Fix is to move the quota TTL block out of the Dojo index section, ideally with its own comment near the retired field resource. No other architecture issue was found; quota contract, store layering, route helper placement, and scope remain as specified."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Three accepted regression-guard gaps, all on currently correct code: F1 no emulator case with uid below limit and IP at 600 with uid non-null, so a non-atomic two-transaction implementation passes all tests while incrementing uid on an IP-rejected request; F2 window reset test seeds only the uid old window and never seeds an IP document with old window count, so an IP implementation that ignored windowKey would lock a full IP until the 24h TTL and still pass; F3 RulesetNotPopulatedError test only checks JSON.stringify(exit.cause) contains the tag string, so wrapping the error as CardFunctionSearchError({cause}) passes, and the route 422 test mocks the raw error so it does not catch the regression. Current tests otherwise cover stated spec cases and baseline targeted suites pass."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "No current security or data-safety defect found. Quota documents use sha256(bucket:subject) ids with uid_ or ip_ prefix and store only count, expireAt, windowKey; raw uid and IP are not written to doc ids/data or logs. Limits fail closed before paid provider calls; the single Firestore transaction reads all refs before writes and leaves counts unchanged on limit; uid is checked before ip. Retry-After is secondsUntilWindowEnd, limited logs contain only bucket and retryAfterSeconds, free-text debug logging was redacted to tokens length, and store errors map to 503 with count=1 degradation. IPv6 subject keying risk is handled under concern-public-route-risk."
+    },
+    {
+      "id": "concern-public-route-risk",
+      "status": "fail",
+      "evidence": "Accepted F5 as escalation (not a current-spec code defect). quota-subject.server.ts validates only the final X-Forwarded-For token with isIP and returns an IPv6 address verbatim; the store hashes that exact text. An IPv6 client with a routed /64 can rotate source addresses (privacy addressing or manual) to obtain fresh 600/hour IP buckets and fresh anonymous uid buckets, weakening the plan claim that the IP bucket bounds uid rotation and the ticket goal of a bounded public-route quota. The active spec explicitly says validate only the final token via isIP and return it verbatim (lines 95-98), and its test list pins IPv6 final returns IPv6 (line 147), so /64 canonicalization would be a plan/spec/test change requiring human direction, not a silent implementation fix. IPv4-mapped IPv6 text also differs from its IPv4 form. Current head follows the approved spec; decision on accepting the limitation or amending plan/spec is escalated to human/plan."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audit is missing. All four default lenses plus the public-route risk lens ran, and active plan/spec note passing round-4 challenges at confidence 87 with 0 findings and 0 missing audits. Manual dev X-Forwarded-For and 429 readback remains a release-stage gate recorded in the spec and implement report, not a missing review-stage audit. Judge did not rerun full lint/typecheck/test or the Firestore emulator suite because no emulator was running; those are recorded verification steps from the implement report, not missing review lenses."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "disposition": "fix",
+      "confidence": 95,
+      "impact": "medium",
+      "location": "packages/db/src/queries/card-search-quota-firestore.emulator.test.ts:103-159; docs/plans/2026-12-31-card-search-rate-limit.md:50; docs/specs/2026-12-31-card-search-rate-limit.md:50,150",
+      "summary": "Disposition: fix. Emulator tests never cover uid below limit with IP at 600 and a non-null uid. A non-atomic two-transaction implementation would pass all current tests while incrementing the uid bucket on a request denied by the IP bucket, breaking the both-buckets-must-allow and no-increment-on-limit contract.",
+      "evidence": "Existing cases: uid 59/ip 0 (test 2), uid null/ip 599 (test 3), uid 60/ip 600 both limited returning uid first (test 4), uid window reset with absent IP doc (test 5), and concurrency at uid boundary with ip 0 (test 6). No test seeds uid < 60 alongside ip 600. An implementation that runs a uid transaction first (increments uid) then an ip transaction (rejects limited-ip) passes tests 2-6 because test 4 returns limited-uid before touching IP and test 6 serializes on uid. Current store code is correct (single transaction checks both before any tx.set at card-search-quota-firestore.ts:60-72).",
+      "fixDirection": "Add an emulator case seeding uid count 1 and ip count 600 for the same window, consume with non-null uid, assert Left CardSearchQuotaExceededError bucket ip with retryAfterSeconds 1800, uid count stays 1, ip count stays 600, and expireAt/windowKey unchanged. Optionally add an IP-boundary concurrent case (ip 599, uid 0, two concurrent consumes -> one allowed, one ip-limited, ip count 600)."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "disposition": "fix",
+      "confidence": 95,
+      "impact": "medium",
+      "location": "packages/db/src/queries/card-search-quota-firestore.emulator.test.ts:138-159; packages/db/src/queries/card-search-quota-firestore.ts:32-37; docs/plans/2026-12-31-card-search-rate-limit.md:50-61",
+      "summary": "Disposition: fix. The window reset test seeds only the uid document for the old hour and never seeds an IP document at the limit with an old windowKey, so a regression where IP window reset ignores windowKey would lock pre-cookie and shared IPs until the 24h TTL while all tests still pass.",
+      "evidence": "Test 'resets the same document to count 1 in the next UTC hour' seeds uid count 60 windowKey 2026101214 at line 141 and no IP document. At nextHour the IP document is absent, so even an implementation that ignored windowKey would create it with count 1 and pass the assertions. countForWindow at card-search-quota-firestore.ts:32-37 does compare windowKey, so current behavior is correct, but only uid reset is asserted.",
+      "fixDirection": "Seed both uid and ip old-window documents (for example ip count 600 windowKey 2026101214), consume at 2026-10-12T15:00:00Z with a non-null uid, assert both uid and ip are reset to count 1 and windowKey 2026101215. Keep the existing second-hour limit assertions."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 96,
+      "impact": "low",
+      "location": "packages/db/src/queries/card-function-search-live.test.ts:163-170; packages/db/src/queries/card-function-search-live.ts:401-419; apps/web/app/features/card-search/card-search-route.test.ts:379-413",
+      "summary": "Disposition: fix. The CardFunctionSearch test for a ruleset without a pool asserts only that JSON.stringify(exit.cause) contains RulesetNotPopulatedError, which also passes if the error is wrapped in CardFunctionSearchError with the original as cause; the route 422 test mocks the raw error so it does not catch the wrapping regression.",
+      "evidence": "live.test.ts:168 uses expect(JSON.stringify(exit.cause)).toContain(\"RulesetNotPopulatedError\"). A node check confirmed JSON.stringify({_tag:'CardFunctionSearchError', cause:{_tag:'RulesetNotPopulatedError', ruleset:'expanded'}}) still contains RulesetNotPopulatedError. The catchIf at live.ts:401-419 currently excludes RulesetNotPopulatedError, but removing that exclusion would keep this test green while the route's thrown 422 mapping would see CardFunctionSearchError instead. card-search-route.test.ts:379-413 injects RulesetNotPopulatedErrorClass directly into searchMock, bypassing live search wrapping.",
+      "fixDirection": "In live.test.ts assert the top-level failure: use Effect.runPromiseExit or Cause.failureOption/Exit.match and check the failure _tag is exactly RulesetNotPopulatedError and ruleset is expanded (not a nested CardFunctionSearchError). Optionally add a route-level or integration assertion with the real search wrapper to pin the 422 mapping."
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 99,
+      "impact": "low",
+      "location": "infra/index.ts:77-94",
+      "summary": "Disposition: fix. The new card-search-quota-ttl Firestore Field is inserted between the // Dojo: look up a single Belt by slug comment and belts-slug-index, misdocumenting both the quota TTL field and the belt index.",
+      "evidence": "Lines 77-78 are the Belt by slug query comment, lines 79-85 are the card-search-quota-ttl gcp.firestore.Field, and lines 87-94 are belts-slug-index. Reading infra/index.ts shows the comment now sits directly above the unrelated quota TTL field and the belt index is separated from its documentation. Resource itself is correct: collection cardSearchQuota, field expireAt, ttlConfig {}.",
+      "fixDirection": "Move the card-search-quota-ttl block out of the Dojo index section, for example after belts-slug-index or near other Firestore resource blocks, with its own short comment; leave the belts-slug comment directly adjacent to belts-slug-index. No behavior or resource change needed."
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "disposition": "escalate",
+      "confidence": 70,
+      "impact": "medium",
+      "location": "apps/web/app/features/card-search/quota-subject.server.ts:5-13; apps/web/app/features/card-search/quota-subject.server.test.ts:35-39; docs/specs/2026-12-31-card-search-rate-limit.md:95-98,147,185; docs/plans/2026-12-31-card-search-rate-limit.md:47,71,79",
+      "summary": "Disposition: escalate. IPv6 exact-address subjects have no /64 aggregation, so an IPv6 client with a routed /64 can rotate source addresses to get fresh IP quota buckets and fresh anonymous uid buckets, undercutting the plan's claim that the IP bucket bounds uid rotation. This is a plan/spec scope change, not a code defect under the approved spec.",
+      "evidence": "clientIpForQuota returns the final X-Forwarded-For token verbatim when isIP(last) !== 0; hashCardSearchQuotaSubject hashes that exact string. Privacy addressing and SLAAC allow one /64 host to present many source addresses, each with its own 600/hour IP bucket and fresh minted uid, so a single network can exceed the intended ceiling. Text-form differences (compressed vs expanded IPv6, ::ffff: IPv4-mapped) also hash separately from equivalent forms. Active spec lines 95-98 explicitly require validating only the final entry with isIP and returning it verbatim, and line 147 plus quota-subject.server.test.ts:35-39 explicitly assert 'IPv6 final returns IPv6', so current code is spec-conformant and changing it would contradict approved tests. Spec line 185 only claims spoofed leading values map to one bucket; plan line 71 claims the IP ceiling bounds uid rotation and line 79 treats many-IP attacks as out of app scope, leaving the single-host /64 rotation case unaddressed.",
+      "fixDirection": "Human/plan/spec decision: either accept exact-IP IPv6 keying as a documented limitation with release-stage monitoring, or amend plan/spec to canonicalize IPv6 subjects (for example aggregate to /64, normalize IPv4-mapped ::ffff:a.b.c.d to IPv4, canonical lowercase/compressed form) and add tests replacing or extending the verbatim IPv6 expectation. Do not apply this silently during the fix loop. If accepted, add an operator note and consider follow-up ticket for IPv6 prefix policy."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review target is worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/fix-630-card-search-rate-limit at 173ae1dd52fbaa086f77e6fa5a05d0501988c614 (code head f5c6dfe0852ffbb4d7f2651a24996ac8516b57ae) against origin/main 6092215a195057d2e851c6160ba0637024bd64b1, clean before writing this report.",
+      "impact": "low",
+      "validation": "Rechecked HEAD and git status before writing; only docs/reports/review-change-630-round-1.report.json should appear as a new file."
+    },
+    {
+      "text": "Current code is spec-conformant for IPv6 exact-address subjects; F5 is recorded as an escalation requiring human/plan/spec direction rather than an in-scope code fix, so the review does not silently expand scope beyond approved spec lines 95-98 and test line 147.",
+      "impact": "medium",
+      "validation": "Matched quota-subject.server.ts and its test to spec lines 95-98 and 147; fix direction states the required plan/spec amendment and test change."
+    },
+    {
+      "text": "Targeted unit suites pass on reviewed head (db live tests 44/44; web quota-subject and route tests 26/26). The Firestore emulator suite was not rerun by the judge because FIRESTORE_EMULATOR_HOST was unset; emulator gaps F1/F2 were verified by reading the test seeds and store transaction code, and the implement report records 79 emulator tests passing.",
+      "impact": "low",
+      "validation": "If a fix round runs, rerun the emulator suite including the new F1/F2 cases and have verify-change rerun full pnpm lint/typecheck/test."
+    },
+    {
+      "text": "Behavior/plan and security/data lenses found no current behavior or data-safety defects; the four in-scope accepted findings F1-F4 are test regression-guard gaps and one low infra documentation placement nit.",
+      "impact": "low",
+      "validation": "Fixes for F1-F4 should not change runtime quota, route, or infra resource behavior; fresh review should confirm tests fail against the cited mutations before passing."
+    }
+  ],
+  "openQuestions": [
+    "For F5: should the human accept exact-IP IPv6 keying as a documented limitation with monitoring, or approve a plan/spec amendment for IPv6 /64 (and IPv4-mapped/canonical form) aggregation before release, replacing the verbatim IPv6 test expectation?",
+    "For F1-F3: can implement-ticket add these regression tests under the existing approved behavior contract without a new spec revision, or should the spec test list be amended to pin the dual-bucket IP-denied case, IP window reset, and top-level RulesetNotPopulatedError assertion?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context judge read the active plan and spec, ticket #630, implement report, quota store, route helper, live search, route, relevant tests, and infra file, and reran targeted unit tests. All five reported findings were confirmed by code and test inspection; zero were rejected. Residual uncertainty is that the Firestore emulator suite and full workspace checks were not rerun by the judge (emulator was not running), and F5 depends on a human/plan decision about IPv6 scope. What would raise confidence: human decision on IPv6 handling and a fix round with new tests plus full emulator and workspace verification.",
+    "calibration": "uncalibrated",
+    "probability": 0.87
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Escalation F5: exact-IP IPv6 subjects allow /64 address rotation to bypass the 600/hour IP bucket and mint fresh uid buckets; active spec explicitly requires returning IPv6 verbatim and test asserts it. Decide whether to accept as documented limitation or amend plan/spec for IPv6 prefix canonicalization before release.",
+      "Fix findings F1-F4 are in-scope test regression-guard gaps and one low infra comment placement; after fixes, fresh review and verify-change are needed. F1-F3 may be added under existing behavior contract or require a spec test-list amendment."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 5,
+    "review.findings_reported": 5,
+    "review.findings_accepted": 5,
+    "review.findings_rejected": 0,
+    "review.findings_merged": 0,
+    "review.confidence": 87,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}
