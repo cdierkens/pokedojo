@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 release plan CI fork-safe",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "fail",
+      "evidence": "Read docs/agents/release.md in the worktree (102 lines) and live main 61bd3b8a at 2026-12-31T20:50Z. Live main after #605 merge 9ef9cb22436383101972089d1310456f3a6478ce has a rewritten release contract: tag ruleset 30985572 active with admin bypass, production environment with required reviewer and v* tag policy, release.yml environment: production plus scripts/release-guard.sh pre-auth guard, restricted WIF condition in infra/cicd.ts:89-91 (push main, v* tag with production environment, or workflow_dispatch from refs/heads/main), pnpm release flow, main-only deploy dispatch, and updated recovery/rollback commands. It names CI (ci.yml) for main. The branch contract is based on c1ed8f6 and only renames workflows to main.yml/scheduled-checks.yml; it lacks all #605 protection/freeze/WIF/rollback text and conflicts on live main lines 5 and 14. The Release plan still assumes base c1ed8f6 and does not require preserving the live #605 contract. See F1."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "fail",
+      "evidence": "Latest review docs/reports/review-change-631-round-7.report.json is pass/proceed confidence 95 with 0 findings and 0 missing audits, subject @9f6d4536471ae1fcf01399351094ca6f62137b61. Latest verify docs/reports/verify-change-631.report.json is pass/proceed confidence 90, 12 checks/0 failed, 5/5 criteria, 0 missing audits, manual QA satisfied by recorded human acceptance on 2026-12-31 of automated structural/mutation evidence with runtime/fork/scheduled observations and #602/#604 closure deferred to post-merge follow-up. Active plan docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md and active spec docs/specs/2026-12-31-fork-safe-pr-ci-review-5.md match the worktree HEAD 70dbecce (9f6d453 plus only review/verify report commits). Ticket #631 is OPEN with labels area:infra and stage:validate; explicit human release approval is not yet recorded and is the next gate, not a missing prerequisite. However live origin/main is 61bd3b8a7b66530539770889090c6e5a805976dd (10 commits ahead of the branch merge-base c1ed8f6), including #605 merge 9ef9cb224 and PR #648 merge 61bd3b8a; #605 overlaps .github/workflows/ci.yml, docs/agents/release.md, and .agents/skills/checking-deploy-status/SKILL.md. Review and validation predate live main and do not cover rebasing onto or preserving #605 changes. See F1."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "git diff --name-status origin/main...HEAD against merge-base c1ed8f6 shows only .github/workflows/ci.yml, new main.yml and scheduled-checks.yml, scripts/lib/workflow-boundaries.test.ts, scripts/package.json plus pnpm-lock.yaml yaml importer entry, docs/INDEX.md, docs/agents/release.md, .agents skill docs, and planning/spec/review/validation records. No migrations, schema, Firestore rules, seed logic changes, infra, or data writes. main.yml e2e-test copies the existing Firestore credential setup and dev seed step unchanged from base ci.yml; rollback by revert loses no data."
+    },
+    {
+      "id": "release-config",
+      "status": "fail",
+      "evidence": "Branch ci.yml has no secrets. references; main.yml and scheduled-checks.yml reuse existing FIRESTORE_SERVICE_ACCOUNT_KEY_B64, PULUMI_CONFIG_PASSPHRASE, vars and WIF auth with no new secrets, env, or feature flags. However live main ci.yml from #605 (9ef9cb224) adds `github.ref == 'refs/heads/main' &&` guards to deploy-infra (lines 178-184), deploy-web (line 227), and deploy-ingest (line 266), quotes \"$GITHUB_PATH\", and removes the dead needs[job] loop from Success. The branch main.yml copies pre-#605 conditions at lines 155-158, 202-206, and 240-244, retains the dead loop at 286-288, and scripts/lib/workflow-boundaries.test.ts (lines 175-184 and 696-725) hardcodes those old conditions. Merging the branch as-is or taking branch files to resolve conflicts would drop #605's main-only deploy guard and release protection docs while live active settings include tag ruleset 30985572 and the production environment. See F1."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "Plan defines a concrete workflow rollout with no feature flags: PR ci.yml is secret-free; merge push runs main.yml checks, real-dev content E2E, and change-detected dev deploys (the pnpm-lock.yaml yaml importer change makes web and ingest filters true, so Deploy Web and Deploy Ingest are expected to run against pokedojo-web-dev/pokedojo-ingest); no production tag, release workflow, or production deploy; controlled dispatch with deploy_target=none runs checks and skips deploys because detect-changes has no diff on the same main ref; scheduled-checks.yml runs daily catalog drift. Disable path is reverting the squash merge commit on main, matching the contract. No separate rollout defect beyond F1 requiring the rebase to retain #605 deploy guards and docs."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Plan rollback is reverting the squash merge commit on main; docs/agents/release.md Rollback path Code says revert the merge commit on main and CI redeploys affected services. No data migration, runtime flag, or production state applies; no v* tag or production deploy is planned. After F1 rebase onto live main, a revert restores the #605-protected ci.yml/release.yml/release.md state and redeploys dev via main push. Rollback is documented but not drilled, a residual risk."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Plan success signals cover PR checks including required Success (live branch protection requires context Success, strict false, required approving reviews 0, enforce_admins false, allow_squash_merge true), main CI run green including content E2E and expected dev deploy jobs or recorded skips, gh workflow list for new workflows (live registry currently includes stale entries named Set Catalog Drift at set-catalog-drift.yml and WIF negative test not present on main, so readback should match path/workflow), controlled `gh workflow run main.yml --ref main -f deploy_target=none` checks green with deploy skipped, first scheduled-checks.yml run observed in follow-up, changed workflow/docs scope, and post-merge closure/readback of #602/#604 within #591/#605/#622 states. This matches docs/agents/release.md GitHub Actions run result signals."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "No user-facing or runtime behavior changes: only CI workflow split, workflow-boundary tests and dev-only yaml dependency, internal workflow docs, and planning/spec/review/validation records. Plan explicitly excludes production tag, release workflow, and production deploy. docs/agents/release.md manual release-notes draft/show/publish flow applies only after a v* tag, so no release notes or user announcement are required; PR body/ticket carry release and follow-up records."
+    },
+    {
+      "id": "release-actions",
+      "status": "fail",
+      "evidence": "Planned order is fetch origin main, push ci/631-fork-safe-pr-ci, open PR referencing #631 without closing keyword, wait required checks (Type Check/Lint/Unit Tests/E2E Tests/Success), squash merge with --delete-branch --match-head-commit <pinned head>, monitor main CI, run controlled workflow dispatch with deploy_target=none, close #602/#604 with disposition map, record release report and stage follow-up. Merge flags match docs/agents/issue-tracker.md and branch protection allows squash. However the literal sequence lacks a rebase/revalidation step against live main 61bd3b8a: the branch is based on c1ed8f6, 10 commits behind live main with overlapping #605 edits to ci.yml and docs/agents/release.md, so pushing and opening the PR as-is is conflicting or stale and following it would lose #605 guards/docs or fail to merge. The <pinned head> must be the actual pushed post-rebase SHA including any readiness changes, not current 70dbecce or reviewed 9f6d453; branch is not pushed and no PR exists yet. See F1."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Plan states a concrete start and length: 24-hour follow-up window from main CI success, with immediate post-merge readback and closure covering main workflow green, expected dev deploys, gh workflow list, controlled dispatch with deploy_target none, first scheduled-checks.yml run, #602/#604 closure, and deferred manual QA/fork acceptance runtime verification. This matches docs/agents/release.md follow-up start when the deploy run succeeds and uses the 24-hour web window as closest precedent (release-change-626 and release-change-621); the daily 17 9 * * * UTC schedule gives one occurrence in any 24-hour window, though GitHub schedule delay is a residual risk."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "The Release plan and branch assume base main c1ed8f6, but live origin/main is 61bd3b8a (10 commits ahead) and has already merged #605 release protection, which rewrote docs/agents/release.md and modified .github/workflows/ci.yml, release.yml, deploy-infra.yml, scripts/release.sh, scripts/release-guard.sh, and infra/cicd.ts. Trigger: after human approval the plan fetches origin main, pushes this branch unchanged, and opens a PR; the branch conflicts with live main on ci.yml/docs/agents/release.md (and its docs omit #605's active tag ruleset, production environment, freeze/WIF, and rollback contract), while its new main.yml copies pre-#605 deploy conditions and its workflow-boundary tests assert those old conditions. Consequence: the PR is stale/conflicting or, if branch files win conflict resolution, it drops #605's main-only deploy guard (`github.ref == 'refs/heads/main'`), quoted GITHUB_PATH fix, dead-loop removal, and release protection documentation, and the reported review/validation no longer cover the merged tree. Fix direction: fetch live main, rebase ci/631-fork-safe-pr-ci onto it, port #605's deploy guards, quoted GITHUB_PATH, and dead-loop removal into main.yml/PR ci.yml, keep live docs/agents/release.md and skill content while applying only workflow-name updates, update workflow-boundary tests and the active spec expectations, rerun tests/verify/review on the rebased head, update the Release plan base/head and exact pinned SHA, update ticket Worktree Reviewed head, then rerun a fresh release-readiness check.",
+      "evidence": "Live origin/main via gh api repos/cdierkens/pokedojo/commits/main at 2026-12-31T20:50Z is 61bd3b8a7b66530539770889090c6e5a805976dd (10 commits ahead of c1ed8f6; PR #648 merged at 20:50:09Z). #605 merge 9ef9cb22436383101972089d1310456f3a6478ce changed .github/workflows/ci.yml, release.yml, deploy-infra.yml, docs/agents/release.md, .agents/skills/checking-deploy-status/SKILL.md, scripts/release.sh, scripts/release-guard.sh, and infra/cicd.ts. Live ci.yml vs base adds `github.ref == 'refs/heads/main' &&` on deploy-infra/deploy-web/deploy-ingest, quotes \"$GITHUB_PATH\", and deletes the dead `for job in deploy-infra deploy-web deploy-ingest` loop; branch main.yml lines 155-158, 202-206, 240-244, 286-288 retain the old form and tests lines 175-184 and 696-725 assert it. Live docs/agents/release.md includes the active tag ruleset 30985572, production environment, restricted WIF condition (infra/cicd.ts:89-91), release freeze, and updated rollback; branch docs/agents/release.md is 102 lines and conflicts on lines 5/14. Worktree HEAD 70dbecce clean, merge-base c1ed8f6, branch not on origin and no PR open yet; branch protection requires Success only.",
+      "location": "Ticket cdierkens/pokedojo#631 ## Release plan (Scope, Release action, Expected effect, Rollback, Next after approval); branch files .github/workflows/main.yml, .github/workflows/ci.yml, docs/agents/release.md, scripts/lib/workflow-boundaries.test.ts"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Live origin/main read through GitHub API during this fresh check (2026-12-31 ~20:50Z) is 61bd3b8a7b66530539770889090c6e5a805976dd; local worktree origin/main c1ed8f6 is stale because no fetch/push was performed. Branch ci/631-fork-safe-pr-ci is unpushed and no PR exists yet, so exact GitHub merge-conflict status was not API-observed; overlapping edits and content divergence were verified directly from live main files.",
+      "impact": "high",
+      "validation": "gh api repos/cdierkens/pokedojo/commits/main and compare c1ed8f6...main; git ls-remote origin refs/heads/main; live file diffs for ci.yml, docs/agents/release.md, skill, and scripts/package/lock."
+    },
+    {
+      "text": "Explicit human release approval has not been given and ticket #631 is still stage:validate; that is the next gate after a passing readiness check, not a missing prerequisite. This report authorizes no push, PR, merge, dispatch, tag, deploy, or tracker change.",
+      "impact": "high",
+      "validation": "gh issue view 631 shows OPEN, labels area:infra and stage:validate; skills/sdlc/release-change/SKILL.md Stop for release approval."
+    },
+    {
+      "text": "Review round 7 and validation pass remain valid for the current reviewed code head 9f6d453 because commits 8909044..70dbecce add only review-change-631-round-7.report.json and verify-change-631.report.json; manual QA runtime, fork, dispatch, scheduled, and #602/#604 closure observations are deferred to post-merge follow-up by recorded human acceptance on 2026-12-31 and are not missing required audits.",
+      "impact": "medium",
+      "validation": "git diff --name-status 9f6d453..HEAD lists only the two report additions; review round 7 pass 95 and verify pass 90; ticket Validation record."
+    },
+    {
+      "text": "No release notes or user communication are required: this is an internal CI workflow, test, and docs change with no app runtime change, no production tag or production deploy, and docs/agents/release.md release notes apply only after a v* tag.",
+      "impact": "low",
+      "validation": "git diff origin/main...HEAD changed paths; Release plan excludes production tag, release workflow, and production deploy; docs/agents/release.md release-notes section."
+    },
+    {
+      "text": "The merge placeholder <pinned head> must be replaced with the actual 40-character pushed PR head after any rebase and readiness/report commits; ticket Worktree Reviewed head currently names 9f6d453 (only report-only commits behind 70dbecce) and is updated by release-change at release record time.",
+      "impact": "medium",
+      "validation": "gh issue view 631 Worktree section; git log 9f6d453..HEAD; docs/agents/issue-tracker.md merge operation."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Verified worktree HEAD 70dbecce clean on branch ci/631-fork-safe-pr-ci with merge-base c1ed8f6; live origin/main 61bd3b8a is 10 commits ahead and includes #605 merge 9ef9cb224 and PR #648 merge 61bd3b8a; live ci.yml adds main-ref deploy guards, quotes GITHUB_PATH, and removes the dead loop; live docs/agents/release.md is rewritten with active tag ruleset 30985572, production environment, restricted WIF, and updated rollback; branch main.yml/tests retain pre-#605 conditions and branch release.md conflicts. Review round 7 pass 95, verify pass 90, active plan review-1 and spec review-5, ticket stage:validate, branch protection requires Success only, and release notes need is none. Risks open: F1 stale base/integration and #605 regression risk; deferred fork/main/dispatch/scheduled runtime observations and #602/#604 closure; live main continued moving during check (c1ed8f6 -> 980cda7c -> 61bd3b8a) with an in-flight v0.22.3 Release run from other work. Missing audits: none required locally; all selected review lenses and validation checks ran, with runtime/fork observations deferred by human acceptance. What would raise confidence: fresh fetch and rebase onto live main with #605 guards/docs preserved, updated workflow-boundary tests and spec, fresh verification and review on the rebased head, updated Release plan with concrete rebased base/head and exact pinned merge SHA, and a fresh release-readiness pass; then post-merge CI/dispatch/scheduled/closure readback.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "High finding F1: the Release plan and branch are based on stale main c1ed8f6 while live origin/main is 61bd3b8a with #605 release protection already merged; the branch conflicts with and would regress #605 guards/docs unless revised, rebased, and revalidated.",
+      "Explicit human release approval is still pending and is a separate required gate after a passing readiness check; this report authorizes no push, PR, merge, dispatch, tag, deploy, tracker edit, or code/test/doc change.",
+      "Deferred fork/main/dispatch/scheduled runtime observations and #602/#604 closure remain post-merge follow-up per the recorded 2026-12-31 human acceptance."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 4
+  }
+}

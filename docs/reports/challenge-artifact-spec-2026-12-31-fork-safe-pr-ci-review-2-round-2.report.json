@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 10-18, 20-26, 82-92, and 111-125 trace to active plan amendment docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md lines 10-33, 49-52, and 76-92 and accepted review findings F1-F5 in docs/reports/review-change-631-round-2.report.json lines 60-95. Human-approved direct yaml@^2.9.0 devDependency for @pokedojo/scripts and strict parser replacement matches plan lines 17, 26, and 51 and supersedes base plan line 107. Plan challenge report and write-plan report for the amendment are pass/proceed confidence 90; no required scope is dropped. Workflows and workflow-name docs are byte-identical between implementation head 603619d0 and reviewed head 3149db5 (git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md empty)."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, workflow, scope, or behavior decision is introduced. Spec lines 15-26 and 87-92 adopt the human-approved plan amendment for the yaml dependency and strict parsing rather than deciding a conflict locally; using parseAllDocuments instead of the plan's shorthand parse rejects multi-document input and is recorded in the write-plan report. Stop points at line 130 and rollback at line 129 bound surprises. Helper and assertion mechanics at lines 26-85 are implementation detail; remaining precision and verification defects are recorded as R2-F1 and R2-F2, not hidden design decisions."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lines 22-27 and 87-92 name exact current files: scripts/package.json lines 25-31 lack a direct yaml devDependency; pnpm-lock.yaml scripts importer lines 749-802 lacks yaml while yaml@2.9.0 already resolves elsewhere in the lock; scripts/lib/workflow-boundaries.test.ts at 3149db5 contains the custom WorkflowParser and five tests; all five workflow files exist with matching jobs, steps, names, runs, and env. ci.yml typecheck/lint/unit-test each contain unnamed pnpm install --frozen-lockfile plus the check run, which R2-F1 flags against the spec expected arrays. Line 92 pins the unchanged path set."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Parser contract at lines 34-55 and 96-97 is concrete: parseAllDocuments with strict:true and uniqueKeys:true, one-document enforcement, doc.errors failure, object non-array top-level check, unknown-to-YamlMap traversal without assertions, recursive key/string-value secret scanning, triggersOf map/list/string handling, normalizeShell comment/continuation/whitespace rules, and scoped job/step lookup. Read-only node probe of installed yaml 2.9.0 confirmed duplicate keys and malformed YAML populate doc.errors, multi-document input returns two documents, non-map root returns an array, and indentless sequences parse. However R2-F1 remains in the helper shape: line 54 defines assertUnnamedRuns over steps that have no name field, which includes unnamed uses steps with no run key, and expected unnamed run arrays at lines 66-68 omit the shared pnpm install --frozen-lockfile unnamed step, so the helper contract contradicts current ci.yml."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Spec lines 57-85 and 99-109 fully resolve round-1 F3 and F4: deploy needs/if exact strings at lines 82-84 match main.yml lines 154-158 and 201-206 and 239-244; Java is verified as a setup-java uses step with distribution temurin and java-version '21' at line 69; exact main credentials/seed/content E2E runs and env at line 74 match main.yml lines 85-95 and 115-121; main other-job forbidden strings are named at line 75; SHA wording at line 22 names reviewed head 3149db5 and implementation baseline 603619d0; all five tests have scoped structural assertions; mutation matrix lines 107-109 adds echo replacements, spaced/nested secrets, both workflows Success job/step disable cases, malformed/duplicate/multi-doc/non-map YAML, and a valid indentless tags sequence. Round-1 F1 is not fully fixed (R2-F1): exact ordered unnamed run values at line 66 omit pnpm install --frozen-lockfile and lint/unit-test lines 67-68 do not pin full unnamed step lists, unnamed-uses exclusion, or scan-contexts-before-lint order, so literal implementation contradicts current ci.yml. Round-1 F2 indentless trigger probe remains indirect (R2-F2)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Spec lines 111-120 use real repo commands: pnpm install --frozen-lockfile with scripts yaml link check, git diff 603619d0..HEAD baseline check, pnpm-lock diff inspection, pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts expecting exactly five tests, root pnpm lint/typecheck/test, and temp-copy mutation matrix lines 107-109. Most round-1 F2 probes are now listed including echo replacements, spaced/nested secrets, both workflows Success job/check-step disable cases, malformed/duplicate-key/multi-doc/non-map root, and valid indentless tags sequence. Residual R2-F2: no mutation probe covers an indentless trigger sequence under on with an allowed trigger passing and pull_request_target failing, the specific construct review round 2 found rejected and the round-1 check asked to enumerate."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 122-130 state no workflow, product, or behavior docs change; only plan/spec/report records and the pnpm lockfile importer entry change; rollback at line 129 reverts the test/manifest/lock/docs commit and leaves workflows unchanged; stop points at line 130 are concrete. The active plan amendment and superseded base plan match worktree files, and prior dated reports are not rewritten. Source line 17 correctly says the prior spec becomes superseded after this revision passes its challenge while review-2 frontmatter remains draft; docs line 124 describes the resulting active/superseded state."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec lines 20-27 and 87-92 limit work to scripts/package.json yaml devDependency only, pnpm-lock.yaml scripts importer entry, scripts/lib/workflow-boundaries.test.ts parser/assertion replacement, and spec/report records. Workflows and workflow-name docs stay byte-identical to 603619d0; no runtime dependency, other package upgrade, release or deploy change, or ticket closure scope is smuggled in. The approved plan amendment covers the only new dependency."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 134 records no open gaps, and accepted review findings F1-F5 are mapped in Source line 15 and addressed in the change summary and test plan without hidden product or behavior decisions. R2-F1 and R2-F2 are concrete test-precision and verification gaps recorded as findings below, not unresolved behavior questions requiring planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-6 has matching title, status draft for an unapproved revision, date 2026-12-31, and Supersedes docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md; review-2 spec is new/untracked and the prior dated spec was not rewritten. Active plan amendment is untracked and base plan status is superseded. Round-1 challenge report exists, so this report is round 2 at docs/reports/challenge-artifact-spec-2026-12-31-fork-safe-pr-ci-review-2-round-2.report.json. docs/reports resolves inside the worktree with no symlink and the destination was absent; this report was written through a new temporary file renamed into place. Ticket #631 is OPEN with labels area:infra and stage:review; HEAD is 3149db5 and implementation head is 603619d0."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R2-F1",
+      "severity": "medium",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:54,66-68. Trigger: line 66 requires exact ordered unnamed run values [\"pnpm typecheck\"] for ci typecheck and lines 67-68 describe a single unnamed run for lint and unit-test, while ci.yml typecheck, lint, and unit-test each have two unnamed run steps: pnpm install --frozen-lockfile followed by pnpm typecheck, pnpm lint, or pnpm test -- --filter='!web'. Line 54's assertUnnamedRuns is defined over steps that have no name field, which also includes unnamed uses steps that have no run key, and no line asserts scan-contexts precedes lint. Consequence: a literal implementation of the stated helper and expected arrays fails the current correct ci.yml or must invent unstated exceptions for the install and uses steps, and round-1 F1's scan-before-lint order request remains unasserted, risking another rework cycle before the review fix cap. Fix direction: define assertUnnamedRuns to select only unnamed steps with a run value (assert uses steps separately by exact uses/with), give full exact ordered unnamed run arrays for typecheck [\"pnpm install --frozen-lockfile\",\"pnpm typecheck\"], lint [\"pnpm install --frozen-lockfile\",\"pnpm lint\"], and unit-test [\"pnpm install --frozen-lockfile\",\"pnpm test -- --filter='!web'\"], and assert lint's named Scan tracked files step index precedes the unnamed pnpm lint step (or assert exact ordered step objects for each check job).",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:54,66-68; .github/workflows/ci.yml:16-24,29-39,44-55",
+      "evidence": ".github/workflows/ci.yml lines 23-24 are unnamed run steps pnpm install --frozen-lockfile and pnpm typecheck; lines 36-39 are unnamed run pnpm install --frozen-lockfile, named Scan tracked files for browser context and credential material, unnamed run pnpm lint; lines 51-53 are unnamed run pnpm install --frozen-lockfile, unnamed run pnpm test -- --filter='!web', named Web tests and route coverage. Spec line 66 says 'exact ordered unnamed run values [\"pnpm typecheck\"]'; line 67 says 'unnamed step run exactly pnpm lint'; line 68 says 'unnamed run pnpm test -- --filter='!web''. Spec line 54 says assertUnnamedRuns asserts exact ordered run values of steps that have no name field; uses steps actions/checkout, pnpm/action-setup, and actions/setup-node also have no name field. Round-1 report F1 fix direction line 64 requested exact-run assertion for unnamed ci typecheck/lint/unit-test runs including scan-contexts before lint order."
+    },
+    {
+      "id": "R2-F2",
+      "severity": "low",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:107-109. Trigger: the pass mutation list adds only 'indentless sequence under tags in release.yml with same trigger key set' and the fail list has no indentless trigger-sequence mutation under on; round-1 F2 fix direction asked for an indentless trigger sequence with an allowed trigger that passes and with pull_request_target that fails, matching the construct review round 2 found the old parser rejecting. Consequence: temp-copy verification never directly exercises triggersOf array-on handling or the accepted indentless trigger regression construct, so that fix is evidenced indirectly by a tags sequence rather than by the trigger form that failed. Fix direction: add (or replace the tags probe with) an indentless sequence under on in a workflow: one pass mutation with allowed trigger(s) keeping the exact trigger key set and one fail mutation adding pull_request_target under that indentless list.",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:107-109; docs/reports/challenge-artifact-spec-2026-12-31-fork-safe-pr-ci-review-2-round-1.report.json:69-73; docs/reports/review-change-631-round-2.report.json:69-74",
+      "evidence": "Spec line 109 pass list contains 'indentless sequence under `tags` in release.yml with same trigger key set' and lines 108 fail list has no indentless trigger case. Review-change round-2 F2 evidence line 73 records 'Adding an indentless trigger list under on with - pull_request and - pull_request_target failed 3/5 despite Ruby YAML accepting it, confirming valid YAML rejection as well' and fix direction line 71 asks for construct coverage including indentless sequences. Round-1 challenge F2 fix direction line 71 explicitly requested 'indentless trigger sequence with allowed trigger passes and with pull_request_target fails'."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Human approval for adding direct yaml@^2.9.0 devDependency to @pokedojo/scripts and replacing the custom parser with strict yaml parsing is recorded in active plan amendment docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md lines 17 and 51 and the write-plan report; raw conversation was not read.",
+      "impact": "low",
+      "validation": "Matches caller-supplied approval notice, review round-2 F5, plan frontmatter status active, and plan challenge report pass/proceed confidence 90."
+    },
+    {
+      "text": "Workflow files and workflow-name docs are byte-identical between implementation head 603619d0 and reviewed head 3149db5, and exact success/deploy strings at spec lines 74, 78, 80-84 were compared statically against the workflow files and normalizeShell rules.",
+      "impact": "low",
+      "validation": "git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is empty; implementation and verification should rerun exact assertions after edit."
+    },
+    {
+      "text": "This challenge was static and read-only: no package installs, repository tests, lint, typecheck, or temp-copy mutation runs were performed; only read-only file/line checks and a node probe of installed yaml 2.9.0 parseAllDocuments behavior were run. Only this report file was created.",
+      "impact": "low",
+      "validation": "After revising the spec, implement exact helpers/assertions, link yaml with pnpm install, execute full mutation matrix including indentless trigger pass/fail probes, run targeted and full checks, then fresh spec challenge and review round 3."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check read the review-2 spec, active plan amendment, superseded base plan, review-change round-2 report F1-F5, round-1 challenge report, review-1 spec, workflow-boundaries.test.ts at 3149db5, all five workflow files, scripts/package.json, pnpm-lock.yaml scripts importer and yaml resolution, plan/write-plan reports, ticket #631, and report containment. Read-only node probe verified yaml 2.9.0 parseAllDocuments behavior for duplicate keys, malformed YAML, multi-doc, non-map root, and indentless sequence. Verified round-1 F1-F4 fix status: F3 (inline exact deploy strings) and F4 (Java uses step, named forbidden commands, SHA wording) are fixed; F1 and F2 remain partially fixed with R2-F1 and R2-F2. Risks left open: literal implementation of unnamed run assertions fails current ci.yml or needs unstated exceptions; scan-before-lint order unasserted; indentless trigger mutation unprobed. Missing audits: none (challenge.audits_missing=0). What would raise confidence: correct helper contract and exact unnamed run arrays including install and lint order, add explicit indentless trigger pass/fail probes, then implement and run full checks plus mutation matrix before fresh review round 3 (last before the fix cap).",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 84,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80
+  }
+}

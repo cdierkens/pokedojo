@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 ci/631-fork-safe-pr-ci round-5 @ ad1f1fb77afd00a1509d6782414d77d0b6cd3663",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "git rev-parse HEAD in /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci reports ad1f1fb77afd00a1509d6782414d77d0b6cd3663, matching the supplied reviewed head. Base is c1ed8f6, implementation is 603619d0, and ad1f1fb is the round-4 test-fix commit. git status --porcelain --untracked-files=all is empty before this report is written. git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is empty, so workflow YAML and docs remain byte-identical to implementation head 603619d0. Diff 7cb7185..HEAD touches only scripts/lib/workflow-boundaries.test.ts, active spec review-3 plus the review-2 status line, and review/challenge reports. Live ticket cdierkens/pokedojo#631 is OPEN with labels area:infra and stage:review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh round-5 lenses ran: architecture and maintainability (0 findings; test/spec/report-only delta, yaml devDependency unchanged, workflows/docs unchanged vs 603619d0); behavior and plan conformance (0 findings; round-4 F1/F2 fixed and spec review-3 accurate); tests and edge cases (1 finding: normalizeShell trims trailing whitespace per line, allowing a double-quoted Success script with backslash plus escaped space to pass exact normalized equality while bash exits 0 on failed checks); security and data safety (1 finding: unasserted workflow/job/step env allows BASH_ENV injection that makes bash steps exit 0); CI release and trust boundary risk (3 findings: working-directory unguarded on required steps, privileged job bodies/release/deploy-infra graphs unpinned, permissions unconstrained). Five reported findings were independently verified in an external temp copy; 2 accepted, 3 rejected as out-of-scope expansions, 0 merged."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge independently read the active plan amendment docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md, active spec docs/specs/2026-12-31-fork-safe-pr-ci-review-3.md, base and superseded specs, prior reports review-change-631-round-1..4 (rounds 3-4 full, rounds 1-2 outcomes and referenced decisions), current workflows ci.yml, main.yml, scheduled-checks.yml, release.yml, deploy-infra.yml, scripts/lib/workflow-boundaries.test.ts at ad1f1fb, scripts/package.json, and diff 7cb7185..ad1f1fb. Verified in external temp copy /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/judge-r5 with node_modules symlinked to worktree scripts/node_modules; worktree was never modified. Baseline targeted vitest run passed 5/5. Round-4 fixes verified: if: 0, if: '' and failure() on ci required steps now fail; step shell: 'true {0}' and workflow defaults.run.shell now fail; if: ${{ always() }} passes. Accepted round-5 mutations reproduced: double-quoted ci Success script with trailing space after continuation backslash passes 5/5 and exits 0 in bash with a failed check; workflow-level env BASH_ENV, lint job env BASH_ENV, and unasserted unit-test step env BASH_ENV in ci.yml all pass 5/5; BASH_ENV file with exit 0 makes bash -c return 0. Rejected mutations also reproduced (working-directory fake on ci lint and workshop E2E; extra/changed steps and commands in main deploy-web, release.yml, deploy-infra.yml; release needs edit; permissions write-all/extra scopes/contents write) and were assessed against active spec scope."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected 3 reported CI-lens findings as out-of-scope expansions beyond the approved plan/spec for #631, with evidence retained as follow-up candidates. (1) CI-lens F1 working-directory: reproduced working-directory: fake on ci lint and ci workshop E2E passing 5/5, and a fake directory with package scripts could make pnpm commands exit 0. Rejected because active spec review-3 line 31 explicitly records 'Working-directory is not rejected ... judge rejected guarding it as out of scope; no other new working-directory guard', and round-4 judge already declined to promote it; accepting would overturn an explicit active-spec decision and require new scope approval. (2) CI-lens F2 privileged job bodies and release/deploy-infra graphs: reproduced 5/5 passes for extra step in main deploy-web, extra step in deploy-infra.yml, changed deploy-web Docker command, changed deploy-infra Pulumi stack, changed release auth service_account, release deploy-web needs dropping lint, release dropped lint job, extra privileged job in release.yml and deploy-infra.yml, and changed main detect-changes infra filter (note main dropped lint job and extra job in main are killed by exact job key assertions). Rejected because release.yml and deploy-infra.yml are unchanged by #631 and run only on trusted tag or dispatch triggers, active spec asserts only their trigger key sets and conditions, and round-3 judge already rejected guarding release.yml tag filters as out of scope; exact step-body assertions for all privileged jobs are a new broad test contract, not a #631 fork-PR boundary regression. (3) CI-lens F3 permissions: reproduced ci.yml top-level permissions write-all, scheduled-checks extra id-token/packages scopes, and main deploy-web contents write passing 5/5. Rejected because active spec only requires scheduled top-level permissions.contents === 'read', exact permission maps are absent from plan/spec, fork PR tokens are downgraded read-only by GitHub, and deploy permissions are preserved baseline; exact permission assertions are new scope. All three are valid future-hardening candidates but not accepted findings for this ticket."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Current workflow behavior, triggers, secret boundary, deploy gating, Success gates, and docs remain unchanged from 603619d0 and match the approved plan and baseline; no runtime workflow or docs defect was found. Active spec review-3 accurately records the committed round-3/4 guards, owner-scoped if allowlist, shell/defaults guard, helper contracts, and mutation matrix (verified against scripts/lib/workflow-boundaries.test.ts at ad1f1fb). Behavior lens found 0 issues; round-4 F1/F2 mutations now fail as expected. Accepted round-5 F1 (normalizeShell trailing whitespace) is a hole in the spec-required exact Success script assertion; accepted round-5 F2 (workflow/job/step env BASH_ENV) is a regression-guard gap that a fix would need to record in a spec revision."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture lens was clean (0 findings). Diff 7cb7185..ad1f1fb is test-only plus spec review-3 and report records; no manifest, lockfile, workflow, or docs/agent change. scripts/package.json still keeps yaml ^2.9.0 only in @pokedojo/scripts devDependencies; workflows/docs remain byte-identical to 603619d0. New ALLOWED_JOB_IFS, ALLOWED_STEP_IFS, assertAllowedConditions, and assertNoShellOrDefaults helpers are local to scripts/lib/workflow-boundaries.test.ts, typed without assertions, and reuse existing asMap/stepsOf/normalizeCondition helpers."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Committed targeted test passes 5/5 at baseline and closes round-4 accepted findings (falsy/wrong-owner if rejected; shell/defaults rejected; wrapped ${{ always() }} accepted). One accepted guard hole remains (F1): normalizeShell at scripts/lib/workflow-boundaries.test.ts:76-83 trims each line, so bash-significant trailing whitespace after a continuation backslash is erased before exact comparison. A double-quoted ci Success run with '\\\\ ' before newline on each continuation line passes all 5 tests, while bash treats the backslash as escaping the space and the gate exits 0 when required checks failed. Main Success has the same normalizeShell comparison. Three other lens findings were rejected as out-of-scope expansions beyond active spec review-3 (working-directory, privileged job bodies, permissions) and are recorded in judge-rejections."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Current head remains secret-safe: ci.yml has no secrets context and triggers only on pull_request; secret-backed jobs remain only in main.yml and scheduled-checks.yml; strict yaml parsing and recursive secret-token checks hold. Accepted guard gap F2: tests assert exact env only on selected named steps and never reject workflow-level env, job-level env, or env on unasserted steps across workflows (scripts/lib/workflow-boundaries.test.ts:160-162, 223-243). In temp copy, adding top-level env BASH_ENV: .github/benv.sh to ci.yml, adding env BASH_ENV to the ci lint job, or adding BASH_ENV to the ci unit-test unnamed run step all kept 5/5 tests green. BASH_ENV pointing at a file containing exit 0 makes bash -c run steps and the Success gate return 0, bypassing required checks. Additional env key on the main credentials step fails assertEnv (existing exact env guard works for asserted steps). No current secret or data-safety defect on reviewed head."
+    },
+    {
+      "id": "concern-ci-trust-boundary",
+      "status": "fail",
+      "evidence": "Current triggers, deploy needs/if conditions, Success gates, and secret split on ad1f1fb match baseline and approved behavior; workflow YAML and docs are correct and unchanged since 603619d0. Accepted F1 and F2 are regression-guard gaps on required-check and Success-gate integrity (trailing whitespace after continuation backslash; BASH_ENV env injection). CI-lens F1/F2/F3 (working-directory, privileged job bodies, permissions) were reproduced in temp copy but rejected as out-of-scope expansions beyond active spec review-3, which explicitly excludes new working-directory guards and does not require privileged step-body or exact permission-map assertions; they are recorded in judge-rejections as follow-up candidates. No current trust-boundary defect on reviewed head."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audit is missing. All four default lenses plus the CI release and trust boundary risk lens ran in round 5; plan amendment challenge round 1 (pass/proceed, confidence 90) and spec review-3 challenge rounds 1-2 (final round 2 pass/proceed, confidence 92, 0 findings, 0 missing audits) are recorded. Manual QA items (fork PR or recorded human acceptance, post-merge main push, dispatch, and scheduled runs) remain post-merge verification tracked by the plan, not missing review audits."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix (or accept under human cap decision). Confidence high (0.99), impact medium. Tests-lens finding accepted. normalizeShell trims trailing whitespace on each line, erasing bash-significant whitespace after a continuation backslash. A double-quoted Success gate scalar whose continuation lines end with backslash plus escaped space normalizes to the exact expected script and passes all 5 tests, while bash treats the backslash as escaping the space rather than continuing the line and the Success gate exits 0 even when required checks failed. This is a residual of round-3 F4 shell line-structure handling and defeats the round-4 exact Success script assertion. Current workflows are correct. Fix direction: preserve trailing whitespace in shell comparison or reject continuation lines with trailing whitespace/backslash-space forms, and add double-quoted trailing-whitespace mutations for both ci.yml and main.yml Success scripts.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:76-83, 579-631; .github/workflows/ci.yml:102-111, .github/workflows/main.yml:276-295; docs/specs/2026-12-31-fork-safe-pr-ci-review-3.md:24, 49-55",
+      "evidence": "In external temp copy /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/judge-r5 with committed test file, replacing ci.yml Success Check required jobs run with a double-quoted scalar whose parsed lines end in backslash-space passed 5/5 tests. Parsed run begins 'if [[ ... ]] || \\ \\n   [[ ...' (trailing space after backslash). Running the mutated script in bash with a failed check printed the pass message and exited 0; the baseline script with the same failed check printed failure and exited 1. normalizeShell lines 76-83 apply .trim() to every line before joining with newline, and the exact toBe comparisons at lines 579-604 and 608-631 compare after that trim."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix (or accept under human cap decision). Confidence high (0.99), impact medium. Security-lens finding accepted. Tests assert exact env only for selected named steps (main credentials/seed/content E2E, ci/main workshop, scheduled credential/check) and never reject workflow-level env, job-level env, or env on other steps across workflows. Adding env BASH_ENV pointing at a repository file makes non-interactive bash source that file; if it exits 0, every bash run step and the Success gate return 0 regardless of actual results. Workflow-level, job-level, and unasserted-step BASH_ENV mutations all keep 5/5 tests green. This is a regression-guard gap on a currently correct head. Fix direction: assert workflow and job env are absent (or exact allowlist), reject env on every step not explicitly allowlisted, or at minimum reject execution-affecting env keys such as BASH_ENV, ENV, PATH, NODE_OPTIONS, and LD_PRELOAD across all workflows; add mutation tests. Record the new guard in a spec revision.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:160-162, 223-243, 284-291; .github/workflows/ci.yml, main.yml, scheduled-checks.yml, release.yml, deploy-infra.yml; docs/specs/2026-12-31-fork-safe-pr-ci-review-3.md:24, 31-32",
+      "evidence": "In external temp copy, all three mutations kept 5/5 tests passing: adding top-level 'env: { BASH_ENV: .github/benv.sh }' to ci.yml; adding job-level 'env: { BASH_ENV: .github/benv.sh }' to ci lint; adding step-level 'env: { BASH_ENV: .github/benv.sh }' to the ci unit-test unnamed pnpm test step. Running 'printf \"exit 0\\n\" > /tmp/benv.sh; BASH_ENV=/tmp/benv.sh bash -c \"echo should-not-print; exit 1\"' exited 0. Adding BASH_ENV as an extra key to the main credentials step env did fail assertEnv, confirming the gap is workflow/job/unasserted-step scope. assertNoShellOrDefaults checks only defaults and step shell; assertEnv is called only on six named steps; assertNoDisabledOrMaskedSteps does not inspect env."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review target is worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci at ad1f1fb77afd00a1509d6782414d77d0b6cd3663 against base c1ed8f6, with a clean tree before this report is written and workflows/docs byte-identical to 603619d0.",
+      "impact": "low",
+      "validation": "Recheck HEAD and git status after writing this report; only docs/reports/review-change-631-round-5.report.json should appear as a new file."
+    },
+    {
+      "text": "Current workflow behavior (triggers, secret boundary, deploy gating, Success gates), docs, and active spec review-3 have no runtime defect on reviewed head; accepted round-5 findings are test regression-guard gaps and rejected findings are out-of-scope expansions.",
+      "impact": "medium",
+      "validation": "Human escalation should distinguish accepting current workflow head from fixing test guards; any fix must preserve workflow/doc parity with 603619d0 unless separately approved."
+    },
+    {
+      "text": "Mutation verification used external temp copy /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/judge-r5 with copied workflows and test file plus a symlink to worktree scripts/node_modules; the worktree was not modified. Judge ran baseline targeted test 5/5, round-4 regression mutations, accepted round-5 mutations, and rejected-finding mutations, not full pnpm lint, typecheck, or test suites.",
+      "impact": "low",
+      "validation": "If another fix cycle is approved, implement-ticket and verify-change should rerun targeted and full checks (lint, typecheck, test), frozen-lockfile install, and the round-1 through round-5 mutation matrices."
+    },
+    {
+      "text": "Round-4 accepted findings are fixed on ad1f1fb: owner-scoped if allowlist rejects falsy and wrong-owner conditions, shell/defaults guard rejects overrides, wrapped ${{ always() }} passes, and active spec review-3 matches the committed guards.",
+      "impact": "low",
+      "validation": "Temp-copy mutations for if: 0, if: '', failure() on required steps, step shell: 'true {0}', workflow defaults.run.shell failed; ${{ always() }} passed; spec review-3 lines compared against committed helpers."
+    }
+  ],
+  "openQuestions": [
+    "Round 5 is beyond the fix-loop cap; should the human accept the correct workflow split, docs, and round-4 guard fixes with accepted test-guard gaps F1 (normalizeShell trailing whitespace) and F2 (unasserted workflow/job/step env BASH_ENV) plus rejected out-of-scope candidates tracked as follow-up, or authorize a spec revision and another test-fix cycle followed by a fresh review?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context judge read the active plan amendment, active spec review-3, base/superseded specs, prior review rounds 1-4, current workflow YAML, scripts/package.json, and the committed workflow-boundaries test at ad1f1fb; verified workflow/docs parity with 603619d0 and test/spec/report-only diff 7cb7185..HEAD. Ran baseline test 5/5 in an external temp copy and independently reproduced accepted round-5 findings via a double-quoted Success scalar and bash exit check, workflow/job/step env BASH_ENV mutations, and BASH_ENV bash behavior; also reproduced the three rejected CI-lens findings and checked them against active spec review-3 and prior round adjudications, and reran round-4 fix mutations. Accepted findings are test-only regression-guard gaps; no current workflow behavior, secret boundary, trigger, or doc defect was found. Residual risks: full workspace lint/typecheck/test were not rerun by the judge; whether to widen guards to env, working-directory, privileged job bodies, and permissions is a human scope decision beyond the cap. What would raise confidence: human cap/scope decision, and if fixing F1/F2, spec revision, guard fixes, full checks, mutation matrix, then fresh review.",
+    "calibration": "uncalibrated",
+    "probability": 0.93
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "fix-loop-cap: round 5 was human-authorized beyond the round-3 cap, and accepted test regression-guard findings remain (F1 normalizeShell trailing-whitespace Success gate bypass; F2 unasserted workflow/job/step env BASH_ENV injection); workflow YAML and docs are unchanged and correct since 603619d0; three further lens findings were rejected as out-of-scope expansions (working-directory guard, privileged job bodies/release/deploy-infra graphs, exact permissions). Decide whether to accept residual test-guard gaps with follow-up or authorize spec revision plus another test-fix cycle beyond the cap."
+    ]
+  },
+  "metrics": {
+    "review.round": 5,
+    "review.lenses": 5,
+    "review.findings_reported": 5,
+    "review.findings_accepted": 2,
+    "review.findings_rejected": 3,
+    "review.findings_merged": 0,
+    "review.confidence": 93,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}

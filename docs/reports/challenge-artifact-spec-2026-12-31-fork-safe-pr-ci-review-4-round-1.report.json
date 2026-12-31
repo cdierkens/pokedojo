@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci-review-4.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Review-4 spec lines 10-18 trace to ticket #631, active plan docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md (frontmatter status active line 3; plan challenge round 1 pass/proceed confidence 90), review-change round-5 report (fail/escalate 93, F1 normalizeShell trailing whitespace and F2 unguarded env accepted, 3 CI findings rejected out of scope), and caller-recorded human authorization to fix (\"do the fix\"). Lines 20-40 keep the work test-only in scripts/lib/workflow-boundaries.test.ts plus spec/report records, matching the approved plan amendment test scope. Workflows and workflow-name docs remain byte-identical to 603619d0: git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is 0 lines. F1 maps to spec lines 24,44,46; F2 maps to spec lines 25-35,44-46."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, workflow, trigger, secret, or runtime behavior decision is introduced. normalizeShell trailing-whitespace preservation and owner-scoped ALLOWED_STEP_ENVS are test implementation detail inside the human-authorized fix. Spec lines 15-16 and 24 explicitly keep rejected working-directory, privileged job graph, and permissions findings unguarded, and lines 58-60 keep workflow changes out of scope with a stop point. No gap needs routing back to planning."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lines 40 and 56 name scripts/lib/workflow-boundaries.test.ts as the only code touchpoint plus spec/report records. Read-only inspection at head fd536eabfaa7c5d392292d9f8f20a0a701053f58 (worktree clean except untracked review-4 spec) confirms normalizeShell at scripts/lib/workflow-boundaries.test.ts:76-83 uses per-line .trim() and final .trim(), assertNoDisabledOrMaskedSteps at lines 234-246 does not inspect env, and assertEnv at lines 160-162 covers only selected named steps; ad1f1fb..HEAD changes only docs/reports/review-change-631-round-5.report.json, so the test file matches the reviewed ad1f1fb state. Spec line 31 maps to real owners: read-only yaml probe of all five workflow files found exactly 8 step env maps and zero workflow-level or job-level env values, matching the allowlist in spec lines 30-34 byte-for-byte: ci.yml e2e-test workshop step {POKEDOJO_ENV: dev}; main.yml e2e-test credentials {FIRESTORE_SERVICE_ACCOUNT_KEY_B64: ${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}}, seed and content E2E four-key maps {GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json, GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}, FIRESTORE_DATABASE_ID: (default), POKEDOJO_ENV: dev}, workshop {POKEDOJO_ENV: dev}, deploy-infra Pulumi up {PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}}; deploy-infra.yml pulumi-up Pulumi up same Pulumi map; scheduled-checks.yml set-catalog-check credentials secret map and check step three-key map without POKEDOJO_ENV; release.yml no env. No workflow file has trailing whitespace (grep for trailing spaces returned none), so proposed normalizeShell leading-strip plus blank-line trim preserves all current exact comparisons, including indented Success gate scripts and the main Success comment line filtered by /^\\s*#/u."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec lines 24-25 give concrete normalizeShell behavior: CRLF normalize preserved, comment-line filter and line joins kept, per-line leading-only strip such as line.replace(/^\\s+/u, \"\"), and whole-string leading/trailing blank-line strip such as .replace(/^\\n+|\\n+$/gu, \"\") instead of .trim(); this keeps bash-significant trailing whitespace such as backslash-space after a continuation backslash while current | scripts still match. Spec lines 25-35 define ALLOWED_STEP_ENVS as workflow file -> job id -> step name -> exact env map, require doc.env undefined and job.env undefined for all five workflows, require steps with env to match their owner exactly and all unlisted steps to have step.env undefined, and pin assertAllowedEnv(workflowFile, doc) inside assertNoDisabledOrMaskedSteps. Exact maps match the yaml probe, and empty, extra-key, or wrong-owner env cannot equal an allowed map; env of null fails the undefined checks."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Spec lines 44-46 cover both fixes and failure paths: test case 1 keeps all prior 5 test behavioral assertions exact and adds trailing-space preservation after continuation backslash so a double-quoted \\-space mutation fails exact Success script comparisons while current | scripts pass; test case 2 requires rejection of workflow-level BASH_ENV, job-level BASH_ENV, extra BASH_ENV on required steps and any unlisted step env, while allowed exact maps pass; test case 3 adds mutation matrix probes for backslash-space Success script, workflow/job/step BASH_ENV on ci/main/scheduled, extra env key on allowed steps, and removed allowed env key. These would fail before implementation because current normalizeShell trims per line and current guards never inspect workflow/job/unasserted-step env (confirmed at test file lines 76-83, 160-162, 234-246). Test count remains exactly 5 top-level tests per spec line 36."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Spec lines 50-52 use repo commands verified against package.json: root scripts lint, typecheck, test exist; @pokedojo/scripts exists with vitest; targeted pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts expects 5 passing matching the five it() blocks; temp-copy mutation probes expect failure as specified; git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is already confirmed 0 lines at head fd536ea; git diff --check is clean. Expected outcomes are explicit."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 56-60 limit docs updates to spec review-4 active, prior specs superseded, and report/ticket records, with no generated files. Rollback reverts the test-only commit and spec review-4 records, workflows/docs unchanged, with stop points if current valid workflows fail guards or behavior change is needed. No workflow, agent, glossary, ADR, migration, or generated update is required."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec lines 20-40 keep edits inside scripts/lib/workflow-boundaries.test.ts plus spec/report records; no manifest, lockfile, workflow, dependency, release script, or runtime behavior change. Rejected round-5 CI findings remain explicitly unguarded at lines 15 and 60. Round-5 F1 and F2 are closed inside existing helpers and 5-test structure; scope is mechanical and bounded."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 64 records no open planning gaps. Both accepted round-5 findings are mapped in Source line 14, Change summary lines 24-35, touchpoints line 40, test cases lines 44-46, and verification line 52. Rejected findings and working-directory/privileged/permissions residuals are stated openly rather than hidden; no design question remains."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-6 has matching title, status draft for an unapproved revision, date 2026-12-31, and Supersedes docs/specs/2026-12-31-fork-safe-pr-ci-review-3.md; review-3 remains status active pending post-pass supersede stated lines 17 and 56, and earlier dated specs review-1/2/base remain superseded and unrewritten. Review-4 file is new/untracked (git ls-files empty). No prior challenge-artifact report exists for artifact key 2026-12-31-fork-safe-pr-ci-review-4, so this is round 1. docs/reports resolves to /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci/docs/reports with no symlink redirect, destination was absent, and this report was written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Human authorization for the round-5 F1/F2 fix (\"do the fix\") is taken from the caller notice, spec lines 14-18, and review-change round-5 humanReview reasons; raw conversation was not read.",
+      "impact": "low",
+      "validation": "Matches review-change-631-round-5.report.json open question and human review record."
+    },
+    {
+      "text": "Current workflows are correct and unchanged at head fd536ea, so the spec is judged as a test-only guard revision against scripts/lib/workflow-boundaries.test.ts state ad1f1fb.",
+      "impact": "low",
+      "validation": "git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is empty; git diff ad1f1fb..HEAD -- scripts/lib/workflow-boundaries.test.ts is empty."
+    },
+    {
+      "text": "This challenge was static and read-only except for writing this report: no temp-copy mutation run or full pnpm lint/typecheck/test run was performed. Guard and normalizeShell adequacy is established from the spec, helper code, workflow yaml probe, and review-5 reproduced mutations, not from executing the revised guards.",
+      "impact": "medium",
+      "validation": "Implement the exact normalizeShell change and ALLOWED_STEP_ENVS/assertAllowedEnv guard, then run the spec mutation probes in both ci.yml and main.yml Success scripts, workflow/job/step BASH_ENV across ci/main/scheduled, extra and removed allowed env keys, and prior round1-5 matrices plus full checks before fresh review."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context check read the review-4 spec, active plan docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md, review-change round-5 report, prior spec review-3 and its round-2 challenge report, the full scripts/lib/workflow-boundaries.test.ts at head fd536ea (identical to ad1f1fb), all five workflow files, package.json scripts, and git state. Verified the spec env allowlist matches a read-only yaml probe of every current workflow env map exactly (8 step maps, no workflow/job env), verified no workflow trailing whitespace would break the proposed normalizeShell leading-only strip and blank-line trim, verified workflows/docs byte parity with 603619d0, verified the only tracked diff since ad1f1fb is the round-5 report, and validated verification commands and report path containment. Risks left open: (1) the normalizeShell change and env guard are specified but not yet implemented, so implementation and mutation verification remain before fresh review; (2) spec mutation wording for F1 says \"double-quoted Success script\" without naming both ci.yml and main.yml Success scripts even though review-5 F1 named both, so implementers should run both probes even though normalizeShell is shared. Missing audits: none (challenge.audits_missing=0). What would raise confidence: implement the guards exactly as specified, run both Success-script trailing-whitespace probes and all env/workflow/job/step BASH_ENV probes in an external temp copy, run full pnpm lint/typecheck/test, then fresh review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 91,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80
+  }
+}

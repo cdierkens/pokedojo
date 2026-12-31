@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 ci/631-fork-safe-pr-ci round-7 @ 9f6d4536471ae1fcf01399351094ca6f62137b61",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "git rev-parse HEAD in /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci reports 9f6d4536471ae1fcf01399351094ca6f62137b61, matching the supplied reviewed head. Base is c1ed8f6, implementation is 603619d0, prior round-6 head is f1f19a6, and f1f19a6..HEAD contains three commits: 05d7505 record round 6, 94906b6 record review-5 spec, and 9f6d453 test(ci): limit shell normalization to ASCII whitespace (#631). git status --porcelain --untracked-files=all is empty before this report is written. Live ticket cdierkens/pokedojo#631 is OPEN with labels area:infra and stage:review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh round-7 lenses returned clean with 0 findings: architecture (test-only two-regex change, workflows/docs unchanged vs 603619d0, yaml devDependency dev-only, tests 5/5), behavior/plan (workflows/docs diff empty vs 603619d0, spec review-5 matches implementation, NBSP mutations on ci/main exit 1 and comment fail), security/data safety (NBSP fix verified, prior secret/env/BASH_ENV/continue-on-error/if/shell/defaults/trailing-whitespace guards intact, yaml dev-only), CI trust boundary (NBSP and other Unicode whitespace mutations fail, prior trust guards intact, wrapped always() passes, workflows/docs unchanged), tests/edge cases (5/5 baseline; NBSP/U+2003/U+3000/BOM/form feed/vertical tab prefixes fail; prior mutation matrix behavior preserved; worktree clean)."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge independently read active plan amendment docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md, active spec docs/specs/2026-12-31-fork-safe-pr-ci-review-5.md (review-4 confirmed status superseded), prior round-6 report docs/reports/review-change-631-round-6.report.json, current scripts/lib/workflow-boundaries.test.ts, all five workflow YAML files, spec review-5 challenge report, write-spec review-5 report, and diffs f1f19a6..HEAD and 603619d0..HEAD. Worktree targeted vitest passed 5/5. In external temp copy /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/judge-r7 (worktree never modified): baseline passed 5/5; prefixing exit 1 in ci.yml Success with NBSP, U+2003, U+3000, BOM U+FEFF, form feed U+000C, or vertical tab U+000B failed tests; prefixing both main.yml Success exit 1 lines with each of those characters failed; prefixing the main.yml Success comment line with NBSP failed; prior guards still hold (ci continuation trailing space fails, workflow-level BASH_ENV fails). git diff --quiet 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md returned empty. Commit 9f6d453 changes only the two normalizeShell regexes to /^[ \\t]*#/u and /^[ \\t]+/u; the five workflow files contain no non-ASCII whitespace characters."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No round-7 lens findings were reported, rejected, merged, or accepted. Prior round-5 rejected out-of-scope candidates (working-directory guard, privileged job bodies and release/deploy-infra graphs, exact permissions maps) were not reopened by lenses or judge and remain excluded per active spec review-5 and prior judge decisions."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Workflow YAML, docs, triggers, secret boundary, deploy gating, Success gates, step shells/defaults, and env remain byte-identical to implementation head 603619d0 (git diff empty) and match the approved plan and baseline. Active spec review-5 accurately records the two regex changes and the NBSP mutation cases for ci exit 1, main exit 1 lines, and main comment line; prior review-1 through review-6 in-scope mutations remain enforced as verified by judge probes for trailing-space continuation and workflow-level BASH_ENV."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Diff f1f19a6..HEAD for code is test-only: scripts/lib/workflow-boundaries.test.ts changes /^\\s*#/u to /^[ \\t]*#/u and /^\\s+/u to /^[ \\t]+/u in normalizeShell. No manifest, lockfile, workflow, dependency, or docs/agent change. yaml ^2.9.0 remains a devDependency of @pokedojo/scripts only; workflows and docs remain byte-identical to 603619d0."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "Round-6 accepted finding F1 is fixed and verified. Baseline targeted vitest passes 5/5 in worktree and temp copy. normalizeShell now strips only ASCII space/tab and filters only ASCII space/tab-prefixed comment lines, so NBSP U+00A0, U+2003, U+3000, BOM U+FEFF, form feed U+000C, and vertical tab U+000B prefixed to ci.yml and main.yml Success exit 1 lines all fail tests, as does NBSP before the main.yml Success comment line. Trailing whitespace remains preserved and prior guards (trailing space after continuation backslash, workflow-level BASH_ENV env) still fail. Spec review-5 challenge round 1 is pass/proceed at confidence 91 with 0 findings and 0 missing audits."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Current head remains secret-safe: ci.yml has no secrets context and triggers only on pull_request; secret-backed steps remain only in main.yml and scheduled-checks.yml; strict YAML parsing, recursive secret-token detection, and env allowlist guards are unchanged from f1f19a6 and verified intact. Round-6 F1 guard fix removes the Unicode-whitespace normalization hole in the Success gate assertion. No current secret, workflow, or data-safety defect on reviewed head."
+    },
+    {
+      "id": "concern-ci-trust-boundary",
+      "status": "pass",
+      "evidence": "Triggers, deploy needs/if conditions, Success gates, step shells/defaults, env allowlists, and secret split remain unchanged and correct vs 603619d0 and approved behavior. Round-6 F1 Success-gate regression-guard gap is closed: non-ASCII whitespace prefixes on exit 1 and comment lines no longer normalize away and fail 5/5-equivalent tests, while wrapped always() and current valid workflows still pass 5/5. No residual trust-boundary guard defect within active spec scope."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audit is missing. All four default lenses plus the CI release/trust-boundary risk lens ran in round 7. Active plan amendment challenge round 1 is pass/proceed at confidence 90 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-plan-2026-12-31-fork-safe-pr-ci-review-1-round-1.report.json); active spec review-5 challenge round 1 is pass/proceed at confidence 91 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-spec-2026-12-31-fork-safe-pr-ci-review-5-round-1.report.json); write-spec review-5 report is pass/proceed. Post-merge manual QA items (fork PR or recorded human acceptance, main push/dispatch/scheduled observations) are release follow-up tracked by the plan, not review blockers."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Review target is worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci at 9f6d4536471ae1fcf01399351094ca6f62137b61 against base c1ed8f6, clean before this report, with workflows/docs byte-identical to 603619d0.",
+      "impact": "low",
+      "validation": "Recheck HEAD and git status after writing this report; only docs/reports/review-change-631-round-7.report.json should appear as a new file."
+    },
+    {
+      "text": "Human authorization for the round-6 F1 fix and round-7 review (beyond the fix-loop cap) is taken from the caller notice, spec review-5, and ticket/report records; raw conversation was not read.",
+      "impact": "low",
+      "validation": "Matches round-6 report open question and humanReview requesting a cap decision."
+    },
+    {
+      "text": "Judge verification ran targeted vitest 5/5 and the NBSP/Unicode whitespace plus prior-guard mutation matrix in an external temp copy, not the full workspace pnpm lint/typecheck/test suites.",
+      "impact": "low",
+      "validation": "Implementation/validation records report full pnpm lint, pnpm typecheck, and pnpm test passing on this head; release-readiness/validation may rerun full checks before merge."
+    },
+    {
+      "text": "Post-merge manual QA items (controlled fork PR or human acceptance, main push/dispatch/scheduled workflow observations) remain release follow-up and do not block this review verdict.",
+      "impact": "low",
+      "validation": "Track and complete as part of release/follow-up per plan and ticket manual QA checklist."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context judge read the active plan amendment, active spec review-5, round-6 report, workflow-boundaries test, all five workflows, and diffs; confirmed workflow/docs parity with 603619d0 and spec statuses; independently ran targeted vitest 5/5 and temp-copy mutation matrix covering NBSP, U+2003, U+3000, BOM, form feed, vertical tab prefixes on ci and main Success exit 1 lines, NBSP before main comment line, trailing-space continuation, and BASH_ENV env; all behaved as expected. All five round-7 lenses were clean 0 findings. Residual risk is limited to unrerun full workspace lint/typecheck/test by the judge and post-merge manual QA observations.",
+    "calibration": "uncalibrated",
+    "probability": 0.95
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 7,
+    "review.lenses": 5,
+    "review.findings_reported": 0,
+    "review.findings_accepted": 0,
+    "review.findings_rejected": 0,
+    "review.findings_merged": 0,
+    "review.confidence": 95,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

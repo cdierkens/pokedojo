@@ -1,0 +1,296 @@
+name: Main CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: 'Force deploy target (bypasses change detection)'
+        required: false
+        type: choice
+        options:
+          - 'none'
+          - 'all'
+          - 'infra'
+          - 'web'
+          - 'ingest'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ─── Checks (always run) ───────────────────────────────────────────────
+  typecheck:
+    name: Type Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Scan tracked files for browser context and credential material
+        run: pnpm ops scan-contexts
+      - run: pnpm lint
+
+  unit-test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      # Web runs once with route coverage; keep it out of the Turbo test pass.
+      - run: pnpm test -- --filter='!web'
+      - name: Web tests and route coverage
+        run: pnpm --filter web test:coverage
+
+  e2e-test:
+    name: E2E Tests
+    # Pin to 24.04: Playwright 1.60/Patchright cannot install Chromium on
+    # ubuntu26.04, which `ubuntu-latest` now resolves to.
+    runs-on: ubuntu-24.04
+    # Playwright browser download can take 12+ minutes on a cold runner; the
+    # suite itself is ~4 minutes. 15 was cancelling successful runs.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Set up Firestore credentials
+        run: echo "$FIRESTORE_SERVICE_ACCOUNT_KEY_B64" | base64 -d > /tmp/firestore-key.json
+        env:
+          FIRESTORE_SERVICE_ACCOUNT_KEY_B64: ${{ secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 }}
+      - name: Seed Firestore (dev)
+        run: pnpm --filter ingest seed
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          FIRESTORE_DATABASE_ID: "(default)"
+          POKEDOJO_ENV: dev
+      - name: Install Playwright browsers
+        run: pnpm --filter web exec playwright install chromium --with-deps
+      - name: Set up Java (required by Firebase emulators)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Pre-download Firebase emulators
+        run: pnpm exec firebase setup:emulators:firestore
+      - name: Run Firestore decode-policy integration tests
+        run: bash scripts/with-firebase-emulators.sh pnpm --filter @pokedojo/db test:integration
+      - name: Run web emulator tests (auth session, rules)
+        run: bash scripts/with-firebase-emulators.sh pnpm --filter web test:emulator
+      # Workshop loaders/actions hit Firestore server-side, so the server must
+      # share the emulated auth + firestore the browser signs in against.
+      - name: Run Playwright E2E tests (workshop, fully emulated)
+        run: bash scripts/with-firebase-emulators.sh pnpm --filter web test:e2e --project=workshop
+        env:
+          POKEDOJO_ENV: dev
+      - name: Run Playwright E2E tests (content, real dev Firestore)
+        run: bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e --project=content
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: /tmp/firestore-key.json
+          GOOGLE_CLOUD_PROJECT: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+          FIRESTORE_DATABASE_ID: "(default)"
+          POKEDOJO_ENV: dev
+
+  # ─── Change Detection (only on main/dispatch) ─────────────────────────
+  detect-changes:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    outputs:
+      infra: ${{ steps.filter.outputs.infra }}
+      web: ${{ steps.filter.outputs.web }}
+      ingest: ${{ steps.filter.outputs.ingest }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            infra:
+              - 'infra/**'
+            web:
+              - 'apps/web/**'
+              - 'packages/**'
+              - 'Dockerfile'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+            ingest:
+              - 'apps/ingest/**'
+              - 'packages/**'
+              - 'pnpm-lock.yaml'
+
+  # ─── Deploy Infrastructure (Pulumi) ───────────────────────────────────
+  deploy-infra:
+    name: Deploy Infra
+    needs: [typecheck, lint, unit-test, detect-changes]
+    if: |
+      github.ref == 'refs/heads/main' && (
+        needs.detect-changes.outputs.infra == 'true' ||
+        github.event.inputs.deploy_target == 'infra' ||
+        github.event.inputs.deploy_target == 'all'
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Install Pulumi CLI
+        run: curl -fsSL https://get.pulumi.com | sh && echo "$HOME/.pulumi/bin" >> "$GITHUB_PATH"
+      - name: Record live Cloud Run images
+        id: images-before
+        run: scripts/cloud-run-images.sh > /tmp/images-before.txt && cat /tmp/images-before.txt
+      - name: Pulumi up
+        working-directory: infra
+        run: |
+          pulumi login gs://pokedojo-pulumi-state-pokemon-496719
+          pulumi up --yes --stack dev
+        env:
+          PULUMI_CONFIG_PASSPHRASE: ${{ secrets.PULUMI_CONFIG_PASSPHRASE }}
+      # Infra deploys must never change a running image (CI owns images).
+      - name: Verify Cloud Run images unchanged
+        if: always() && steps.images-before.outcome == 'success'
+        run: |
+          scripts/cloud-run-images.sh > /tmp/images-after.txt
+          if ! diff -u /tmp/images-before.txt /tmp/images-after.txt; then
+            echo "::error::A Cloud Run image changed during pulumi up: a rollback (check infra/deployed-image.ts) or a concurrent image deploy. Confirm the live image is the intended one."
+            exit 1
+          fi
+
+  # ─── Deploy Web ───────────────────────────────────────────────────────
+  deploy-web:
+    name: Deploy Web
+    needs: [typecheck, lint, unit-test, e2e-test, detect-changes, deploy-infra]
+    if: |
+      github.ref == 'refs/heads/main' &&
+      always() &&
+      (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') &&
+      (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
+      (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+      - name: Build and push Docker image
+        run: |
+          IMAGE="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/web:${{ github.sha }}"
+          docker build \
+            --build-arg VITE_FIREBASE_API_KEY="${{ vars.VITE_FIREBASE_API_KEY }}" \
+            --build-arg VITE_FIREBASE_APP_ID="${{ vars.VITE_FIREBASE_APP_ID }}" \
+            --build-arg VITE_FIREBASE_AUTH_DOMAIN="${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}" \
+            --build-arg VITE_FIREBASE_PROJECT_ID="${{ vars.VITE_FIREBASE_PROJECT_ID }}" \
+            -t "$IMAGE" .
+          docker push "$IMAGE"
+      - name: Update Cloud Run service image
+        run: |
+          gcloud run services update pokedojo-web-dev \
+            --image "${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/web:${{ github.sha }}" \
+            --region ${{ vars.GCP_REGION }}
+
+  # ─── Deploy Ingest ────────────────────────────────────────────────────
+  deploy-ingest:
+    name: Deploy Ingest
+    needs: [typecheck, lint, unit-test, detect-changes, deploy-infra]
+    if: |
+      github.ref == 'refs/heads/main' &&
+      always() &&
+      (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') &&
+      (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
+      (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ vars.GCP_REGION }}-docker.pkg.dev --quiet
+      - name: Build and push Docker image
+        run: |
+          IMAGE="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/ingest:${{ github.sha }}"
+          docker build -t "$IMAGE" -f apps/ingest/Dockerfile .
+          docker push "$IMAGE"
+      - name: Update Cloud Run service image
+        run: |
+          gcloud run services update pokedojo-ingest \
+            --image "${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GOOGLE_CLOUD_PROJECT }}/pokedojo/ingest:${{ github.sha }}" \
+            --region ${{ vars.GCP_REGION }}
+
+  # ─── Success Gate (branch protection target) ──────────────────────────
+  success:
+    name: Success
+    needs: [typecheck, lint, unit-test, e2e-test, deploy-infra, deploy-web, deploy-ingest]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required jobs
+        run: |
+          if [[ "${{ needs.typecheck.result }}" != "success" ]] || \
+             [[ "${{ needs.lint.result }}" != "success" ]] || \
+             [[ "${{ needs.unit-test.result }}" != "success" ]] || \
+             [[ "${{ needs.e2e-test.result }}" != "success" ]]; then
+            echo "❌ Required checks failed"
+            exit 1
+          fi
+          # Deploy jobs are optional — only fail if they ran and failed
+          if [[ "${{ needs.deploy-infra.result }}" == "failure" ]] || \
+             [[ "${{ needs.deploy-web.result }}" == "failure" ]] || \
+             [[ "${{ needs.deploy-ingest.result }}" == "failure" ]]; then
+            echo "❌ Deploy job failed"
+            exit 1
+          fi
+          echo "✅ All required checks passed"

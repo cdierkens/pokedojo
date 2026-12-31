@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "Spec lines 16-181 trace most of plan Slice 1 (lines 157-166) and Slice 2 (lines 168-177): workflow split, boundary test, docs line updates, PR #602/#604 closure actions, verification, rollback, and stop points are present. However plan Slice 2 scope line 171 explicitly includes updating ticket #631 manual QA/follow-up checkboxes and the Worktree record as stages progress; spec operator actions lines 115-119 and verification line 163 cover only PR closure and issue states, so that planned Slice 2 bookkeeping is dropped (F6)."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision is introduced. Workflow file and display names, triggers, secret boundary, deploy gating parity, schedule-only drift, concurrency retention, docs-only updates, and the human-approved #604 drop rationale match plan lines 94-120 and the ticket. Mechanical wording ambiguity in docs/INDEX.md:92 is recorded under spec-touchpoints/spec-docs, not as a new behavior choice. Scheduled-checks frontmatter permissions contents: read is explicit least-privilege workflow YAML, not a product behavior change."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "File names and line references resolve against base c1ed8f6 and worktree HEAD 9b3470a (ci.yml is unchanged at 9b3470a): ci.yml lines 3-19 triggers, 27-69 check jobs, 71-92 set-catalog-check, 94-146 e2e-test, 149-174 detect-changes, 176-292 deploy jobs, 294-320 success; docs/agents/release.md lines 5 and 14; .agents/skills/checking-deploy-status/SKILL.md lines 10, 13, 19; docs/INDEX.md line 92. Gaps: (F1) spec tells the agent to rewrite ci.yml and then copy jobs byte-identical from current ci.yml lines 27-69, 94-146, 149-174, 176-292, 294-320 without snapshotting or pinning baseline ci.yml before edits, so after rewrite current does not exist; (F2) deleting detect-changes at lines 149-174 leaves baseline line 148 comment Change Detection (only on main/dispatch) orphaned in the PR workflow, and line 46/test 1 do not catch it; (F5) docs/INDEX.md line 113 leaves cell layout and description wording open while line 169 names only the line 92 path."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Interface contracts at lines 121-128 are explicit and match baseline: ci.yml display name CI and pull_request on main only; main.yml display name Main CI with push main and workflow_dispatch deploy_target choices none/all/infra/web/ingest; scheduled-checks.yml display name Scheduled Checks with cron 17 9 * * * only; secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 only in main.yml and scheduled-checks.yml; required branch protection context remains Success; main needs lines match baseline ci.yml lines 179, 226, 264, 297 exactly; no data model, Firestore, API, or dependency shape changes."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Spec lines 83-99 define five tests, and Test cases lines 130-142 claim coverage, but exact assertions miss core contracts (F3): test 1 checks name: Success but not PR Success exact needs: [typecheck, lint, unit-test, e2e-test], absence of lowercase deploy-infra/deploy-web/deploy-ingest job ids, absence of Seed Firestore (dev), pnpm --filter ingest seed, GOOGLE_APPLICATION_CREDENTIALS or /tmp/firestore-key.json, or presence of emulator pre-download, db integration and web emulator runs; test 2 checks only substring deploy_target rather than exact five options and required false; no test asserts workflow display names name: CI, name: Main CI, name: Scheduled Checks; test 4 checks needs lines only, not deploy if conditions or workflow_dispatch fallbacks required by plan acceptance line 162. These gaps let a mistaken split pass the regression test while changing gating, trimming dispatch inputs, dropping emulator coverage, or renaming the workflow."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Local commands at lines 148-156 resolve: @pokedojo/scripts is the package name and has vitest 4.1.7, scripts/lib/workflow-boundaries.test.ts matches agent-docs.test.ts style and default pnpm test, Ruby YAML parse syntax is valid, grep patterns match baseline indentation, and pnpm lint/typecheck/test are repo scripts. Gaps (F4): line 163 uses invalid slash shorthand gh issue view 591/605 --json state without --repo and omits #622 required by test case 11 line 142; verification checks only PR state CLOSED, not disposition comment contents required by lines 117-118; no command checks changed-file scope from test case 11 line 142; line 151 checks pull_request_target only in ci.yml while plan acceptance line 162 checks all three workflows; no command checks baseline deploy needs/if parity; line 140 dispatch command omits --repo cdierkens/pokedojo. Post-merge main.yml and scheduled-checks.yml gh run list/workflow run commands are otherwise valid gh CLI forms."
+    },
+    {
+      "id": "spec-docs",
+      "status": "fail",
+      "evidence": "Docs scope is present: docs/agents/release.md:5,14, .agents/skills/checking-deploy-status/SKILL.md:10,13,19, and docs/INDEX.md:92 verified exact; line 169 declares no generated files, migrations, release notes, or glossary/ADR updates; rollback and stop points at lines 172-177 cover single-commit revert, #602/#604 reopen, post-merge revert, and stop conditions. However F5 leaves docs/INDEX.md line 92 final row wording and description text ambiguous between lines 113 and 169, requiring the implementing agent to decide exact prose."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope matches plan Slice 1 and Slice 2 files: three workflow files, one test file, three doc files, and operator comments/closures for #602/#604. No release script, release.yml, deploy-infra.yml, release contract body, production setting, WIF/ruleset/credential, or #591/#605/#622 work is smuggled in. Rollback and stop conditions forbid branch-protection edits, release workflow edits, and secret use on PR triggers. The omitted ticket checkbox/worktree step is a plan-fit gap (F6), not out-of-scope work."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps says None at line 181 and no hidden design gap is present. Known external dependencies are explicitly routed: #605 remains blocked with human acceptance recorded at plan approval and stop before closing #604 if acceptance is absent (lines 118, 175-176); actual fork PR proof is human-opened fork PR or recorded human acceptance (lines 138, 158); scheduled first run may wait for cron and is recorded in follow-up (line 162); #591/#605/#622 stay untouched (line 119). Remaining issues are mechanical spec completeness findings, not unstated product decisions."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-5 has title Make PR CI secret-free for forks and move trusted checks off PR triggers, status draft, date 2026-12-31 matching filename 2026-12-31-fork-safe-pr-ci.md and plan title/date. File is new/untracked, no dated record was rewritten. Worktree HEAD is 9b3470a (docs(ci): plan fork-safe PR CI (#631)) with parent c1ed8f6 and only plan/discovery/report files added; ci.yml is identical to c1ed8f6. No prior challenge-artifact-spec-2026-12-31-fork-safe-pr-ci report exists, so this is round 1. docs/reports resolves to a real directory inside the worktree with no symlink redirect and the destination was written via a new temporary file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci.md:30-61",
+      "summary": "Baseline workflow copy order is unspecified. The spec says to rewrite .github/workflows/ci.yml and then to copy jobs byte-identical from current .github/workflows/ci.yml lines 27-69, 94-146, 149-174, 176-292, and 294-320 into main.yml and scheduled-checks.yml, but never says to snapshot or pin the baseline before editing ci.yml. Trigger: implementing agent edits or rewrites ci.yml first, then looks for current lines 27-69, 94-146, 149-174, 176-292, 294-320 or reads the already trimmed file. Consequence: agent must decide edit order or reconstruct from git; main.yml can lose deploy jobs, detect-changes, content E2E, or the Firestore secret, violating plan parity. Fix: add an explicit first step pinning line references to baseline commit c1ed8f6 (ci.yml is unchanged at worktree HEAD 9b3470a) and instruct: capture baseline with git show c1ed8f6:.github/workflows/ci.yml (or read/copy baseline ci.yml before any edit), create main.yml and scheduled-checks.yml from that snapshot, then rewrite ci.yml; state that all current line references are baseline references.",
+      "evidence": "Spec lines 30-46 rewrite ci.yml; lines 50-61 say Copy jobs byte-identical from current .github/workflows/ci.yml with line ranges; baseline ci.yml lines 27-69, 71-92, 94-146, 149-174, 176-292, 294-320 verified at c1ed8f6 and 9b3470a; git diff --stat c1ed8f6..HEAD lists only docs plan/discovery/report files."
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci.md:44,46,83-89",
+      "summary": "Deleting detect-changes current lines 149-174 leaves the baseline section comment at ci.yml line 148 (# ─── Change Detection (only on main/dispatch) ───) orphaned in the secret-free PR workflow. Trigger: agent applies the literal range 149-174 and keeps other retained comments. Consequence: PR workflow contains a stale comment saying Change Detection (only on main/dispatch) beside the success gate, and the line 46 zero-occurrence list plus test 1 miss it because the comment is Change Detection with a space and no detect-changes, push:, or workflow_dispatch: token. Fix: change the touchpoint to delete current lines 148-174 (comment and job) or explicitly say delete the Detect Changes section comment and job; optionally add test 1 assertion that ci does not contain Change Detection or only on main/dispatch and remove adjacent blank lines."
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci.md:83-99,130-136",
+      "summary": "Boundary test assertions miss core contracts the spec and plan rely on. Test 1 does not assert PR Success exact needs: [typecheck, lint, unit-test, e2e-test], absence of lowercase deploy-infra/deploy-web/deploy-ingest job ids in ci, absence of Seed Firestore (dev), pnpm --filter ingest seed, GOOGLE_APPLICATION_CREDENTIALS, or /tmp/firestore-key.json, or presence of firebase setup:emulators:firestore, db integration and web emulator runs, despite test case 1 claiming emulator coverage. Test 2 asserts only substring deploy_target, not the five options and required false, and no test asserts workflow display names name: CI, name: Main CI, name: Scheduled Checks. Test 4 asserts needs lines only, not the deploy if conditions and workflow_dispatch fallbacks that plan acceptance line 162 requires preserving. Trigger: an implementation drops an emulator step, keeps a seed step, trims dispatch options, renames a workflow, or changes a deploy if condition. Consequence: regression test passes while branch-protection context, dispatch behavior, emulator coverage, or deploy gating drifts. Fix: add exact assertions for PR Success needs and absent deploy ids/seed/credential paths; assert ci.yml emulator pre-download, db integration, web emulator, and workshop E2E run lines; assert main.yml dispatch options none/all/infra/web/ingest and required: false; assert workflow name lines; assert exact deploy-infra, deploy-web, deploy-ingest if blocks or add a baseline parity assertion for them.",
+      "evidence": "Spec lines 85-99 exact assertion lists versus test case claims lines 132-136; baseline ci.yml lines 110-146, 179-183, 226-231, 264-269; plan lines 44-54, 162."
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci.md:140,144-163",
+      "summary": "Verification commands are incomplete or invalid for closure and parity checks. Line 163 gives gh issue view 591/605 --json state, which is slash shorthand, omits --repo cdierkens/pokedojo, omits #622 required by test case 11 line 142, and does not check disposition comment contents required by lines 117-118; no command verifies changed-file scope from test case 11; line 151 checks pull_request_target only in ci.yml while plan acceptance line 162 checks all three workflow files; no command or test verifies deploy if condition parity; line 140 dispatch command omits --repo cdierkens/pokedojo. Trigger: operator runs the listed verification or relies on it to prove Slice 2 disposition and plan parity. Consequence: closure comments and #622 state can be missing or wrong, scope drift or deploy condition drift can pass, and one command fails as written. Fix: list separate commands with --repo for gh issue view 591, 605, and 622; add gh pr view 602 and 604 --json state,comments or gh api comment readback; add git diff --name-only origin/main...HEAD with the exact expected file list; add grep for pull_request_target across all three workflows; add deploy if condition parity check or rely on the F3 test assertion; add --repo to the dispatch command.",
+      "evidence": "Spec lines 142, 151, 158-163; plan lines 162, 173-174; baseline workflow files .github/workflows/ci.yml, release.yml, deploy-infra.yml."
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci.md:113,169",
+      "summary": "docs/INDEX.md line 92 update wording is not exact. Line 113 says change the path cell to .github/workflows/ci.yml, main.yml, scheduled-checks.yml (or list in same cell) and Keep description accurate for PR CI, main CI/deploy, scheduled drift, while line 169 says only docs/INDEX.md line 92 workflow path. Trigger: implementing agent edits line 92. Consequence: agent must decide whether to change the description cell and what exact Markdown text to use, so output is not mechanical and docs scope is ambiguous. Fix: give the exact replacement line or cell contents, for example keep the existing description cell unchanged and set the path cell to `.github/workflows/ci.yml`, `main.yml`, `scheduled-checks.yml`, and align line 169 with that decision.",
+      "evidence": "Current docs/INDEX.md:92 is | CI/CD (typecheck, lint, test, conditional deploy) | 🟢 Built | `.github/workflows/ci.yml` |; spec lines 113 and 169 differ on description handling; plan line 160 says update workflow references in docs/INDEX.md:92."
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci.md:115-119,142,163",
+      "summary": "Spec omits plan Slice 2 scope item to update ticket #631 manual QA/follow-up checkboxes and Worktree record as stages progress. Trigger: implementer follows spec operator actions only and closes #602/#604 without updating #631 checkboxes or worktree record. Consequence: planned tracker readback is missing and Slice 2 acceptance is incomplete. Fix: add an explicit operator/update step after verification to check off #631 Manual QA and Follow-up items as evidence lands (fork acceptance, main push, scheduled run, #602/#604 closure) and update the #631 Worktree record, with a gh issue view 631 readback expectation, or explicitly route that bookkeeping to the ticket tooling if that is intended.",
+      "evidence": "Plan line 171 Slice 2 scope includes updating ticket #631 manual QA/follow-up checkboxes and Worktree record; spec lines 115-119 only cover PR comments/closure and leaving #591/#605/#622; spec test case 11 line 142 does not mention #631 checkboxes."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Baseline line references in the spec refer to ci.yml at c1ed8f6, which is byte-identical at worktree HEAD 9b3470a; worktree HEAD only adds the plan, discovery, and challenge reports.",
+      "impact": "low",
+      "validation": "Verified with git log, git diff --stat c1ed8f6..HEAD, and file line reads."
+    },
+    {
+      "text": "The check is static and read-only; no workflows, tests, lint, typecheck, package installs, or GitHub mutations were run, and live branch protection or #605 status was not re-queried.",
+      "impact": "medium",
+      "validation": "Re-run exact verification commands and live tracker readback during implementation. Plan report round 3 and ticket #631 record the approved plan and #605 acceptance context."
+    },
+    {
+      "text": "No code, tests, spec, plan, docs, or tracker state were changed; only this round-1 report file was written.",
+      "impact": "low",
+      "validation": "Confirm worktree status shows only the spec and report as untracked additions."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check read the full spec, approved plan, plan round-3 report, live ticket #631, base workflows ci.yml/release.yml/deploy-infra.yml, docs/agents/release.md, .agents/skills/checking-deploy-status/SKILL.md, docs/INDEX.md, scripts/lib/agent-docs.test.ts, scripts/package.json, root package.json, turbo.json, scan-contexts implementation, and worktree git state. Verified exact baseline line references, docs line text, test command/package resolution, trigger regex fit against baseline indentation, and report path safety. Findings F1-F6 are mechanical completeness gaps: baseline snapshot ordering (F1), stale Change Detection comment (F2), missing exact boundary assertions (F3), incomplete/invalid post-merge and parity verification commands (F4), ambiguous docs/INDEX wording (F5), and omitted plan Slice 2 ticket checkbox/worktree readback (F6). No missing audits. Residual verification risks remain post-approval: actual fork PR cannot be opened from this environment so manual QA requires human acceptance or a human-opened fork PR; main and scheduled runs are observed post-merge and scheduled first run can wait up to 24h; #605 remains blocked and must complete its own release protection work. Confidence 76 is below the default 80 threshold. What would raise confidence: fix F1-F6, pin baseline snapshot ordering and exact test/verification assertions, recheck in a fresh round, then collect controlled PR and post-merge run evidence.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Round 1 revise: six supported mechanical findings remain, including two medium findings on baseline copy ordering and boundary test coverage plus two medium findings on verification completeness and invalid post-merge command syntax.",
+      "Confidence 76 is below the default 80 threshold; the spec is not clear for the spec approval gate until findings are fixed and rechecked in a fresh context.",
+      "No human decision is requested on scope: plan approval already records the #604/#605 acceptance; fixes are mechanical spec edits."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 76,
+    "challenge.findings_total": 6,
+    "challenge.risks_open": 6,
+    "challenge.audits_missing": 0
+  }
+}

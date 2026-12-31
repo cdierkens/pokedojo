@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 ci: make PR CI fork-safe on the public repo and retire #602",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Ticket worktree .worktrees/ci-631-fork-safe-pr-ci branch ci/631-fork-safe-pr-ci clean (git status --porcelain --untracked-files=all empty). Current HEAD 5b61ded1557e847b4acbba6d54f6a69ce4c217e8 equals reviewed implementation head 63e74116fbb6cc9b7c24e6b2fa876ef9579ee472 plus round-9 review report commit only. Base origin/main 61bd3b8a7b66530539770889090c6e5a805976dd; rebased integration preserves #605 release guards, quoted GITHUB_PATH, dead-loop removal, release docs/protection, and updates active rotation runbook. Latest review-change round9 passed 94 proceed with 0 findings/0 missing audits."
+    },
+    {
+      "id": "command-targeted-workflow-tests",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts exit 0; 1 file, 5 tests passed. Includes updated #605 expectations, quoted GITHUB_PATH assertion, release production environment assertion, and explicit deploy-infra.yml pulumi-up main-ref guard assertion."
+    },
+    {
+      "id": "command-yaml-parse",
+      "status": "pass",
+      "evidence": "ruby -ryaml -e 'ARGV.each { |f| YAML.load_file(f) }' .github/workflows/*.yml exit 0 for all five workflow files."
+    },
+    {
+      "id": "command-secret-grep",
+      "status": "pass",
+      "evidence": "grep 'secrets\\.' .github/workflows/ci.yml found no matches; PR workflow remains secret-free."
+    },
+    {
+      "id": "command-pull-request-target-grep",
+      "status": "pass",
+      "evidence": "grep pull_request_target .github/workflows/*.yml found no matches across all workflows."
+    },
+    {
+      "id": "command-scope-diff",
+      "status": "pass",
+      "evidence": "git diff origin/main..HEAD stat includes split workflows ci.yml/main.yml/scheduled-checks.yml, workflow-boundaries test, scripts package/lock yaml devDependency, docs workflow refs, docs/infrastructure.md rotation runbook, and planning/spec/review/validation reports; release.yml, deploy-infra.yml, release scripts, and infra unchanged from base."
+    },
+    {
+      "id": "command-docs-workflow-refs",
+      "status": "pass",
+      "evidence": "docs/agents/release.md preserves #605 release-protection content and points row 5/15 to main.yml/scheduled-checks.yml; checking-deploy-status skill and docs/INDEX.md reference main.yml; docs/infrastructure.md lines 124/132 name scheduled-checks.yml/main.yml and dispatch main.yml with deploy_target none; only dated historical line 137 mentions ci.yml."
+    },
+    {
+      "id": "command-diff-check",
+      "status": "pass",
+      "evidence": "git diff --check exit 0."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0; all workspace lint tasks pass."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "pnpm typecheck exit 0; all workspace typecheck tasks pass."
+    },
+    {
+      "id": "command-test",
+      "status": "pass",
+      "evidence": "pnpm test exit 0; 11 tasks successful, all workspace tests pass after rebased integration and round-8 fixes."
+    },
+    {
+      "id": "command-mutation-matrix",
+      "status": "pass",
+      "evidence": "Temp-copy mutation matrix across rounds including round 8/9: secret expressions, trigger changes, per-job/step command/env/with/ordering, continue-on-error/if/shell/defaults, deploy/Success gates, trailing backslash-space, NBSP, unquoting GITHUB_PATH, removing release production environment, deleting or changing deploy-infra.yml pulumi-up main-ref guard, and deleting main deploy guards all fail tests as expected; baseline 5/5 passes."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Ticket done criterion 'PR workflow files contain no repository secret dependency': .github/workflows/ci.yml trigger only pull_request main, no secrets/FIRESTORE/GOOGLE_APPLICATION_CREDENTIALS token, no content E2E/credentials, recursive assertNoSecrets test passes; YAML/greps pass."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "Ticket done criterion 'a fork PR or controlled test proves Success can pass without secrets': structural boundary tests prove ci.yml secret-free and emulator-only; actual fork PR or same-repo controlled PR run requires pushing branch/opening PR post-approval. Chris accepted automated structural/mutation evidence for pre-merge validation and deferred post-merge/fork runtime observations and #602/#604 closures to release follow-up on 2026-12-31 (reply \"Accept\")."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "Ticket done criterion 'main/scheduled checks still run': main.yml trusted checks/content E2E/deploy conditions and scheduled-checks.yml scheduled drift verified structurally/tests including #605 guards; actual main push, manual dispatch, and first scheduled run are post-merge observations. Chris accepted automated structural/mutation evidence and deferred runtime observations to release follow-up."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "Ticket done criterion 'ensure #602 closed with disposition recorded and #604 outcome recorded': closure comments/dispositions planned for post-merge and stay conditional on replacement workflow landing; #602/#604 currently still open by design. Chris accepted deferred #602/#604 closures to release follow-up."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "Ticket done criterion 'done when PR workflow files contain no repository secret dependency...': workflow split implemented preserving merged #605 changes, workflow-boundaries tests 5/5, review round9 pass 94; release-gate drop relying on pending #605 explicitly accepted in approved plan/spec; no release script/production settings changes."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "Structural workflow inspection, #605 preservation checks, and mutation matrix passed locally. On 2026-12-31 Chris accepted automated structural/mutation evidence for pre-merge validation and deferred controlled/fork PR runtime, main push, manual dispatch, first scheduled run, and #602/#604 closure states to post-merge release follow-up (reply \"Accept\"). No manual QA remains open pre-release."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Live origin/main was 61bd3b8a when rebased; branch integration preserves merged #605 workflow guards, quoted GITHUB_PATH, dead-loop removal, release docs, and active rotation runbook split updates.",
+      "impact": "low",
+      "validation": "git diff origin/main..HEAD reviewed; release.yml/deploy-infra.yml/infra/release scripts unchanged; review round9 behavior/architecture/security/CI-trust clean."
+    },
+    {
+      "text": "Fork PR execution cannot be performed pre-merge with one GitHub account and 0 forks; controlled same-repo PR run occurs after pushing branch/opening PR and may require human approval.",
+      "impact": "medium",
+      "validation": "Recorded as deferred manual QA accepted by human; release follow-up must observe PR check behavior."
+    },
+    {
+      "text": "Main push, manual dispatch with deploy_target none, first scheduled catalog drift run, and #602/#604 closures occur post-merge per release follow-up.",
+      "impact": "medium",
+      "validation": "Recorded as deferred; release-change/follow-up stages must observe them."
+    },
+    {
+      "text": "Human accepted automated structural/mutation evidence for pre-merge validation and deferred runtime/fork observations and #602/#604 closure readback to post-merge release follow-up on 2026-12-31 (\"Accept\").",
+      "impact": "low",
+      "validation": "Recorded in ticket #631 Validation record; release follow-up must observe main CI/dispatch/scheduled runs and close #602/#604."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All 17 checks passed locally at head 5b61ded1557e847b4acbba6d54f6a69ce4c217e8 (targeted 5/5, YAML parse, secret/trigger greps, rebased scope/#605 preservation, docs refs incl rotation runbook, diff check, lint, typecheck, full test, mutation matrix) and review round9 pass 94 after round-8 fixes. Human accepted automated structural/mutation evidence with runtime/fork observations and #602/#604 closures deferred to post-merge release follow-up. Missing audits: none locally. What raises confidence: controlled PR/main CI/dispatch/scheduled run evidence and closure readback.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "verify.checks_run": 18,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 5,
+    "verify.criteria_verified": 5,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 90,
+    "verify.audits_missing": 0
+  }
+}

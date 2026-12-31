@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-31-fork-safe-pr-ci.md is status active, approved by Chris on 2026-12-31; latest plan challenge round 3 is pass/proceed confidence 88 with 0 missing audits; ticket #631 Worktree record matches ci/631-fork-safe-pr-ci at .worktrees/ci-631-fork-safe-pr-ci; no open blocking plan questions."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Latest plan challenge report docs/reports/challenge-artifact-plan-2026-12-31-fork-safe-pr-ci-round-3.report.json is pass/proceed confidence 88, 0 findings, 0 missing audits; earlier rounds 1 and 2 findings fixed before pass."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Spec grounded in baseline c1ed8f6 .github/workflows/ci.yml line ranges, release.yml, deploy-infra.yml, docs/agents/release.md, .agents/skills/checking-deploy-status/SKILL.md, docs/INDEX.md, package scripts, Playwright config, scripts/lib/agent-docs.test.ts test style, live branch protection Success context, and live PR #602/#604/#605 states. Baseline snapshot ordering is explicit before edits."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec names exact files and edits: ci.yml PR-only secret-free rewrite, main.yml trusted copy with exact baseline sections, scheduled-checks.yml schedule-only drift, scripts/lib/workflow-boundaries.test.ts five tests, three doc line replacements including exact docs/INDEX row, PR closure comments, and ticket #631 bookkeeping."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec lists 11 numbered test cases with exact assertions for PR secret/trigger boundary, main dispatch options/content E2E/deploy needs and fallback conditions, scheduled drift schedule/secret boundary, no pull_request_target, controlled PR run, fork acceptance, post-merge main push/dispatch/scheduled observations, and stale PR closure/comment checks."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec gives exact runnable commands: targeted Vitest workflow test, Ruby YAML parse, secret/trigger/pull_request_target greps, Change Detection absence, deploy condition grep, git diff scope, lint/typecheck/test, pre-merge gh pr checks/run view, explicit gh issue view 591/605/622 with --repo, comment readback for 602/604, dispatch with --repo, and ticket body check."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Spec makes no new behavior or scope decisions; it mechanically translates the approved plan split, preserving baseline concurrency, deploy conditions, filters, and Success context while applying the approved disposition map and explicit human acceptance of pending #605 reliance."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Actual fork PR execution cannot be performed with one GitHub account and 0 forks; manual QA requires human-opened fork PR or explicit recorded human acceptance.",
+      "impact": "medium",
+      "validation": "Spec test 7 and verification commands require acceptance or fork PR evidence; same-repo run is not claimed as fork proof."
+    },
+    {
+      "text": "Post-merge main push, controlled workflow_dispatch with deploy_target none, and first scheduled run are observed after merge; first schedule can wait up to 24h.",
+      "impact": "medium",
+      "validation": "Spec tests 8-10 and post-merge gh run commands record evidence in ticket follow-up."
+    },
+    {
+      "text": "Implementation commands and YAML parse have not run at spec stage; spec challenge round 2 passed at confidence 88.",
+      "impact": "low",
+      "validation": "Implementation ticket must run listed verification commands and record results."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh challenge-artifact spec round 2 passed at confidence 88 with 0 findings and 0 missing audits after fixing six round-1 mechanical gaps. Residual risks: actual fork PR proof, post-merge main/scheduled observations, #605 remains externally blocked/pending, and implementation commands not yet executed. What would raise confidence: implementation verification command results and controlled PR/main/scheduled run evidence.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Spec approved by Chris on 2026-12-31 in direct conversation ('approved!') after both #630 plan and #631 spec approval requests were open. Approval includes pending #604 release-gate drop reliance on #605 recorded in the approved plan."
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 11,
+    "spec.touchpoints": 8,
+    "spec.confidence": 88,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

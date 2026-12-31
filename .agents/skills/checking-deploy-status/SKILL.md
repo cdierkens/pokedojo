@@ -7,16 +7,16 @@ description: Use when you need to know if code is deployed, what commit is live,
 
 ## What's Deployed?
 
-The ingest service deploys via the `Deploy Ingest` job in `.github/workflows/ci.yml` on push to `main`. Check the latest deploy:
+The ingest service deploys via the `Deploy Ingest` job in `.github/workflows/main.yml` on push to `main`. Check the latest deploy:
 
 ```bash
-gh run list --workflow=ci.yml --limit=5 --json conclusion,headSha,updatedAt,name | cat
+gh run list --workflow=main.yml --limit=5 --json conclusion,headSha,updatedAt,name | cat
 ```
 
 Or check a specific run:
 
 ```bash
-gh run list --workflow=ci.yml --limit=1 --json databaseId -q '.[0].databaseId' | xargs gh run view --json jobs | cat
+gh run list --workflow=main.yml --limit=1 --json databaseId -q '.[0].databaseId' | xargs gh run view --json jobs | cat
 ```
 
 ## Which Web Service Is Live?

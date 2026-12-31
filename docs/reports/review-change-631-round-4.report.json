@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 ci/631-fork-safe-pr-ci round-4 @ 7cb718590f6388dfa54bdce004523bb56f37fbdb",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "git rev-parse HEAD in /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci reports 7cb718590f6388dfa54bdce004523bb56f37fbdb, matching the supplied reviewed head. Recent commits are 603619d0 implementation, 3149db5 review round 1 record, a6d2f43 plan/spec amendment, 1e854d3 strict yaml test commit, 1c02e01 review round 3 record, and 7cb7185 round-3 guard fixes. Base is c1ed8f6. git status --porcelain --untracked-files=all is empty. git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is empty (0 lines), so workflow YAML and docs remain byte-identical to implementation head 603619d0. Diff 1e854d3..HEAD touches only scripts/lib/workflow-boundaries.test.ts and docs/reports/review-change-631-round-3.report.json."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh round-4 lenses ran: architecture and maintainability (0 findings; test-only delta, yaml devDependency, helpers, workflows/docs unchanged vs 603619d0); behavior and plan conformance (2 findings: F1 if-guard accepts falsy expressions/values, F2 active spec review-2 stale vs round-3 implementation); tests and edge cases (1 finding: F1 boolean if guard only rejects normalized string false; all round-3 fixes otherwise verified); security and data safety (2 findings: F1 falsy conditions skip required steps, F2 shell/defaults override bypass); CI release and trust boundary risk (1 finding: F1 guard allowlist gap on failure(), 0, false comparisons, branch conditions). Six reported findings were independently verified in an external temp copy; duplicates merged into 3 accepted findings, 0 rejected."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge independently read the active plan docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md, active spec docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md, prior reports review-change-631-round-1/2/3.report.json, current workflow files ci.yml and main.yml (plus scheduled-checks.yml trigger/step assertions), scripts/lib/workflow-boundaries.test.ts at 7cb7185, scripts/package.json, and the diff 1e854d3..7cb7185. Verified in an external temp copy at /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/judge-r4 with node_modules symlinked to worktree scripts/node_modules: baseline targeted vitest run passed 5/5; worktree files were never modified. Round-3 accepted findings F1-F7 verified fixed: setup-node with map and main Java version mutations now fail; extra env key in scheduled check env and removed main workshop POKEDOJO_ENV now fail; continue-on-error ${{ true }}/1/true on jobs and steps now fail; Success trailing-backslash and folded-scalar mutations now fail; extra ci e2e step and reordered ci e2e steps now fail; if: false on check jobs/steps and deploy-web continue-on-error: true now fail; if: ${{ always() }} now passes. Round-4 findings reproduced in temp copy: 14 if-condition mutations survived 5/5 tests, 8 shell/defaults mutations survived 5/5 tests, and active spec text contradicts the committed test helpers and omits round-3 assertions."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No reported round-4 finding was rejected as weak; all six reported findings reproduced in temp copy. Duplicates merged: behavior, tests, security, and CI-trust F1 if-guard findings merged into F1 (3 duplicate occurrences merged); behavior F2 spec-staleness kept as F3; security F2 shell/defaults kept as separate F2 because its mechanism is execution-environment override rather than condition evaluation. Not promoted to separate findings: working-directory: /tmp on Success check step passes tests but inline script does not depend on cwd and required run steps fail closed, so it is noted only as supporting evidence that env/execution fields are unasserted. Job-level if: 0 on ci required jobs fails closed at the Success gate (needs.result becomes skipped), so job-level skips are weaker than step-level and deploy-step skips; that distinction is recorded in F1 evidence rather than double-counted."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "fail",
+      "evidence": "Current workflow behavior, triggers, secret boundary, deploy gating, Success gates, and docs remain unchanged from 603619d0 and match the approved plan and baseline; no runtime workflow or docs defect was found. However active spec review-2 is stale against the round-3 implementation (F3): line 22 still names reviewed head 3149db5; line 51 says normalizeShell replaces backslash-newline with a space and collapses whitespace, while the committed normalizeShell preserves newlines and joins trimmed lines with newline; lines 53 and 56 name helper shapes (assertStepRun, stepRuns, assertStepUses) and gate-only continue-on-error guarding that differ from committed helpers; the spec does not define round-3 new assertions (assertContinueOnErrorAllowed rejecting any non-false value document-wide, exact env equality via toEqual, stepSequence, assertSetupNodeWith, normalizeCondition stripping ${{ }} wrapper, document-wide assertNoDisabledOrMaskedSteps) nor round-3 mutations in its matrix. Round-3 test edits went in without a spec review-3 revision."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture lens was clean (0 findings). Diff 1e854d3..7cb7185 is test-only plus the round-3 report; no manifest, lockfile, workflow, or docs/agent change. scripts/package.json still carries yaml ^2.9.0 only under @pokedojo/scripts devDependencies; workflows/docs remain byte-identical to 603619d0. Helpers stay local to scripts/lib/workflow-boundaries.test.ts without type assertions or custom YAML parsing. Round-3 fixes were implemented inside the existing test file without new files or dependencies."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Committed targeted test passes 5/5 at baseline and closes all seven round-3 accepted findings (verified by mutation: setup-node/Java config, env extras/removals, continue-on-error variants, Success shell continuation and folded scalar, e2e step sequence, check/deploy failure masking and if: false, ${{ always() }} acceptance). Two guard holes remain: F1 assertNoDisabledOrMaskedSteps at scripts/lib/workflow-boundaries.test.ts:171-181 only rejects normalizeCondition === 'false', so falsy values/expressions (0, '', null, false && true, ${{ 0 == 1 }}, ${{ false || false }}, failure(), branch comparisons) on required jobs, required steps, and deploy steps pass 5/5; F2 shell and defaults.run.shell overrides are never inspected, so shell: 'true {0}' on steps or workflow/job defaults passes 5/5. Active spec review-2 also no longer matches the test file (F3)."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Current head remains secret-safe: ci.yml has no secrets context and triggers only on pull_request; secret-backed jobs remain only in main.yml and scheduled-checks.yml; strict yaml parsing and recursive secret-token checks still hold. Guard failures on a currently correct head: F1 adding if: 0 or if: '' to ci lint scan-contexts step, ci unit-test step, ci workshop E2E step, main credentials or seed step, or a deploy step passes 5/5 tests while the step is skipped and the job reports success; F2 adding shell: 'true {0}' to the Success Check required jobs step (ci or main), a required run step, workflow defaults.run.shell, or job defaults.run.shell passes 5/5 tests, and bash executes 'true <script>' with exit 0 so the Success gate exits green without evaluating needs. Both are fail-open regression guards; neither is present on reviewed head."
+    },
+    {
+      "id": "concern-ci-trust-boundary",
+      "status": "fail",
+      "evidence": "Current triggers, permissions, dispatch inputs, deploy needs/if conditions, and Success gates match baseline and approved behavior on 7cb7185. Deploy job-level if conditions are exactly asserted (deploy-infra/web/ingest if: 0 and failure() mutations fail; cross-checked with a clean replace). Residual regression-guard gaps in temp copy: F1 step-level conditions on required ci/main jobs and deploy steps are only checked against literal 'false', so if: 0, if: '', if: null, failure(), ${{ 0 == 1 }}, false && true, and branch-specific conditions on main e2e job all pass 5/5; a skipped e2e workshop or content step or skipped deploy step leaves needs.<job>.result success and the Success gate green. F2 shell: 'true {0}' on the Success check step or workflow/job defaults makes the gate no-op exit 0 while tests stay green. No current trust-boundary defect on reviewed head."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audit is missing. All four default lenses plus the CI release and trust boundary risk lens ran in round 4; active plan amendment and active spec review-2 challenge reports are recorded. Manual QA items (fork PR or recorded human acceptance, post-merge main push, dispatch, and scheduled runs) remain post-merge verification tracked by the plan, not missing review audits."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix (or accept under human cap decision). Confidence high (0.99), impact medium. Merges behavior, tests, security, and CI-trust lens findings; residual of round-3 F6. assertNoDisabledOrMaskedSteps rejects only normalizeCondition === 'false', not other falsy or never-true GitHub conditions. Step-level if: 0, if: '', if: null, failure(), ${{ 0 == 1 }}, false && true, or a branch-specific condition on required check steps, the main e2e job, credentials/seed/content steps, and deploy steps pass all 5 tests while skipping work; skipped steps leave the job result success so the Success gate stays green. Job-level skips on required ci/main jobs fail closed through needs.result, but deploy-step and required-step skips are green bypasses. Current workflows are correct. Fix direction: allowlist required job/step conditions (absent, or exact always() on Success gate, exact deploy job conditions already asserted) and reject any if on required check steps/deploy steps except the known deploy-infra verify condition, or at least reject every falsy/constant-false and non-exact expression form; add mutation tests.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:69-74, 151-181; .github/workflows/ci.yml, main.yml; docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:56, 103, 109",
+      "evidence": "In external temp copy /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/judge-r4 with committed test file, all of these mutations kept 5/5 tests passing: ci typecheck job if: 0; ci lint job if: ''; ci e2e job if: null; ci e2e job if: 0; ci lint scan step if: ''; ci unit-test step if: 0; ci workshop E2E step if: 0; ci e2e job if: ${{ 0 == 1 }}; ci typecheck job if: false && true; ci typecheck job if: failure(); main e2e job if: github.ref == 'refs/heads/nope'; main credentials step if: ${{ 0 == 1 }}; main seed step if: 0; main deploy-web build step if: ''; main deploy-infra Pulumi step if: 0. assertNoDisabledOrMaskedSteps lines 175 and 178 compare normalizeCondition(value) against the literal string 'false'; normalizeCondition wraps ${{ }} and collapses whitespace only. Deploy job-level if: 0 and failure() fail as expected because exact deploy conditions are asserted."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix (or accept under human cap decision). Confidence high (0.99), impact medium. Security-lens finding accepted. Tests never inspect shell, defaults, or working-directory fields. Adding shell: 'true {0}' to the Success Check required jobs step, a required run step, workflow defaults.run.shell, or a job defaults.run.shell passes all 5 tests while GitHub Actions invokes 'true <script>' which exits 0 without running the script; the Success gate then reports green regardless of failed required jobs and required checks become no-ops. Current workflows are correct. Fix direction: assert no shell/working-directory overrides on required check/deploy jobs and steps, reject workflow/job defaults blocks that alter run shell/working-directory, and add mutation tests for step shell and defaults overrides.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:85-181; .github/workflows/ci.yml, main.yml; docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:103, 109",
+      "evidence": "In external temp copy, all eight mutations kept 5/5 tests passing: ci Success Check required jobs step shell: 'true {0}'; main Success Check required jobs step shell: 'true {0}'; ci lint scan-contexts step shell: 'true {0}'; ci typecheck pnpm typecheck step shell: 'true {0}'; ci workflow-level defaults.run.shell: 'true {0}'; ci typecheck job-level defaults.run.shell: 'true {0}'; main workflow-level defaults.run.shell: 'true {0}'; main deploy-web job-level defaults.run.shell: 'true {0}'. Also ci Success step working-directory: /tmp passed 5/5 but is not counted as a green bypass because the inline gate script does not read cwd. Running bash -c 'true /tmp/judge-r4-script.sh' where the script ends in exit 1 returned 0, confirming the shell template semantics. Tests read only steps' name/uses/run/with/env/if/continue-on-error and never assert shell, defaults, or working-directory absence."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Disposition: fix (or accept under human cap decision). Confidence high (0.99), impact low. Behavior/plan lens finding accepted. Active spec review-2 is stale against the round-3 implementation: it describes normalizeShell collapsing continuations/whitespace and helper shapes that were changed, omits the round-3 guards and exact assertions that 7cb7185 added, still names reviewed head 3149db5, and its mutation matrix lacks the round-3 cases. This is a record/contract drift in docs/specs, not a workflow or test behavior defect. Fix direction: write spec review-3 recording the committed test structure and round-3/4 mutation expectations, or revert the round-3 test deltas that lack spec coverage.",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md:22, 51-56, 102-112; scripts/lib/workflow-boundaries.test.ts:69-74, 146-194; scripts/lib/workflow-boundaries.test.ts",
+      "evidence": "Spec line 22 says current reviewed head is 3149db5 and diff only test/spec/report; line 51 says normalizeShell drops shell comment lines, replaces backslash-newline with space, and collapses whitespace, while committed normalizeShell at lines 76-83 only drops comment lines, trims each line, joins with newline, and trims; lines 53/56 name assertStepRun/stepRuns/assertStepUses and gate-only continue-on-error checks, while committed helpers are assertUnnamedRuns/stepSequence/assertSetupNodeWith/assertEnv with exact toEqual, assertContinueOnErrorAllowed used document-wide in assertNoDisabledOrMaskedSteps, and normalizeCondition strips optional ${{ }}; spec lines 56 and 109-112 do not mention round-3 tests for non-false continue-on-error variants, trailing backslash, folded scalar, exact env, setup-node with, step sequence, or document-wide disabled-step scans. Git log shows round-3 test edits landed at 7cb7185 with only a review report commit 1c02e01 and no spec review-3."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review target is worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci at 7cb718590f6388dfa54bdce004523bb56f37fbdb against base c1ed8f6, with a clean tree before this report is written and workflows/docs byte-identical to 603619d0.",
+      "impact": "low",
+      "validation": "Recheck HEAD and git status after writing this report; only docs/reports/review-change-631-round-4.report.json should appear as a new file."
+    },
+    {
+      "text": "Current workflow behavior (triggers, secret boundary, deploy gating, Success gates) and docs have no defect on reviewed head; all accepted round-4 findings are test/regression-guard gaps and an active-spec record gap rather than runtime workflow defects.",
+      "impact": "medium",
+      "validation": "Human escalation should distinguish accepting current workflow head from fixing test guards and spec; any fix must preserve workflow/doc parity with 603619d0 unless separately approved."
+    },
+    {
+      "text": "Mutation verification used an external temp copy of .github/workflows and the committed test file with a symlink to worktree scripts/node_modules; the worktree was not modified. Judge reran baseline targeted test 5/5 and mutation probes only, not full pnpm lint, typecheck, or test suites.",
+      "impact": "low",
+      "validation": "If another fix cycle is approved, implement-ticket and verify-change should rerun targeted and full checks (lint, typecheck, test), frozen-lockfile install, and the round-1 through round-4 mutation matrices."
+    },
+    {
+      "text": "All seven accepted round-3 findings are fixed on 7cb7185: setup-node/Java with assertions, exact env equality and main workshop env, non-false continue-on-error rejection document-wide, Success shell newline/continuation handling, exact e2e step sequence, check/deploy continue-on-error and if: false guarding, and ${{ always() }} acceptance.",
+      "impact": "low",
+      "validation": "Temp-copy mutations for each round-3 finding were rerun against 7cb7185 and failed as expected (or passed for the valid ${{ always() }} case)."
+    }
+  ],
+  "openQuestions": [
+    "Round 4 is beyond the fix-loop cap; should the human accept the currently correct workflow split, docs, and round-3 test fixes with residual guard gaps tracked as follow-up (F1 falsy if conditions, F2 shell/defaults overrides, F3 stale active spec), or authorize spec review-3 plus another test-fix cycle and a fresh review?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context judge read the active plan amendment, active spec review-2, prior review rounds 1-3, current workflow YAML, scripts/package.json, and the committed workflow-boundaries test at 7cb7185; verified workflow/docs parity with 603619d0 and test-only diff 1e854d3..HEAD. Ran baseline test 5/5 in an external temp copy and independently reproduced every accepted round-4 finding via 14 if-condition mutations and 8 shell/defaults mutations, plus a bash check that 'true <script>' exits 0; also reran round-3 fix mutations confirming they now fail as expected and ${{ always() }} passes. Accepted findings are test-only regression-guard gaps and active-spec drift; no current workflow behavior, secret boundary, trigger, or doc defect was found. Residual risks: full workspace lint/typecheck/test were not rerun by the judge, and whether to widen guards to execution fields and step conditions is a human scope decision beyond the fix cap. What would raise confidence: human cap decision, and if fixing, spec review-3, guard fixes for F1/F2, full checks, complete mutation matrix, then fresh review.",
+    "calibration": "uncalibrated",
+    "probability": 0.94
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "fix-loop-cap: round 4 was human-authorized after the round-3 cap, and accepted fix findings remain (F1 falsy if-condition guard gap, F2 shell/defaults override bypass, F3 active spec review-2 stale vs round-3 implementation); workflow YAML and docs are unchanged and correct since 603619d0; decide whether to accept residual test/spec gaps with follow-up or authorize another spec/test fix cycle beyond the cap"
+    ]
+  },
+  "metrics": {
+    "review.round": 4,
+    "review.lenses": 5,
+    "review.findings_reported": 6,
+    "review.findings_accepted": 3,
+    "review.findings_rejected": 0,
+    "review.findings_merged": 3,
+    "review.confidence": 94,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}

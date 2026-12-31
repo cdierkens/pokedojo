@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci-review-3.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Review-fix spec review-3 under active plan amendment docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md; round4 findings F1 if allowlist, F2 shell/defaults, F3 stale spec record are test-only/record; human authorized fix and round5 ('follow rec')."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan amendment challenge round1 pass 90; spec review-3 challenge round2 pass/proceed confidence 92, 0 findings, 0 missing audits after fixing round1 owner-scoping F1."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Spec accurately documents current test implementation at 7cb7185 and current workflow conditions at 603619d0; owner-scoped allowlist strings verified by challenge probe against all workflows; shell/defaults absent in current workflows except allowed infra working-directory."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Only scripts/lib/workflow-boundaries.test.ts changes: add owner-scoped allowed condition maps/functions, reject defaults/shell globally, call invariants for all five workflows; still 5 tests."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec includes full round3 helper contract and round4 owner-scoped if allowlist, shell/defaults guards, wrong-owner/falsy/Shell mutation probes, valid wrapped always pass, prior mutation matrix."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec pins targeted vitest 5/5, full lint/typecheck/test, workflow/docs unchanged diff check, mutation matrix and git diff check."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "No behavior/scope choice: test-only hardening within approved plan amendment; working-directory overrides accepted residual risk recorded and not guarded per judge rejection."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Owner-scoped allowlist and shell/defaults guards will be proven by mutation tests at implementation and fresh review round5.",
+      "impact": "low",
+      "validation": "Implementation runs temp-copy wrong-owner/falsy/shell/defaults mutations and full repo checks."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Spec review-3 challenge round2 passed confidence 92 with 0 findings/0 missing audits; residual risk is unexecuted implementation guards, handled by next implementation/mutation step. No missing audits.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "spec.test_cases": 5,
+    "spec.touchpoints": 1,
+    "spec.confidence": 92,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

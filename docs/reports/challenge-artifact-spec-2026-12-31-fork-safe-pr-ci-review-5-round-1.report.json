@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci-review-5.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 10-17 trace to ticket #631, active plan docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md (frontmatter status active; challenge round 1 pass/proceed confidence 90), review-change round-6 report (fail/escalate 93, accepted F1 NBSP Unicode whitespace in normalizeShell), and caller-recorded human authorization to fix the NBSP guard and run round 7. Spec lines 19-27 keep the work test-only in scripts/lib/workflow-boundaries.test.ts plus spec/report records, matching the active plan amendment scope (test file and mutation matrix; workflows/docs byte-identical to 603619d0). Verified at worktree head 05d750528a96d2864c6b1ba55b3caa761c71acea with test state f1f19a6bd73f6d6587935aa3b144927183e5f4fa: git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is 0 lines, and HEAD differs from f1f19a6 only by docs/reports/review-change-631-round-6.report.json. F1 maps to spec lines 23, 27, 32, 38."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, workflow, trigger, secret, runtime, or dependency decision is introduced. Restricting normalizeShell leading-whitespace stripping and comment-line filtering to ASCII space/tab (spec lines 21-27) is the concrete implementation direction already specified by accepted round-6 F1, inside the human-authorized fix. Spec line 15 and 48 keep workflow behavior unchanged and stop if a behavior change is needed. No gap requires routing back to planning."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lines 21, 27, and 48 name scripts/lib/workflow-boundaries.test.ts as the only code touchpoint plus spec/report records. Read-only inspection of scripts/lib/workflow-boundaries.test.ts at head 05d7505 (test state f1f19a6) confirms normalizeShell at lines 76-83 contains exactly the two stale regexes the spec targets: filter !/^\\s*#/u at line 80 and map replace(/^\\s+/u, \"\") at line 81, with trailing whitespace preserved and .replace(/^\\n+|\\n+$/gu, \"\") at line 83. No other \\s-based normalization exists inside normalizeShell. All five workflow files contain zero non-ASCII whitespace characters and only main.yml Success has an in-script comment line (# Deploy jobs are optional), so changing to [ \\t] preserves current valid workflow matching. Other helpers and all 5 top-level it() tests (lines 332, 360, 472, 603, 640) exist and remain untouched per spec line 23."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec line 23 pins the two concrete regex changes: leading whitespace strip replace(/^[ \\t]+/u, \"\") and comment filter /^[ \\t]*#/u, while keeping trailing whitespace preserved and the newline-only outer trim unchanged. This matches accepted round-6 F1 fix direction (restrict leading whitespace and comment detection to ASCII space/tab). Behavior is deterministic against YAML block-scalar content: an NBSP (U+00A0) or any non-ASCII whitespace immediately before exit 1 or before # is no longer stripped/filtered, so exact normalized equality fails, while current ASCII-indented scripts and the main.yml comment still normalize to the exact expected scripts at test lines 646-704. No interface, storage, migration, or compatibility shape is involved."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Spec lines 31-33 cover baseline and failure paths precisely: baseline 5/5 and exact Success scripts still matching current YAML block scalars; NBSP U+00A0 before exit 1 in both ci.yml and main.yml Success scripts must fail (NBSP preserved in normalized script, mismatch expected); NBSP before a comment line must not be filtered as comment and must fail; all prior round 1-6 in-scope mutations remain failing/pass. These mutations would fail before implementation: at f1f19a6, /^\\s*#/u filters NBSP-prefixed comment lines and /^\\s+/u strips NBSP-prefixed exit 1, matching round-6 report evidence that NBSP-prefixed ci.yml and main.yml Success scripts passed 5/5 tests while bash exited 0 with failed checks. Test count remains exactly 5 top-level tests per spec line 23; mutation probes are temp-copy verification per spec lines 37-38, consistent with prior review rounds."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Spec lines 37-40 use repo commands and explicit outcomes verified against package.json and scripts/package.json: root lint/typecheck/test scripts exist; @pokedojo/scripts has vitest and the targeted pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts expects 5 passing matching the five it() blocks; temp-copy NBSP mutations on ci/main Success scripts must fail as expected; git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is already confirmed 0 lines at head 05d7505. Stop point line 48 covers valid workflows failing guards or needing behavior change."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 44 and 48 limit docs updates to spec review-5 active, prior specs superseded (review-4 active now per its frontmatter; prior review-3 already superseded, dated specs unrewritten), report/ticket records, with no generated files. Rollback reverts the test-only commit and review-5 spec/report records leaving workflows/docs unchanged. No workflow, agent, glossary, ADR, migration, or generated update is required."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec lines 21-27 keep edits strictly to two regexes in scripts/lib/workflow-boundaries.test.ts plus spec/report/ticket records: no workflow YAML, docs, manifest, lockfile, dependency, runtime behavior, or release change. Test case 3 line 33 retains prior in-scope mutations without reopening rejected out-of-scope round-5/6 CI candidates (working-directory, privileged job bodies, permissions maps). Scope is mechanical and bounded to accepted F1."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 52 records no open planning gaps. Accepted round-6 F1 is mapped in Source line 14, Change summary line 23, touchpoints line 27, test cases lines 31-33, and verification lines 37-40. Workflow behavior changes and prior rejected findings are explicitly out of scope at lines 15 and 48; no hidden design question remains."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-6 has matching title, status draft for an unapproved revision, date 2026-12-31, and Supersedes docs/specs/2026-12-31-fork-safe-pr-ci-review-4.md; review-4 remains status active pending post-pass supersede stated at lines 16, 44, and 48, and earlier dated specs are superseded and unrewritten. Review-5 file is new/untracked (git status shows only untracked docs/specs/2026-12-31-fork-safe-pr-ci-review-5.md). No prior challenge-artifact report exists for artifact key 2026-12-31-fork-safe-pr-ci-review-5, so this is round 1. docs/reports resolves to /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci/docs/reports with no symlink redirect, destination was absent, and this report was written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Human authorization for the round-6 F1 NBSP guard fix and round-7 review (\"fix nbsp guard and authorize round 7\") is taken from the caller notice, spec line 15, and review-change round-6 humanReview record; raw conversation was not read.",
+      "impact": "low",
+      "validation": "Matches review-change-631-round-6.report.json open question and humanReview requiring the cap decision and authorizing a narrow test-fix cycle."
+    },
+    {
+      "text": "Review target is worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci at head 05d750528a96d2864c6b1ba55b3caa761c71acea with test state f1f19a6bd73f6d6587935aa3b144927183e5f4fa and only untracked docs/specs/2026-12-31-fork-safe-pr-ci-review-5.md before this report is written.",
+      "impact": "low",
+      "validation": "Recheck git rev-parse HEAD and git status --porcelain --untracked-files=all after writing this report; only this report should be added."
+    },
+    {
+      "text": "This challenge was static and read-only except for writing this report: no temp-copy mutation run or full pnpm lint/typecheck/test run was performed. Adequacy of the two regex changes and the NBSP mutation cases is established from the spec, current normalizeShell source, all five workflow YAML files, and round-6 report evidence, not from executing the revised guards.",
+      "impact": "medium",
+      "validation": "After implementation, run the three NBSP probes (ci Success exit 1, main Success exit 1, main Success comment line), all prior round 1-6 mutation probes, targeted vitest 5/5, full lint/typecheck/test, and confirm workflow/docs diff against 603619d0 remains empty before fresh review."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context check read review-5 spec, active plan amendment docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md, active spec review-4, review-change round-6 report, full scripts/lib/workflow-boundaries.test.ts at head 05d7505 (test state f1f19a6), all five workflow YAML files, package.json and scripts/package.json, and git state. Verified the two target regexes at test lines 80-81 match the spec text and accepted F1 fix direction; verified five workflow files have zero non-ASCII whitespace and main.yml Success is the only compared script with an in-script comment line; verified workflow/docs byte parity with 603619d0 via empty git diff and HEAD differs from f1f19a6 only by the round-6 report; verified verification commands and report path containment. Risks left open: (1) the two regex changes are specified but not yet implemented, so implementation, temp-copy NBSP mutation execution, and full lint/typecheck/test checks remain before fresh review; (2) main.yml Success contains two exit 1 lines and NBSP placement is inside block-scalar content as implied by the spec parenthetical, so the implementer/reviewer should prefix an exit 1 line after YAML indentation and run all three probes including the NBSP-prefixed comment line. Missing audits: none (challenge.audits_missing=0). What would raise confidence: implement the two regex changes exactly, run targeted vitest 5/5 plus the three NBSP mutation probes and prior mutation matrix in an external temp copy, run full pnpm lint/typecheck/test, confirm git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md stays empty, then fresh review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 91,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80
+  }
+}

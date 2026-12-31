@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 14-24, 43-46, and 79-82 trace to approved plan lines 26, 107, 153, 159-163 and accepted review findings F1-F3 in docs/reports/review-change-631-round-1.report.json. The revision is test-only for scripts/lib/workflow-boundaries.test.ts, preserves reviewed workflow/docs behavior at 603619d0, and routes dependency or workflow-behavior stops to planning/review. Worktree HEAD is 603619d0 with only the review-1 spec and review report untracked."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or workflow behavior decision is introduced. Spec lines 24 and 82 choose a test-local dependency-free YAML-subset structural extractor in the existing test file, with stop conditions if a dependency is required; this is the dependency-free structural option review F3 lines 78-80 allowed and does not add a package or change production/workflow behavior. The plan decision at plan line 107 is treated as no new dependency or external YAML parser package."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lines 22, 43-46, and 77 limit implementation changes to scripts/lib/workflow-boundaries.test.ts and spec/review records. The test file exists at 603619d0 with node:fs readFileSync, node:path join, ROOT join(import.meta.dirname, '..', '..'), and Vitest imports; adding readdirSync from node:fs is correct for the five existing .github/workflows/*.yml files. No workflow, production, or doc files change; all five workflow files were read and match the trigger/job/condition inputs cited."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "The structural parser contract at spec lines 26-28 conflicts with its own preservation and typing promises. First, preprocessing strips '#' comments outside quotes on every line before parsing, while line 27 says block scalars are preserved into lines; .github/workflows/main.yml line 285 has a '#' shell comment inside the Success run: | block scalar, so following the preprocessor literally removes block-scalar content and makes normalized run-script expectations order-dependent. Second, line 27 says booleans/strings are strings, line 50 types parsed values as string | boolean | number | null, and line 34 says required string/false is normalized false without defining that normalization. Exact deploy if strings at spec lines 38-40 match .github/workflows/main.yml lines 155-158, 202-206, and 240-244 after whitespace collapse, and trigger/job shapes match the files, but the parser contract remains ambiguous (finding F3)."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "F1 fixes the deploy-gating gap with exact normalized per-job needs and if strings at spec lines 37-41 and 60, matching main.yml lines 154-158, 201-206, and 239-244; mutation cases cover guard removal, always() removal, and extra clauses. However, F2 Success gate assertions at spec lines 36 and 59 require only that the run script 'contains' per-result comparisons, not exact failure-check logic. A literal implementation leaves connectors and exit commands unasserted: changing ci.yml line 104 '||' to '&&' or line 109 'exit 1' to 'exit 0' keeps every required comparison string, exact if: always(), and exact needs, so tests can pass while one failed required check still makes Success green (finding F1). For F3, spec line 32 requires reading all .yml/.yaml files and line 61 requires catching a new workflow, but no assertion pins the enumerated workflow filename set to the exact five files, so a sixth clean workflow could pass an implementation that checks only known filenames and pull_request_target absence (finding F2)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Spec lines 67-73 use valid repo commands: the vitest path matches scripts/package.json, Ruby YAML parse covers .github/workflows/*.yml, root pnpm lint/typecheck/test are repo commands, mutation checks cover the accepted probes, and git diff --name-only 603619d0..HEAD pins the implementation delta. But the expected targeted test count is not pinned: spec line 63 says '5 top-level tests (or 6 if split parser helper tests; pinned at implementation)' and line 69 says 'baseline 5; new count pinned', leaving an implementation-time choice and a non-exact expected outcome (finding F4)."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 75-77 state no docs or generated updates beyond spec/review report records and no workflow/doc behavior change. Rollback at line 81 reverts the test-only implementation commit and spec revision; stop points at line 82 route dependency needs or workflow behavior changes to planning/review. Base spec file remains untouched and the review-1 spec records Supersedes in frontmatter."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec lines 22, 43-46, and 75-82 keep scope to scripts/lib/workflow-boundaries.test.ts and spec/review records. No production code, workflow YAML, docs, package manifest, or lockfile changes are authorized; no new dependency is allowed; no #622, #605, #591, release, or deploy work is smuggled in."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 86 records no open gaps, and line 82 routes parser dependency or mutation-case failure and workflow behavior needs to planning/review. The concrete test-precision gaps are recorded as findings F1-F4 rather than hidden design decisions. No unresolved product or behavior question is present; ticket #631 remains OPEN with labels area:infra and stage:review."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-6 has matching title, status draft, date 2026-12-31, and Supersedes docs/specs/2026-12-31-fork-safe-pr-ci.md; the file is new and untracked, and the base dated spec was not rewritten. No prior challenge report exists for artifact key 2026-12-31-fork-safe-pr-ci-review-1, so this is round 1. docs/reports resolves to the real directory inside the worktree with no symlink redirect, the destination was absent, and this report was written through a temp file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md:36,59,72. Trigger: Success gate assertions are specified as 'run script contains' comparisons for each required result and main deploy result, not exact failure-check logic. Consequence: a mechanical implementation can keep every comparison string while flipping '||' to '&&' or changing 'exit 1' to 'exit 0' in .github/workflows/ci.yml:103-110 or main.yml:277-295, leaving Success green when a required check or deploy fails, so accepted review F2 is only partially closed and the next review can reproduce a Success mutation. Fix direction: specify exact normalized failure-path assertions for both Success jobs (or exact normalized predicate fragments including 'if [[ ... ]]', every comparison operator/value, '||' connectors, and 'exit 1'), state how main.yml's dead 'for job' loop and shell comment are handled, and add mutation cases for connector flip, exit code change, and comparison operator/target change.",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md:36,59,72; .github/workflows/ci.yml:103-110; .github/workflows/main.yml:277-295",
+      "evidence": "Spec line 36 says ci Success run script 'contains failure comparisons for each of needs.typecheck.result ... against \"success\"' and line 59 says 'removing always() or any required result comparison fails'; line 72 mutation checks only removing always or a failure comparison. Actual ci.yml lines 104-107 join comparisons with '|| \\' and line 109 exits 1; actual main.yml lines 289-291 join deploy comparisons with '|| \\' and line 293 exits 1. Contains-based comparison assertions from spec lines 36 and 59 still hold after changing the connectors or exit command, while review report F2 summary lines 71-73 required 'exact failure-check logic'."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md:32,55,61,72. Trigger: the spec requires reading every .yml/.yaml workflow and test case 7 requires catching a new workflow, but it never states an assertion that the enumerated workflow filename set equals exactly the five listed files. Consequence: an implementation that loops discovered files only to forbid pull_request_target and checks trigger maps by expected filename can pass when a sixth clean workflow is added, leaving accepted review F3's 'any new workflow' boundary unguarded. Fix direction: add an explicit sorted filename-set equality assertion for [ci.yml, deploy-infra.yml, main.yml, release.yml, scheduled-checks.yml] (or exact parsed-map key equality), state the parser iterates the discovered list, and add mutation cases adding a new .yml file and a new .yaml file that must fail.",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md:32,55,61,72; .github/workflows/",
+      "evidence": "Spec line 32 says 'Every file in .github/workflows/ ending .yml or .yaml is read and parsed; assert exact trigger-key sets' for five named files, and line 61 says 'Workflow enumeration catches a new workflow or pull_request_target added to release.yml/deploy-infra.yml/any new file'. Actual directory contains exactly ci.yml, deploy-infra.yml, main.yml, release.yml, scheduled-checks.yml, with no .yaml files. No assertion string in spec lines 32-61 pins the expected filename list as an exact set; review report F3 lines 76-80 accepted finding required all workflow files and any new workflow to be inspected."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md:26-28,34,50. Trigger: parser preprocessing says to strip '#' comments outside quotes on every line while also saying block scalars are preserved into lines, and scalar typing says booleans/strings become strings while the returned shape includes boolean/number/null and required string/false is 'normalized false' with no named helper. Consequence: two implementations can parse the same workflow differently, especially run block scalars containing '#' (main.yml:285) and required: false, causing brittle assertions or rework. Fix direction: scope comment stripping to lines outside block scalar bodies (preserve block scalar content verbatim, then normalize whitespace), and settle scalar typing explicitly, for example all scalars are strings except explicit normalized booleans, with a named helper for required false.",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md:26-28,34,50; .github/workflows/main.yml:285",
+      "evidence": "Spec line 26 preprocesses lines by stripping '#' comments outside quotes before parsing; line 27 says block scalars are parsed into preserved lines; actual .github/workflows/main.yml line 285 is a shell comment inside a run: | block scalar and contains '#'. Line 27 says 'booleans/strings as strings', line 34 says 'required string/false normalized false', line 50 says parser returns nested 'string | boolean | number | null | Array | Record<string, ...>' values, and line 50 only names normalization helpers for needs and if/run block scalars."
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md:33-34,63,69. Trigger: job-key assertions use 'exact job keys include ... and exclude ...' for ci.yml and 'job keys include checks, detect-changes, deploy jobs, success' for main.yml instead of exact expected key arrays, and the targeted test count is explicitly left as '5 top-level tests (or 6 if split parser helper tests; pinned at implementation)' with verification saying 'new count pinned'. Consequence: an unlisted extra job can pass the job-key assertion, and verification has no exact expected test count, reducing mechanical clarity. Fix direction: list exact expected job-key arrays for ci.yml and main.yml, and pin one exact top-level test count (5, or 6 with helper tests) in both test cases and verification.",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md:33-34,63,69",
+      "evidence": "Spec line 33 says 'exact job keys include typecheck, lint, unit-test, e2e-test, success and exclude deploy-infra, deploy-web, deploy-ingest, detect-changes, set-catalog-check'; line 34 says main 'job keys include checks, detect-changes, deploy jobs, success, and exclude set-catalog-check'. Spec line 63 says 'Targeted test count remains 5 top-level tests (or 6 if split parser helper tests; pinned at implementation)' and line 69 expects 'all tests pass (baseline 5; new count pinned)'."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review-fix routing permits a test-only spec revision without reopening plan approval because F1-F3 are accepted test regression-guard gaps within reviewed workflow behavior.",
+      "impact": "low",
+      "validation": "Confirm a fresh review round shows only scripts/lib/workflow-boundaries.test.ts plus spec/report docs changed from 603619d0 and workflows remain at reviewed behavior."
+    },
+    {
+      "text": "Plan line 107 'no new dependency or YAML parser' means no new package or full external YAML parser; a test-local dependency-free YAML-subset extractor is permitted and matches review F3's dependency-free direction.",
+      "impact": "medium",
+      "validation": "If the human reads the plan wording as banning any subset parser, route the test-local parser choice to planning; the spec stop point at line 82 already routes dependency needs to planning."
+    },
+    {
+      "text": "This check was static and read-only; no tests, mutations, lint, typecheck, package installs, or workflow/docs/tracker edits were run, and mutation triggers were reasoned from the spec text and actual workflow lines.",
+      "impact": "low",
+      "validation": "After spec fixes, implement the exact assertions and run the spec's targeted test, YAML parse, mutation cases, and full repository checks."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check read the review-1 spec, base spec, approved plan, review-change round-1 report, ticket #631, all five workflow files, current workflow-boundaries.test.ts, scripts/package.json, and prior spec challenge report; verified F1 exact deploy if/needs strings match main.yml lines 154-158, 201-206, and 239-244, verified parser/assertion gaps against spec text and actual workflow lines, and confirmed report-path safety. Risks left open: F1 Success gate assertions can pass weakened failure logic, and F2 workflow enumeration can miss a new clean workflow; F3/F4 are clarity defects in parser preprocessing/typing and exact job keys/test count. Missing audits: none (challenge.audits_missing=0). What would raise confidence: pin exact normalized Success failure predicates with connector/exit assertions and mutation cases, assert exact workflow filename set, clarify block-scalar comment preservation and scalar typing, list exact job-key arrays, pin test count, then run a fresh spec challenge and implementation mutation checks.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 84,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

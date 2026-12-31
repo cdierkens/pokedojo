@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 12-15 and 19-31 trace to ticket #631, base plan docs/plans/2026-12-31-fork-safe-pr-ci.md (superseded by the active review-1 amendment but still in force except for its delta per amendment line 16), and release report docs/reports/challenge-artifact-release-631-round-1.report.json F1. The base plan coordination clause explicitly covers this case: if #605 lands first after rebase, #631 must preserve its guards in main.yml and avoid modifying release.yml and deploy-infra.yml. Verified worktree HEAD 4d94907 has merge-base origin/main 61bd3b8a, and spec scope is the mechanical preservation of merged #605 edits plus test/doc alignment, not dropped or new ticket scope."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, trigger, secret, release, or production-setting decision is introduced. Spec lines 19-24 preserve main's already-merged #605 content: main-only guards in main.yml, quoted GITHUB_PATH, dead-loop removal, release.md content plus two workflow-name lines, release.yml and deploy-infra.yml unchanged, and existing boundary tests. normalizeCondition parenthesis-spacing normalization at test line 73 is a formatting helper matching the multiline deploy-infra condition, not a semantic change. Stop condition line 53 routes conflicts or valid-main test failures back instead of deciding them."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lines 28-31 name main.yml, docs/agents/release.md, and scripts/lib/workflow-boundaries.test.ts. Verified against current worktree: main.yml lines 155-160, 204-209, 243-248 have github.ref == 'refs/heads/main' guards (deploy-infra parenthesized), line 179 quotes \"$GITHUB_PATH\", and lines 289-295 remove the dead for loop matching origin/main ci.yml #605 edits; docs/agents/release.md differs from origin/main only at line 5 (adds main.yml and scheduled-checks.yml) and line 15 (Main CI main.yml) while retaining all #605 release protection text; docs/INDEX.md and .agents/skills/checking-deploy-status/SKILL.md differ from origin/main only in workflow references; release.yml, deploy-infra.yml, scripts/release.sh, scripts/release-guard.sh, infra/cicd.ts and other #605 files have no diff vs origin/main. Current main.yml and test edits are uncommitted (see F2)."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec line 23 and lines 30, 35-36 pin the interface changes: normalizeCondition now applies .replace(/\\(\\s+/gu, \"(\").replace(/\\s+\\)/gu, \")\") at test line 73 so the multiline deploy-infra condition at main.yml lines 155-160 normalizes to the exact canonical string in ALLOWED_JOB_IFS lines 177-178 and the assertion at lines 702-704; deploy-web and deploy-ingest canonical strings at lines 179-182 and 716-730 match main.yml lines 204-209 and 243-248; deploy-infra.yml pulumi-up allowlist matches line 13; release.yml deploy-web Verify release tag and main ancestry env allowlist lines 268-275 matches release.yml lines 66-70; main Success normalized script expectation lines 681-698 matches the loop-free script at main.yml lines 280-296. No data, storage, migration, or external compatibility shape is involved."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Spec line 36 claims the mutation \"revert #605 release docs must fail tests\", but no test reads docs/agents/release.md. scripts/lib/workflow-boundaries.test.ts only reads .github/workflows files via parseWorkflow; a repo-wide grep for release.md across *.test.* files returned zero matches; scripts/lib/agent-docs.test.ts checks only AGENTS.md, CONTEXT-MAP.md, and apps/web/package.json. The other listed mutations are covered by exact ALLOWED_JOB_IFS/ALLOWED_STEP_ENVS and normalizeShell assertions, and the targeted vitest command passed 5/5 at the current worktree. See F1."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Spec lines 41-45 include a targeted vitest run (verified 5/5 pass in the current worktree), Ruby YAML parse, secret and pull_request_target greps (verified no matches), lint/typecheck/test, and scope diff git diff origin/main..HEAD --stat plus fresh review round 8 and verify-change on the rebased head. However current git status has uncommitted modifications to .github/workflows/main.yml and scripts/lib/workflow-boundaries.test.ts plus untracked review-6 spec and release report; HEAD is 4d94907 with origin/main and merge-base 61bd3b8a, so origin/main..HEAD excludes the #605 integration edits. Test case 3 line 37 also mentions a docs refs command not spelled out in Verification commands. See F2."
+    },
+    {
+      "id": "spec-docs",
+      "status": "fail",
+      "evidence": "Spec line 49 says only \"release readiness report/ticket updated after rebase\" and \"Spec review-6 active; prior specs superseded; no generated files\". It omits the release report F1 fix-direction ticket fields: Release plan base/head, exact 40-character pinned merge SHA, and ticket Worktree Reviewed head update after committing the rebased integration. docs/agents/release.md, docs/INDEX.md, and checking-deploy-status skill workflow refs are otherwise accurate and no generated files are involved. See F3."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec lines 19-31 bound work to preserving #605 edits in main.yml, two workflow-name lines in docs/agents/release.md, workflow-boundary test allowlists plus normalizeCondition paren spacing, and spec/report/ticket records. It explicitly leaves release.yml, deploy-infra.yml, scripts/release.sh, scripts/release-guard.sh, infra, and all other #605 files unchanged (verified no diff vs origin/main). No new dependencies, runtime behavior, secret, tag, production setting, or #602/#604 closure action is added. Rollback line 53 reverts integration and test edits only."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 57 records no open planning gaps. Preserving merged #605 content is already covered by the base plan coordination clause, and no product, trigger, workflow design, or scope decision remains unresolved. Findings F1-F3 are mechanical test, verification, and ticket-doc completeness defects rather than hidden design questions requiring a return to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-6 has matching title, status draft for an unapproved revision, date 2026-12-31, and Supersedes docs/specs/2026-12-31-fork-safe-pr-ci-review-5.md. Review-5 remains status active pending review-6 pass, consistent with the accepted review-5 pattern; earlier specs are superseded and unrewritten. No prior challenge-artifact report exists for key 2026-12-31-fork-safe-pr-ci-review-6 (docs/reports has only the release-631 round-1 report and prior review-1 through review-5 spec reports), so this is round 1. docs/reports resolves inside the repo at the exact docs/reports path with no symlink redirect, destination was absent and not a symlink, and this report was written through a new temp file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md line 36 (Test cases 2). Trigger: a reviewer or implementer relies on the stated mutation matrix and reverts #605 release protection text in docs/agents/release.md. Consequence: no test fails; scripts/lib/workflow-boundaries.test.ts only parses .github/workflows and no test in the repo reads docs/agents/release.md, so the spec's claim is false and #605 release-contract docs can regress while tests stay green. Fix direction: either add explicit assertions that read docs/agents/release.md and check the key #605 release protection text plus main.yml and scheduled-checks workflow refs (fold into an existing it() to keep 5/5 or update the expected test count), or remove the \"must fail tests\" claim and specify an exact docs grep command and expected output in Verification commands.",
+      "evidence": "Spec line 36: \"Mutations: ... or revert #605 release docs must fail tests.\" scripts/lib/workflow-boundaries.test.ts parseWorkflow lines 34-46 reads only WORKFLOW_DIR entries via readFileSync; repo-wide grep for release.md across *.test.* returned zero matches; scripts/lib/agent-docs.test.ts lines 5-31 load only AGENTS.md, CONTEXT-MAP.md, and apps/web/package.json. Targeted pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts passed 5/5 at the current worktree (2026-12-31 15:56 local).",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md ## Test cases (line 36)"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md lines 41-45 (Verification commands) and lines 28-31 (Code touchpoints). Trigger: fresh review round 8, verify-change, or the scope command git diff origin/main..HEAD --stat runs before the existing uncommitted integration edits are committed. Consequence: HEAD 4d94907 predates the #605 integration edits to main.yml and workflow-boundaries.test.ts, so review and validation bind to a stale tree and the scope command omits the actual integration diff; the spec also does not state who commits or require a clean worktree. Fix direction: add an explicit commit step for the main.yml and test edits plus review-6 spec/report records, require clean git status and review/verify on the resulting 40-character SHA, and make the under-review diff command include worktree changes or run only after commit (for example git diff origin/main after committing, with git status --short empty). Note release.md workflow-name lines are already committed relative to origin/main.",
+      "evidence": "git status --short at check: M .github/workflows/main.yml, M scripts/lib/workflow-boundaries.test.ts, ?? docs/reports/challenge-artifact-release-631-round-1.report.json, ?? docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md; git diff --cached is empty; git rev-parse HEAD is 4d94907952e309e61a31fdfac8f66146a7588439; origin/main and merge-base are 61bd3b8a7b66530539770889090c6e5a805976dd. git diff origin/main -- docs/agents/release.md shows only lines 5 and 15 workflow-name edits, so release.md needs no further worktree edit; main.yml and test edits exist only unstaged.",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md ## Verification commands (lines 41-45) and ## Code touchpoints"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Location: docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md line 49 (Docs and generated updates). Trigger: release readiness round 2 reads the ticket and finds the old Release plan base/head or pinned merge SHA and Worktree Reviewed head. Consequence: the spec's vague \"ticket updated after rebase\" can leave the release report F1 fix-direction ticket updates undone, causing another readiness failure or stale pinned merge SHA after the rebase commit. Fix direction: name the exact ticket updates in Docs and Verification: Release plan base 61bd3b8a, rebased head SHA after committing integration, exact 40-character pinned merge SHA, Worktree Reviewed head, and release readiness report round 2 record.",
+      "evidence": "docs/reports/challenge-artifact-release-631-round-1.report.json F1 fix direction: \"update the Release plan base/head and exact pinned SHA, update ticket Worktree Reviewed head, then rerun a fresh release-readiness check.\" Spec line 49 only: \"release readiness report/ticket updated after rebase\". Release report assumptions line 91 notes the pinned head must be the actual pushed post-rebase SHA.",
+      "location": "docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md ## Docs and generated updates (line 49)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Worktree state observed at HEAD 4d94907 with origin/main and merge-base at 61bd3b8a: uncommitted modifications to .github/workflows/main.yml and scripts/lib/workflow-boundaries.test.ts, and untracked review-6 spec and release-631 report. docs/agents/release.md and the docs/INDEX and checking-deploy-status workflow-name updates are already committed relative to origin/main.",
+      "impact": "medium",
+      "validation": "git status --short, git diff --cached, git rev-parse HEAD, git merge-base HEAD origin/main, git diff origin/main -- docs/agents/release.md docs/INDEX.md .agents/skills/checking-deploy-status/SKILL.md"
+    },
+    {
+      "text": "Plan coverage for preserving #605 after rebase comes from the base plan coordination clause (if #605 lands first, #631 must preserve guards in main.yml and avoid modifying release.yml/deploy-infra.yml) and the active review-1 test-tooling amendment; no separate plan amendment for the #605 rebase was read beyond those files and the release report F1.",
+      "impact": "low",
+      "validation": "docs/plans/2026-12-31-fork-safe-pr-ci.md Repo facts and Risks and stop points; docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md; docs/reports/challenge-artifact-release-631-round-1.report.json"
+    },
+    {
+      "text": "This challenge was read-only except for writing this report: targeted workflow-boundaries vitest was executed (5/5 pass); full pnpm lint/typecheck/test, Ruby YAML parse, and mutation temp-copy probes were not run; ticket #631 body was not fetched live, so ticket Release plan field contents are taken from release report F1.",
+      "impact": "medium",
+      "validation": "pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts passed 5 tests; grep checks for secrets. and pull_request_target in workflows returned no matches; report written atomically to docs/reports."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context check read spec review-6, active plan review-1 and base plan, release report F1, spec review-5 and its challenge report, main.yml, ci.yml, release.yml, deploy-infra.yml, docs/agents/release.md, docs/INDEX.md, checking-deploy-status skill, workflow-boundaries.test.ts, agent-docs.test.ts, and #605 diff against c1ed8f6. Verified #605 preservation matches origin/main content except intended workflow-name edits and main.yml ports; verified normalizeCondition matches multiline deploy-infra condition; targeted tests pass 5/5; verified report path containment. Risks open: (1) integration edits are uncommitted and excluded from origin/main..HEAD review scope; (2) #605 release docs have no failing test despite spec claim; (3) ticket Release plan base/head/pinned SHA updates are not named; (4) mutation matrix does not cover quoted GITHUB_PATH or release.yml production environment and release-guard step, so reverting those #605 details would pass current tests; (5) full lint/typecheck/test and runtime/fork/main/scheduled follow-up remain unrun or deferred. Missing audits: none required (challenge.audits_missing=0). What would raise confidence: fix F1-F3, add explicit mutation expectations for quoted GITHUB_PATH and release.yml production gate if intended, commit integration edits and bind review round 8, verify-change, release readiness round 2 and ticket records to the new SHA, run full lint/typecheck/test, then fresh spec challenge.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 80,
+    "challenge.findings_total": 3,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 3
+  }
+}

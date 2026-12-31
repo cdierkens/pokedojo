@@ -121,7 +121,7 @@ It has no IAM admin, Cloud Run admin, Artifact Registry, BigQuery admin, or Pulu
 
 ### CI Firestore Service Account and key rotation
 
-`github-ci-firestore@pokemon-496719.iam.gserviceaccount.com` is Pulumi-managed with only `roles/datastore.user`. Its base64 JSON key is stored in GitHub secret `FIRESTORE_SERVICE_ACCOUNT_KEY_B64`; current consumers are `.github/workflows/ci.yml` `set-catalog-check` and `e2e-test`. #631 may move those workflows; re-check consumers before rotating.
+`github-ci-firestore@pokemon-496719.iam.gserviceaccount.com` is Pulumi-managed with only `roles/datastore.user`. Its base64 JSON key is stored in GitHub secret `FIRESTORE_SERVICE_ACCOUNT_KEY_B64`; current consumers are `.github/workflows/scheduled-checks.yml` `set-catalog-check` and `.github/workflows/main.yml` `e2e-test`. Re-check consumers before rotating.
 
 Rotation procedure (run after Phase A applies and IAM propagates, before Phase B; operator shell with pokedojo profile, never print secret material):
 
@@ -129,7 +129,7 @@ Rotation procedure (run after Phase A applies and IAM propagates, before Phase B
    `gcloud iam service-accounts list --project pokemon-496719 --format='value(email)' | while read -r sa; do gcloud iam service-accounts keys list --iam-account="$sa" --project pokemon-496719 --managed-by=user --format='csv(name.basename(),validAfterTime)[no-heading]' | sed "s|^|$sa,|"; done`
    Treat the enumeration as candidates only and proceed only when there is a single unambiguous old owner/key; record old owner email and old key id. Confirm whether the current `FIRESTORE_SERVICE_ACCOUNT_KEY_B64` value or old key JSON is already stored in the operator secret store; GitHub secrets cannot be read back, so do not plan to copy the value from GitHub. If no previous secret value was preserved, rollback is creating a replacement key on the recorded old owner. Stop if the old owner/key id cannot be established.
 2. Create a new key for `github-ci-firestore@pokemon-496719.iam.gserviceaccount.com`, base64-encode it, and set `FIRESTORE_SERVICE_ACCOUNT_KEY_B64` in GitHub secrets without printing the value.
-3. Run `gh workflow run ci.yml -f deploy_target=none` on `main` and confirm `set-catalog-check` and `e2e-test` pass.
+3. Run `gh workflow run main.yml -f deploy_target=none` on `main` and confirm `e2e-test` passes. Catalog drift is checked by the scheduled `scheduled-checks.yml` `set-catalog-check` job or locally with `pnpm ops set-catalog --check`.
 4. Delete the old key on the old owner (`gcloud iam service-accounts keys delete <old-key-id> --iam-account=<old-sa-email> --project pokemon-496719`) and confirm `gcloud iam service-accounts keys list --iam-account=<old-sa-email> --project pokemon-496719 --managed-by=user` no longer lists it. Verify no other user-managed keys remain active on the old owner (or candidate owner). Record old and new owner emails/key ids here.
 5. Review legacy GitHub secret material: confirm no workflow consumes `FIRESTORE_SERVICE_ACCOUNT_KEY` (only `_B64` is consumed today), then delete the legacy secret with `gh secret delete FIRESTORE_SERVICE_ACCOUNT_KEY --repo cdierkens/pokedojo` and confirm `gh secret list` shows only intended secrets.
 6. If the manual CI run fails, restore the preserved previous secret value and keep the old key active; if no previous value was preserved, create a replacement key on the old owner and update the secret; stop and diagnose either way.

@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Review-6 spec is rebase/#605 integration under active plan amendment; readiness finding release-631 round1 F1 stale base; mechanical preservation of merged main; no new behavior decision."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan amendment challenge pass 90; spec review-6 challenge round2 pass/proceed confidence 88 with 0 findings and 0 missing audits after fixing round1 F1-F3."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Live origin/main 61bd3b8a includes #605 guards/dead-loop removal/quoted GITHUB_PATH/release protection docs; rebased worktree preserves them in main.yml/docs and updates boundary tests expectations; release.yml/deploy-infra.yml/infra/release scripts unchanged from main."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec touchpoints: .github/workflows/main.yml #605 guards/quoted GITHUB_PATH/dead-loop removal from main; docs/agents/release.md #605 content plus workflow-name updates; scripts/lib/workflow-boundaries.test.ts expected strings/env/if plus normalizeCondition paren spacing plus new assertions for quoted GITHUB_PATH and release.yml production environment; no changes to release scripts/infra/release.yml/deploy-infra.yml."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec pins five boundary tests updated for #605 conditions/success script, new quoted GITHUB_PATH and release production environment assertions/mutations, docs greps for #605 release protection and workflow refs, and all prior in-scope guards."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec pins targeted 5 tests, YAML parse, secret/pull_request_target greps, exact docs greps, commit+clean status+full SHA, scope diff, diff check, lint/typecheck/test, ticket field updates, fresh review round8, verify-change and release readiness round2."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Mechanical rebase integration preserving merged #605 changes; no product/behavior decisions."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Live main may move while integration proceeds; final release plan records actual base/head and exact pinned merge SHA at merge time.",
+      "impact": "medium",
+      "validation": "Ticket Release plan updated with live base/rebased head/pinned SHA and review/verify/readiness rerun on committed rebased head."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Spec review-6 challenge round2 pass confidence 88 after fixes; residual risk is uncommitted integration edits and rerun review/validation/readiness. No missing audits.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "spec.test_cases": 3,
+    "spec.touchpoints": 3,
+    "spec.confidence": 88,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

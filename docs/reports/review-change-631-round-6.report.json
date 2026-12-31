@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 ci/631-fork-safe-pr-ci round-6 @ f1f19a6bd73f6d6587935aa3b144927183e5f4fa",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "git rev-parse HEAD in /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci reports f1f19a6bd73f6d6587935aa3b144927183e5f4fa, matching the supplied reviewed head. Base is c1ed8f6, implementation is 603619d0, prior heads are 7cb7185 and ad1f1fb, and f1f19a6 is the round-5 test-only fix commit. git status --porcelain --untracked-files=all is empty before this report is written. git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is empty, so workflow YAML and docs remain byte-identical to implementation head 603619d0. Diff f1f19a6^..f1f19a6 touches only scripts/lib/workflow-boundaries.test.ts. Live ticket cdierkens/pokedojo#631 is OPEN with labels area:infra and stage:review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh round-6 lenses ran: architecture and maintainability (0 findings; test-only normalizeShell and env allowlist helpers, yaml devDependency stays dev-only, workflows/docs unchanged vs 603619d0, targeted tests 5/5); behavior and plan conformance (0 findings; workflows/docs unchanged, active spec review-4 matches committed guards, round-5 F1/F2 fixed, temp mutations for trailing backslash-space and BASH_ENV fail); security and data safety (0 findings; normalizeShell preserves trailing whitespace, exact env allowlist rejects workflow/job/unasserted-step env across all five workflows, prior guards intact, yaml devDependency only, workflows/docs unchanged); CI release and trust boundary (0 findings; round-5 F1/F2 fixed, prior if/shell/defaults guards hold, wrapped always passes, workflows/docs unchanged); tests and edge cases (1 finding: normalizeShell strips non-ASCII Unicode whitespace via /^\\s+/u including NBSP U+00A0, so an NBSP-prefixed exit 1 line in ci.yml and main.yml Success scripts keeps normalized equality passing 5/5 while bash treats NBSP as command text, exits 0, and prints the passed message with failed checks). One reported finding was independently verified in an external temp copy; 1 accepted, 0 rejected, 0 merged."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge independently read the active plan amendment docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md, active spec docs/specs/2026-12-31-fork-safe-pr-ci-review-4.md, round-5 report docs/reports/review-change-631-round-5.report.json, current workflow YAML (ci.yml, main.yml, scheduled-checks.yml, release.yml, deploy-infra.yml), scripts/lib/workflow-boundaries.test.ts at f1f19a6, scripts/package.json, pnpm-lock.yaml diff, and diff f1f19a6^..f1f19a6. Verified in external temp copy /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/judge-r6 with node_modules symlinked to worktree scripts/node_modules; worktree was never modified. Baseline targeted vitest run passed 5/5. Round-5 fixes verified: workflow-level env BASH_ENV in ci.yml now fails 2 tests; double-quoted ci Success script with trailing space after continuation backslash now fails 1 test. Accepted round-6 finding reproduced: prefixing the exit 1 line in both ci.yml and main.yml Success scripts with NBSP U+00A0 keeps all 5 tests passing, while running each mutated script with a failed typecheck check prints the failed message plus a command-not-found error, prints the passed message, and exits 0; baseline scripts with the same failed check exit 1. Current workflows contain no non-ASCII whitespace."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No round-6 lens findings were rejected and no findings were merged. The single reported finding from the tests lens reproduced exactly as described and was accepted. Prior round-5 rejected out-of-scope candidates (working-directory guard, privileged job bodies and release/deploy-infra graphs, exact permissions maps) were not re-reported by round-6 lenses and remain unguarded per active spec review-4; the judge did not reopen them."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Current workflow behavior, triggers, secret boundary, deploy gating, Success gates, and docs remain unchanged from 603619d0 and match the approved plan and baseline; no runtime workflow or docs defect was found. Active spec review-4 accurately records the committed round-5 guards: normalizeShell leading-whitespace strip and blank-line trim, ALLOWED_STEP_ENVS exact maps per workflow/job/step, assertAllowedEnv called from assertNoDisabledOrMaskedSteps, and mutation cases. Note that spec review-4 itself suggested the example regex /^\\s+/u, so the accepted round-6 finding is a flaw in the spec's suggested character class and would need a spec amendment to restrict leading whitespace and comment detection to [ \\t] if a fix is authorized."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture lens was clean (0 findings). Diff f1f19a6^..f1f19a6 is test-only changes to scripts/lib/workflow-boundaries.test.ts; no manifest, lockfile, workflow, or docs/agent change. scripts/package.json keeps yaml ^2.9.0 only in @pokedojo/scripts devDependencies and pnpm-lock.yaml only adds the importer entry. Workflows and docs remain byte-identical to 603619d0. New normalizeShell and ALLOWED_STEP_ENVS/assertAllowedEnv helpers are local to the test file, typed without assertions, and reuse existing asMap and stepsOf helpers."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Committed targeted test passes 5/5 at baseline and closes round-5 accepted findings F1 (trailing whitespace after continuation backslash fails) and F2 (workflow/job/unasserted-step BASH_ENV env fails via exact allowlist). One accepted guard hole remains: normalizeShell at scripts/lib/workflow-boundaries.test.ts:76-83 strips leading whitespace with /^\\s+/u, which matches non-ASCII Unicode whitespace such as NBSP U+00A0, while bash does not treat NBSP as whitespace. Prefixing the exit 1 line in both ci.yml and main.yml Success scripts with NBSP passes all 5 tests, yet running each mutated script with a failed check prints the failure message, fails to exit, prints the passed message, and exits 0. Current workflow files are correct and contain no non-ASCII whitespace; this is a regression-guard gap on the exact Success script assertion."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Current head remains secret-safe: ci.yml has no secrets context and triggers only on pull_request; secret-backed jobs remain only in main.yml and scheduled-checks.yml; strict yaml parsing and recursive secret-token checks hold. Round-5 env guard is fixed and verified: ALLOWED_STEP_ENVS exactly matches every allowed step env across all five workflows, rejects workflow-level doc.env, rejects job-level job.env, and rejects env on unlisted or unnamed steps; a workflow-level BASH_ENV mutation now fails 2 tests. scripts/package.json adds yaml only as a devDependency. No current secret or data-safety defect on reviewed head; the accepted NBSP finding is a Success gate test-guard issue recorded under concern-tests and concern-ci-trust-boundary."
+    },
+    {
+      "id": "concern-ci-trust-boundary",
+      "status": "fail",
+      "evidence": "Current triggers, deploy needs/if conditions, Success gates, step shells/defaults, env, and secret split on f1f19a6 match baseline and approved behavior; workflow YAML and docs are correct and unchanged since 603619d0. Round-5 F1 and F2 guards are fixed and verified in temp copy. Accepted round-6 F1 remains a regression-guard gap on Success-gate integrity: normalizeShell treats Unicode whitespace such as NBSP as leading indentation, so an NBSP-prefixed exit 1 line normalizes to the expected script and passes 5/5 tests while bash skips the exit and returns 0 with failed checks. This is a narrow residual of the same exact-script comparison family as round-5 F1, not a defect in current workflow files."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audit is missing. All four default lenses plus the CI release and trust boundary risk lens ran in round 6. Active plan amendment challenge round 1 (docs/reports/challenge-artifact-plan-2026-12-31-fork-safe-pr-ci-review-1-round-1.report.json, outcome pass, recommendation proceed, confidence 90), spec review-4 challenge round 1 (docs/reports/challenge-artifact-spec-2026-12-31-fork-safe-pr-ci-review-4-round-1.report.json, outcome pass, recommendation proceed, confidence 91, 0 findings, 0 missing audits), and write-spec review-4 report (outcome pass, recommendation proceed) are recorded. Manual QA items (fork PR or recorded human acceptance, post-merge main push, dispatch, and scheduled runs) remain post-merge verification tracked by the plan, not missing review audits."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix (or accept residual gap under human cap decision). Confidence high (0.99), impact medium. Tests-lens finding accepted. normalizeShell strips leading whitespace with /^\\s+/u (and the comment filter uses /^\\s*#/u), which matches non-ASCII Unicode whitespace such as NBSP U+00A0 that bash does not treat as whitespace. A Success gate script with an NBSP-prefixed exit 1 line normalizes to the exact expected script and passes all 5 tests, while bash treats NBSP as command text, reports command not found, falls through to the passed message, and exits 0 even when required checks failed. This is a residual of the round-5 F1 exact Success script comparison fix and defeats the round-6 guard for both ci.yml and main.yml Success scripts. Current workflows are correct and contain no non-ASCII whitespace. Fix direction: restrict leading whitespace stripping and comment-line detection to ASCII space and tab ([ \\t]) or reject non-ASCII whitespace in normalized scripts, and add NBSP mutation coverage for both ci.yml and main.yml Success scripts; amend spec review-4 accordingly.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:76-83, 640-704; .github/workflows/ci.yml:102-111; .github/workflows/main.yml:276-296; docs/specs/2026-12-31-fork-safe-pr-ci-review-4.md:18",
+      "evidence": "In external temp copy /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/judge-r6 with committed test file and workflows, baseline targeted vitest run passed 5/5. Prefixing the Success checkout exit 1 line ('            exit 1') with NBSP U+00A0 in both ci.yml and main.yml kept all 5 tests passing. Extracting the mutated Success run scripts with yaml.parse and substituting typecheck result 'failure' with other needs 'success' or 'skipped', then running bash on each script: mutated ci.yml printed 'Required checks failed', 'exit: command not found', and 'All required checks passed' with exit=0; mutated main.yml printed the same sequence with exit=0. Baseline scripts with the same failed typecheck printed the failure message and exited 1. normalizeShell lines 76-83 apply .replace(/^\\s+/u, '') per line before the exact toBe comparisons at lines 640-704. Current workflows contain zero non-ASCII whitespace characters."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review target is worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci at f1f19a6bd73f6d6587935aa3b144927183e5f4fa against base c1ed8f6, with a clean tree before this report is written and workflows/docs byte-identical to 603619d0.",
+      "impact": "low",
+      "validation": "Recheck HEAD and git status after writing this report; only docs/reports/review-change-631-round-6.report.json should appear as a new file."
+    },
+    {
+      "text": "Current workflow behavior (triggers, secret boundary, deploy gating, Success gates), docs, and active spec review-4 have no runtime defect on reviewed head; the accepted round-6 finding is a test regression-guard gap on a currently correct head, and round-5 accepted findings F1/F2 are fixed.",
+      "impact": "medium",
+      "validation": "Human escalation should distinguish accepting current workflow head from fixing the test guard; any fix must preserve workflow/doc parity with 603619d0 and must be test/spec/report-only unless separately approved."
+    },
+    {
+      "text": "Mutation verification used external temp copy /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/judge-r6 with copied workflows/test file plus a symlink to worktree scripts/node_modules; the worktree was not modified. Judge ran baseline targeted test 5/5, round-5 fix regression probes (BASH_ENV env and trailing backslash-space), and the round-6 NBSP mutation with bash exit checks, not full pnpm lint, typecheck, or test suites.",
+      "impact": "low",
+      "validation": "If another fix cycle is approved, implement-ticket and verify-change should rerun targeted and full checks (lint, typecheck, test), frozen-lockfile install, and the round-1 through round-6 mutation matrices."
+    },
+    {
+      "text": "The finding is a plausible real-world regression vector because NBSP can be introduced by copy-paste from docs or web pages, and it defeats the exact Success gate script assertion for both ci.yml and main.yml; it is not only a contrived adversarial construct.",
+      "impact": "medium",
+      "validation": "Fix is narrow and low risk: use [ \\t] for leading whitespace and comment detection and add mutation tests for NBSP in both Success scripts."
+    }
+  ],
+  "openQuestions": [
+    "Round 6 is beyond the fix-loop cap; should the human accept the correct workflow split, docs, and round-5 guard fixes (F1 trailing whitespace, F2 env allowlist) with the residual NBSP/non-ASCII whitespace Success-gate guard gap F1, or authorize a spec review-5 revision and round-7 test-fix cycle followed by a fresh review?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context judge read the active plan amendment, active spec review-4, round-5 report, current workflow YAML, scripts/package.json, lockfile diff, and the committed workflow-boundaries test at f1f19a6; verified workflow/docs parity with 603619d0 and test-only diff f1f19a6^..HEAD. Ran baseline test 5/5 in an external temp copy and independently reproduced the accepted round-6 finding via NBSP-prefixed Success gate exit lines in both ci.yml and main.yml plus bash exit checks, and verified round-5 fixes (BASH_ENV env mutation fails, trailing backslash-space mutation fails). Accepted finding is a test-only regression-guard gap; no current workflow behavior, secret boundary, trigger, or doc defect was found. Residual risks: full workspace lint/typecheck/test were not rerun by the judge; whether to fix the narrow regex or accept the residual gap is a human cap decision. What would raise confidence: human cap decision, and if fixing F1, spec review-5 revision, [ \\t] restriction with NBSP mutation coverage, full checks, then fresh review.",
+    "calibration": "uncalibrated",
+    "probability": 0.93
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "fix-loop-cap: round 6 was human-authorized beyond the round-3 cap, and one accepted test regression-guard finding remains (F1 normalizeShell strips non-ASCII Unicode whitespace such as NBSP via /^\\s+/u, letting an NBSP-prefixed exit 1 line in ci.yml and main.yml Success scripts pass 5/5 tests while bash exits 0 with failed checks); workflow YAML and docs are unchanged and correct since 603619d0, and round-5 F1/F2 guards are fixed and verified. Decide whether to accept the residual guard gap with follow-up or authorize a spec review-5 revision plus a narrow test-fix cycle (restrict to [ \\t], add NBSP mutations for both Success scripts) and a fresh review beyond the cap."
+    ]
+  },
+  "metrics": {
+    "review.round": 6,
+    "review.lenses": 5,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.findings_merged": 0,
+    "review.confidence": 93,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}

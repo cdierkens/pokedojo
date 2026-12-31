@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 ci/631-fork-safe-pr-ci round-1 @ 603619d0ec39542019cca05a5b8f89a97ae7c409",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "git rev-parse HEAD in /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci reports 603619d0ec39542019cca05a5b8f89a97ae7c409, matching the supplied reviewed head and implementation commit 603619d0. Branch is ci/631-fork-safe-pr-ci and origin/main is c1ed8f6ccc377557841aa1545f57033aab85c61e. git status --porcelain --untracked-files=all is empty before this report is written. Live ticket cdierkens/pokedojo#631 is OPEN with labels area:infra and stage:review; its Worktree section records branch ci/631-fork-safe-pr-ci, matching path .worktrees/ci-631-fork-safe-pr-ci, status active, and Reviewed head none as the pre-review value. Implementation commit touches exactly the seven files named in the spec; branch commits add only plan, spec, discovery, and challenge reports before it."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh lenses ran: behavior and plan conformance (0 findings), architecture and maintainability (0 findings), security and data safety (0 findings), CI release and trust boundary risk (0 findings), and tests and edge cases (4 findings, F1-F4). The CI trust boundary lens was required in addition to the four defaults because this change moves workflow triggers, secrets, deploy gating, and branch protection behavior."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge read the skill instructions, ReportSchema v1, full diff c1ed8f678..603619d0, implementation commit, active plan, active spec, plan round-3 and spec round-2 challenge reports (both pass/proceed confidence 88, 0 missing audits), ticket #631 via gh, all three current workflow files, baseline c1ed8f6 ci.yml, the full workflow-boundaries test, three doc files, and repo AGENTS.md. Independently verified exact baseline parity: main.yml job prefix equals baseline ci.yml lines 26-69, main.yml tail equals baseline lines 94-320, scheduled-checks.yml job block equals baseline lines 71-92, ci.yml equals baseline with only spec-required trigger, secret-step, job, and Success changes; docs edits are limited to workflow-name references; release.yml, deploy-infra.yml, and scripts/release.sh are untouched. Ran the committed test in an external temp copy of the workflow and test files against the worktree node_modules: baseline 5/5 pass. Ran temp-copy mutations with Ruby YAML parse confirmation where relevant: removing deploy-infra guard from deploy-web, removing always() from deploy-web, and appending an extra clause to deploy-web all kept 5/5 passing; removing always() from ci Success, breaking ci Success typecheck failure check, and removing main Success always() plus deploy failure gate all kept 5/5 passing; adding pull_request_target to release.yml kept 5/5 passing, while a comment mentioning pull_request_target in ci.yml failed 1/5; adding quoted \"push\" to ci.yml, quoted \"pull_request\" to main.yml, and quoted \"pull_request\" to scheduled-checks.yml all kept 5/5 passing; quoted pull_request, flow-style pull_request, and trailing-comment pull_request in ci.yml each failed 1/5 despite valid YAML. No worktree files were modified."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No lens finding was rejected as unsupported. Tests-lens F1 and F2 are accepted separately as F1 and F2 because they protect different gate surfaces with distinct triggers and fixes. Tests-lens F3 (hardcoded three-file scan and comment false positive) and F4 (raw regex misses or rejects valid YAML trigger syntax) are merged into accepted finding F3 because both are the same structural defect in trigger boundary checks: raw text matching of trigger fragments instead of parsing the workflow trigger mapping across all workflow files. Merging avoids duplicate fix directions."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "The change meets the approved plan and spec behavior. ci.yml has only pull_request on main, contains no secrets. or credential references, keeps typecheck, lint, unit tests, emulator db integration, web emulator tests, workshop emulator E2E, and a four-need Success gate. main.yml has name Main CI, push main plus workflow_dispatch with all five deploy_target options and required false, trusted checks with Firestore secret, seed, and real-dev content E2E, detect-changes, deploy-infra/web/ingest with byte-identical baseline needs and if conditions, and unchanged Success gate including deploy failure checks. scheduled-checks.yml has only schedule cron 17 9 * * * and the baseline set-catalog-check with Firestore secret and contents: read. Docs update exactly docs/agents/release.md lines 5 and 14, .agents/skills/checking-deploy-status/SKILL.md lines 10, 13, 19, and docs/INDEX.md line 92. Scope matches the seven implementation files; no release script, release workflow, or deploy-infra workflow change. No behavior or scope defect found."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "The workflow split keeps existing job definitions and names intact, duplicates check jobs between PR and main workflows as the approved plan chose specifically to avoid cross-workflow secret inputs, introduces no reusable workflow or dependency, and follows the existing Node fs static test style in scripts/lib/agent-docs.test.ts. Tests are isolated in scripts/lib and do not affect production code. No concrete maintainability defect beyond the test assertion gaps recorded under tests."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Committed tests pass 5/5 on current head and their existing assertions match the approved spec, but mutation testing reproduced three accepted test-only defects. F1: main deploy if parity can regress while all five tests still pass (removed deploy-web deploy-infra guard, removed always(), or appended clause all pass 5/5). F2: Success gate failure behavior can regress while tests pass (removed ci or main Success always(), broken ci failure check, or disabled main deploy failure check all pass 5/5). F3: trigger boundary tests miss valid YAML trigger additions in checked and unchecked workflow files and reject comments, all with 5/5 results on the bad side. Current workflow YAML is correct, so these are regression-guard gaps rather than current behavior defects."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Current head preserves the intended secret boundary: ci.yml contains zero secrets. and credential strings and triggers only on pull_request; main.yml and scheduled-checks.yml carry the Firestore secret only and do not trigger on pull_request; scheduled workflow is schedule-only with readable contents permission; release.yml and deploy-infra.yml remain unchanged; no secret material, WIF configuration, IAM, or production setting is modified. Branch protection context Success remains defined in ci.yml and main.yml. The trigger guard weakness in F3 is a future regression test gap, not an existing secret exposure on this head."
+    },
+    {
+      "id": "concern-ci-trust-boundary",
+      "status": "pass",
+      "evidence": "On the reviewed head, triggers, permissions, dispatch inputs, deploy needs and if guards, and Success gates are preserved from baseline c1ed8f6: deploy-infra needs typecheck/lint/unit-test/detect-changes and runs on infra path, dispatch infra, or dispatch all; deploy-web needs the four checks plus detect-changes and deploy-infra with always(), all four check results success, deploy-infra success or skipped, and web path or dispatch web or all; deploy-ingest needs typecheck/lint/unit-test/detect-changes/deploy-infra with the analogous guards and no e2e-test requirement; main Success needs all check and deploy jobs with baseline deploy failure checks; scheduled drift has no dispatch or PR trigger. Atomic split preserves main and deploy availability with no release workflow or deploy script changes. The CI trust-boundary test gaps that could let future trigger or gating regressions pass are recorded in F1-F3 under tests."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audit is missing. All four default lenses plus the CI trust boundary risk lens ran; plan and spec challenge reports are pass/proceed at confidence 88 with zero findings and zero missing audits; no unresolved question or low-confidence high-impact finding requires escalation. Manual QA items (fork PR or recorded human acceptance, post-merge main push, dispatch, and scheduled run observations) are post-merge verification steps tracked by the plan and spec, not missing review audits."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Confidence high (0.98), impact medium. The deploy condition assertions in workflow-boundaries.test.ts search the whole main.yml for fragments instead of isolating deploy-infra, deploy-web, and deploy-ingest job blocks, and they never assert always() or guard ownership. A gating regression in deploy-web or deploy-ingest can pass all five tests. Current main.yml preserves baseline conditions exactly, so this is a regression-guard defect rather than a current deploy-behavior defect. Fix direction: extract each deploy job block structurally (or map job ids to their needs and if fields) and assert exact normalized needs and if expressions per job, including always(), the deploy-infra success-or-skipped guard in both deploy-web and deploy-ingest, e2e-test in deploy-web only, typecheck/lint/unit-test guards, path filters, and dispatch fallback conditions; add mutation coverage proving removal or alteration of any one guard fails.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:93-108; .github/workflows/main.yml:152-249",
+      "evidence": "Test lines 94-107 use expect(main).toContain for condition fragments and expect(main.split(...)).toBeGreaterThanOrEqual(2), without scoping to a job. In an external temp copy, removing the line \"(needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&\" from deploy-web only (line 206) left 5/5 tests passing because deploy-ingest still contains the same fragment. Removing \"always() &&\" from deploy-web left 5/5 passing. Appending \" && (needs.detect-changes.result == 'success')\" to deploy-web's first condition line also left 5/5 passing because the asserted substring remains inside the line. Ruby YAML parse confirmed the mutated files remained valid YAML."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. Confidence high (0.98), impact medium. The tests assert only Success job names and global needs strings, not that each Success job is unconditional with if: always() or that its failure-check script still fails on each required check result and optional deploy failure. Removing always() or weakening the failure conditions in ci.yml or main.yml can pass all tests. Current ci.yml and main.yml Success gates match the approved behavior, so this is a regression-guard defect. Fix direction: extract each Success job block and assert exact if: always(), exact needs list on that job, and exact failure-check logic covering every required check result and main's optional deploy failure checks; add mutation probes for removing always() and for removing or changing each result comparison.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:35-36,72-79; .github/workflows/ci.yml:96-111; .github/workflows/main.yml:270-295",
+      "evidence": "Test lines 35-36 and 72-79 assert only contains(\"name: Success\") and global needs strings. External temp mutations all passed 5/5: removing \"if: always()\" from ci.yml Success at line 99; changing ci.yml Success first check from \"${{ needs.typecheck.result }}\" != \"success\" to \"== \"never\"\" at line 103; and in main.yml removing \"if: always()\" from Success line 273 plus replacing the deploy failure condition block with \"if false; then\" at line 284. Current files were not modified."
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. Confidence high (0.97), impact medium. Merges tests-lens F3 and F4. Trigger boundary tests use raw substring and line-anchored regex checks over three hardcoded files instead of structurally inspecting the on mapping of every workflow file. The \"any workflow\" test ignores release.yml, deploy-infra.yml, and any new workflow; raw whole-file substring matching fails on comments; and regexes reject valid YAML or miss valid trigger keys such as quoted keys, flow style, or trailing comments. This lets real trigger-boundary regressions pass while rejecting benign YAML edits. Current workflows have valid YAML and correct triggers. Fix direction: enumerate all .github/workflows/*.yml files and parse or structurally extract each workflow's on section and trigger keys, handling optional quotes, comments, and flow style; assert exact allowed trigger sets (ci only pull_request on main, main push main plus workflow_dispatch inputs, scheduled only schedule cron, and no pull_request or pull_request_target on secret-backed or other workflows) and assert exact branches and dispatch options; match comments only as YAML comments, not raw text. Keep the fix dependency-free if the plan's no-new-dependency decision stands, or have write-spec explicitly reconcile that decision before adding a parser.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:25-27,55-64,85-88,110-114",
+      "evidence": "Lines 110-114 check only ci, main, and scheduled for raw \"pull_request_target\". In temp copy, adding a valid pull_request_target trigger to release.yml kept 5/5 passing; adding comment \"# pull_request_target is forbidden\" to ci.yml caused 1/5 failure despite no trigger. Valid YAML verified by Ruby: adding quoted \"push\" trigger to ci.yml passed 5/5; adding quoted \"pull_request\" trigger to main.yml passed 5/5; adding quoted \"pull_request\" trigger to scheduled-checks.yml passed 5/5 because the negative regex only matches bare keys. Valid YAML changes to ci.yml quoted \"pull_request\" key, flow-style \"pull_request: { branches: [main] }\", and \"pull_request: # main only\" each failed 1/5 because the positive regex /^\\s+pull_request:\\s*$/m requires a bare key with no comment. Positive checks on main push and workflow_dispatch also require bare keys, so equivalent valid quoted or flow forms are rejected."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review target is worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci at 603619d0ec39542019cca05a5b8f89a97ae7c409 against origin/main c1ed8f6ccc377557841aa1545f57033aab85c61e, with a clean tree before report creation.",
+      "impact": "low",
+      "validation": "Recheck HEAD and git status before scheduling the spec fix or fresh review round; current tree was clean."
+    },
+    {
+      "text": "Accepted findings are test-only within approved workflow behavior. Current ci.yml, main.yml, and scheduled-checks.yml behavior and docs changes match the approved plan and spec; no workflow behavior change is requested by this review.",
+      "impact": "low",
+      "validation": "Fresh review round should confirm only the workflow-boundaries test and spec test requirements changed, with workflow YAML behavior still matching baseline parity."
+    },
+    {
+      "text": "The plan records a routine decision to use Node fs assertions with no new dependency or YAML parser. Structural trigger checks can be written without a new dependency for the current workflow subset, but a full YAML parser would conflict with that decision and must be reconciled through write-spec or a plan update.",
+      "impact": "medium",
+      "validation": "Write-spec should choose dependency-free structural trigger extraction or explicitly revisit the no-parser decision before implementation."
+    },
+    {
+      "text": "Mutation verification used an external temp copy of scripts/lib/workflow-boundaries.test.ts and the workflow files with a symlink to the worktree scripts/node_modules; no worktree code, tests, workflows, docs, or tracker state were modified. Full pnpm lint, typecheck, and test suites were not rerun by the judge; baseline targeted test 5/5 was reproduced.",
+      "impact": "low",
+      "validation": "After fixes, rerun the targeted workflow boundary test and full repository checks as part of implement-ticket and verify-change."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context judge read the approved plan and spec, their passing challenge reports, live ticket #631, baseline c1ed8f6 ci.yml, current workflows, tests, docs, and full implementation diff; verified exact baseline job parity and clean scope; ran the committed test at baseline (5/5 pass) and reproduced every accepted finding with temp-copy mutations covering deploy gating, Success failure gates, workflow enumeration, comment matching, quoted keys, flow style, and trailing comments. Accepted findings are all test-only regression-guard gaps with concrete mutation evidence; no current workflow behavior, secret boundary, GitHub trigger, or doc defect was found. Remaining unverified items are post-merge manual QA observations (fork PR or human acceptance, main push, manual dispatch, and first scheduled run) and full workspace test/lint/typecheck reruns, which are expected to remain with implement-ticket and verify-change. No missing audits. What would raise confidence: implement the scoped structural test assertions and all workflow enumeration, rerun targeted and full checks, and run a fresh review round.",
+    "calibration": "uncalibrated",
+    "probability": 0.91
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 5,
+    "review.findings_reported": 4,
+    "review.findings_accepted": 3,
+    "review.findings_rejected": 0,
+    "review.findings_merged": 1,
+    "review.confidence": 91,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

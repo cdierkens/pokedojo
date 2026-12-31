@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 ci/631-fork-safe-pr-ci round-2 @ 3149db5201282d2a6c14b27c7573c3af1df27401",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "git rev-parse HEAD in /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci reports 3149db5201282d2a6c14b27c7573c3af1df27401, matching the supplied reviewed head. Branch is ci/631-fork-safe-pr-ci and base origin/main is c1ed8f6. git status --porcelain --untracked-files=all is empty before this report is written. Branch commits are 603619d0 implementation, 8631c0a test fix, 3f28acc spec revision, and 3149db5 review round 1 record. git diff --stat 603619d0..HEAD lists only scripts/lib/workflow-boundaries.test.ts, docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md, base spec status, and report JSON files; workflows and docs have zero diff lines from 603619d0 to 3149db5. Live ticket cdierkens/pokedojo#631 is OPEN with labels area:infra and stage:review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh lenses ran round 2: behavior and plan conformance (1 finding, step assertions not job-scoped); architecture and maintainability (2 findings, fail-open custom parser and plan decision conflict); tests and edge cases (2 findings, both job scoping gaps); security and data safety (1 finding, secret-free assertion misses valid secret context forms); CI release and trust boundary risk (4 findings, multiline flow trigger hidden, Success step can be disabled, parser drops secret-bearing lines, command assertions not job-scoped). All lens findings were verified or merged below."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Judge independently read the active plan, active review-1 spec, prior review round 1 report, spec and plan challenge reports, ticket #631, current workflow files, current workflow-boundaries.test.ts, and git diff 603619d0..3149db5. Ran the committed test at baseline in an external temp copy with node_modules symlink: 5/5 pass. Ran temp-copy mutations with Ruby YAML validation and confirmed all pass 5/5 unless noted: moving ci workshop E2E step into lint; moving main Firestore credentials, seed step, and content E2E into deploy-ingest; changing main seed run to echo skipped; adding toJSON(secrets) or secrets['DEPLOY_KEY'] to ci typecheck; adding multiline flow pull_request_target trigger to release.yml; adding if: false to ci Success check step; adding continue-on-error: true to ci Success job; adding an extra-spaced list item (-   name) with secret run in ci; adding a double-quoted scalar with escaped quote before # and secret text; moving ci scan-contexts command into typecheck; replacing scheduled set-catalog run with echo skipped while putting command text in step name; adding a plain scalar continuation with secret to ci. Adding an indentless trigger sequence with pull_request_target failed 3/5, showing parser also rejects valid YAML. No worktree files were modified; only this report is added."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No lens finding was rejected as weak or unsupported; all reproduced independently. Duplicates merged: behavior-lens step-scoping finding, tests-lens two job-scoping gaps, and CI-lens command-ownership finding merge into F1; architecture-lens fail-open parser finding and CI-lens multiline-flow and dropped-secret-line findings merge into F2; security-lens secret context finding becomes F3; CI-lens Success gate disable finding becomes F4; architecture-lens plan decision conflict becomes F5."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Current workflow behavior and docs match the approved plan and base spec and are byte-identical to 603619d0. ci.yml triggers only on pull_request with branches [main], has no secrets or credential references, keeps all check jobs and four-need Success gate; main.yml triggers on push main and workflow_dispatch with all five deploy_target options, keeps trusted checks with Firestore secret, seed and content E2E, detect-changes, deploy-infra/web/ingest with baseline needs and if conditions, and Success gate including deploy failure checks; scheduled-checks.yml is schedule-only with cron 17 9 * * * and Firestore-backed set-catalog-check; docs name main.yml and new workflows. No live workflow behavior or doc defect was found. Plan line 107 decision conflict is recorded in F5."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "F2: the 195-line custom WorkflowParser duplicates YAML parsing semantics and fails open on constructs that Ruby YAML accepts. It silently skips over-indented lines, ignores continuation lines after list dash spacing other than one space, truncates double-quoted scalars at escaped quotes before # comments, drops plain scalar continuations, truncates multiline flow maps after the first line, returns {} on non-map roots, and accepts duplicate keys without error. F5: active plan line 107 records no new dependency or YAML parser, while spec review-1 reinterpreted that as allowing a custom dependency-free parser and implementation adds one. This conflicts with the approved plan decision as written and needs write-plan reconciliation."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "F1: step and command assertions use JSON.stringify(doc) contains checks across the whole workflow, so moving required steps between jobs or replacing runs with echo skipped passes. F2: parser fail-open hides valid YAML content from all structural assertions. F3: PR secret-free assertion checks literal secrets. substring and two env names, so valid secret context forms pass. F4: Success gate assertions do not check step if, job continue-on-error, or that the check step runs, so if: false on the check step or continue-on-error: true on the Success job passes 5/5. Current committed 5 tests pass 5/5, so these are regression-guard gaps rather than current behavior failures."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Current head remains secret-safe: ci.yml has no secret reference and only pull_request trigger; secret-backed jobs live only in main.yml and scheduled-checks.yml with no PR trigger. However the PR secret-free guard is not sufficient: F3 shows toJSON(secrets) and secrets['DEPLOY_KEY'] pass all tests; F2 shows secret-bearing lines can be silently dropped by the custom parser via multiline flow maps, extra list-dash spaces, escaped-quote comments, or plain scalar continuations, all passing 5/5. F1 shows credential and seed steps can move to another job without failing tests. These are guard defects on a currently correct head."
+    },
+    {
+      "id": "concern-ci-trust-boundary",
+      "status": "fail",
+      "evidence": "Current triggers, permissions, dispatch inputs, deploy needs/if, and Success gates match baseline c1ed8f6 and the approved plan. Regression guards fail on trust-boundary mutations verified in temp copy: F2 lets a multiline flow release.yml add pull_request_target while passing 5/5 because Ruby YAML sees the trigger and the parser does not; F4 lets ci Success step if: false or job continue-on-error: true pass 5/5, making a broken required check report green; F1 lets scan-contexts move to typecheck, scheduled set-catalog run become echo skipped, and required E2E/seed steps move between jobs while passing; F3 lets valid secret expressions into ci.yml while passing. No current trust-boundary defect on the reviewed head."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audit is missing. All four default lenses plus the CI release/trust boundary risk lens ran; plan challenge round 3 and spec review-1 challenge round 2 reports are pass with recommendation proceed, confidence 88 and 89, and zero missing audits. Manual QA items (fork PR or recorded human acceptance, post-merge main push, dispatch, and scheduled run observations) remain post-merge verification tracked by the plan, not missing review audits."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Confidence high (0.99), impact medium. Merges behavior-lens, tests-lens, and CI-lens scoping findings. Step and command assertions run against JSON.stringify(doc) for the whole workflow instead of the owning job and step. A required check command or secret-bearing content step can move to a different job, or a run value can become echo skipped while its step name retains the asserted text, and all five tests still pass. Current workflows are correct, so this is a regression-guard defect. Fix direction: expose parsed job and step structures and assert each required command belongs to the expected job and step run value (ci lint scan-contexts, unit-test coverage, e2e-test emulator commands and workshop project; main e2e-test content project, Firestore credentials, seed run, and content E2E; scheduled set-catalog-check run command). Assert absence of forbidden content, credential, and content-project fields from all ci job steps and not just serialized string. Add mutation tests for moving steps between jobs and replacing runs with echo skipped.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:395-410, 437-440, 454-456; .github/workflows/ci.yml, main.yml, scheduled-checks.yml",
+      "evidence": "In an external temp copy, these mutations each kept 5/5 tests passing with Ruby YAML parse valid: moving ci.yml workshop Playwright E2E step from e2e-test into lint; moving main.yml Firestore credential setup, seed step, and content E2E step into deploy-ingest; changing main.yml seed run to echo skipped; moving ci.yml scan-contexts step into typecheck; renaming scheduled-checks.yml set-catalog step to include 'pnpm ops set-catalog --check' in its name and setting run to echo skipped. Test lines 395-410, 438-439, 455-456 use whole-document serialized contains checks."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. Confidence high (0.99), impact medium. Merges architecture-lens parser finding and CI-lens multiline-flow and dropped-secret-line findings. The custom WorkflowParser is fail-open and drops valid YAML without error, so workflow-boundary assertions can pass while GitHub Ruby YAML interprets extra triggers, secrets, or steps that the parser never saw. It also rejects some valid YAML (indentless sequences). Fix direction: preferably use a real YAML parser with strict and uniqueKeys error checks; if the plan continues to forbid a parser dependency, make the subset parser fail closed by rejecting unconsumed, duplicate, over-indented, multiline-flow, and unsupported constructs and add construct coverage for escaped quotes, extra dash spacing, plain scalar continuations, indentless sequences, and non-map roots. Do not silently skip lines. Add mutation tests for each verified construct.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:13-315, 317, 332-342",
+      "evidence": "Temp-copy mutations all kept 5/5 tests passing while Ruby YAML load accepted the file: release.yml on rewritten as multiline flow 'on: { push: { tags: [\"v*\"] }' then newline ', pull_request_target: {} }' (parser keeps only push); ci.yml step written '-   name: Leaked' with a following run containing secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 (effectiveIndent lineIndent+2 causes parseMapInto to skip the indent+4 run line); ci.yml env FOO: \"value \\\" # ${{ secrets.DEPLOY_KEY }}\" (stripComment exits quote at escaped quote and truncates at #); ci.yml run plain scalar continuation with secret reference (parseMapInto skips over-indented line). Adding an indentless trigger list under on with - pull_request and - pull_request_target failed 3/5 despite Ruby YAML accepting it, confirming valid YAML rejection as well."
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. Confidence high (0.99), impact medium. The PR secret-free assertion checks only literal 'secrets.' plus two secret env names, so valid GitHub expression secret references without a dot, such as ${{ toJSON(secrets) }} and ${{ secrets['DEPLOY_KEY'] }}, pass all tests. Fix direction: check parsed and serialized ci.yml values and keys for the token 'secrets' in GitHub expression contexts using a word-boundary match (or traverse all values and keys and reject any secrets identifier), and keep the explicit forbidden env name checks. Add mutation tests for toJSON(secrets), bracket syntax secrets['X'], and secrets with spacing or nested parentheses.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:395-401",
+      "evidence": "In temp copy, adding '- run: echo \"${{ toJSON(secrets) }}\"' or '- run: echo \"${{ secrets['DEPLOY_KEY'] }}\"' to ci.yml typecheck steps left 5/5 tests passing. Test lines 395-398 only assert JSON.stringify(doc) does not contain 'secrets.', 'FIRESTORE_SERVICE_ACCOUNT_KEY_B64', or 'GOOGLE_APPLICATION_CREDENTIALS'; neither expression contains the literal substring 'secrets.'."
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Disposition: fix. Confidence high (0.98), impact medium. Success gate assertions check job name, job if, needs, and the first step run text, but not that the check step actually runs or that the job cannot mask failure. Adding if: false to the check step or continue-on-error: true to the Success job passes all tests while preventing a failed required check from turning the branch protection context red. Fix direction: assert Success jobs have no continue-on-error and no truthy skip configuration, and assert the check step has no if, continue-on-error, or other condition that skips or masks its failure; assert the step name and normalized run equality from its owning step. Add mutation tests for step if: false, step continue-on-error: true, and job continue-on-error: true in both ci.yml and main.yml Success jobs.",
+      "location": "scripts/lib/workflow-boundaries.test.ts:459-489; .github/workflows/ci.yml:94-111; .github/workflows/main.yml:270-296",
+      "evidence": "In temp copy, inserting 'if: false' before the run in ci.yml Success check step kept 5/5 tests passing; inserting 'continue-on-error: true' on the ci.yml Success job kept 5/5 tests passing. Test lines 461-468 read ciSuccess.name, ciSuccess.if, ciSuccess.needs, and ciSteps[0].run only; they never inspect ciSteps[0].if, ciSteps[0].continue-on-error, or job-level continue-on-error. Ruby YAML parse confirmed both mutated files remained valid."
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Disposition: fix (route to write-plan for plan amendment, human decision if adding a direct dependency). Confidence high (0.97), impact medium. The active plan line 107 records committed workflow boundary test using Node fs assertions like agent-docs.test.ts with no new dependency or YAML parser. Spec review-1 reinterpreted that decision as allowing a test-local dependency-free YAML-subset extractor, and implementation adds a 195-line WorkflowParser that fails open (F2). This is an unreconciled plan decisions conflict and a test architecture change beyond the recorded routine decision. Fix direction: amend the plan decision explicitly. Either allow a direct yaml devDependency in @pokedojo/scripts (manifest and lockfile change; human decision because plan forbids new dependency) or record a strict fail-closed subset extractor contract with required constructs and mutation coverage, then write-spec revises assertions for F1-F4 and implement-ticket applies them before fresh review round 3.",
+      "location": "docs/plans/2026-12-31-fork-safe-pr-ci.md:102-107; docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md:16,24,48,83; scripts/lib/workflow-boundaries.test.ts:13-315",
+      "evidence": "Plan line 107 states 'no new dependency or YAML parser'. Spec review-1 line 24 says 'dependency-free YAML-subset structural extractor in the test file (no new package or dependency, honoring the plan's no-new-dependency decision)' and line 83 routes a needed dependency to planning. Implementation adds WorkflowParser class lines 122-315 (193 lines) with fail-open behavior reproduced in F2. pnpm-lock.yaml contains yaml 2.9.0 only as a transitive dependency of vite, tsx, and storybook tooling; scripts/package.json does not list it as a dependency."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review target is worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci at 3149db5201282d2a6c14b27c7573c3af1df27401 against origin/main c1ed8f6, with a clean tree before report creation and workflows and docs unchanged since 603619d0.",
+      "impact": "low",
+      "validation": "Recheck HEAD and git status before write-plan amendment, write-spec revision, and fresh review round 3; only this report should appear as a new file."
+    },
+    {
+      "text": "Current workflow behavior, triggers, secret boundary, deploy gating, Success gates, and docs have no defect on the reviewed head. Accepted findings are test-only regression-guard gaps plus a plan decision conflict on parser architecture; no workflow YAML behavior change is requested.",
+      "impact": "low",
+      "validation": "Fresh review round 3 should confirm workflow and docs files remain byte-identical to 603619d0 except any explicitly approved plan/spec records."
+    },
+    {
+      "text": "Mutation verification used an external temp copy of the test and workflow files with a node_modules symlink; the worktree was not modified. The judge reran the targeted baseline test (5/5) and mutation probes only, not full pnpm lint, typecheck, or test suites.",
+      "impact": "low",
+      "validation": "After implementation fixes, implement-ticket and verify-change should run targeted tests, full repo checks, Ruby YAML parse, and mutation probes."
+    },
+    {
+      "text": "Adding a direct yaml dependency would change scripts/package.json and pnpm-lock.yaml and therefore needs human approval because the active plan forbids a new dependency. A dependency-free strict subset extractor could remain within test-only scope after a plan wording amendment.",
+      "impact": "medium",
+      "validation": "Write-plan should state the chosen parser policy; if human chooses the direct dependency, update plan scope and lockfile approval before write-spec."
+    }
+  ],
+  "openQuestions": [
+    "Should script tooling use the existing workspace-transitive yaml parser as a direct @pokedojo/scripts devDependency with human-approved plan scope and lockfile change, or keep a dependency-free strict fail-closed extractor with full mutation coverage?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context judge read the active plan, active spec, prior round 1 report, checker reports, ticket, workflows, test file, and diffs; reproduced baseline 5/5 and every accepted mutation in an external temp copy with Ruby YAML validation; confirmed workflows and docs are unchanged since 603619d0 and current behavior has no defect. Accepted findings are test-only regression guard gaps plus an explicit plan decision conflict. Residual risk is that a dependency-free strict parser may be complex to make reliably fail closed, and full workspace checks were not rerun by the judge. What would raise confidence: resolve parser policy in write-plan, revise spec assertions for F1-F5, implement, run targeted and full checks plus mutation matrix, then run final review round 3 within the fix cap.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "plan-decision-conflict: active plan line 107 forbids a new dependency or YAML parser while the custom fail-open WorkflowParser was added; route to write-plan for amendment and human decision if adding a direct yaml devDependency before write-spec revision"
+    ]
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 5,
+    "review.findings_reported": 10,
+    "review.findings_accepted": 5,
+    "review.findings_rejected": 0,
+    "review.findings_merged": 5,
+    "review.confidence": 93,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 12-15 and 19-25 trace to ticket #631, active plan amendment docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md, base plan coordination clause docs/plans/2026-12-31-fork-safe-pr-ci.md line 192, and release report docs/reports/challenge-artifact-release-631-round-1.report.json F1. Verified worktree HEAD 4d94907952e309e61a31fdfac8f66146a7588439 has merge-base and origin/main 61bd3b8a7b66530539770889090c6e5a805976dd. The mechanical rebase preserves merged #605 guards and docs without dropping required ticket scope."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Spec lines 19-25 preserve already-merged #605 content: main-only deploy guards in main.yml, quoted $GITHUB_PATH, dead-loop removal, release protection docs, release.yml and deploy-infra.yml unchanged, and boundary tests including normalizeCondition parenthesis spacing. No new product, trigger, secret, release, or production-setting decision is introduced. Stop condition lines 60 routes conflicts or valid-main test failures back instead of deciding them. Adding assertion coverage for existing merged behavior is mechanical."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lines 28-32 name main.yml, docs/agents/release.md, and scripts/lib/workflow-boundaries.test.ts. Verified current worktree: main.yml lines 155-160, 204-209, 243-248 have github.ref == 'refs/heads/main' guards, line 179 quotes $GITHUB_PATH, and lines 280-296 remove the dead loop matching origin/main #605 edits. docs/agents/release.md differs from origin/main only at lines 5 and 15 while retaining #605 release protection text; docs/INDEX.md line 92 and checking-deploy-status skill lines 10, 13, 19 carry main.yml refs. release.yml, deploy-infra.yml, scripts/release.sh, scripts/release-guard.sh, infra/cicd.ts, and other #605 files have no diff vs origin/main. Current worktree test file is pre-implementation and does not yet contain the two new assertions; spec lines 24 and 37 specify them for the existing test file."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec lines 23-25 and 31, 35-37 pin the test interface changes: normalizeCondition strips whitespace adjacent to parentheses at workflow-boundaries.test.ts line 73; ALLOWED_JOB_IFS lines 175-182 matches main.yml deploy guards and deploy-infra.yml pulumi-up; ALLOWED_STEP_ENVS lines 268-275 matches release.yml deploy-web Verify release tag and main ancestry env; main Success normalized script expectation lines 681-698 matches the loop-free script. Spec line 24 defines the new assertions on main.yml Install Pulumi CLI normalized run line 179 and release.yml deploy-web environment production line 57. No data, storage, migration, or external compatibility shape is involved."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Spec lines 36-38 now give a precise test and mutation matrix. F1 is resolved: the false docs-test claim is removed and release docs are checked by exact grep commands, not a unit test. Mutations cover deploy guards, dead loop, deploy-infra condition, release verify env, quoted $GITHUB_PATH, and release.yml production environment. The targeted test file has 5 existing it() blocks and round 1 reported 5/5 pass. Implementing the two new assertions at spec lines 24 and 37 will make the GITHUB_PATH and production environment mutations fail while keeping the file at 5 tests. Release-guard step run and ordering remain covered by release.yml remaining unchanged plus diff review, not by a dedicated mutation; this is recorded as a residual risk."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Spec lines 42-52 list targeted vitest 5 pass, Ruby YAML parse, secret and pull_request_target greps, docs preservation greps, commit and clean-status requirement, diff scope, lint/typecheck/test, ticket fields, and fresh review/verify/readiness. Verified docs grep outputs: release.md lines 5 and 15 for workflow names; release protection patterns at lines 6, 16, 24, 52, 115, 142, 156; checking-deploy-status skill lines 10, 13, 19 and docs/INDEX.md line 92; secret and pull_request_target greps returned no matches. F2 is resolved by line 49 committing main.yml, test, and docs/spec/report records before requiring empty git status --porcelain --untracked-files=all and recording full git rev-parse HEAD, with line 52 binding fresh review to the committed SHA."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 54-56 cover docs/agents/release.md #605 preservation, workflow-name updates, release readiness report and ticket updates after rebase, active spec status superseding prior specs, and no generated files. F3 is resolved by line 51 naming base SHA or freshly fetched actual base, exact 40-character rebased head, exact 40-character pinned merge SHA, and exact 40-character Worktree Reviewed head, and line 52 naming fresh review round 8, verify-change, and release readiness round 2. Current-state docs match the split; release.md, docs/INDEX.md, and checking-deploy-status skill have only intended workflow-name changes vs origin/main."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec lines 19-32 bound work to preserving #605 changes in main.yml and release docs, updating workflow-boundary tests, and recording spec/report/ticket state. It explicitly leaves release.yml, deploy-infra.yml, scripts/release.sh, scripts/release-guard.sh, infra, and other #605 files unchanged; verified those paths have no diff vs origin/main. No new dependencies, runtime behavior, secrets, tags, production settings, or #602/#604 closure action are added. Rollback line 60 reverts only integration commit and test changes."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 64 records no open gaps. Merged #605 preservation is covered by base plan coordination clause line 192 and the release report F1 fix direction; no product, trigger, workflow design, or scope decision remains unresolved. Implementation-time verification steps and residual test coverage risks are explicit in the spec and do not require routing a hidden gap back to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-6 has matching title, status draft for an unapproved revision, date 2026-12-31, and Supersedes docs/specs/2026-12-31-fork-safe-pr-ci-review-5.md. Review-5 remains active until review-6 approval; earlier dated specs are superseded and not rewritten. This is round 2 because round 1 exists for key 2026-12-31-fork-safe-pr-ci-review-6 and no round 2 existed. Verified realpath of docs/reports resolves inside the worktree to the exact docs/reports path, reports is not a symlink, and the destination is absent and not a symlink."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Worktree state observed at HEAD 4d94907952e309e61a31fdfac8f66146a7588439 with origin/main and merge-base 61bd3b8a7b66530539770889090c6e5a805976dd: uncommitted modifications to .github/workflows/main.yml and scripts/lib/workflow-boundaries.test.ts, and untracked release-631 report, review-6 spec, and round-1 spec challenge report. This is expected until implementation and commit.",
+      "impact": "medium",
+      "validation": "git rev-parse HEAD origin/main, git merge-base HEAD origin/main, git status --porcelain --untracked-files=all, static file reads"
+    },
+    {
+      "text": "The new GITHUB_PATH and release.yml production environment assertions and mutations are specified in spec lines 24 and 37 but are not yet implemented in the current test file; the current test file is the pre-implementation tree.",
+      "impact": "medium",
+      "validation": "Comparison of spec lines 24 and 37 with scripts/lib/workflow-boundaries.test.ts current contents"
+    },
+    {
+      "text": "This challenge was read-only except for writing this report. Static file reads, git metadata reads, diffs, and grep commands were run; full lint/typecheck/test, YAML parse, mutation probes, fresh review, verify-change, and release readiness round 2 were not run. Ticket #631 was not fetched live; ticket update expectations were verified against release report F1 and spec line 51.",
+      "impact": "medium",
+      "validation": "Read-only commands and file inspection; report written atomically to docs/reports"
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context check read spec review-6, active plan amendment review-1, base plan, release report F1, spec review-5, main.yml, ci.yml, release.yml, deploy-infra.yml, docs/agents/release.md, docs/INDEX.md, checking-deploy-status skill, and workflow-boundaries.test.ts, and compared #605 files against origin/main 61bd3b8a. Verified all round-1 findings fixed: exact docs greps replace the false docs test claim, GITHUB_PATH and production environment assertions and mutations are specified, commit/clean/record SHA and exact ticket fields are included, and #605 guards/docs/unchanged files are preserved. Verified current worktree state, docs grep outputs, secret greps, and report path containment. Risks open: (1) new assertions are not yet implemented and mutation probes not yet run; (2) integration edits are uncommitted and must be committed clean before review/verification bind to the recorded SHA; (3) full lint/typecheck/test, YAML parse, fresh review round 8, verify-change, and release readiness round 2 remain implementation-time verification; (4) release.yml release-guard step run and ordering rely on the file remaining unchanged from origin/main and diff review rather than a dedicated mutation. Missing audits: none required (challenge.audits_missing=0). What would raise confidence: implement the two specified assertions and mutation matrix, run targeted 5/5 plus YAML parse, greps, and full checks, commit all integration and report records clean, record the actual SHA and ticket base/head/pinned merge/Worktree Reviewed fields, then pass fresh review, verify-change, and release readiness on the committed tree.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 0
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 12-22, 24, 46-49, 56-74, and 80-87 trace to approved plan lines 26, 107, 153, 159-163 and accepted review findings F1-F3 in docs/reports/review-change-631-round-1.report.json lines 60-81. The revision remains test-only for scripts/lib/workflow-boundaries.test.ts and preserves reviewed workflow/doc behavior at 603619d0. Worktree HEAD is 603619d0ec39542019cca05a5b8f89a97ae7c409; git status shows only untracked docs/specs/2026-12-31-fork-safe-pr-ci-review-1.md and the two report files, with base spec and plan untouched. Live ticket #631 is OPEN with labels area:infra and stage:review."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or workflow behavior decision is introduced. Spec lines 24, 48, and 83 choose a test-local dependency-free YAML-subset structural extractor in the existing test file, matching plan line 107 no-new-dependency decision and review finding F3's dependency-free direction. Stop point line 83 routes a needed dependency or workflow behavior change to planning/review. Scalar typing and block-scalar comment handling are test mechanics, not product decisions."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lines 22, 46-49, and 77 limit implementation to scripts/lib/workflow-boundaries.test.ts and spec/review records. The file exists at 603619d0 with node:fs readFileSync, node:path join, ROOT join(import.meta.dirname, '..', '..'), and Vitest imports; readdirSync from node:fs over .github/workflows returns the five real files ci.yml, deploy-infra.yml, main.yml, release.yml, scheduled-checks.yml. All five workflow files were read and match the trigger/job/condition inputs at lines 34-44 and 58-62. No workflow, production, doc, manifest, or lockfile change is authorized."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec lines 24-30 define parser features, block scalar bodies collected verbatim without comment stripping, explicit scalar typing (quoted strings, unquoted true/false booleans, null/~ null, numeric tokens numbers, other unquoted scalars strings, recursive flow lists/maps), helpers parseWorkflow/triggersOf/normalizeShell, and normalizeShell order (drop /^\\s*#/ lines, replace backslash-newline with space, collapse whitespace, trim). Explicit true/false-only boolean typing keeps unquoted on as a string key. Main.yml line 10 required: false matches spec line 36's required === false, and line 285 block scalar comment is preserved for the raw contains check at spec line 40. Shapes at lines 53 and 27 align. No production interface changes. Resolves round-1 F3."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Spec lines 32-44, 58-64, and 73. Verified against actual files: sorted workflow filename set matches directory; trigger key sets match ci.yml [pull_request], main.yml [push,workflow_dispatch], scheduled-checks.yml [schedule], release.yml [push], deploy-infra.yml [workflow_dispatch]; exact job key orders match ci.yml (typecheck,lint,unit-test,e2e-test,success), main.yml (typecheck,lint,unit-test,e2e-test,detect-changes,deploy-infra,deploy-web,deploy-ingest,success), scheduled-checks.yml ([set-catalog-check]); ci/main/scheduled command, secret, content E2E, dispatch required/type/options, cron, and permissions assertions match files. A read-only node calculation confirmed spec line 39 normalized ci Success run and spec line 40 normalized main Success run equal actual ci.yml:103-111 and main.yml:277-296 exactly after normalizeShell, and spec lines 42-44 normalized deploy-infra/web/ingest if strings equal actual main.yml:155-158, 202-206, and 240-244. main Success raw run contains '# Deploy jobs are optional' at main.yml:285 and the preserved dead for loop. Test count is pinned to exactly 5 at lines 32, 64, 70. Mutation cases at lines 62 and 73 cover always removal, || to &&, exit 1 to exit 0, deploy-infra guard removal from deploy-web or deploy-ingest, appended clause, new .yml/.yaml workflow, quoted trigger additions, comment mention passing, and flow/trailing-comment valid formatting passing. Resolves round-1 F1, F2, and F4."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Spec lines 67-74 name repo commands: targeted vitest path matches scripts/package.json and plan line 163; ruby YAML parse over .github/workflows/*.yml was run read-only in the worktree and exited 0; root pnpm lint, typecheck, and test are repo commands; mutation checks list concrete failures and valid-format passes; git diff --name-only 603619d0..HEAD pins the implementation delta to scripts/lib/workflow-boundaries.test.ts plus doc records. Expected targeted count is exactly 5, matching lines 32, 64, 70. Resolves round-1 F4."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 76-83 state no docs or generated updates beyond spec/review report records and no workflow/doc behavior change. Rollback reverts the test-only implementation commit and spec revision; stop points route parser dependency or workflow behavior needs to planning/review. Base spec docs/specs/2026-12-31-fork-safe-pr-ci.md is unchanged and the review-1 spec records Supersedes in frontmatter."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec lines 22, 46-49, and 75-83 keep scope to scripts/lib/workflow-boundaries.test.ts and spec/review records. No production code, workflow YAML, docs, package manifest, or lockfile changes are authorized; no new dependency is allowed; no #622, #605, #591, release, or deploy work is smuggled in."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 87 records no open gaps; line 83 routes parser dependency/capability gaps and workflow behavior needs to planning/review. All four round-1 findings are addressed explicitly in the revised spec text, with no hidden product or behavior question. Manual QA items remain post-merge follow-ups owned by the base spec and plan, not spec gaps."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-6 has matching title, status draft, date 2026-12-31, and Supersedes docs/specs/2026-12-31-fork-safe-pr-ci.md; the file is new/untracked and the base dated spec was not rewritten. Prior reports for artifact key 2026-12-31-fork-safe-pr-ci-review-1 are only round 1 (outcome partial, recommendation revise, 4 findings); this is round 2. docs/reports resolves to /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci/docs/reports inside the worktree with no symlink redirect, the destination was absent, and this report was written through a new temp file renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Review-fix routing permits a test-only spec revision without reopening plan approval because F1-F3 are accepted test regression-guard gaps within reviewed workflow behavior.",
+      "impact": "low",
+      "validation": "Confirm a fresh review round shows only scripts/lib/workflow-boundaries.test.ts plus spec/report docs changed from 603619d0 and workflows remain at reviewed behavior."
+    },
+    {
+      "text": "Plan line 107 'no new dependency or YAML parser' permits a test-local dependency-free YAML-subset structural extractor; it forbids adding a package or external YAML parser dependency.",
+      "impact": "medium",
+      "validation": "If the human reads the plan wording as banning any subset parser, route the parser choice to planning; spec stop point line 83 already routes a dependency need to planning."
+    },
+    {
+      "text": "This check was static and read-only: no repo tests, mutations, lint, typecheck, package installs, or spec/code/docs/tracker edits were run; only read-only node string calculations and Ruby YAML parsing of current workflows were executed.",
+      "impact": "low",
+      "validation": "After implementing the exact assertions, run the targeted 5-test vitest command, all listed mutation probes in a temp copy, and full repo checks."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check read the review-1 spec, base spec, approved plan, review-change round-1 report, round-1 challenge report, ticket #631, all five workflow files, current workflow-boundaries.test.ts, and scripts/package.json; verified every exact normalized Success and deploy predicate against actual workflow lines using a read-only normalizeShell calculation, confirmed exact trigger key sets, job key order arrays, filename set, step assertions, and that round-1 findings F1-F4 are fixed in spec text and covered by test cases and mutations. Risks left open: the YAML-subset parser is nontrivial to implement (scalar colons, block scalar indentation, flow parsing) and mutation verification is not yet run, so implementation could still miss an assertion; confidence is in the spec contract, not yet in code. Missing audits: none (challenge.audits_missing=0). What would raise confidence: implement the exact assertions, run the targeted test expecting 5 pass, execute the listed mutation probes and valid-format probes, run full lint/typecheck/test, then a fresh review round.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 89,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 1,
+    "challenge.audits_missing": 0
+  }
+}

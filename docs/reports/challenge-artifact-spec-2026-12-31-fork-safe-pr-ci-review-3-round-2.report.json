@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-fork-safe-pr-ci-review-3.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Spec lines 10-18 trace to ticket #631, active plan docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md (status active line 3), review-change round-3 (fail/escalate 94) and round-4 reports, and human authorization for fix plus review round 5. Lines 20-39 keep work test-only in scripts/lib/workflow-boundaries.test.ts plus spec/report records, matching the approved plan amendment test scope; workflows/docs remain byte-identical to 603619d0 (git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is 0 lines). Round-4 F1 maps to owner-scoped if allowlist lines 25-30,36,52; F2 to shell/defaults guards lines 31,36,52; F3 to recording round-3 implementation lines 15,24,36. Working-directory exemption is explicit lines 31 and 33."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, workflow, trigger, secret, or behavior decision is introduced. The owner-scoped allowlist and shell/defaults guards are test implementation detail inside the authorized fix. Spec lines 25-30 specify absent-if enforcement for every unlisted job/step and exact normalized condition for listed owners, with wrong-owner placement failing; line 31 exempts working-directory explicitly based on round-4 judge rationale; line 72 stop point keeps workflow changes out of scope."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lines 36-39 and 67 name scripts/lib/workflow-boundaries.test.ts as the only code touchpoint plus spec/report records. Read-only inspection at head 1838c78 (test file unchanged since 7cb7185) confirms five top-level tests and helpers at lines 34-194 cited in spec line 24: parseWorkflow strict/uniqueKeys lines 34-46, normalizeCondition lines 69-74, normalizeShell lines 76-83, assertNoSecrets lines 136-144, assertContinueOnErrorAllowed lines 146-149, assertGateEnabled lines 151-158, assertEnv lines 160-162, stepSequence lines 164-169, assertNoDisabledOrMaskedSteps lines 171-181, assertSetupNodeWith lines 183-194. A read-only node/yaml probe at HEAD confirmed every current workflow if value and owner matches spec lines 26-31 exactly: ci success always(), main detect-changes, deploy-infra, deploy-web, deploy-ingest, main deploy-infra Verify Cloud Run images unchanged step, main success always(), deploy-infra.yml pulumi-up Verify Cloud Run images unchanged step; no other job/step if and no top-level defaults, job defaults, or step shell. Targeted vitest passed 5/5. Plan requirement for review-3/report-only revision is met."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec lines 24-32 define concrete guard shapes: owner maps keyed workflow file -> job id -> exact normalized condition and job id -> step name -> condition, with Success Check required jobs step absent-or-always; any unlisted job/step requires absent if; any present if must equal the owner's exact normalized string. normalizeCondition strips one optional ${{ }} wrapper and collapses whitespace, so present falsy values (0, '', null, false && true) and arbitrary expressions do not equal any allowed string and fail. Shell/defaults shape asserts top-level defaults undefined, every job defaults undefined, every step shell undefined, with working-directory exempt. All exact allowed strings match the current workflow probe; existing allowed conditions and ${{ always() }} on Success owners pass."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Spec lines 46-52 cover all five tests and the mutation matrix now closes round-1 F1: line 25 requires wrong-owner placement to fail and line 52 lists fail mutations for if: 0, '', null, false && true, ${{ 0 == 1 }}, failure(), branch predicate, wrong-owner placement (detect-changes predicate on ci lint scan-contexts or workshop E2E step, deploy-infra condition on e2e-test step, verify condition on required step, always() on required job/step), plus shell: 'true {0}' on Success and required run steps, workflow defaults.run.shell, and job defaults.run.shell. It also retains pass cases for existing allowed conditions at exact owners and ${{ always() }} on Success, and all prior round1-4 mutations. This addresses F1's wrong-owner bypass and F2's shell/defaults bypass."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Spec lines 58-62 use repo commands: targeted pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts expecting 5 passing (confirmed 5/5 at head 1838c78), root pnpm lint/typecheck/test, git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md empty (confirmed 0 lines), temp-copy mutation matrix, and git diff --check. Expected outcomes are clear, and the line 52 matrix now includes wrong-owner and shell/defaults probes that would fail unless the new owner-scoped guard exists, closing the round-1 verification gap."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 65-68 limit docs changes to spec review-3 active, prior specs superseded, and report/ticket records; no workflow, agent, generated, or product docs change. Rollback lines 70-72 revert the test-only commit and spec/report docs with workflows/docs unchanged and stop if guards reject valid workflows. Workflow/docs parity with 603619d0 confirmed by empty diff."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec lines 20-44 keep edits inside scripts/lib/workflow-boundaries.test.ts plus spec/report records; no manifest, lockfile, workflow, release script, or runtime dependency change. Round-4 F1/F2 fixes fit existing helper and five-test structure. Working-directory guard is explicitly excluded with rationale and recorded as residual risk, not smuggled."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 76 records no open planning gaps. All three accepted round-4 findings are mapped at lines 14-16, 24-34, and 52. Working-directory residual is stated openly at line 31/33 and stop points line 72 keep workflow conflicts out of scope. Round-1 F1 owner-scoping gap is now specified in lines 25-30, 36, and 52; no hidden behavior or planning question remains."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-6 has matching title, status draft for an unapproved revision, date 2026-12-31, and Supersedes docs/specs/2026-12-31-fork-safe-pr-ci-review-2.md. Review-3 file is new/untracked; prior dated specs were not rewritten (review-2 remains active pending post-pass supersede stated lines 42 and 67). Only round-1 report existed for artifact key 2026-12-31-fork-safe-pr-ci-review-3, so this is round 2. HEAD is 1838c78; docs/reports realpath is contained at /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/ci-631-fork-safe-pr-ci/docs/reports with no symlink, destination was absent, and this report was written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The human authorization to fix round-4 F1-F3 and run review round 5 beyond cap is taken from the caller notice and spec lines 14-18; raw conversation was not read.",
+      "impact": "low",
+      "validation": "Matches spec Source lines 14-18 and review-change round-4 report lines 106-118 and humanReview reasons."
+    },
+    {
+      "text": "Workflow YAML and workflow-name docs remain byte-identical to 603619d0 and scripts/lib/workflow-boundaries.test.ts at head 1838c78 is unchanged from 7cb7185, so the spec's current implementation summary can be checked against committed helpers directly.",
+      "impact": "low",
+      "validation": "git diff 603619d0..HEAD -- .github docs/agents .agents docs/INDEX.md is empty; git show --stat 1838c78 shows only round-4 report; targeted vitest passes 5/5."
+    },
+    {
+      "text": "This challenge was read-only except for creating this report: no repo files, tests, or workflows were edited and no temp-copy mutation run was performed. Owner-scoping and shell/defaults guard adequacy is established from the spec design, current workflows, and helper code, not from executing the revised guards.",
+      "impact": "medium",
+      "validation": "Implement the owner-scoped allowlist and shell/defaults guards as specified, then run the wrong-owner, falsy, shell/defaults, and prior round1-4 mutation probes in an external temp copy along with full pnpm lint/typecheck/test before fresh review."
+    },
+    {
+      "text": "The working-directory guard exemption in spec lines 31 and 33 is accepted as an intentional residual risk per the round-4 judge note that cwd does not make the inline Success gate bypass green.",
+      "impact": "low",
+      "validation": "Keep the exemption documented in spec and in review; reopen only if a concrete working-directory bypass is shown."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context check read the review-3 spec, active plan docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md, review-change round-3 and round-4 reports, prior review-3 round-1 challenge report, committed scripts/lib/workflow-boundaries.test.ts at head 1838c78, all five workflow files, spec review-2 frontmatter, and git state. Verified round-1 F1 fix: spec lines 25-30 and 36 bind allowed conditions to exact workflow/job/step owners with absent required for unlisted owners, line 52 adds wrong-owner and falsy mutations, and all specified allowed condition strings match a read-only yaml probe of current workflows. Verified F2 shell/defaults guard and F3 spec record update, workflow/docs parity with 603619d0 (0-line diff), 5/5 targeted vitest pass, and report path containment. Risks left open: (1) working-directory overrides remain unguarded by explicit documented exemption; (2) the revised owner-scoped and shell/defaults guards are specified but not yet implemented or mutation-tested, and full pnpm lint/typecheck/test were not rerun in this read-only challenge. Missing audits: none (challenge.audits_missing=0). What would raise confidence: implement the exact owner-scoped allowlist and shell/defaults guards in scripts/lib/workflow-boundaries.test.ts, run wrong-owner, falsy/constant, shell/defaults, and prior round1-4 mutation probes in an external temp copy, run full lint/typecheck/test, then fresh review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 92,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0,
+    "challenge.threshold": 80
+  }
+}
