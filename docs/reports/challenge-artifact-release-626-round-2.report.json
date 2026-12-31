@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Release plan for cdierkens/pokedojo PR #626 docs(audit): add 2026-12-29 audit and refresh tracker config @ e95b9908755c48f9d260cb5fcf6ec26f1282bf45",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "docs/agents/release.md at head e95b990 defines the merge path (gh pr merge <number> --repo cdierkens/pokedojo --squash after checks pass), change-detected CI deploys on main, v* tag production release, rollback, observability, and follow-up windows. The revised plan matches the contract: squash merge with the issue-tracker.md:113 safety flags --delete-branch and --match-head-commit, no tag, no flag change, and revert rollback. The round-1 F1 contract gap is resolved: the plan records the human waiver of ticket/plan/spec artifacts, states that no ticket stage labels or body updates apply because there is no issue, and names substitute records at docs/reports/release-change-626.report.json, docs/reports/challenge-artifact-release-626-round-*.report.json, and docs/reports/production-follow-up-626.report.json committed on a follow-up branch. The contract's close-the-ticket line has no ticket to act on, and the plan's human-approved waiver covers that."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "docs/reports/review-change-626-round-6.report.json records pass/proceed confidence 95, 5 lenses, 0 findings, 0 missing audits; docs/reports/verify-change-626.report.json records pass/proceed confidence 96, 14/14 checks, 5/5 criteria, 0 missing audits, 0 manual QA required. Live gh pr view 626 shows head e95b9908755c48f9d260cb5fcf6ec26f1282bf45, branch docs/audit-2026-12-29, base main 7a475fc, state OPEN, mergeable MERGEABLE, mergeStateStatus CLEAN, no labels or closing issues. All required PR checks at e95b990 are SUCCESS (Type Check, Lint, Unit Tests, Set Catalog Drift, E2E Tests, Success); Detect Changes and deploy jobs are SKIPPED. Commits after the reviewed head 517ee2c add only review-change-626-round-6.report.json and verify-change-626.report.json. The plan records human acceptance of the PR body and audit contract baseline, the ticket/plan/spec waiver, and explicit human approval to merge with no ticket stage updates on 2026-12-29/30; that conversation is not in repo files and is recorded as an assumption."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "gh pr view 626 files and git diff against base 7a475fc list 18 changed paths, all markdown, JSON report, and skill documentation under docs/, AGENTS.md, and .agents/skills/pokedojo-workflow/SKILL.md. No migrations, schema, seed, Firestore rules, or data writes are present."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "No env files, secrets, IAM, infra, deploy workflow, package.json, pnpm-lock.yaml, or runtime service config are changed. docs/agents/issue-tracker.md and docs/agents/tracker-notes.md change tracker documentation only; verify-change-626 confirmed ensure-labels and check-github pass. No feature flag defaults change."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": ".github/workflows/ci.yml detect-changes filters are infra/**, apps/web/**, packages/**, Dockerfile, package.json, pnpm-lock.yaml, and apps/ingest/**; none of the 18 changed paths match, so detect-changes outputs false and deploy-infra, deploy-web, and deploy-ingest skip on the main push. release.yml triggers only on v* tags, so no production tag or Cloud Run deploy occurs. No flag enablement or staged rollout applies; the disable path is revert of the merge commit."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Plan rollback is reverting the docs-only squash merge commit on main, matching docs/agents/release.md code rollback. There is no data migration, runtime config, or flag state to unwind, and a revert push on main would also skip all deploy jobs under the same path filters."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Plan success signals cover the merge commit on main, main push CI run success, resolution of docs paths on main (docs/audits/2026-12-29-pokedojo.md, docs/reports/audit-architecture-2026-12-29-pokedojo.report.json, challenge rounds 1-3, docs/agents/tracker-notes.md, review rounds 1-6, verify-change-626.report.json), PR #626 CLOSED/MERGED, no deploy jobs fired, and no production tag created. The plan explicitly notes no runtime health signal is expected for a docs-only change, matching docs/agents/release.md's GitHub Actions run result signal."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "The change is the audit, tracker notes, and report documentation itself; PR #626 body documents the audit, ticket capture, tracker config, and verification. docs/agents/release.md requires no changelog or user announcement for docs-only merges, and no production tag or user-facing release is planned."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Exact command gh pr merge 626 --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit e95b9908755c48f9d260cb5fcf6ec26f1282bf45 after required checks green matches docs/agents/release.md merge path plus the flags documented in docs/agents/issue-tracker.md:113. Live PR head matches the pinned SHA, mergeable is CLEAN, required checks at e95b990 are green, and the merge creates one squash commit on main, deletes branch docs/audit-2026-12-29, and triggers only main CI with no deploys, tags, or flag changes. The plan states post-merge release and follow-up records will be committed on a follow-up branch, which does not touch main directly and matches repo branch rules."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "The round-1 F2 gap is resolved. The plan states a concrete start: when the post-merge main CI run completes successfully, with immediate readback after merge. It states a concrete length: 24 hours, ending with readback confirming main CI remained green, docs paths resolve, PR closed, and no deploy or unexpected post-merge changes occurred. Follow-up closes after that 24-hour check or immediately if the human accepts early closure risk. The 24-hour window matches the shortest window in docs/agents/release.md and is suitable for a docs-only merge where no deploy run starts follow-up."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The human accepted the PR #626 body and audit contract baseline, waived ticket/plan/spec artifacts, and explicitly approved merging PR #626 with no ticket stage updates on 2026-12-29/30. The approval conversation is not in repo files.",
+      "impact": "medium",
+      "validation": "Asserted in the revised release plan and in review-change-626-round-6.report.json requirement-baseline check; PR #626 is still OPEN and unmerged."
+    },
+    {
+      "text": "Round-1 and round-2 challenge reports are local worktree files not included in PR #626, and the plan commits release, challenge, and production follow-up records on a follow-up branch after merge.",
+      "impact": "low",
+      "validation": "git status shows docs/reports/challenge-artifact-release-626-round-1.report.json as untracked and round 2 did not exist; gh pr view 626 files lists neither challenge release report."
+    },
+    {
+      "text": "The plan's path summary says docs/audit while the actual added path is docs/audits/2026-12-29-pokedojo.md; this wording difference does not change the docs-only scope.",
+      "impact": "low",
+      "validation": "gh pr view 626 files lists docs/audits/2026-12-29-pokedojo.md and no other audit path."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Verified live PR #626 head e95b990, base main 7a475fc, mergeable CLEAN, green required checks, 18 changed paths, CI path filters and deploy conditions, release.yml tag trigger, docs/agents/release.md, docs/agents/issue-tracker.md, review round 6, verify report, and round-1 findings F1 and F2. Both round-1 findings are resolved by explicit ticket/record waiver and named substitute record paths (F1) and a concrete 24-hour window with a main CI completion start trigger and closing readback (F2). Risks open: none material. Missing audits: none; baseline ticket/plan/spec waiver is recorded and accepted by review and verify. Residual limits: the human approval/waiver conversation cannot be verified from repo files, and post-merge record commits depend on executing the follow-up branch step. What would raise confidence: post-merge readback of the main CI run and docs paths, and committing the release and follow-up records on the follow-up branch.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 93,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 0,
+    "challenge.audits_missing": 0
+  }
+}

@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Release plan for cdierkens/pokedojo PR #626 docs(audit): add 2026-12-29 audit and refresh tracker config @ e95b9908755c48f9d260cb5fcf6ec26f1282bf45",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "fail",
+      "evidence": "docs/agents/release.md exists and is complete for merge, tag, infra, flags, rollback, observability, and follow-up windows; the merge plan matches its squash-merge command and the expected deploy-skip behavior matches .github/workflows/ci.yml:159-175 because all 18 PR files (gh pr view 626 files; git diff origin/main...HEAD, base 7a475fc) are under docs/, AGENTS.md, or .agents/skills. However release-change requires ticket stage labels and ticket records for readiness, approval, release report, and follow-up, and docs/agents/release.md says to close the ticket after follow-up checks pass; the plan states there is no linked ticket without recording whether the human waiver covers release stage/record updates or naming a substitute record. See F1."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "docs/reports/review-change-626-round-6.report.json records pass/proceed confidence 95 with 0 findings, 0 missing audits, and human waiver of linked ticket/plan/spec baseline; docs/reports/verify-change-626.report.json records pass/proceed confidence 96, 14/14 checks, 5/5 criteria, 0 missing audits, and 0 manual QA required. Live gh pr view 626 at head e95b990 matches the required SHA, branch docs/audit-2026-12-29, base main, state OPEN, mergeable CLEAN; all CI checks at e95b990 are SUCCESS and deploy jobs skipped on the PR. Commits after the reviewed head 517ee2c add only docs/reports/review-change-626-round-6.report.json and docs/reports/verify-change-626.report.json; verify ran at 4fbd3da and the only later commit adds that verify report. Explicit human approval of merging PR #626 is asserted in the plan from the 2026-12-29/30 conversation and cannot be verified from repo files."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "PR file list and git diff origin/main...HEAD contain no migrations, schema changes, seed changes, or data writes; only markdown, skill, tracker config, and JSON report files."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "Changed paths contain no env files, secrets, IAM, infra, deploy workflow, package.json, pnpm-lock.yaml, or service config; docs/agents/issue-tracker.md label declarations were already verified present by verify-change-626 (ensure-labels ok) and do not change runtime configuration or feature-flag defaults."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": ".github/workflows/ci.yml:159-175 filters infra/**, apps/web/**, packages/**, Dockerfile, package.json, pnpm-lock.yaml, apps/ingest/**; none of the 18 changed paths match, so detect-changes outputs false and deploy-infra, deploy-web, and deploy-ingest skip on the main push. No feature flags need enabling; no staged rollout applies; disable path is revert/close."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Plan rollback is revert the merge commit on main or close PR if unmerged, matching docs/agents/release.md code rollback path; change is docs/config/report files only, so revert restores prior docs with no data loss, migration, or runtime state to unwind."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Follow-up readback covers the merge commit, main docs paths including docs/audits/2026-12-29-pokedojo.md and docs/agents/tracker-notes.md, PR closed state, and no deploy jobs fired; docs/agents/release.md requires GitHub Actions run result for the merge and no runtime health signal applies when change detection skips all deploys. The main CI run conclusion is implied by checking that deploy jobs did not fire."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "The change is the audit, tracker notes, and report documentation itself; PR body documents the audit, tracker updates, and verification; docs/agents/release.md defines no changelog or announcement requirement for docs-only merges, and no production tag or user-facing release is planned."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Exact command gh pr merge 626 --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit e95b9908755c48f9d260cb5fcf6ec26f1282bf45 matches the contract merge path plus supported safety flags; PR head matches the SHA, PR is mergeable clean, required checks at e95b990 are green, merge creates one squash commit on main, deletes branch docs/audit-2026-12-29, and triggers only main CI with no deploys/tags/flag changes."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "fail",
+      "evidence": "The plan says only 'follow-up window from docs/agents/release.md context'. docs/agents/release.md defines 24 hours after tag deploy for web production, next scheduled source run through next weekly newsletter up to 7 days for ingest/infra, and starts follow-up when the deploy run succeeds; no deploy runs for this docs-only merge, so neither the applicable length nor start is stated. See F2."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "The plan relies on a waived linked ticket but does not state whether that waiver also replaces release-change ticket stage/record duties, leaving no defined record target for stage:release, stage:follow-up, readiness overview, approval record, release report link, release record, and follow-up checklist; docs/agents/release.md also says to close the ticket after follow-up passes. If accepted as written, release-change and production-follow-up either stall looking for a ticket or skip required stage/record updates with no recorded substitute. Fix direction: either create/use a tracking issue for the release or explicitly record a human waiver of ticket stage and record updates and name where the release report and follow-up record live.",
+      "evidence": "Release plan Prerequisites says 'no linked ticket/plan/spec because baseline waived for this audit/setup change'; release-change SKILL.md Ticket and stage record requires stage label transitions and appending readiness, approval, release report link, release record, and follow-up checklist to the ticket; docs/agents/release.md Follow-up window says 'Close the ticket after the follow-up checks pass'. Review round 6 and verify report waivers cover linked ticket, plan, spec, and checkers for PR baseline, not release stage/record mechanics.",
+      "location": "Release plan Prerequisites and Follow-up"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "The follow-up window has no concrete length or start for a docs-only merge. The plan defers to docs/agents/release.md context, but the contract ties every window and its start to a deploy run or scheduled ingest/newsletter cycle, none of which occur when change detection skips deploys. Follow-up could start immediately, wait indefinitely, or pick 24 hours versus 7 days with no decision. Fix direction: state a concrete window and start trigger, for example the post-merge main CI run completion plus an immediate readback check, and state what closes follow-up and where any linked issue is opened.",
+      "evidence": "Release plan Follow-up says 'follow-up window from docs/agents/release.md context'; docs/agents/release.md Follow-up window lists 24h after tag deploy, next scheduled source run through next weekly newsletter (up to 7 days), and 'Follow-up starts when the deploy run succeeds'; .github/workflows/ci.yml detect-changes skips all deploys for the 18 docs-only changed paths.",
+      "location": "Release plan Follow-up"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Human accepted PR body and audit contract as baseline and explicitly approved merging PR #626 on 2026-12-29/30; recorded approval conversation is not in repo files.",
+      "impact": "medium",
+      "validation": "Asserted in release plan and review-change-626-round-6.report.json requirement-baseline check; PR #626 remains open pending release."
+    },
+    {
+      "text": "Local main is stale at 2c45073 and lacks merged PR #620; origin/main and PR base are 7a475fc, so the actual PR diff is 18 docs-only files. The release plan's no-code scope claim is accurate against origin/main and GitHub PR files.",
+      "impact": "low",
+      "validation": "git ls-remote origin refs/heads/main = 7a475fc; gh api pulls/626 base sha = 7a475fc; git diff origin/main...HEAD and gh pr view 626 files list 18 docs/AGENTS/skill paths only."
+    },
+    {
+      "text": "Review round 6 at 517ee2c and verify at 4fbd3da remain valid at head e95b990 because the only later commits add the round-6 review report and verify report JSON files, and live CI at e95b990 is green.",
+      "impact": "low",
+      "validation": "git diff 517ee2c..HEAD --name-status shows only the two report additions; gh pr view 626 statusCheckRollup at e95b990 shows all required checks SUCCESS."
+    }
+  ],
+  "openQuestions": [
+    "Does the human waiver of the linked ticket cover release-change ticket stage/record updates and follow-up ticket closure, or should a tracking issue be used?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Verified live PR #626 head e95b990, base 7a475fc, mergeable CLEAN, green required checks, 18 changed paths vs origin/main, CI path filters and deploy conditions, docs/agents/release.md, review round 6, and verify report. Risks open: no defined ticket/stage record target for release-change (F1) and no concrete follow-up window length/start for a docs-only merge (F2). Missing audits: none; baseline ticket/plan/spec waiver accepted by review and verify. What would raise confidence: record ticket waiver or tracking issue and state a concrete follow-up window start and length matching the docs-only deploy-skip path.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Open question whether the human ticket baseline waiver extends to release-change ticket stage and record updates",
+      "Release outcome is revise with two medium findings against release-change and docs/agents/release.md follow-up contract"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 84,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}
