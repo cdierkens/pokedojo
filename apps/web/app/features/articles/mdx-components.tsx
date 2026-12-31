@@ -16,6 +16,7 @@ import {
 import { useLoaderData } from "react-router";
 
 import { ArticleFigure } from "~/features/articles/ArticleFigure";
+import { ConfettiRain } from "~/features/articles/ConfettiRain";
 import { YouTubeEmbed } from "~/features/articles/YouTubeEmbed";
 import { ArticleCardLink } from "~/features/card-detail/ArticleCardLink";
 import { ArticleCardStrip } from "~/features/card-detail/ArticleCardStrip";
@@ -37,6 +38,7 @@ export const MDXComponents: MarkdownToJSX.Overrides = {
   Card: ArticleCard,
   CardStrip: ArticleCardStripFromLoader,
   code: InlineCode,
+  ConfettiRain,
   Figure: ArticleFigure,
   h1: (props: Record<string, unknown>) => <H2 className="mt-8 mb-4" {...props} />,
   h2: (props: Record<string, unknown>) => <H3 className="mt-6 mb-2" {...props} />,
