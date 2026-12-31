@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#605 Production follow-ups: release tag ruleset, production environment protection, and deploy credential scoping",
+  "outcome": "partial",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-30-release-deploy-protection.md is active and approved by Chris 2026-12-31; spec docs/specs/2026-12-31-release-deploy-protection.md is active and approved by Chris 2026-12-31. Plan challenge round 8 passed confidence 86 and spec challenge round 4 passed confidence 87, both with no findings and no missing audits. Ticket #605 Worktree record matches branch fix/605-release-deploy-protection at .worktrees/fix-605-release-deploy-protection and session was moved into that worktree. Planning artifacts committed as 97ae36fa; working tree was clean before implementation."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan check docs/reports/challenge-artifact-plan-2026-12-30-release-deploy-protection-round-8.report.json: pass/proceed confidence 86, 0 findings, 0 missing audits. Spec check docs/reports/challenge-artifact-spec-2026-12-31-release-deploy-protection-round-4.report.json: pass/proceed confidence 87, 0 findings, 0 missing audits."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Added scripts/lib/release-guard.test.ts and scripts/lib/release-script.test.ts before implementation. Targeted run failed 15/15 tests (release-guard.sh absent and release.sh lacked precondition/error contracts). Implemented scripts/release-guard.sh and scripts/release.sh, then targeted tests passed 15/15. Then implemented workflows, docs, and Pulumi changes."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/scripts exec vitest run lib/release-guard.test.ts lib/release-script.test.ts passed 2 files / 15 tests. Full pnpm test passed 11 tasks: 9 Vitest packages totaling 3499 tests (types 120, ui 92, logic 675, db 362, email 12, ingest-framework 78, ingest 1226, scripts 102, web 832) plus config node test 1."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint passed 9 tasks; pnpm typecheck passed 11 tasks; pnpm test passed 11 tasks. actionlint passed all three changed workflows; bash -n and shellcheck passed scripts/release.sh and scripts/release-guard.sh; pnpm --filter infra typecheck passed. Two pre-existing actionlint issues in ci.yml/deploy-infra.yml were fixed to satisfy the spec check: quoted GITHUB_PATH redirection and removed the dead needs[job].result loop at the success gate."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Repository changes are within spec: 13 files in commits adf9f9ef and bdf86b93 covering release guard/release script/tests, release.yml/ci.yml/deploy-infra.yml, infra/cicd.ts, infra/web.ts, infra/index.ts, docs/agents/release.md, docs/infrastructure.md, and checking-deploy-status skill. Live GitHub Slice 1 settings applied and verified: ruleset id 30985572 active targeting refs/tags/v* with creation/update/deletion and admin-only RepositoryRole actor_id 5 bypass; production environment reviewer cdierkens and deployment-branch policy tag v*. Slice 3/4/5 operator GCP steps remain unverified because doctor.sh fails in this shell (wrong project/no ADC) and the branch is not merged."
+    },
+    {
+      "id": "superseded",
+      "status": "pass",
+      "evidence": "Superseded by docs/reports/implement-ticket-605-review-1.report.json for review fix round 1: security rotation merged via PR #639, branch rebased, revised phased plan/spec and break-glass recovery recorded; corrected preview ordering and open items there."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Superseded by docs/reports/implement-ticket-605-review-1.report.json for review fix round 1. Operator profile is available; security rotation merged via PR #639; combined Slice 3+4 must land in three sequential applies with per-phase pre-merge previews; post-merge checks remain deployment gates.",
+      "impact": "medium",
+      "validation": "Follow docs/reports/implement-ticket-605-review-1.report.json and revised plan/spec verification commands."
+    },
+    {
+      "text": "The old PULUMI_CONFIG_PASSPHRASE literal was removed from docs/infrastructure.md and the passphrase plus four provider credentials were rotated through PR #639; old YouTube, MailerSend, and Google OAuth credentials were revoked. Old passphrase remains only in public git history.",
+      "impact": "low",
+      "validation": "Optional git history rewrite if required."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Repository changes, tests, lint, typecheck, actionlint, shellcheck, infra typecheck, and targeted script tests all pass; Slice 1 GitHub settings are live and verified. Unverified: Slice 2 post-merge non-main dispatch checks, Slice 3 Pulumi preview/apply/runtime/WIF checks, Slice 4 key rotation and merge-push apply check, Slice 5 approval-gated production release. Live GCP operator credentials were unavailable. No required spec/plan audit is missing; these are implementation stop points recorded in the spec."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Superseded by review fix round 1; post-review phase landing checks remain tracked in implement-ticket-605-review-1.report.json."
+    ]
+  },
+  "metrics": {
+    "implement.tests_failed_before": 15,
+    "implement.tests_passed": 3500,
+    "implement.files_changed": 13,
+    "implement.fix_round": 0,
+    "implement.confidence": 86,
+    "implement.audits_missing": 0
+  }
+}

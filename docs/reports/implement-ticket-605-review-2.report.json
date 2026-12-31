@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#605 Production follow-ups review fix round 2",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Revised plan/spec include three-phase Slice 3+4 rollout, break-glass WIF recovery, freeze enforcement (ruleset admin bypass removed after the recorded v0.22.1 freeze breach), and executable key-rotation precondition plus legacy secret cleanup. Review round 2 report docs/reports/review-change-605-round-2.report.json recorded F1-F5; this round addresses them. Reviewer findings F1-F5 all have concrete code/doc/branch changes."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan/spec revised 2026-12-31 with human-approved decisions and live freeze enforcement; phase branch/diff scopes verified by git diff and Pulumi preview; no new open design questions."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "No regression tests were changed in round 2 after round 1; round 1 targeted suites (release-guard/release-script 19 tests) remain green and cover strict ancestor, refreshed origin, default patch, invalid args/tags, non-release tags. Branch split infra files pass infra typecheck on all three phases."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "Phase A/B/C branches each pass pnpm --filter infra typecheck after split. Round 1 full checks passed: pnpm lint 9 tasks, pnpm typecheck 11 tasks, pnpm test 11 tasks (3504 tests), actionlint, bash -n, shellcheck. Phase-a full checks re-run after split."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "Stacked branches exist: fix/605-phase-a (prep), fix/605-phase-b (WIF/custom role), fix/605-phase-c (web cutover); original combined branch deleted. Read-only Pulumi preview on fix/605-phase-a before Phase A merge: 9 creates (web-runtime/github-ci-firestore SAs, deploy-sa-role-admin, deploy-sa-workload-identity-admin, web-runtime datastore/aiplatform/cloudtrace roles, ci-firestore-datastore-user, web-runtime-embeddings-read), 2 dashboard updates semantically equal, 0 deletes, 0 service/WIF changes. Cumulative preview snapshots: phase-b 11 creates/3 updates (only WIF provider update + custom role/binding beyond Phase A), phase-c 11 creates/1 delete/5 updates. Live ruleset 30985572 bypass_actors is empty and current_user_can_bypass never after the v0.22.1 freeze breach; production environment can_admins_bypass false verified."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "F1 fixed by three stacked phase branches with exact Phase A/B/C code trees and Phase A preview; F2 recorded v0.22.1 freeze breach in plan/reports/ticket and removed ruleset admin bypass live to enforce freeze until Phase B checks; F3 corrected ticket and report preview ordering to pre-merge phase previews; F4 added executable key-rotation precondition (old owner/key id recorded or unambiguous candidate; no impossible copy from GitHub; replacement-key recovery) in docs/plan/spec; F5 added explicit review/delete legacy FIRESTORE_SERVICE_ACCOUNT_KEY secret step and key-owner verification."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Phase B and Phase C phase-only previews cannot be run until Phase A and Phase B respectively have applied; cumulative snapshots were recorded to verify branch deltas, and phase-only previews remain mandatory pre-merge gates after prior phase apply.",
+      "impact": "high",
+      "validation": "After Phase A applies/IAM propagates, run read-only pulumi preview on fix/605-phase-b; after Phase B applies, run on fix/605-phase-c; stop on any cross-phase diff."
+    },
+    {
+      "text": "The v0.22.1 tag at f9f1b775 was a live freeze breach: it deployed pokedojo-web-prod without approval before the environment gate/restricted WIF existed. Ruleset admin bypass was removed after the breach; restore it only after Phase B negative/positive checks pass.",
+      "impact": "high",
+      "validation": "Re-audit gh run list --workflow=release.yml and v* tags before Phase B; verify bypass_actors empty/current_user_can_bypass never during freeze; restore RepositoryRole 5 bypass and verify after freeze lift."
+    },
+    {
+      "text": "Live Phase A/B/C applies, Firestore key rotation, WIF positive/negative workflow runs, runtime smoke, and Slice 5 approval-gated release remain post-merge operator gates in the revised plan; no infra was applied in this round.",
+      "impact": "medium",
+      "validation": "Run revised spec verification commands in a doctor.sh-passing pokedojo operator shell at each phase stop point."
+    },
+    {
+      "text": "Old passphrase remains only in public git history after the PR #639 rotation; all old provider credentials were revoked.",
+      "impact": "low",
+      "validation": "Optional history rewrite separately."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "All round 2 findings F1-F5 have concrete fixes; phase branches and previews exist and live freeze enforcement is on. Remaining uncertainty is deployment-time only: Phase B/C phase-only previews, applies, key rotation, WIF tests, runtime smoke, and release approval.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 0,
+    "implement.tests_passed": 3504,
+    "implement.files_changed": 12,
+    "implement.fix_round": 2,
+    "implement.confidence": 90,
+    "implement.audits_missing": 0
+  }
+}

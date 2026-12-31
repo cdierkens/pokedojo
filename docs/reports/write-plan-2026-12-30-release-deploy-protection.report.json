@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "f01ac33af5cfe72a81d690ad05d0b1dcc56ed3485a5f5558c29d5f22728a9ac3",
+  "subject": "docs/plans/2026-12-30-release-deploy-protection.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Read ticket #605 through gh; Source artifact links docs/discoveries/2026-12-30-post-public-next-work.md, its report docs/reports/discover-2026-12-30-post-public-next-work.report.json, and passing challenge docs/reports/challenge-artifact-discovery-2026-12-30-post-public-next-work-round-3.report.json (confidence 88, no missing audits). Ticket claimed by cdierkens, labeled stage:plan, Pokedojo board In progress, worktree section recorded on the ticket after creating branch fix/605-release-deploy-protection at .worktrees/fix-605-release-deploy-protection off origin/main 2952e34a. Plan and discovery artifacts copied into the worktree; baseline lint/typecheck/test passed (cached)."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, docs/agents/release.md, docs/infrastructure.md, docs/agents/issue-tracker.md, docs/agents/tracker-notes.md, .agents/skills/infrastructure-changes/SKILL.md, .agents/skills/checking-deploy-status/SKILL.md, .github/workflows/{ci,release,deploy-infra}.yml, infra/cicd.ts, infra/web.ts, infra/ingest.ts, infra/index.ts, scripts/release.sh, apps/web auth/identity, embeddings and Card Search Vertex paths, and live gh repo/ruleset/environment/branch-protection/PR/issue state. Live GCP operator inspection remains unavailable because doctor.sh reports missing pokedojo profile env and project riseworksprod; the plan records that as a stop point and deferred audit."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "One grilling round asked five frontier decisions on 2026-12-30: minimal release.yml patch with environment/tag guard, include #591 safe release command/docs, WIF restriction plus dedicated web runtime SA, main-only manual dispatch guards while keeping dispatch, and rotate/scope FIRESTORE_SERVICE_ACCOUNT_KEY_B64 while deferring WIF replacement until after #631. Chris answered 'Yes', accepting all five recommendations. Routine reversible details recorded in the plan; challenge rounds then added the production environment claim requirement, Pulumi-managed CI Firestore SA, release freeze, and negative verification cases."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan has frontmatter title/status draft/date, Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses (None with reason), five vertical slices with value/scope/behavior/acceptance/verification/docs/depends/rollback, Risks and stop points, and Open questions. Challenge round 8 passed all 12 plan checklist ids at confidence 86 with no findings after R1-F1 through R7-F2 were fixed across rounds 1-7."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Plan records chosen minimal release workflow, #591 alignment, WIF claim restriction requiring production environment on tag deploys, dedicated least-privilege web runtime SA, main-only manual dispatches, Pulumi-managed CI Firestore SA plus operator key rotation, explicit apply/merge order, and rollback coupling. Rejected alternatives recorded. Independent challenge round 8 passed all 12 plan checks at confidence 86 with no findings and no missing audits."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or ADR was written; the decisions are recorded in the plan. The approved decisions are reversible configuration changes plus a security identity split; no unconfirmed glossary or ADR document was created."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Live GCP IAM, the deployed WIF attribute condition, deploy-SA role bindings, runtime SA apply behavior, and the service account owning FIRESTORE_SERVICE_ACCOUNT_KEY_B64 were not inspected because operator credentials are unavailable in this shell (doctor.sh fails and no ADC).",
+      "impact": "medium",
+      "validation": "Run read-only operator-shell IAM/WIF/key inspection before implementing Slices 3 and 4."
+    },
+    {
+      "text": "The plan, discovery, challenge reports, and planning report are untracked files in the ticket worktree and need to be included with the worktree docs when committed.",
+      "impact": "low",
+      "validation": "Stage the discovery, challenge, plan, and report files together before creating the PR."
+    },
+    {
+      "text": "#631 may change the workflows that consume FIRESTORE_SERVICE_ACCOUNT_KEY_B64 before this work lands.",
+      "impact": "medium",
+      "validation": "Re-check current secret consumers and manual CI verification command before Slice 4 and Slice 5."
+    },
+    {
+      "text": "The worktree was fast-forwarded from 2952e34a to 3b614853 (#633) after round 8; the plan file did not change and baseline checks were not rerun after the fast-forward because this stage adds docs only.",
+      "impact": "low",
+      "validation": "Run the slice verification checks during implementation on the updated branch."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Independent challenge round 8 passed all 12 plan checklist ids at confidence 86 with no findings and no missing audits. Rounds 1-7 found and the plan fixed R1-F1 through R7-F2, including legacy tag WIF bypass, runtime roles, Pulumi IAM ownership, freeze/apply order, negative and positive WIF verification, and rollback coupling. Plan is grounded in repository code, live GitHub state, ticket/discovery artifacts, and green baseline lint/typecheck/test. Live GCP IAM/WIF/deploy-SA roles/Firestore key ownership remain unaudited until an operator shell is available, with stop points recorded in Slices 3 and 4.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Plan approved by Chris on 2026-12-31 and handed off to write-spec."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 5,
+    "plan.questions": 5,
+    "plan.rounds": 1,
+    "plan.confidence": 86,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}

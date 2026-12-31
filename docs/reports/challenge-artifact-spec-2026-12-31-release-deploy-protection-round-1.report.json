@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "sha256:a5c1b56af5646db1013f19afba9dce2497a9addb0d0a55664078bb00d1b9e549",
+  "subject": "docs/specs/2026-12-31-release-deploy-protection.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "Spec source points trace to active approved plan docs/plans/2026-12-30-release-deploy-protection.md and plan challenge round 8 pass report (confidence 86, no findings). Most slices map cleanly: live ruleset/environment, release.yml environment/guard, ci.yml and deploy-infra.yml main guards, release.sh preconditions, WIF condition/mappings, web runtime SA, CI Firestore SA, docs, rollback, and tests. Two required plan checks are dropped from the mechanical spec. Finding S1-F1: plan Slice 3 verification (plan line 207) requires removing `.github/workflows/release.yml` from the temporary throwaway branch so the temporary `v*` test tag triggers no production release run, and requires stopping/reverting WIF if any release run triggers; spec test 13 line 191 and post-merge checks line 218 omit both. Finding S1-F5: plan Slice 4 acceptance/verification (plan lines 221-222) requires confirming the Slice 4 merge-push CI deploy-infra apply matches preview and authenticates with the new WIF provider as the push-main positive check recorded before Slice 5 (also Slice 5 dependency lines 237-239); spec operator checks line 219 and test 14 line 192 omit that check, and Slice 5 verification line 220 reduces the plan's exact production smoke routes to 'live smoke routes'."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The spec makes no new product, behavior, or policy choice beyond the approved plan decisions lines 106-122. It preserves minimal release.yml patch, #591 inclusion, WIF restriction plus web runtime SA, main-only dispatch guards, and Pulumi-managed CI Firestore SA with operator key rotation. Implementation-time facts (live deploy-SA roles, Firestore key owner, sole-owner environment approval, runtime role gaps) are routed to operator checks and stop points at spec lines 217-220 and 237, matching plan risks/open questions. The only open implementation choice is the section 7 file placement, recorded under spec-scope finding S1-F4 rather than a new product decision."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Most cited touchpoints resolve against current worktree HEAD 3b614853: release.yml:54-84 lacks environment and guard; ci.yml:176-292 has three deploy jobs without main-ref guards; deploy-infra.yml:10-48 lacks main guard; scripts/release.sh:27-29 tags current HEAD; infra/cicd.ts:47-66 maps only subject/repository and has no workloadIdentityPoolAdmin/roleAdmin; infra/cicd.ts:69-204 roles match; infra/web.ts:27-49,61-69 runs both services as deploySAEmail and binds embeddings viewer; infra/index.ts:101,117-122 wires createCiCd/createWebServices; infra/ingest.ts:201-207,283-295 gives the actAs runtime-SA pattern; apps/web identity.server.ts:91-118, packages/db embeddings/embedding-index.ts:127-145, card-function-search-live.ts:199-233, and apps/web/package.json match runtime roles. Finding S1-F2: spec line 103 names `gcp.iam.CustomRole`, which is not exported by installed @pulumi/gcp 9.23.0 (infra/package.json dependency, pnpm-lock.yaml:2864); the project custom-role resource is `gcp.projects.IAMCustomRole` (infra/node_modules/@pulumi/gcp/projects/iamcustomRole.d.ts). Finding S1-F4: section 7 line 120 also offers a new `infra/firestore-ci.ts` alternative not in the plan's Slice 4 scope (`infra/cicd.ts` and `infra/index.ts` outputs)."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Arguments, exit codes, tag regex, output/error contracts, WIF claim mappings/condition, GitHub ruleset/environment fields, SA emails, and role lists are explicit and match the plan. Finding S1-F2 leaves the custom-role shape incorrect/incomplete: `gcp.iam.CustomRole` does not exist in @pulumi/gcp 9.23.0, and the binding text at line 103 does not name the project IAM member resource (`gcp.projects.IAMMember`) or state that its `role` input is the `gcp.projects.IAMCustomRole.name` output (e.g. projects/pokemon-496719/roles/pokedojoWebSession). `firebaseauth.users.createSession` is a valid supported custom-role permission per Firebase IAM permission documentation. The environment PUT body at line 213 also says 'required reviewer user cdierkens (resolve user id)' without showing the `reviewers: [{type: \"User\", id: <id>}]` object shape; low-importance, but add it for mechanical operator commands."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Spec adds two Vitest files under scripts/lib using temp git repos and a local bare origin, matching the @pokedojo/scripts package (scripts/package.json has vitest devDependency and `test`: `vitest run`). Guard tests 1-5 cover valid, malformed, non-ancestor, failed-fetch, and usage paths (missing empty-arg and >2-arg assertions despite the line 38 contract). Finding S1-F3: release-script tests 6, 7, 8, and 9 can pass against the current unmodified scripts/release.sh: local-tag rejection (test 6) already exits 1 with git's \"already exists\" fatal, remote-tag rejection (test 7) already exits 1 because push is rejected while the remote ref stays unchanged (current script creates a local tag first, which test 7 does not assert), and clean-main explicit/bump happy paths (tests 8-9) match current behavior. Test 5's 'no tag' is ambiguous between local and remote. Finding S1-F1: test 13 omits the plan-required removal of release.yml from the throwaway branch and the assertion that only the throwaway workflow runs."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Repository verification commands are valid repo commands: actionlint on the three workflows, `bash -n` and shellcheck on both scripts, targeted vitest under @pokedojo/scripts, `pnpm --filter infra typecheck` (infra/package.json has typecheck tsc --noEmit), and root lint/typecheck/test. Live GitHub commands match current empty rulesets/environments and expected deployment-branch-policies path. Finding S1-F5: line 219 omits the required Slice 4 merge-push CI deploy-infra apply and push-main positive WIF check plus recorded run URL before Slice 5; line 220 replaces the plan's exact production smoke routes (`/`, `/release-notes`, `/newsletter`, `/toolbelt/card-search`, `/auth/session`) with 'live smoke routes'. Finding S1-F1 leaves the Slice 3 negative-test stop condition for any triggered production release run absent from lines 218 and 237. Slice 5 `gh run list --workflow=release.yml --limit=1` waiting-then-success check from the plan is also not spelled out."
+    },
+    {
+      "id": "spec-docs",
+      "status": "fail",
+      "evidence": "Spec section 8 covers release.md command/preconditions/fallback/environment/rollback/inspection, checking-deploy-status pnpm release notes, and infrastructure.md WIF/deploy roles/web runtime/CI Firestore/key rotation/apply order/residual risk. Finding S1-F6: plan Slice 1 requires release.md recovery steps for temporarily disabling a broken ruleset and updating reviewers (plan line 176); plan Slice 4 requires documenting old-account cleanup and noting #631 may move Firestore secret consumers (plan lines 220-223); spec lines 134 and 140 omit those explicit items. docs/infrastructure.md:23 currently claims 'Resources (38 total)' with a module table; adding the web runtime SA, custom role, bindings, and CI Firestore SA without instructing an update leaves current-state docs stale. Plan Slice 5 docs confirmation/operator note is only partially reflected by line 228."
+    },
+    {
+      "id": "spec-scope",
+      "status": "fail",
+      "evidence": "The follow-up scope (new scripts/release-guard.sh, workflow guards, release.sh rewrite, Pulumi identity changes, operator key steps, docs, tests) stays within the approved plan's non-goals and avoids #604/#631 work, WIF replacement of the Firestore key, deploy-SA split, and production ingest/infra deploys. Finding S1-F4: section 7 line 120 leaves an implementation choice open between `infra/cicd.ts` and a new `infra/firestore-ci.ts` ('choose one file'), while plan Slice 4 scope names `infra/cicd.ts` (and `infra/index.ts` outputs if needed); this leaves mechanical scope unclear and contradicts mechanical spec expectations."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps are explicitly 'None' at line 241, matching plan open questions 'None' (plan line 262). Implementation-time facts (live GCP IAM/WIF/key owner, exact runtime role gaps, sole-owner environment approval) are routed to operator checks and stop points at spec lines 217-220 and 237 rather than hidden. The committed literal PULUMI_CONFIG_PASSPHRASE example in docs/infrastructure.md:13 is an adjacent security question outside this plan's scope; it is recorded in openQuestions and uncertainty without printing the value."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec file docs/specs/2026-12-31-release-deploy-protection.md is a new dated record (not tracked in git at HEAD 3b614853) with title, status: draft, date: 2026-12-31, matching pre-approval spec state; plan is status: active dated 2026-12-30 approved by Chris on 2026-12-31; ticket #605 is OPEN, assigned cdierkens, labels include stage:spec and planning metadata records plan approval. No earlier dated record was rewritten. Existing reports for this key are plan reports only; no spec reports exist for 2026-12-31-release-deploy-protection, so round 1 is correct. Worktree HEAD 3b614853 is one commit behind remote main fcdbd05d; the newer commit only adds docs/reports/release-change-621.report.json per GitHub compare API and does not touch cited files. docs/reports realpath resolves to the worktree docs/reports with no symlink redirect; destination did not exist and was not a symlink; report written through a new temp file renamed into place without overwriting any earlier round."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S1-F1",
+      "severity": "high",
+      "location": "docs/specs/2026-12-31-release-deploy-protection.md:191 (test 13), :218, :237",
+      "summary": "Negative WIF test omits the plan's required removal of `.github/workflows/release.yml` from the throwaway branch and the no-production-release-run assertion/stop condition. Trigger: implementer follows test case 13 on a temp branch from main; pushing the temporary `v*` tag pointing at that commit also triggers Release (Production), creating a release run on a throwaway commit during the freeze instead of only the throwaway no-environment workflow. Consequence if accepted: a production release workflow run can be created on a non-main throwaway commit, violating plan Slice 3's safety condition and risking accidental approval/deploy; the spec also lacks the plan's explicit stop/revert-WIF condition when any release run triggers. Fix direction: add to test 13/post-merge verification: create the temp branch from current main, delete `.github/workflows/release.yml` in that temp commit, add only the throwaway push workflow for branch and `tags: ['v*']` with `id-token: write` and no `environment:`, push branch then tag, assert only the throwaway run exists, fails at auth with provider-condition denial, and no release.yml run exists; add the stop condition to revert WIF immediately if any production release run triggers or auth succeeds, and delete the temp tag/branch afterward.",
+      "evidence": "Plan docs/plans/2026-12-30-release-deploy-protection.md:207 requires removing `.github/workflows/release.yml` from the temporary branch so no production release run can trigger, confirms only the throwaway run triggers, and says stop and revert WIF immediately if any production release run triggers or auth succeeds. Spec line 191 only says 'temp branch + throwaway on: push workflow fails WIF auth on branch push and on a v* temp test tag' and line 218 says 'as in plan' without the removal/no-run assertion; line 237 stop points omit the triggered-release-run condition. Current release.yml:3-6 triggers on any `v*` tag push."
+    },
+    {
+      "id": "S1-F2",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-release-deploy-protection.md:103 (also :155)",
+      "summary": "The spec names a nonexistent Pulumi resource `gcp.iam.CustomRole` for the web session-cookie custom role and leaves the binding resource/value shape implicit. Trigger: implementer writes `new gcp.iam.CustomRole(...)` in infra/cicd.ts per line 103; @pulumi/gcp 9.23.0 has no `iam.CustomRole` export, so typecheck/implementation fails or forces an unplanned resource choice. Consequence if accepted: implementation cannot proceed mechanically and the custom role/binding may diverge from the intended `projects/pokemon-496719/roles/pokedojoWebSession` shape. Fix direction: use `gcp.projects.IAMCustomRole` with `roleId: 'pokedojoWebSession'`, `title: 'PokeDojo Web Session Cookie'`, `permissions: ['firebaseauth.users.createSession']`, and optional explicit `project`; bind it with `gcp.projects.IAMMember` at project scope where `role` references the custom role's `.name` output and `member` is `serviceAccount:${webRuntimeSa.email}`. Also spell the environment PUT reviewer object shape `reviewers: [{ type: 'User', id: <cdierkens user id> }]` at line 213.",
+      "evidence": "infra/package.json uses @pulumi/gcp ^9.23.0; pnpm-lock.yaml:2864 resolves 9.23.0; infra/node_modules/@pulumi/gcp/iam/index.d.ts has no CustomRole export; infra/node_modules/@pulumi/gcp/projects/iamcustomRole.d.ts exports `gcp.projects.IAMCustomRole` with roleId/title/permissions/project/name and example usage. Existing project IAM binding pattern is infra/cicd.ts:75-183 using `gcp.projects.IAMMember`; runtime actAs pattern is infra/ingest.ts:283-295 using `gcp.serviceaccount.IAMMember`. Public Firebase IAM docs confirm `firebaseauth.users.createSession` is a supported custom-role permission."
+    },
+    {
+      "id": "S1-F3",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-release-deploy-protection.md:180-185 (tests 5-9, especially 6-7)",
+      "summary": "Several release-script tests would pass against the unmodified scripts/release.sh, so they do not lock the new preconditions and error behavior. Trigger: run spec tests 6 (existing local tag), 7 (existing remote tag), 8 (clean-main explicit vX.Y.Z), and 9 (patch/minor/major bump) against current scripts/release.sh:27-29. Test 6 passes because `git tag` already fails with 'already exists' and exit 1; test 7 passes because `git push` fails with exit 1 and the remote tag stays at the original commit while the test ignores the local tag the old script created; tests 8-9 pass because the old script already tags/pushes the happy path. Consequence if accepted: a green test suite could hide missing branch/clean/fetch checks or wrong rejection ordering; test 7's intended remote ls-remote guard is also intercepted by `git fetch --tags` repopulating the local tag before step 6. Fix direction: specify distinctive new error messages in release.sh behavior (e.g., explicit local/remote tag refusal phrasing) and assert them in tests 6-7; assert both local and remote tag refs unchanged in every refusal test (and make test 5 check local tag too); for test 7 either adjust the fetch/check ordering so the remote check is actually exercised (for example fetch tags without overwriting/repopulating the test tag, or test the race branch explicitly) or remove the redundant step; add empty-argument and >2-argument test cases for release-guard.sh usage exit 2.",
+      "evidence": "Current scripts/release.sh:27-29 runs `git tag \"$TAG\"` then `git push origin \"$TAG\"` with no branch/clean/fetch/stale checks. On an existing local tag, `git tag` exits 1 and stderr contains 'already exists', satisfying test 6's assertions. On an existing remote tag with local tag deleted, current `git tag` creates a local tag then `git push` exits 1 and the remote ref is unchanged, satisfying test 7's stated assertions. On clean main equal origin/main, current script succeeds for explicit v1.2.3 and bump-from-v1.2.3, satisfying tests 8-9. Spec step 3 line 71 uses `git fetch origin main --tags --prune`, which fetches remote tag v1.2.3 into local refs before step 6, so the new local-tag check catches test 7 before step 7's `ls-remote` guard."
+    },
+    {
+      "id": "S1-F4",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-release-deploy-protection.md:120 (section 7)",
+      "summary": "Section 7 leaves the implementation file placement open: 'In infra/cicd.ts (or a new infra/firestore-ci.ts imported by infra/index.ts; choose one file...)'. Trigger: implementer chooses either file, so the mechanical touchpoint is undefined and may diverge from the plan's stated Slice 4 scope. Consequence if accepted: review and spec-compliance checks cannot decide expected file/resource placement, and a new file adds unplanned structure; likely rework. Fix direction: pick one location in the spec, preferably `infra/cicd.ts` per plan Slice 4 scope (line 215), with explicit logical names and export in `infra/index.ts`; if a new module is actually required, route that scope change back to planning first.",
+      "evidence": "Plan Slice 4 Scope at plan line 215 says `infra/cicd.ts` (and `infra/index.ts` outputs if needed); spec line 120 offers `infra/cicd.ts` or a new `infra/firestore-ci.ts` and instructs 'choose one file'. Existing Pulumi entrypoint infra/index.ts:101 imports createCiCd from ./cicd and wires outputs."
+    },
+    {
+      "id": "S1-F5",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-release-deploy-protection.md:219-220, also :192 (test 14)",
+      "summary": "Post-merge verification drops the plan's Slice 4 merge-push CI deploy-infra apply/push-main positive WIF check and loosens Slice 5 production smoke checks. Trigger: implementer/operator follows spec operator checks line 219 and only runs manual `gh workflow run ci.yml -f deploy_target=none` plus Slice 3 workflow_dispatch positive checks; the real push-to-main WIF path (main push touching infra/**) and the Slice 4 merge-push apply matching the reviewed preview are never verified/recorded, even though Slice 5 depends on them. Also line 220 says only 'live smoke routes' instead of the plan's five exact routes, so a partial production smoke could pass. Consequence if accepted: the push-main WIF branch of the new condition and Slice 4 apply order could remain unverified before production release, and production behavior gaps could be missed. Fix direction: add explicit Slice 4 post-merge check: confirm the Slice 4 merge push CI deploy-infra job succeeds, applies exactly the reviewed preview, and its auth step succeeds with the new WIF provider; record the run URL before Slice 5 and add it to Slice 5 dependencies/stop points. Expand Slice 5 verification to `gh run list --workflow=release.yml --limit=1` waiting-then-success, `gh run view` approval, image tag/SHA match, and smoke `/`, `/release-notes`, `/newsletter`, `/toolbelt/card-search`, `/auth/session` plus Cloud Run permission-error log check.",
+      "evidence": "Plan Slice 4 acceptance criteria and verification lines 221-222 require the merge push CI deploy-infra apply to match the reviewed preview and authenticate with the new WIF provider, recorded as the push-main positive WIF check before Slice 5; plan Slice 5 Depends on line 239 includes Slice 4's push-to-main WIF check succeeding; plan Slice 5 verification line 237 lists exact routes and run/image checks. Spec line 219 lists only SA/policy reads, key create/delete, secret set, manual `gh workflow run ci.yml -f deploy_target=none`, `gh run watch`; test 14 line 192 lists only workflow_dispatch deploy-infra.yml and ci.yml web dev; line 220 only says 'live smoke routes'."
+    },
+    {
+      "id": "S1-F6",
+      "severity": "low",
+      "location": "docs/specs/2026-12-31-release-deploy-protection.md:134, :140, :226",
+      "summary": "Spec docs updates drop several required plan documentation details and leave a current-state count stale. Trigger: implementer updates docs only from the bullet list; release.md lacks explicit commands to temporarily disable a broken ruleset and update reviewers, infrastructure.md lacks old-account cleanup and the #631 consumer-overlap note, and infrastructure.md's 'Resources (38 total)' count/table is not updated after adding the web runtime SA, custom role, bindings, and CI Firestore SA. Consequence if accepted: operators may not have tested recovery commands during the freeze/rollback window and infra docs become inaccurate, causing rework or operational errors. Fix direction: add the explicit release.md recovery items (temporarily disable ruleset, update reviewers), infrastructure.md old-account cleanup and #631 note, and instruct updating the resources count/table and workflow trigger/main-only notes in docs/infrastructure.md; include the Slice 5 confirmation/operator note in release.md or the ticket report as plan requires.",
+      "evidence": "Plan Slice 1 docs line 176 requires release.md inspection, how to temporarily disable a broken ruleset, and how to update reviewers. Plan Slice 4 behavior line 220 requires documenting old-account cleanup and noting #631 may move secret consumers; docs updates line 223 repeats infrastructure docs scope. Spec lines 134 and 140 list inspection/recovery endpoints and key rotation/WIF follow-up but not those items. Current docs/infrastructure.md:23 says '### Resources (38 total)' followed by a module table; adding the planned resources will make that stale or incomplete."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Live GitHub settings re-read on 2026-12-31 UTC match the plan snapshot: rulesets [], environments only copilot, main branch protection requires only Success, repo public with 0 forks, secret names include FIRESTORE_SERVICE_ACCOUNT_KEY_B64 and PULUMI_CONFIG_PASSPHRASE (names only, no values read/printed), #604 and #602 OPEN, #591 and #631 OPEN.",
+      "impact": "low",
+      "validation": "Re-run gh settings/issue checks immediately before Slice 1 apply and Slice 5 release."
+    },
+    {
+      "text": "Ticket #605 is OPEN, assigned cdierkens, labels ready-for-human, priority:P1, area:infra, stage:spec; body records plan approval and round-8 plan challenge pass; ticket planning metadata matches the worktree/plan.",
+      "impact": "low",
+      "validation": "Keep ticket status/metadata current through spec gate and implementation."
+    },
+    {
+      "text": "Worktree HEAD 3b614853 is one commit behind remote main fcdbd05d; GitHub compare shows the newer commit only adds docs/reports/release-change-621.report.json and does not touch spec-cited workflow/infra/script/doc files.",
+      "impact": "low",
+      "validation": "Sync/merge latest origin/main before implementation and re-run baseline checks."
+    },
+    {
+      "text": "Live GCP IAM/WIF provider state, deploy-SA roles/iam.workloadIdentityPoolAdmin and roleAdmin grants, runtime SA roles/custom-role apply behavior, and current FIRESTORE_SERVICE_ACCOUNT_KEY_B64 owner were not inspected because operator credentials are unavailable; plan and spec route read-only inspection to Slices 3-4 stop points.",
+      "impact": "medium",
+      "validation": "In an operator shell with doctor.sh passing on project pokemon-496719, read WIF provider mappings/condition, deploy-SA policy, runtime roles, and Firestore key owner before Slices 3-4 apply."
+    },
+    {
+      "text": "The installed Pulumi GCP provider is @pulumi/gcp 9.23.0 and exposes gcp.projects.IAMCustomRole rather than gcp.iam.CustomRole; firebaseauth.users.createSession is supported for custom roles per public Firebase IAM documentation.",
+      "impact": "medium",
+      "validation": "Use the corrected resource class during implementation and run pnpm --filter infra typecheck plus branch-only pulumi preview before merge."
+    },
+    {
+      "text": "The docs/infrastructure.md:13 literal PULUMI_CONFIG_PASSPHRASE example was treated as a potential secret-bearing value; it was not copied into this report and was not compared against the GitHub secret. Its equality to the repo secret is unknown.",
+      "impact": "medium",
+      "validation": "Human/security review should determine whether that passphrase example is live material and rotate/remove it in a separate change if needed."
+    }
+  ],
+  "openQuestions": [
+    "Does the committed PULUMI_CONFIG_PASSPHRASE example at docs/infrastructure.md:13 match the repo secret? The value was not read or printed; if it is live stack encryption material in a public repo, it needs a separate rotation/removal decision outside plan #605.",
+    "Will the group attributes/condition using attribute.environment map and evaluate correctly for non-environment jobs (push main and workflow_dispatch main) as well as the production-environment tag push? Live WIF positive/negative tests are required before lifting the release freeze."
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round-1 spec challenge read the full spec (docs/specs/2026-12-31-release-deploy-protection.md), active approved plan docs/plans/2026-12-30-release-deploy-protection.md, plan challenge round-8 pass report, discovery 2026-12-30-post-public-next-work.md, ticket #605 body/comments/labels/planning metadata, cited workflow/infra/script/doc/skill/package/auth/embeddings/Vertex files, live GitHub rulesets/environments/branch-protection/secret-name/issue/PR metadata, and current release.sh plus installed @pulumi/gcp 9.23.0 exports; worktree HEAD 3b614853 and remote main fcdbd05d were checked read-only. Found 6 supported findings: S1-F1 high omission of release.yml removal/no-release-run safety assertion and stop condition in the negative WIF test; S1-F2 medium nonexistent gcp.iam.CustomRole resource class and implicit binding shape; S1-F3 medium release-script tests 6-9 passing against current unmodified scripts/release.sh with ambiguous/insufficient assertions; S1-F4 medium open file-placement choice contradicting plan scope; S1-F5 medium omitted Slice 4 merge-push CI apply/push-main WIF check and loose Slice 5 production smoke routes; S1-F6 low omitted docs recovery/cleanup items and stale infrastructure resource count. Risks left open: live GCP IAM/WIF/deploy-SA role grants, custom role apply/IAM propagation and non-environment WIF mapping behavior, runtime role set, FIRESTORE_SERVICE_ACCOUNT_KEY_B64 owner, sole-owner environment approval, ruleset admin bypass/API behavior, #631 overlap on Firestore secret consumers, remote main one doc-only commit ahead, and the unverified committed PULUMI_CONFIG_PASSPHRASE example at docs/infrastructure.md:13. Missing audits: no required spec-stage audit is missing; the live operator GCP IAM/WIF/key-owner audit remains an implementation-time verification with explicit stop points. What would raise confidence: fix S1-F1 through S1-F6, re-run this spec check in a fresh context, verify actionlint/shellcheck/vitest/infra typecheck after implementation, and obtain operator read-only live IAM/WIF/key-owner evidence and controlled WIF positive/negative plus environment-approval checks during Slices 1-5. Calibration remains uncalibrated because no calibration records exist for this skill version, model, and harness.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "High severity finding S1-F1 (negative WIF test omits required release.yml removal/no-release-run safety check and stop condition).",
+      "Four medium findings affecting mechanical touchpoints, test validity, scope clarity, and post-merge verification (S1-F2 through S1-F5).",
+      "Unresolved open question about the committed PULUMI_CONFIG_PASSPHRASE example in docs/infrastructure.md:13 (value not read/printed).",
+      "Live operator GCP IAM/WIF/key-owner audit remains deferred to implementation stop points."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 68,
+    "challenge.findings_total": 6,
+    "challenge.risks_open": 6,
+    "challenge.audits_missing": 0
+  }
+}

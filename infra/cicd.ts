@@ -42,6 +42,27 @@ export function createCiCd(args: {
         ],
     });
 
+    // Service account for GitHub Actions deploys
+    const deploySa = new gcp.serviceaccount.Account("github-deploy-sa", {
+        accountId: "github-deploy",
+        displayName: "GitHub Actions Deploy",
+    });
+
+    // Phase A: grant these one deploy ahead of Phase B, which updates the WIF
+    // provider and creates the custom session-cookie role. IAM propagation needs
+    // a separate apply; do not rely on same-apply grants.
+    new gcp.projects.IAMMember("deploy-sa-workload-identity-admin", {
+        project,
+        role: "roles/iam.workloadIdentityPoolAdmin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
+    new gcp.projects.IAMMember("deploy-sa-role-admin", {
+        project,
+        role: "roles/iam.roleAdmin",
+        member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
+    });
+
     // --- Workload Identity Federation (GitHub Actions → GCP) ---
 
     const wifPool = new gcp.iam.WorkloadIdentityPool("github-pool", {
@@ -50,6 +71,7 @@ export function createCiCd(args: {
         description: "WIF pool for GitHub Actions CI/CD",
     });
 
+    // Phase B tightens WIF after the Phase A IAM grants have propagated.
     const wifProvider = new gcp.iam.WorkloadIdentityPoolProvider("github-provider", {
         workloadIdentityPoolId: wifPool.workloadIdentityPoolId,
         workloadIdentityPoolProviderId: "github-actions",
@@ -65,10 +87,43 @@ export function createCiCd(args: {
         },
     });
 
-    // Service account for GitHub Actions deploys
-    const deploySa = new gcp.serviceaccount.Account("github-deploy-sa", {
-        accountId: "github-deploy",
-        displayName: "GitHub Actions Deploy",
+    // Phase A: dedicated least-privilege runtime identity. Cloud Run services
+    // stay on github-deploy until Phase C, after all runtime roles and bindings
+    // have propagated.
+    const webRuntimeSa = new gcp.serviceaccount.Account("web-runtime-sa", {
+        accountId: "web-runtime",
+        displayName: "Web Runtime",
+    });
+
+    new gcp.projects.IAMMember("web-runtime-datastore-user", {
+        project,
+        role: "roles/datastore.user",
+        member: pulumi.interpolate`serviceAccount:${webRuntimeSa.email}`,
+    });
+
+    new gcp.projects.IAMMember("web-runtime-aiplatform-user", {
+        project,
+        role: "roles/aiplatform.user",
+        member: pulumi.interpolate`serviceAccount:${webRuntimeSa.email}`,
+    });
+
+    new gcp.projects.IAMMember("web-runtime-cloudtrace-agent", {
+        project,
+        role: "roles/cloudtrace.agent",
+        member: pulumi.interpolate`serviceAccount:${webRuntimeSa.email}`,
+    });
+
+    // Phase A: dedicated least-privilege CI Firestore identity. Key material is
+    // created and rotated by an operator, never stored in Pulumi state.
+    const ciFirestoreSa = new gcp.serviceaccount.Account("github-ci-firestore-sa", {
+        accountId: "github-ci-firestore",
+        displayName: "GitHub CI Firestore",
+    });
+
+    new gcp.projects.IAMMember("ci-firestore-datastore-user", {
+        project,
+        role: "roles/datastore.user",
+        member: pulumi.interpolate`serviceAccount:${ciFirestoreSa.email}`,
     });
 
     // IAM: deploy SA can manage Cloud Run
@@ -93,7 +148,8 @@ export function createCiCd(args: {
         member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
     });
 
-    // IAM: deploy SA can act as itself (needed for Cloud Run deploy)
+    // IAM: deploy SA can act as itself and runtime service accounts (project-level
+    // role covers Cloud Run deploy actAs; no per-SA duplicate binding).
     new gcp.projects.IAMMember("deploy-sa-act-as", {
         project,
         role: "roles/iam.serviceAccountUser",
@@ -203,5 +259,13 @@ export function createCiCd(args: {
         member: pulumi.interpolate`principalSet://iam.googleapis.com/${wifPool.name}/attribute.repository/${githubRepo}`,
     });
 
-    return { deploySa, firebaseRulesAdmin, repository, wifPool, wifProvider };
+    return {
+        ciFirestoreSa,
+        deploySa,
+        firebaseRulesAdmin,
+        repository,
+        webRuntimeSa,
+        wifPool,
+        wifProvider,
+    };
 }

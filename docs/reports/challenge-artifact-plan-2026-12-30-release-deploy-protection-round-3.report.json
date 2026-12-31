@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-30-release-deploy-protection.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket #605 re-verified OPEN, assigned cdierkens, labels ready-for-human, priority:P1, area:infra, stage:plan. Its intended outcomes cover the v* tag ruleset, protected production environment, release.yml environment gate, main-only manual dispatch guards, restricted WIF, web runtime identity split, Firestore key rotation/scoping with documented roles, #591 release/docs/skill alignment, and one real approval-gated tag release. Plan Scope items 1-8 and Slices 1-5 cover each outcome. Non-goals lines 49-56 exclude #604's full gate, #631's fork-safe PR CI, replacing the Firestore key with WIF, further github-deploy splitting, and production ingest/infra deploys, matching the accepted decisions. The ticket's conditional shared Playwright/Firebase cache cleanup is not triggered because the plan changes neither content E2E nor cache setup. No ticket outcome is dropped or broadened without evidence."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "The chosen approach is grounded in current repo files and accepted decisions: minimal release.yml patch with environment: production and a pre-auth release-guard.sh; live tag ruleset and protected production environment before workflow merge with a explicit release freeze; main-ref guards on ci.yml and deploy-infra.yml deploy jobs; safe scripts/release.sh preconditions; WIF condition on repository plus main push, v* tag push with environment production, and main workflow_dispatch; dedicated web runtime SA with the runtime role set now including roles/aiplatform.user and roles/cloudtrace.agent; Pulumi-managed CI Firestore SA with operator key rotation; and explicit Pulumi-managed roles/iam.workloadIdentityPoolAdmin and roles/iam.roleAdmin prerequisites with propagation ordering. Round-2 approach finding R2-F1 is addressed by those bindings and live-role reconciliation. Remaining defects are execution details in verification for the WIF negative test and the Slice 1 environment API check (R3-F1 and R3-F2), not a flaw in the approach itself."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Re-verified material repo and live claims on 2026-12-30/31 UTC. Live gh: rulesets [], environments only copilot, main branch protection requires only Success, repo public with 0 forks; PR #604 OPEN CONFLICTING/DIRTY head 4fb49e0f base 7b306101, PR #602 OPEN CONFLICTING/DIRTY head 1316c137 base 7b306101, #591 OPEN priority:P2, #631 OPEN, #605 assigned. Repo citations resolve: release.yml:3-6,13-52,54-84 (v* trigger, no environment, deploy-web to pokedojo-web-prod); ci.yml:8-19,71-92,110-146,176-292 (dispatch input, Firestore secret jobs, deploy jobs); deploy-infra.yml:3-4,10-50 (dispatch-only WIF plus PULUMI_CONFIG_PASSPHRASE); infra/cicd.ts:47-66,69-204,199-204 (repository-only WIF mapping/condition, deploy SA roles without workloadIdentityPoolAdmin/roleAdmin, WIF binding); infra/web.ts:27-49,61-69 (both services as deploy SA, embeddings objectViewer); infra/ingest.ts runtime SA, deploy actAs, and aiplatform.user precedent; identity.server.ts createSessionCookie/verifySessionCookie local check; tracing.server.ts Cloud Trace when K_SERVICE set; embedding-index.ts:145 GCS download; card-function-search-live.ts parser/embedding call sites; scripts/release.sh:7-29 tags HEAD; docs/agents/release.md:12-34,55-56; checking-deploy-status SKILL.md:22-29; docs/infrastructure.md:32-70; infrastructure-changes SKILL.md gcloud read-only/mutation rule. Discovery, discovery report, and discovery challenge round-3 report paths exist. Playbook baseline commands were not re-run because the challenge is static read-only; the artifact's pasted baseline claim itself is not decision-critical."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Decisions lines 106-112 record the five human-settled choices: minimal release.yml patch without #604, include #591, restrict WIF and split the web runtime SA while keeping github-deploy for Pulumi/CI, keep main-only manual dispatch without a second environment, and provision/rotate a Pulumi-managed CI Firestore SA while deferring WIF replacement. Routine choices lines 116-122 record gh api settings, owner reviewer with v* tag policy, admin-only tag ruleset bypass, testable release-guard.sh, main-ref guards, pnpm release canonical path, and operator key-material exception. Rejected alternatives lines 126-137 state tradeoffs. No accepted decision is contradicted. R3-F1 and R3-F2 are verification and stop-point wording defects, not reversals of accepted decisions."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The five product, scope, behavior, and one-way rotation tradeoffs are the human-accepted decisions recorded in the plan. The sole-owner reviewer, admin ruleset bypass, and environment approval self-approval uncertainty are recorded as routine choices or risks rather than silently assumed new product decisions. The live key owner and exact runtime/new bindings remain implementation-time verification facts with explicit read-only inspection stops. R3-F1 and R3-F2 require wording and test-procedure fixes inside the accepted model, not a new human product choice."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "The plan covers the main behavior and failure paths: malformed or non-ancestor tag fails guard before WIF auth; failed fetch or missing origin/main fails closed; environment approval pending, rejected, or timed out blocks deploy before GCP auth; non-main dispatch skips deploy jobs with no auth; WIF condition mismatch including legacy no-environment tag workflows or old run reruns fails at auth; runtime permission gaps trigger smoke/log checks and minimal-role repair or rollback; key rotation keeps old key until manual CI verification; release rollback uses operator image update or forward-fix release without old tag reruns. The freeze exception conflict for the temporary v* test tag is a verification/operator-procedure defect recorded in R3-F1 rather than a missing core behavior path."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Five vertical outcome slices with valid ordering: Slice 1 live protected repository settings and release freeze before any workflow references production; Slice 2 guarded release workflow, main-ref deploy guards, safe release command and docs; Slice 3 WIF restriction, web runtime identity split, and negative WIF verification; Slice 4 Pulumi CI Firestore SA and key rotation; Slice 5 real approval-gated release. Each slice states Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback or stop. No slice is a horizontal layer. Round-2 R2-F2 slice ordering gap is fixed by placing Slice 1 settings and freeze first and requiring the freeze until Slice 3's negative WIF test passes. R3-F1 is a verification-step contradiction inside Slice 3, tracked under plan-verification."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Verification is largely concrete: actionlint, shellcheck, bash -n, release-guard.sh tests including malformed, non-ancestor, valid, and failed-fetch fail-closed cases, release.sh precondition tests, pnpm lint/typecheck/test, non-main ci.yml and deploy-infra.yml dispatch checks, Pulumi preview/apply, runtime smoke and Card Search/Cloud Trace checks, manual CI after key rotation, and a real tag release. Two supported gaps remain. R3-F1: Slice 3 line 206 specifies a temporary throwaway workflow with only `on: push: tags: ['v*']` and then requires running that workflow on a non-main branch dispatch. GitHub workflow_dispatch requires a `workflow_dispatch` trigger and a workflow present on the default branch or already registered; the described workflow has no dispatch trigger and is new on a temp branch, so the non-main dispatch WIF test cannot run as written. The same step pushes a v*-matching temporary tag before the freeze lifts, while Slice 1 line 171 and Risks line 244 say no v* tag pushes are allowed until the negative test passes, without recording a temporary-test-tag exception. R3-F2: Slice 1 line 175 says `gh api /repos/cdierkens/pokedojo/environments/production` shows the expected v* tag policy, but the environment endpoint returns only deployment_branch_policy flags; custom tag patterns are returned by the separate `/environments/production/deployment-branch-policies` endpoint."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and stop points cover unavailable GCP credentials and wrong project identity, unprotected environment auto-creation, release freeze window, legacy tag bypass, Pulumi IAM prerequisite gaps, Pulumi diff surprises, runtime SA permission gaps and Card Search fallback masking, sole-owner environment approval, tag ruleset bypass mistakes, Firestore key rotation failure, #631 overlap, residual broad deploy SA risk, and missing live GCP audit. Each slice has rollback or stop conditions. The only risk-wording issue is the freeze text at line 244 saying no v* tag pushes while Slice 3 verification requires a temporary v* test tag; that is recorded as part of R3-F1 under verification and can be fixed by naming the temporary test-tag exception."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "The plan updates docs/agents/release.md with repository settings, approval, inspection, recovery, release command/preconditions, main-only dispatch, rollback without old workflow reruns, and the release freeze; updates .agents/skills/checking-deploy-status/SKILL.md to agree on pnpm release and fallback preconditions; and updates docs/infrastructure.md with WIF claims/condition, deploy SA roles including new bindings, web runtime SA roles, CI Firestore SA/key rotation, and residual deploy SA risk. No glossary term, migration, or generated file is needed; line 124 records no ADR and records decisions in the plan. R3-F2 requires the verification/docs command to also read the deployment-branch-policies endpoint, which is a verification detail, not a missing doc surface."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Line 34 and ## Planning lenses lines 158-160 record Lenses: None with a concrete reason: workflows, Pulumi/IAM, a shell release script, and operator docs, with no UI, HTTP API contract, or database schema/migration surface. No new shared primitive, component, schema, contract, handler, or store is proposed. Existing pieces are cited and resolve: infra/cicd.ts WIF and deploy SA, infra/web.ts services and bucket binding, infra/ingest.ts runtime SA and serviceAccountUser pattern, scripts/release.sh, docs/agents/release.md, docs/infrastructure.md."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Frontmatter has title, status: draft, date: 2026-12-30, and the plan is a new dated record with no earlier dated record rewritten. The plan is present in the declared ticket worktree at docs/plans/2026-12-30-release-deploy-protection.md (SHA-256 ff65608f9ab48d7c904b8ba1755ea7694af3a54568e5788c0ad530cf80ad4571), branch fix/605-release-deploy-protection, HEAD and origin/main both 2952e34ac511a73bc79ac40063055bd829ec1c88. Existing challenge reports for key 2026-12-30-release-deploy-protection are round-1 and round-2 only, so round 3 is correct and does not overwrite an earlier round. docs/reports resolves inside the worktree with no symlink, and the round-3 destination was absent before writing. Prior rounds 1 and 2 are both outcome partial/recommendation revise, so this third consecutive revise maps to outcome fail/recommendation escalate with reason challenge-round-cap."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R3-F1",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md (Slice 3 Verification line 206; Slice 1 freeze line 171; Risks line 244)",
+      "summary": "The Slice 3 WIF negative test cannot be executed as written for the non-main dispatch case and conflicts with the release freeze. Trigger: follow line 206 literally by creating a temp branch with only a throwaway workflow whose trigger is `on: push: tags: ['v*']` (no workflow_dispatch), push a v*-matching temp tag, then try to run that throwaway workflow on a non-main branch dispatch. GitHub workflow_dispatch requires the workflow to declare workflow_dispatch and to exist on the default branch or already be registered; the described throwaway workflow has no dispatch trigger and is new on a temp branch, so the non-main dispatch WIF denial cannot be tested as instructed. Separately, line 171 says no v* release tag is pushed until the Slice 3 negative tag test passes and line 244 says no v* tag pushes are allowed in the window, while line 206 requires pushing a v*-matching temporary test tag before that test can pass; the exception for the temporary test tag is not recorded. Consequence: one of the three WIF negative cases (workflow_dispatch from a non-main ref) stays unproven, and an operator following the freeze literally cannot run the test or must violate the freeze, allowing Slice 3 to appear verified while that denial path was never exercised. Fix direction: make the throwaway workflow declare `workflow_dispatch` (and run it once via the tag push to register it before dispatch, or use a non-main branch push trigger for the WIF denial test), or dispatch an existing default-branch workflow modified only on the temp branch; explicitly record the temporary non-release v* test tag as the sole exception to the Slice 1 freeze until the negative test passes, and keep the assertion that the throwaway run fails at WIF auth with a provider-condition/permission denial.",
+      "evidence": "docs/plans/2026-12-30-release-deploy-protection.md:171 (freeze until Slice 3 WIF restriction and negative tag test pass), 206 (throwaway workflow `on: push: tags: ['v*']` plus non-main branch dispatch requirement and temp v* tag), 244 (risks says no v* tag pushes in the window); GitHub Actions workflow_dispatch event reference: 'This event will only trigger a workflow run if the workflow file exists on the default branch' and 'Once a workflow has run at least once, you can dispatch it against any branch or tag'; repo has no throwaway workflow on main (.github/workflows contains only ci.yml, deploy-infra.yml, release.yml)."
+    },
+    {
+      "id": "R3-F2",
+      "severity": "low",
+      "location": "docs/plans/2026-12-30-release-deploy-protection.md (Slice 1 Verification line 175; Slice 1 acceptance criteria; docs update line 176)",
+      "summary": "The Slice 1 verification command cannot confirm the production environment's v* tag policy. Trigger: after applying the production environment with required reviewer cdierkens and a custom deployment tag policy, run the stated `gh api /repos/cdierkens/pokedojo/environments/production`. The environment response shows protection rules and the deployment_branch_policy flags (protected_branches versus custom_branch_policies), but not the configured custom tag patterns; those are returned by the separate `/repos/cdierkens/pokedojo/environments/production/deployment-branch-policies` endpoint. Consequence: the acceptance check 'shows required reviewer and tag policy' can pass while the v* pattern is absent or wrong, leaving an approval gate whose deployment policy does not match the plan. Fix direction: add the deployment-branch-policies endpoint (or equivalent gh command) to Slice 1 verification and the docs inspection/recovery commands, and assert both the required reviewer rule and the exact v* custom tag pattern.",
+      "evidence": "docs/plans/2026-12-30-release-deploy-protection.md:170 (required reviewer cdierkens and deployment policy allowing v* tags only), 174-176 (acceptance and verification cite only `gh api /repos/cdierkens/pokedojo/environments/production` and docs commands reproducing the same JSON fields); live `gh api /repos/cdierkens/pokedojo/environments` response for the existing copilot environment contains protection_rules and deployment_branch_policy with no custom tag patterns; GitHub REST API exposes custom deployment branch policy patterns under /repos/{owner}/{repo}/environments/{environment_name}/deployment-branch-policies."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Live GitHub metadata checked on 2026-12-30/31 UTC matches the plan snapshot: rulesets [], environments only copilot, main branch protection requires only Success, repo public with 0 forks, PR #604/#602 OPEN CONFLICTING/DIRTY against base 7b306101, #591 OPEN P2, #631 OPEN, #605 assigned with the worktree recorded.",
+      "impact": "low",
+      "validation": "Re-run the gh api and issue/PR checks immediately before Slice 1 settings apply or Slice 5 release."
+    },
+    {
+      "text": "Live GCP IAM, the deployed WIF attribute condition, live github-deploy role bindings for roles/iam.workloadIdentityPoolAdmin and roles/iam.roleAdmin, and the current FIRESTORE_SERVICE_ACCOUNT_KEY_B64 owner were not inspected because the pokedojo operator credentials are unavailable in this environment; repo infra/cicd.ts and docs were used as the role source.",
+      "impact": "medium",
+      "validation": "In an operator shell with doctor.sh passing, read live WIF provider mappings/condition, deploy SA IAM policy, and Firestore key ownership before Slice 3 or Slice 4 apply."
+    },
+    {
+      "text": "The five decisions in the plan are treated as human-accepted because the caller stated the human accepted the recorded decisions; no additional ticket transcript is present beyond issue #605 metadata/comments and the plan.",
+      "impact": "low",
+      "validation": "Record the plan approval and accepted decisions on ticket #605 at the gate."
+    }
+  ],
+  "openQuestions": [
+    "Should the throwaway WIF negative workflow use a non-main branch push trigger or a registered workflow_dispatch trigger to prove workflow_dispatch rejection, and should the temporary v* test tag be the explicit sole exception to the Slice 1 release freeze?",
+    "Should Slice 1 docs and verification read the /environments/production/deployment-branch-policies endpoint to assert the exact v* tag pattern?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context Round-3 check read the full current plan in the ticket worktree, ticket #605 and comment, discovery and discovery challenge round 3, discovery report, Round-1 and Round-2 plan challenge reports, all cited workflow/infra/script/doc/skill/app files (github workflows, infra/cicd.ts, infra/web.ts, infra/index.ts, infra/ingest.ts, scripts/release.sh, docs/agents/release.md, checking-deploy-status and infrastructure-changes skills, docs/infrastructure.md, auth/tracing/Vertex/embeddings/Card Search code, package manifests), live gh repo/ruleset/environment/branch-protection/issue/PR metadata, and GitHub Actions/API documentation for workflow_dispatch and deployment branch policies. Round-1 findings R1-F1 through R1-F6 are resolved: production environment claim on tag WIF with legacy no-environment rejection and rollback doc update; roles/aiplatform.user and roles/cloudtrace.agent added with free-text and trace smoke checks; CI Firestore SA and role bindings moved into Pulumi with key material as operator secret step; Slice 1 settings reordered before workflow changes; release-guard.sh and negative tests added; plan present in the ticket worktree. Round-2 findings R2-F1 through R2-F3 are addressed: explicit Pulumi-managed workloadIdentityPoolAdmin and roleAdmin bindings with live role inspection and propagation ordering; explicit release freeze from Slice 1 until Slice 3 WIF negative test; fail-closed fetch test, actual non-main ci.yml/deploy-infra.yml dispatch checks, and v*-matching temp tag test with WIF denial assertion. Remaining supported findings: R3-F1 medium WIF negative test cannot run as written for non-main dispatch and conflicts with the freeze; R3-F2 low Slice 1 environment verification command omits the deployment-branch-policies endpoint needed to prove the v* tag policy. Risks left open: live GCP IAM/WIF/deploy-SA roles/Firestore key ownership not inspected; runtime SA role model and custom session-cookie role creation depend on operator apply; sole-owner environment approval and tag ruleset admin bypass behavior not exercised; #631 may change Firestore secret consumers before Slices 4-5. Missing audits: no required plan audit is missing, but the live GCP IAM/WIF and key-owner audit remains deferred to an operator shell. What would raise confidence: fix R3-F1 and R3-F2 in the plan docs/verification, then re-check with live operator-read IAM/WIF evidence and a controlled approval-gate and WIF negative test. This is the third consecutive revise round (rounds 1 and 2 were partial/revise), so the result maps to outcome fail/recommendation escalate with reason challenge-round-cap; calibration remains uncalibrated because no calibration records exist for this skill version, model, and harness.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: third consecutive revise round (rounds 1 and 2 were partial/revise), mapped to outcome fail and recommendation escalate.",
+      "Medium finding R3-F1: the Slice 3 throwaway workflow is declared only for tag push, cannot be dispatched on a temp branch as written, and the required v*-matching temp test tag contradicts the release freeze wording without a recorded exception.",
+      "Low finding R3-F2: Slice 1 environment verification reads only the environment endpoint, which does not expose the custom v* deployment tag pattern; the deployment-branch-policies endpoint is needed to prove the gate policy.",
+      "Live GCP IAM, WIF condition, deploy-SA role bindings, and Firestore key ownership were not inspected because operator credentials are unavailable; they remain deferred audits before Slices 3-4 apply.",
+      "Confidence 78 is below the default 80 threshold and the round cap requires a human decision on whether to correct the two verification defects and proceed or stop."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 78,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

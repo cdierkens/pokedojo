@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#605 fix/605-release-deploy-protection round-1 @ 927f06140a507def8f15866c39887691c6d925b6",
+  "outcome": "blocked",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed HEAD 927f06140a507def8f15866c39887691c6d925b6 on branch fix/605-release-deploy-protection at .worktrees/fix-605-release-deploy-protection; implementation commits 97ae36fa..HEAD; clean working tree at review start (only review report untracked at write time). Ticket Worktree record matches branch and path; plan active and approved; spec active and approved; plan challenge round 8 pass 86; spec challenge round 4 pass 87."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five independent fresh-context lenses ran against the diff, ticket, plan, spec, challenge reports, implementation report, repo files, and live GitHub state: behavior/plan conformance, architecture/maintainability, tests/edge cases, security/data safety, and risk-specific release/IAM boundaries. Their findings were passed to a separate fresh judge."
+    },
+    {
+      "id": "judge",
+      "status": "fail",
+      "evidence": "Judge merged A1+R3 into F7, rejected A3 and the unsupported R4 subclaim, accepted 18 findings including critical F1 (public live Pulumi passphrase exposure), high/block F2 (no break-glass path if restricted WIF denies main CI), and medium/block/fix findings around bundled Slice 3/4 apply, pre-merge preview ordering, live environment admin bypass, IAM propagation/cutover, key-rotation rollback, branch conflict, and missing tests. Verdict blocked/escalate at confidence 82."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected A3: tag regex duplication is a maintainability preference with no observed drift; malformed tag test coverage is folded into F18. Rejected R4 subclaim that old prod revisions lose embeddings bucket read when deploy SA binding is removed: github-deploy retains project roles/storage.admin, which includes object read. Both rejections recorded with evidence."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "fail",
+      "evidence": "F3 bundles Slice 3 and Slice 4 Pulumi changes in one commit/apply; F4 report and ticket place preview after merge instead of pre-merge; F5 freeze forbids only vX.Y.Z while release.yml triggers on v* and throwaway test omits release.yml removal; F13 success job changed despite spec prohibition; F14 resource count removed instead of updated; F15 skill omits malformed-tag note."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "F7 deploy SA grants itself workloadIdentityPoolAdmin/roleAdmin in the same apply that consumes them without IAM propagation; F16 duplicate serviceAccountUser grant and mislabeled docs; F17 undefined one-time Slice 3 references in permanent release contract."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "F11 guard tests do not cover strict ancestor or refreshed origin/main; F18 release script tests omit default no-argument patch and invalid argument/tag cases."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "F1 critical: docs/infrastructure.md:13 exposes a live Pulumi stack passphrase literal that decrypts six secure Pulumi config values in a public repo (no value copied). F6 production environment has can_admins_bypass true; F9 key rotation cannot restore previous secret as written; F12 version bump parses arbitrary non-release tags."
+    },
+    {
+      "id": "concern-release-iam",
+      "status": "fail",
+      "evidence": "F2 no break-glass recovery if WIF denies main CI; F3 bundled Slice 3/4 apply; F5 freeze scope and throwaway test safety; F7 IAM propagation risk; F8 web runtime IAM cutover race; F10 branch behind origin/main #636 with release.md conflict."
+    },
+    {
+      "id": "missing-audits",
+      "status": "fail",
+      "evidence": "Live pre-merge operator GCP audit missing: deploy-SA IAM policy inspection and out-of-band grants, pre-merge pulumi previews for Slice 3 and Slice 4, post-merge WIF positive/negative and runtime/key/release checks, and security rotation/history-scrub audit for the exposed passphrase. Live GitHub Slice 1 settings were audited and match except environment can_admins_bypass true."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "critical",
+      "summary": "Disposition: block. Public docs/infrastructure.md:13 contains a literal Pulumi stack encryption passphrase that decrypts six secure values in infra/Pulumi.dev.yaml on a public repo, exposing API keys and the newsletter unsubscribe secret. Fix: human security action to rotate the passphrase and every encrypted secret, replace the literal with a placeholder, and decide on history scrub/rewrite. Do not copy the value.",
+      "evidence": "docs/infrastructure.md:13; infra/Pulumi.dev.yaml has 6 secure entries; lens read-only pulumi config get exited 0 with documented value (stdout discarded); gh repo view shows public visibility; diff does not change line 13.",
+      "location": "docs/infrastructure.md:13"
+    },
+    {
+      "id": "F2",
+      "severity": "high",
+      "summary": "Disposition: block. No break-glass path exists if the restricted WIF condition denies main CI: rollback documented as main merge plus CI deploy-infra needs the same failing WIF auth, and feature-branch pulumi up/gcloud mutation is forbidden. Fix: document and test emergency operator-credential Pulumi recovery from a reverted main checkout or equivalent WIF rollback exception with freeze reinstated.",
+      "evidence": "docs/agents/release.md:114; docs/infrastructure.md:17-26; infra/cicd.ts:80-90; .agents/skills/infrastructure-changes/SKILL.md.",
+      "location": "docs/agents/release.md:114; docs/infrastructure.md:17-26"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. Slice 3 (WIF/runtime SA) and Slice 4 (CI Firestore SA) Pulumi changes are bundled in one commit/apply, so the required separate previews and merge-push check cannot both occur. Fix: split Slice 4 into a follow-up commit/branch after Slice 3 applies, or obtain explicit human approval to amend plan/spec for a combined apply.",
+      "evidence": "infra/cicd.ts:51-149 commit bdf86b93; plan Slice 3/4 verification; spec Slice 4 preview scope; implementation report lines 37/43/69/74.",
+      "location": "infra/cicd.ts:51-149"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Disposition: fix. Implementation report and ticket handoff place Slice 3/4 preview after merge instead of pre-merge; merging infra triggers pulumi up automatically. Fix: require read-only pre-merge pulumi preview from the worktree in an operator shell and record its diff before merge.",
+      "evidence": "docs/reports/implement-ticket-605.report.json assumptions/openQuestions; ticket Implementation pending steps; .github/workflows/ci.yml deploy-infra on push main.",
+      "location": "docs/reports/implement-ticket-605.report.json:37,43,45,69; ticket #605 Implementation"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Disposition: fix. Release freeze prohibits only vX.Y.Z tags while release.yml triggers on v*, so non-X.Y.Z v* tags or throwaway tags on commits with release.yml can deploy legacy no-environment production. Throwaway test exception also omits deleting release.yml from the throwaway commit and pre-checking no Release run. Fix: prohibit all v* tags during freeze except documented throwaway tag with release.yml removed and no Release run check.",
+      "evidence": "docs/agents/release.md:77-83; .github/workflows/release.yml:3-6; spec test 13 requirement.",
+      "location": "docs/agents/release.md:77-83"
+    },
+    {
+      "id": "F6",
+      "severity": "medium",
+      "summary": "Disposition: fix. Live production environment has can_admins_bypass true, allowing admin bypass of required reviewer even though sole owner can approve normally. Fix: update environment with can_admins_bypass false (keeping prevent_self_review false), update docs/verification, re-check via gh api.",
+      "evidence": "gh api /repos/cdierkens/pokedojo/environments/production returns can_admins_bypass true, reviewer cdierkens, prevent_self_review false; docs/agents/release.md:58-72.",
+      "location": "GitHub production environment; docs/agents/release.md:58-72"
+    },
+    {
+      "id": "F7",
+      "severity": "medium",
+      "summary": "Disposition: fix. Deploy SA grants itself roles/iam.workloadIdentityPoolAdmin and roles/iam.roleAdmin in the same Pulumi apply that updates WIF provider and creates custom role; dependsOn does not wait for IAM propagation, risking permission-denied partial apply. Fix: pre-grant in an earlier apply or split grants from consumers, inspect live IAM first, and handle propagation/retry explicitly.",
+      "evidence": "infra/cicd.ts:51-63,93,101-106,165-166 precedent comment; implementation report says live roles not inspected.",
+      "location": "infra/cicd.ts:51-63,93,101-106"
+    },
+    {
+      "id": "F8",
+      "severity": "medium",
+      "summary": "Disposition: fix. Web runtime IAM cutover races Cloud Run revisions: new runtime role/bucket bindings have no dependency edge to web services, and old deploy-SA bucket binding is removed in the same apply, so new dev/prod revisions can start before grants propagate and hit 403s, affecting prod without production gate. Fix: two-phase grant-before-cutover or explicit dependsOn/verify propagation before switching services and deleting old binding.",
+      "evidence": "infra/web.ts:27-69; infra/cicd.ts:108-136; production services switch to web-runtime in same apply.",
+      "location": "infra/web.ts:27-69; infra/cicd.ts:108-136"
+    },
+    {
+      "id": "F9",
+      "severity": "medium",
+      "summary": "Disposition: fix. Firestore key rotation overwrites FIRESTORE_SERVICE_ACCOUNT_KEY_B64 before saving the previous value; GitHub secrets cannot be read back, so the documented restore-previous-secret rollback is not executable. Fix: add explicit step to save current secret/old key JSON in operator secret store and verify restorable, or document creating a replacement key on old SA as recovery.",
+      "evidence": "docs/infrastructure.md:111-119; plan/spec require keeping old secret available until manual CI passes.",
+      "location": "docs/infrastructure.md:111-119"
+    },
+    {
+      "id": "F10",
+      "severity": "medium",
+      "summary": "Disposition: fix. Branch base 6a6b5a9e is behind origin/main f9f1b775 (#636) and conflicts in docs/agents/release.md; #636 changes rollback guidance to gh run rerun/manual Pulumi workflow, contradicting this branch's no-old-tag-rerun/forward-fix guidance. Fix: rebase/merge origin/main, resolve release.md preserving #636 release-notes additions and new rollback guidance, rerun checks.",
+      "evidence": "git merge-base HEAD origin/main 6a6b5a9e; origin/main f9f1b775; git merge-tree conflict in docs/agents/release.md.",
+      "location": "docs/agents/release.md:109-115; branch base vs origin/main"
+    },
+    {
+      "id": "F11",
+      "severity": "medium",
+      "summary": "Disposition: fix. Release guard tests tag the same commit as origin/main HEAD, so an equality regression passes; no strict ancestor or refreshed origin/main fetch test. Fix: add two-commit main case with older tagged ancestor and second-clone advanced origin/main case, asserting no tag creation/modification.",
+      "evidence": "scripts/lib/release-guard.test.ts:59-65 fixture one commit only.",
+      "location": "scripts/lib/release-guard.test.ts:59-65"
+    },
+    {
+      "id": "F12",
+      "severity": "low",
+      "summary": "Disposition: fix. Release version bump uses git describe with no tag pattern and parses arbitrary tags as semver, so a non-release tag can produce a wrong v* tag or arithmetic error. Fix: restrict describe with --match 'v[0-9]*.[0-9]*.[0-9]*' or validate selected tag with TAG_REGEX and fail closed; update spec accordingly.",
+      "evidence": "scripts/release.sh:43-52; tag ruleset protects only refs/tags/v*; spec command currently lacks filter.",
+      "location": "scripts/release.sh:43-52"
+    },
+    {
+      "id": "F13",
+      "severity": "low",
+      "summary": "Disposition: fix. Removed dead needs[job].result loop from ci.yml success job despite spec explicitly saying do not change success job. Fix: revert hunk or amend spec with approval to allow actionlint-driven cleanup.",
+      "evidence": ".github/workflows/ci.yml:312-315; spec section 3; actionlint pre-change error.",
+      "location": ".github/workflows/ci.yml:312-315"
+    },
+    {
+      "id": "F14",
+      "severity": "low",
+      "summary": "Disposition: fix. Removed stale Resources (38 total) count and replaced with state-authoritative note instead of updating count from preview/state as spec required. Fix: after pre-merge preview restore accurate count/table or amend spec with approval.",
+      "evidence": "docs/infrastructure.md:25-27; spec section 8.",
+      "location": "docs/infrastructure.md:25-27"
+    },
+    {
+      "id": "F15",
+      "severity": "low",
+      "summary": "Disposition: fix. checking-deploy-status skill omits malformed-tag failure note required by spec. Fix: add malformed vX.Y.Z tag failure to skill note.",
+      "evidence": ".agents/skills/checking-deploy-status/SKILL.md:24-31; spec section 8.",
+      "location": ".agents/skills/checking-deploy-status/SKILL.md:24-31"
+    },
+    {
+      "id": "F16",
+      "severity": "low",
+      "summary": "Disposition: fix. Added per-SA roles/iam.serviceAccountUser duplicates existing project-level role on github-deploy; docs list service-account IAM under Bucket-level. Fix: keep one grant or document need, move IAM bullet to service-account section.",
+      "evidence": "infra/cicd.ts:132-136 vs 173-178; docs/infrastructure.md:89-91.",
+      "location": "infra/cicd.ts:132-136; docs/infrastructure.md:89-91"
+    },
+    {
+      "id": "F17",
+      "severity": "low",
+      "summary": "Disposition: fix. Permanent release contract references undefined one-time Slice 3 freeze/rollback sections and will become stale post-migration. Fix: replace with concrete state or move temporary freeze details to ticket/plan and link.",
+      "evidence": "docs/agents/release.md:77-91.",
+      "location": "docs/agents/release.md:77-91"
+    },
+    {
+      "id": "F18",
+      "severity": "low",
+      "summary": "Disposition: fix. Release script tests omit default no-argument patch path and invalid arguments/tags. Fix: add no-arg default patch test and invalid argument/tag (bogus, v1.2, v1.02.3) tests asserting usage/exit 1 and no tags.",
+      "evidence": "scripts/lib/release-script.test.ts:184-200; scripts/release.sh:4,31-41.",
+      "location": "scripts/lib/release-script.test.ts:184-200"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The critical passphrase exposure in docs/infrastructure.md:13 predates this change but this change edits the same doc and leaves the literal in place; it is a live security incident requiring human action, not an implementation-only fix.",
+      "impact": "critical",
+      "validation": "Rotate stack passphrase and six encrypted secrets, replace literal with placeholder, decide on git history scrub, and verify old passphrase no longer decrypts anything."
+    },
+    {
+      "text": "Live GCP operator checks were not run at implementation or review because doctor.sh fails and no ADC is available; Slice 3/4 preview applicability remains unverified.",
+      "impact": "high",
+      "validation": "Run read-only IAM/WIF/key-owner audit and pre-merge pulumi preview/apply sequence in an operator shell after resolving the critical finding and scope decisions."
+    },
+    {
+      "text": "The production environment can_admins_bypass setting is live repository state, not represented in repo code; it must be updated through gh api and verified.",
+      "impact": "medium",
+      "validation": "Update environment and inspect gh api response after."
+    }
+  ],
+  "openQuestions": [
+    "Human security decision: rotate the public Pulumi stack passphrase and all encrypted secrets, replace the literal, and decide whether to scrub git history?",
+    "Approve splitting Slice 3 and Slice 4 into separate applies vs amend plan/spec for one combined apply?",
+    "Approve documented break-glass operator recovery path for a bad WIF condition, and amend plan/spec if it changes scope?",
+    "Authorize resolving the review fix cycle after critical security action and branch rebase?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Five fresh lenses and a separate judge verified commit 927f0614 against ticket, active plan/spec, passing plan/spec challenges, implementation report, repo files, live GitHub state, and targeted tests. Judge accepted 18 findings (1 critical, 1 high, 9 medium, 7 low), rejected 2 findings with reasons, and returned blocked/escalate at confidence 82. Missing required pre-merge operator GCP audits and security rotation/history decision remain; confidence cannot rise until those are resolved and fixes are re-reviewed."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Critical F1: public repo exposes live Pulumi stack passphrase and six encrypted secrets; rotate passphrase/secrets and decide history scrub.",
+      "High F2: missing break-glass recovery if restricted WIF denies main CI; likely requires plan/spec decision.",
+      "Blocked verdict with block dispositions F1 and F2, missing required pre-merge GCP audits, and 16 fix findings."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 5,
+    "review.findings_reported": 20,
+    "review.findings_accepted": 18,
+    "review.findings_rejected": 2,
+    "review.confidence": 82,
+    "review.audits_missing": 4,
+    "review.escalations": 2
+  }
+}

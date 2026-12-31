@@ -8,11 +8,12 @@ import { deployedImage } from "./deployed-image";
  */
 export function createWebServices(args: {
     deploySaEmail: pulumi.Output<string>;
+    webRuntimeSaEmail: pulumi.Output<string>;
     embeddingsBucketName: pulumi.Output<string>;
     project: string;
     region: string;
 }) {
-    const { deploySaEmail, embeddingsBucketName, project, region } = args;
+    const { deploySaEmail, webRuntimeSaEmail, embeddingsBucketName, project, region } = args;
 
     // Verified email that may view the identity-gated /showcase page. Set via
     // `pulumi config set showcaseOwnerEmail <email>`; unset → env omitted.
@@ -61,11 +62,18 @@ export function createWebServices(args: {
     const devService = createCloudRunService("pokedojo-web-dev", "dev");
     const prodService = createCloudRunService("pokedojo-web-prod", "prod");
 
-    // IAM: web service (runs as the deploy SA) reads the embeddings blob
+    // Phase A: keep the deploy-SA binding while granting the new runtime SA
+    // access; Phase C removes the old binding after runtime cutover.
     new gcp.storage.BucketIAMMember("web-sa-embeddings-read", {
         bucket: embeddingsBucketName,
         role: "roles/storage.objectViewer",
         member: pulumi.interpolate`serviceAccount:${deploySaEmail}`,
+    });
+
+    new gcp.storage.BucketIAMMember("web-runtime-embeddings-read", {
+        bucket: embeddingsBucketName,
+        role: "roles/storage.objectViewer",
+        member: pulumi.interpolate`serviceAccount:${webRuntimeSaEmail}`,
     });
 
     return { devService, prodService };

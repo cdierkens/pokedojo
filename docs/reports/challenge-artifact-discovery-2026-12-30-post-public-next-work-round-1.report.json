@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/discoveries/2026-12-30-post-public-next-work.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "discovery-goal-fit",
+      "status": "pass",
+      "evidence": "The artifact frames an open-ended post-public pass around safety, public-repo readiness, and first-use quality (lines 9-21). All five candidates advance that goal: release/deploy protection (#605), Card Search LLM cost and abuse limits, fork-safe PR CI plus stale PR cleanup, first-run example output on Card Search and Deck Check, and signed-in content E2E (#496). Verified constraints: origin/main and HEAD are both 2952e34ac511a73bc79ac40063055bd829ec1c88; gh repo view returns isPrivate false, forkCount 0, stargazerCount 0, empty description/homepage/topics, and null license; feature-flag defaults match apps/web/app/lib/feature-flags.server.ts:5-10; open assigned work (#621-#625, #587/#594/#595) and selected #113 are excluded. No AGENTS.md constraint or unrelated cleanup is ranked; flag-off and paid surfaces are excluded at lines 175."
+    },
+    {
+      "id": "discovery-evidence",
+      "status": "fail",
+      "evidence": "Most cited code and live claims verified against origin/main at 2952e34a: README 38 lines; release.yml and ci.yml triggers, secret use, WIF, dispatch targets, and branch protection requiring Success; card-search loader lines 28-47 and placeholder line 210; CardFunctionSearchLive parser/embed caches and call site lines 161-184 and 199-233; deck-check placeholder line 200 and empty state lines 301-305; tracker consumeRate 120/hour at receive-battle-log.ts:116-118 and receive-response.ts:13-20; with-firebase-emulators.sh --client-only exports at lines 86-91; playwright content project ignoring workshop/tracker-sync; account.spec guest-only assertions and scenario-player.spec with no session assertion; pnpm ops status exact (16 healthy, 0 failing, 0 stale, 0 running, 1 zero-output tcgplayer-articles; indexer legal 3244, classified +0, embedded +0, unclassified 0, zero-entry 2010, low-confidence 5); all 12 cited live routes return 200; release notes live through v0.22.0 with 16 published entries; newsletter shows the 2026-12-24 issue; live tool pages show only placeholders/empty states; all four comparable pages return 200; issue and PR counts match (43 open issues, 8 open PRs). Supported findings remain: F1 (stale PR status claims), F3 (uncited security re-check assertion used to close secret-scanning work), F6 (wrong 2026-12-23 candidate attribution), and F7 (65 remote tags counted with peeled lines; 54 unique tags)."
+    },
+    {
+      "id": "discovery-duplicates",
+      "status": "fail",
+      "evidence": "F2: open issue #591 (fix(release): align pnpm release and release docs with explicit merged-main tagging) is missing from Signals, Duplicates, Alternatives, and candidate 1/3 scope. #591 cites docs/agents/release.md:29-34 and scripts/release.sh:27-29, verified on origin/main: scripts/release.sh tags current HEAD and pushes it; PR #604 changes release.sh to require local HEAD and fresh origin/main to equal the verified SHA, so #591 directly overlaps candidate 3 and the release-command unknown at line 96. Other duplicates checked: #113 is open, unassigned, Ready on the Pokedojo project board, and unshipped; #496 is open with the content E2E mismatch and unknown-token throttle items; #232 is open with docs/ops-runbook.md absent; #605 is open, unassigned, ready-for-human, priority:P1, area:infra; no open issue covers Card Search rate limiting or sample results; #587 already shipped builder search in #592; #604 and #602 exist for candidate 3. The missed #591 overlap is the supported duplicate finding."
+    },
+    {
+      "id": "discovery-patterns",
+      "status": "pass",
+      "evidence": "Four public comparables are named with URLs, 2026-12-30 access dates, observed facts, what works, gaps here, do-not-copy, and differentiation, plus a synthesis of table stakes. Re-fetched 2026-12-30/31: Limitless TCG 200 with Top Decks (TEF-DLR) and the Tools menu (Deck Builder, Labs, Proxy Printer, Swiss Calculator, Image Generator, Deck Comparison, DrawCalc, Match Finder, Tabletop); Training Court 200 with 'Share your tournament run, round by round.', Louisville Regionals, 'Paste a battle log. See every turn.', prize map, and 'Log rounds from the venue floor.'; Full Bench 200 with 'Not ready to install? Paste one game and watch it back', 103 players, no ads, and a live weekly game counter (currently 1,702 vs the artifact's 1,703, consistent with a live counter); Scryfall API rate-limits page 200 documenting 2/second for search/named/random/collection, 10/minute for manifest, 30-second 429 limits, temporary or permanent bans, cache guidance, and daily bulk files. PokemonCard.io returned 403 to curl and is recorded as excluded. Dynamic widgets were not operated and the artifact says so."
+    },
+    {
+      "id": "discovery-ranking",
+      "status": "pass",
+      "evidence": "Every candidate states outcome, evidence, impact, confidence (marked uncalibrated), effort, risk, reversibility, unknowns, and what would change the ranking, followed by an explicit order at lines 149-155 and reorder triggers at line 155. Confidence is tied to direct code, issue, or live evidence. F4 weakens candidate 1's stated impact basis and F5 adds a required workflow step, but those findings are recorded under discovery-unknowns and discovery-hidden-cost; the ranking structure itself weighs impact, confidence, effort, risk, and reversibility and specifies reorder evidence."
+    },
+    {
+      "id": "discovery-hidden-cost",
+      "status": "fail",
+      "evidence": "F5: candidate 1 presents production environment protection as mostly repository and GCP settings with 'no application code unless the release workflow is changed first' (lines 89-93), but on origin/main neither .github/workflows/release.yml nor ci.yml deploy jobs declare an environment, and gh environments lists only copilot. Creating and protecting a production environment has no effect until a workflow declares environment: production, so a workflow edit is mandatory (unless #604 lands first). Issue #605's body also asserts release.yml deploy-web already targets environment: production and that the Firestore secret is only used by main-only workflows, both false on current main and true only on PR #604's branch; claiming #605 as written could skip the workflow change. Other hidden costs are otherwise covered: key rotation one-way, multi-instance and shared-IP limiter risk, #496 real-dev Firestore isolation, sample deck rotation, and #604 rebase/review risk."
+    },
+    {
+      "id": "discovery-alternatives",
+      "status": "pass",
+      "evidence": "Alternatives and non-goals (lines 168-177) cover public-repo front door polish, ops runbook #232, unknown tracker-token throttle, other #496 follow-ups, tcgplayer-articles zero output (#594), flag-off/future workstreams (#440, #111, #12/#262/#264, #110, #109, #116, #197/#198/#199, #172), release-notes edits, and branch cleanup, each with a reason. No candidate bundles unrelated outcomes beyond the coherent #605 release checklist, #604 salvage plus #602 retirement, and the two first-run query tools. Missing issue #591 is recorded under discovery-duplicates."
+    },
+    {
+      "id": "discovery-unknowns",
+      "status": "fail",
+      "evidence": "F4: the artifact treats the now-public repository as exposing production deploy paths through tag pushes and a dispatched branch workflow (lines 26, 90-91) without stating the access constraint or threat model. Verified: only .github/workflows/release.yml updates pokedojo-web-prod and it triggers on v* tag pushes with WIF vars and no repository secrets; ci.yml workflow_dispatch deploy-web targets pokedojo-web-dev, deploy-ingest targets pokedojo-ingest, and deploy-infra runs Pulumi stack dev; pushed tags and workflow_dispatch require write access, anonymous public users and fork PRs cannot invoke them, and fork PRs do not receive repository secrets. The artifact correctly records WIF attribute condition, service-account roles, key rotation, admin access, traffic volume, and fork-PR behavior as unknowns, but the missing access/threat-model constraint is presented as a public-exposure fact. Assumptions and open questions otherwise cover focus, baseline drift, live-check timing, public-only comparables, missing telemetry, and issue-scan timing."
+    },
+    {
+      "id": "discovery-status",
+      "status": "pass",
+      "evidence": "docs/discoveries/2026-12-30-post-public-next-work.md is a new untracked dated record with valid frontmatter (title, status: draft, date: 2026-12-30), matching the pre-selection discovery convention used by prior rounds. Older dated discovery files are untouched, no duplicate 2026-12-30 discovery exists, Selection says Pending human selection, and no challenge report existed for key 2026-12-30-post-public-next-work before this round, so round 1 is correct."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "The artifact misstates current open-PR status: line 165 says #552, #560, #561, #563, and #564 are 'green or clean and remain in review', and line 18 lists #552 without noting it is conflicting. Location: Signals line 18 and Duplicates line 165. Trigger: gh pr view for #552, #560, and #561. #552 is mergeable CONFLICTING and mergeStateStatus DIRTY against main (last updated 2026-12-21); #560 and #561 target the non-main base test/ops-cli-remaining-commands and have empty statusCheckRollup (no CI checks). Consequence: a reader trusts stale conflicting PRs as healthy, candidate 3 undercounts stale Actions PRs that need cleanup, and coordination with #552/#560/#561 is mis-scoped. Fix direction: correct the statuses (only #563 and #564 are clean/green against main), note #552 is conflicting/dirty and #560/#561 are stacked on its branch without checks, and decide whether stale PR cleanup should include #552 plus its stacked PRs or explicitly exclude them with reason.",
+      "evidence": "gh pr view 552 --repo cdierkens/pokedojo: mergeable CONFLICTING, mergeStateStatus DIRTY, baseRefName main, last updated 2026-12-21T19:16:11Z, old Converted checks green. gh pr view 560 and 561: baseRefName test/ops-cli-remaining-commands, mergeable MERGEABLE, mergeStateStatus CLEAN, statusCheckRollup []. gh pr view 604 and 602: CONFLICTING/DIRTY. gh pr view 563 and 564: CLEAN/MERGEABLE with green checks.",
+      "location": "docs/discoveries/2026-12-30-post-public-next-work.md (Signals line 18; Duplicates line 165) and docs/discoveries/2026-12-30-post-public-next-work.md (Candidate 3 evidence line 114)"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Open issue #591 is omitted even though it covers release tagging safety and overlaps PR #604 and candidates 1 and 3. Location: Signals line 17, Duplicates lines 157-166, Candidate 1 unknowns line 96, Candidate 3 evidence line 114. Trigger: gh issue view 591 and compare with scripts/release.sh, docs/agents/release.md, and PR #604's body. #591 reports that pnpm release tags the current checkout HEAD and pushes it while docs/agents/release.md prescribes explicit merged-main SHA tagging; PR #604 changes release.sh to require local HEAD and fresh origin/main to equal the verified SHA. The artifact's candidate 1 unknown asking whether the release command still assumes direct tag pushes is answerable from this issue and the repo but is presented as unknown, and #591 is not listed as existing work or duplicate. Consequence: accepting candidate 1/3 as written could create a duplicate or conflicting ticket for release-tag safety and miss the need to close or update #591 when #604 or #605 lands. Fix direction: add #591 to Signals and Duplicates, state its overlap with PR #604's release.sh changes and candidate 1's tag ruleset/tag-release work, resolve the release-command unknown from scripts/release.sh and docs/agents/release.md, and specify whether selected work claims #591, closes it via #604, or keeps it separate.",
+      "evidence": "gh issue view 591 (OPEN, unassigned, priority:P2, area:infra) cites docs/agents/release.md:29-34 and scripts/release.sh:27-29. Verified origin/main scripts/release.sh:27-29 runs `git tag \"$TAG\"; git push origin \"$TAG\"` on current HEAD; docs/agents/release.md:32 says `git tag vX.Y.Z <main-sha> && git push origin vX.Y.Z`. PR #604 body says release.sh now fetches remote tags, selects a semver tag reachable from HEAD, rejects existing tags, and requires local HEAD and fresh origin/main to equal the verified SHA after the CI wait.",
+      "location": "docs/discoveries/2026-12-30-post-public-next-work.md (Signals line 17; Duplicates lines 157-166; Candidate 1 unknowns line 96; Candidate 3 evidence line 114)"
+    },
+    {
+      "id": "F3",
+      "severity": "high",
+      "summary": "A material security assertion is stated as fact with no citation or reproducible evidence and is used to close secret-scanning work. Location: Signals line 25 and Duplicates line 166. Trigger: search the repo and reports for the 2026-12-30 security re-check, the 370 retained Actions logs, and the 17 historical gitleaks hits. No report path, command, counts source, or date-stamped artifact exists in the repo; docs/reports has no security re-check report and the claim appears only in this discovery. Consequence: the artifact tells readers not to reopen secret scanning unless a new finding appears on a now-public repository, based on an unverifiable assertion; if the scan did not cover what is claimed or was not saved, a real leaked credential could be missed. Fix direction: link the saved security re-check report or the exact read-only scan commands and aggregate counts (no secret values), or restate the claim as an unverified assumption and keep secret-scanning verification open until evidenced.",
+      "evidence": "grep -RIl -i -E 'gitleaks|security re-check|370 retained|17 historical' docs .scratch matches only docs/discoveries/2026-12-30-post-public-next-work.md. git ls-tree -r --name-only origin/main docs/reports contains no security/gitleaks/secret-scan report. Current-tree and Actions-log secret scans are not reproducible from this check without the producer's commands or artifact. The only other report references are the architecture audits, which perform a metadata-only scan of tracked files, not Actions logs or issue/PR bodies.",
+      "location": "docs/discoveries/2026-12-30-post-public-next-work.md (Signals line 25; Duplicates line 166)"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Candidate 1 and the Signals overstate which triggers and credentials can reach production and omit the access/threat model for a public repository. Location: Signals lines 25-26 and Candidate 1 evidence/impact lines 90-91, ranking line 149. Trigger: read .github/workflows/release.yml and ci.yml on origin/main and compare with the claim. The artifact says the release surface uses repository secrets and WIF on PR and tag triggers, and that a tag push or dispatched branch workflow can deploy production with repository WIF credentials. Evidence: release.yml, the only workflow updating pokedojo-web-prod, triggers only on v* tag pushes and uses repository variables and WIF, with no secrets.* reference; ci.yml workflow_dispatch deploy jobs update pokedojo-web-dev, pokedojo-ingest, and Pulumi stack dev, never pokedojo-web-prod; repository secrets are used by PR-triggered set-catalog-check and e2e-test in ci.yml. Tag pushes and workflow_dispatch require repository write access, and fork PRs/anonymous public users cannot invoke them and receive no repository secrets. Consequence: the candidate's high-impact framing on a public repository is partly unsupported and blurs three separate risks: missing tag/environment protection against write-access mistakes or compromised tokens, repo-secret use in PR-triggered CI (which breaks fork PRs), and dev/ingest dispatch deploys. Fix direction: state the exact trigger-to-target and credential map, state the threat model and access requirements for tag pushes and dispatch, separate production release protection from PR CI secret handling, and adjust candidate 1's impact/ranking rationale accordingly.",
+      "evidence": ".github/workflows/release.yml:1-84 triggers on push tags v*, deploy-web authenticates with workload_identity_provider/service_account from vars and updates pokedojo-web-prod, with no environment and no secrets.*. .github/workflows/ci.yml:8-19 has workflow_dispatch deploy_target; deploy-web:223-259 updates pokedojo-web-dev; deploy-ingest:266-292 updates pokedojo-ingest; deploy-infra:177-220 runs pulumi up --stack dev; set-catalog-check:83-86 and e2e-test:110-113 use secrets.FIRESTORE_SERVICE_ACCOUNT_KEY_B64 on pull_request. gh api repos/cdierkens/pokedojo/environments returns only copilot; branches/main/protection requires only Success; repo is public with forkCount 0.",
+      "location": "docs/discoveries/2026-12-30-post-public-next-work.md (Signals lines 25-26; Candidate 1 lines 90-91; Ranking line 149)"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Candidate 1 hides a required workflow change for production environment protection and relies on a stale #605 checklist. Location: Candidate 1 outcome/evidence/effort lines 89-93 and unknowns line 96. Trigger: compare the outcome with .github/workflows/release.yml and ci.yml. Neither workflow declares environment: production, so creating a protected production environment will not gate any deploy until a workflow references it. Issue #605's body says release.yml deploy-web already targets environment: production and that the Firestore secret is now used only by main-only workflows, both true only on unmerged PR #604 and false on current main. The artifact says the work is 'mostly repository settings... no application code unless the release workflow is changed first' and leaves the workflow question as an unknown rather than a required step. Consequence: a human or agent completing #605 settings could believe production requires reviewer approval while tag deploys still run through release.yml without any environment gate; claiming #605 verbatim may skip the workflow edit. Fix direction: list the release.yml (and any intended dispatch) environment declaration as a mandatory prerequisite, sequence with #604 or patch release.yml minimally before configuring the environment, update #605's stale checklist when claiming it, and verify a real tag release actually pauses for required reviewers.",
+      "evidence": "origin/main .github/workflows/release.yml deploy-web has permissions/steps but no `environment:` key; origin/main ci.yml deploy jobs have no `environment:` key. gh api repos/cdierkens/pokedojo/environments returns total_count 1 with only copilot. gh issue view 605 body: '`release.yml` `deploy-web` already targets `environment: production`' and 'It is now used only by main-only `e2e-content.yml` and `set-catalog-drift.yml`'. PR #604 head contains release-trigger.yml, e2e-content.yml, set-catalog-drift.yml, and release.yml with environment production, none on main.",
+      "location": "docs/discoveries/2026-12-30-post-public-next-work.md (Candidate 1 lines 89-93 and 96)"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Discovery cross-references are wrong: line 160 calls sample results candidate 4 of the 2026-12-23 discovery, and line 161 attributes content links, sample results, unknown-token throttle, and ops-runbook gaps to the 2026-12-23/24 discoveries. Location: Duplicates lines 160-161. Trigger: read docs/discoveries/2026-12-23-next-product-and-reliability.md and 2026-12-24-deck-builder-search.md. In 2026-12-23, candidate 2 is signed-in content E2E, candidate 3 is rendered example results, and candidate 4 is unknown tracker-token throttling; in 2026-12-24 the deck-builder discovery records Card Search rate limiting as a deferred separate ticket, not content links, sample results, tracker tokens, or ops runbook gaps. Consequence: traceability errors send readers to the wrong candidate and misstate which prior discovery recorded each gap. Fix direction: cite candidate 3 for sample results, candidate 2 for signed-in E2E, candidate 4 for tracker tokens, and candidate 5 for the runbook from 2026-12-23; cite 2026-12-24 only for Card Search rate-limit deferral (and the #496 session-exchange context).",
+      "evidence": "Local docs/discoveries/2026-12-23-next-product-and-reliability.md candidates: 1 links, 2 signed-in E2E, 3 rendered example, 4 tracker token throttle, 5 ops runbook; Selection selected candidate 1. docs/discoveries/2026-12-24-deck-builder-search.md Alternatives line 172 and Open questions line 198 defer /toolbelt/card-search rate limiting to its own ticket.",
+      "location": "docs/discoveries/2026-12-30-post-public-next-work.md (Duplicates lines 160-161)"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Remote tag count is wrong: the artifact reports 65 remote tags, which counts peeled annotated-tag lines. Location: Signals line 16 and Alternatives line 177. Trigger: count unique tag refs from origin. `git ls-remote --tags origin` emits 65 lines including 11 peeled `^{}` lines, so there are 54 unique tags; remote branch count is 306 as stated. Consequence: a minor public-repo housekeeping metric is overstated and may mislead branch/tag cleanup scoping. Fix direction: report 54 remote tags or say 65 tag refs including peeled annotated-tag lines, and keep the 306 branch count.",
+      "evidence": "git ls-remote --tags origin | wc -l = 65; grep -c '\\^{}' on that output = 11; non-peeled tag refs = 54. git ls-remote --heads origin | wc -l = 306. gh api repos/cdierkens/pokedojo/actions/artifacts total_count = 0; rulesets = []; repo forkCount 0, stargazerCount 0, isPrivate false.",
+      "location": "docs/discoveries/2026-12-30-post-public-next-work.md (Signals line 16; Alternatives line 177)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Live pokedojo.pro, GitHub, and pnpm ops snapshots reflect the 2026-12-30/31 audit time; comparable-product figures are point-in-time (Full Bench's live weekly counter read 1,702 games vs 1,703 in the artifact).",
+      "impact": "low",
+      "validation": "Re-run live route, issue/PR/run, and production status checks before selection or ticket creation."
+    },
+    {
+      "text": "No GCP IAM/WIF attribute conditions, service-account role bindings, GitHub secret values, or production billing/traffic telemetry were inspected; these remain open unknowns in the artifact.",
+      "impact": "medium",
+      "validation": "Review live WIF policy, service-account roles, and Vertex/Firestore traffic or billing before implementing candidates 1 or 2."
+    },
+    {
+      "text": "The claimed 2026-12-30 security re-check and historical gitleaks triage could not be located as a saved report or reproduced from a cited command in the repo.",
+      "impact": "medium",
+      "validation": "Provide the saved scan report or exact read-only commands and aggregate findings before relying on the no-secrets conclusion."
+    },
+    {
+      "text": "Comparable-product observations are public HTML snapshots only; dynamic widgets, logins, and app binaries were not operated.",
+      "impact": "low",
+      "validation": "Hands-on browser checks if a selected candidate needs parity detail beyond static page text."
+    }
+  ],
+  "openQuestions": [
+    "Where is the saved 2026-12-30 security re-check report or reproducible scan evidence backing the no-secrets, 370-logs, and 17-gitleaks claims?",
+    "Should open issue #591 and PR #604's release.sh changes be coordinated with #605 and candidate 3, and which should land first?",
+    "What is candidate 1's intended threat model: accidental or mistaken tag/dispatch by a repository writer, a compromised write token, or an outsider path that does not exist under current GitHub permissions?",
+    "Should conflicting stale PR #552 and its stacked PRs #560/#561 be folded into stale Actions cleanup or handled separately?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Tested artifact claims against origin/main at 2952e34ac511a73bc79ac40063055bd829ec1c88 (also HEAD), cited repo files and line numbers, git ref counts, gh repo/issue/PR/run metadata, pnpm ops status, pnpm ops release-notes list, 12 live pokedojo.pro routes and HTML, and four comparable public pages fetched 2026-12-30/31; all nine discovery checklist ids were evaluated. Seven supported findings remain: F3 high (uncited security re-check and no-secrets assertion used to close secret scanning), F1, F2, F4, F5 medium (stale PR status, missed open issue #591, wrong production/credential threat model, hidden required workflow change for environment protection), and F6, F7 low (wrong 2026-12-23 candidate attribution, tag count). Risks left open: Card Search traffic, Vertex billing, and abuse volume are unmeasured; WIF attribute condition and deploy service-account roles are not visible in the repo; no fork PR exists to exercise fork CI; public pages and live counters are point-in-time. Missing audits: saved 2026-12-30 security re-check report or reproducible scan evidence; production traffic/Vertex billing and abuse telemetry for Card Search; GCP WIF/IAM and service-account role audit; real fork PR CI test. What would raise confidence: fixing F1-F7, producing the security re-check evidence or retracting the claim, confirming WIF/environment state and exercising a real tag release with the approval gate, testing a fork PR, and re-checking #591/#604/#605 state before selection.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "High finding F3: the material 2026-12-30 security re-check and no-secrets claim is uncited and unreproducible in the repo, and is used to close secret-scanning work.",
+      "Medium findings F1, F2, F4, F5: stale PR statuses, missed open issue #591, unsupported production/credential threat framing for candidate 1, and a required workflow change hidden behind environment protection.",
+      "Missing audits: saved security re-check evidence, production traffic/Vertex billing telemetry, WIF/IAM/service-account audit, and a real fork PR CI test.",
+      "Unresolved questions: security re-check provenance, coordination of #591/#604/#605, candidate 1 threat model, and whether stale conflicting PRs #552/#560/#561 belong in cleanup."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 72,
+    "challenge.findings_total": 7,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 4
+  }
+}

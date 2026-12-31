@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#605 Production follow-ups review fix round 3",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Review round 3 report docs/reports/review-change-605-round-3.report.json recorded R3-F1..F5; human authorized fix loop with Release workflow disable control. Revised plan/spec now cover exact ruleset bypass clear/restore commands, disabled release.yml freeze control, Phase B branch-negative then tag-negative transition, break-glass bypass clear + no-new-run checks, guard fetch-before-resolve order, and release.sh argument validation."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan/spec updated consistently with exact commands and phase sequence; live ruleset 30985572 has bypass_actors [] and current_user_can_bypass never; live Release workflow id 280749583 state disabled_manually."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Added true second-clone refreshed-origin guard test, empty/extra-arg release tests, and invalid latest matching tag test. Targeted suites failed before code fixes on refreshed-origin (does not resolve) and empty arg (exit 0); after fixes 2 files / 20 tests passed."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "Targeted Vitest 20/20 passed. Full pnpm test passed 11 tasks: scripts 12 files/107 tests; all Vitest packages passed (types 120, ui 92, logic 675, db 362, email 12, ingest-framework 78, ingest 1226, web 832), total 3504 plus config node test. pnpm lint 9 tasks and pnpm typecheck 11 tasks passed."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "actionlint passed 3 workflows; bash -n and shellcheck passed release scripts; scripts lint and infra typecheck passed. Stacked branches still present; live freeze verified: release workflow disabled_manually; ruleset bypass_actors []/current_user_can_bypass never; production environment can_admins_bypass false. Phase A preview remains 9 expected creates + 2 semantically equal dashboard updates; Phase B/C cumulative snapshots unchanged."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "R3-F1 fixed: exact gh api PUT payloads for bypass_actors [] and RepositoryRole 5, current_user_can_bypass verification, Phase B branch-negative -> restore bypass -> throwaway tag negative transition, and break-glass clear-bypass/disable workflow/no-new-run checks added to release/infrastructure docs and plan/spec. R3-F2 fixed: live release.yml workflow disabled via GitHub API (id 280749583, state disabled_manually) in addition to empty bypass; docs require re-enable only after Phase B checks/freeze lift and document no reruns of old runs while disabled. R3-F3 fixed: release-guard fetches origin main before resolving SHA; true second-clone test now passes. R3-F4 fixed: release.sh rejects extra args and empty arg with usage exit 1; tests cover both. R3-F5 fixed: test covers v1.2.4-rc1 invalid latest matching tag error/no tags."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Release workflow disabled_manually blocks reruns of pre-patch Release runs per GitHub documented behavior; no live rerun was attempted because a successful rerun would deploy production. The workflow remains disabled and ruleset bypass empty until Phase B positive checks, branch negative check, throwaway tag negative check, and freeze lift.",
+      "impact": "high",
+      "validation": "After Phase B applies and branch negative check passes, follow documented bypass restore + throwaway tag test + workflow enable sequence; verify no release.yml run starts."
+    },
+    {
+      "text": "Phase B/C phase-only previews remain post-prior-phase-apply gates; branch snapshots are cumulative and Phase A preview is phase-scoped.",
+      "impact": "high",
+      "validation": "After Phase A apply/IAM propagation, run phase-only Phase B preview before Phase B merge; after Phase B apply, run phase-only Phase C preview before Phase C merge."
+    },
+    {
+      "text": "Live Phase A/B/C applies, Firestore key rotation, WIF positive/negative runs, Phase C runtime smoke, and Slice 5 release remain post-merge operator gates; no infra was applied.",
+      "impact": "medium",
+      "validation": "Run revised spec verification commands in a doctor.sh-passing pokedojo operator shell at each phase stop point."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "All round 3 findings have concrete fixes and tests; full checks pass; freeze controls verified live. Remaining uncertainty is deployment-time only: phase-only B/C previews, applies, key rotation, WIF tests, smoke, and production release.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 2,
+    "implement.tests_passed": 3504,
+    "implement.files_changed": 9,
+    "implement.fix_round": 3,
+    "implement.confidence": 92,
+    "implement.audits_missing": 0
+  }
+}
