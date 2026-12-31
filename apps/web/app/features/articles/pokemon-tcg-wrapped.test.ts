@@ -234,16 +234,12 @@ describe("2026 Pokemon TCG Wrapped article", () => {
     const urls = rows.map((row) => row.url);
     expect(new Set(urls).size).toBe(37);
     const decklistUrls = rows.map((row) => row.decklistUrl);
-    expect(new Set(decklistUrls).size).toBe(37);
+    expect(new Set(decklistUrls).size).toBe(35);
+    expect(raw).not.toMatch(/\/tournaments\/\d+\/decklists/u);
     for (const row of rows) {
       expect(row.url).toMatch(/^https:\/\/limitlesstcg\.com\/tournaments\/\d+$/u);
       expect(row.eventUrl).toBe(row.url);
-      expect(row.decklistUrl).toMatch(
-        /^https:\/\/limitlesstcg\.com\/(?:decks\/list\/\d+|tournaments\/\d+\/decklists)$/u,
-      );
-      if (row.decklistUrl.includes("/tournaments/")) {
-        expect(row.decklistUrl).toBe(`${row.url}/decklists`);
-      }
+      expect(row.decklistUrl).toMatch(/^https:\/\/limitlesstcg\.com\/decks\/list\/\d+$/u);
       expect(isValidCalendarDate(row.date)).toBe(true);
       expect(row.players).toBeGreaterThan(0);
     }
@@ -329,12 +325,7 @@ describe("2026 Pokemon TCG Wrapped article", () => {
       .filter((link) => deckLabels.has(link.text));
     expect(deckLinks.length).toBeGreaterThan(0);
     for (const link of deckLinks) {
-      const deck =
-        byUrl.get(link.url)?.deck ??
-        deckByDecklistUrl.get(link.url) ??
-        (link.url.endsWith("/decklists")
-          ? byUrl.get(link.url.replace(/\/decklists$/u, ""))?.deck
-          : undefined);
+      const deck = byUrl.get(link.url)?.deck ?? deckByDecklistUrl.get(link.url);
       expect(deck, `${link.text} -> ${link.url}`).toBe(link.text);
     }
     expect(deckLinks.some((link) => link.url.includes("/decks/list/"))).toBe(true);
@@ -400,7 +391,7 @@ describe("2026 Pokemon TCG Wrapped article", () => {
       },
       {
         deck: "Dragapult",
-        decklistUrl: "https://limitlesstcg.com/tournaments/559/decklists",
+        decklistUrl: "https://limitlesstcg.com/decks/list/27612",
         event: "Regional Indianapolis, IN",
         eventUrl: "https://limitlesstcg.com/tournaments/559",
         placement: "6th",
@@ -414,7 +405,7 @@ describe("2026 Pokemon TCG Wrapped article", () => {
       },
       {
         deck: "Dragapult",
-        decklistUrl: "https://limitlesstcg.com/tournaments/583/decklists",
+        decklistUrl: "https://limitlesstcg.com/decks/list/29678",
         event: "Regional Puebla",
         eventUrl: "https://limitlesstcg.com/tournaments/583",
         placement: "1st",
