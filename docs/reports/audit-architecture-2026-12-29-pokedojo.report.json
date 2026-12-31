@@ -1,0 +1,239 @@
+{
+  "schemaVersion": 1,
+  "skill": "audit-architecture",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/audits/2026-12-29-pokedojo.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "pokedojo/inventory",
+      "status": "pass",
+      "evidence": "Scope resolved to current repo fallback (no docs/agents/managed-projects.md). Stack: pnpm 9.15.9 workspace with Turbo 2.9.14, React Router 8.3.1 SSR on Express, Effect 3.21.2, Vitest 4.1.7, Playwright, Pulumi GCP. Static sources read are listed in the audit Scope; no symlinks found outside .git."
+    },
+    {
+      "id": "pokedojo/correctness.build",
+      "status": "fail",
+      "evidence": "Build configs and scripts exist (package.json, turbo.json, apps/web/react-router.config.ts, apps/web/vite.config.ts, apps/ingest/tsconfig.json, packages/config/base.tsconfig.json). PR CI jobs at .github/workflows/ci.yml:27-145 never run a production build; success gate at :295-320 needs typecheck, lint, unit-test, e2e-test, and deploy jobs but omits build and set-catalog-check (:71-92). Dockerfile:21 builds only during deploy-web after merge; E2E uses Vite dev at apps/web/playwright.config.ts:32. Finding F5."
+    },
+    {
+      "id": "pokedojo/correctness.dependencies",
+      "status": "fail",
+      "evidence": "Single pnpm-lock.yaml and pnpm@9.15.9. packages/types/package.json:21 pins vitest ^2.1.8 resolving vitest@2.1.9 with vite@5.4.21 (pnpm-lock.yaml:627-641,8788,8859) while catalog pins vitest 4.1.7/vite ^7.0.0 (pnpm-workspace.yaml:15-17) and other workspaces resolve vite@7.3.6 (:8819) and vitest@4.1.7 (:8884). apps/web/package.json:55-60 declares zod, zodix, react-markdown, remark-gfm with zero source imports; apps/ingest/Dockerfile:32,38 globally installs unpinned tsx as production runtime. Finding F4."
+    },
+    {
+      "id": "pokedojo/correctness.tests",
+      "status": "fail",
+      "evidence": "Test setup matches runners: 95 web app tests, 2 web emulator tests, 9 E2E specs, 124 ingest, 90 logic, 44 db, 27 ui, 14 types, 5 email, 10 ingest-framework, 8 scripts, 1 config test; CI runs unit, emulator, and E2E. Coverage is mis-scoped: apps/web/vite.config.ts:25-31 coverage.include is only app/routes/**/* while 79 feature tests and 15 lib tests live outside routes (0 under routes), and CI test:coverage has no thresholds (.github/workflows/ci.yml:66-69). Finding F6."
+    },
+    {
+      "id": "pokedojo/readability.layout",
+      "status": "fail",
+      "evidence": "Domain source layout is consistent, but test placement mixes conventions inside packages: packages/ui/src/__tests__ has 16 tests vs components 11 co-located; apps/ingest/src/context/__tests__ has 8 tests vs sources 22 co-located; apps/web has 95 co-located app tests plus test/, tests/e2e/, and tests/emulator/. Finding F7."
+    },
+    {
+      "id": "pokedojo/readability.docs",
+      "status": "fail",
+      "evidence": "Agent docs links fixed in #611 (AGENTS.md:169,179,385-388 point to existing react-router-* and effect-react-router-integration files; custom skills exist; CONTEXT-MAP.md:8 says React Router v8). Remaining stale dependency docs: docs/agents/version-baseline.md:54-55,67-68,117 describes zod/zodix as being migrated and react-markdown/remark-gfm as used by apps/web, while all four have zero source imports and markdown-to-jsx is the renderer (routes/academy.$guide.$chapter.tsx:4, routes/articles.$slug.tsx:10). Finding F4."
+    },
+    {
+      "id": "pokedojo/readability.markers",
+      "status": "pass",
+      "evidence": "One non-test TODO at infra/ingest-monitoring.ts:59; no FIXME/HACK/XXX in non-test source. Isolated TODO, stale scripts/eslint.config.js:6-9 comment, and duplicate .gitignore patterns dropped as low signal."
+    },
+    {
+      "id": "pokedojo/architecture.patterns",
+      "status": "pass",
+      "evidence": "Dominant Effect service/Layer data access, Effect Schema validation with zero zod/zodix imports, shared ESLint config re-exported by every linted package (infra has none), markdown-to-jsx as the only markdown renderer, gray-matter frontmatter helper, and @pokedojo/ui primitives. Exceptions tracked in F2 and F3."
+    },
+    {
+      "id": "pokedojo/architecture.boundaries",
+      "status": "fail",
+      "evidence": "apps/web/package.json:33 declares @pokedojo/ingest-framework despite packages/db/src/queries/ingest-status.ts:10 prohibition; apps/ingest/src has 41 non-test import lines across 24 files from @pokedojo/ingest-framework/src/*.js (for example main.ts:5-10, layers/batch-loader-dry-run.ts:1, orchestration/dispatch-orchestrator.ts:1) bypassing packages/ingest-framework/src/index.ts; scripts/lib/meta-bq.ts:10-12 imports ../../apps/ingest/src internals. Finding F2."
+    },
+    {
+      "id": "pokedojo/architecture.shared",
+      "status": "fail",
+      "evidence": "slugify has 8 definitions in apps/ingest with divergent apostrophe/regex-flag behavior; toRecord has 10 definitions across web/ingest/logic/db with different array/assertion behavior; FirestoreClient with tag @pokedojo/FirestoreClient is defined separately in packages/db/src/firestore-client.ts:11-13 and apps/ingest/src/firestore-client.ts:13-24; readChunks is duplicated in apps/web/app/lib/request-body.ts:15 and apps/web/app/features/tracker-sync/envelope.ts:86. Finding F3."
+    },
+    {
+      "id": "pokedojo/architecture.api",
+      "status": "pass",
+      "evidence": "Card APIs share ok/error envelopes and no-store headers with Effect Schema response validation; tracker API maps errors exhaustively to HTTP statuses; auth session returns 204/4xx no-store; card JSON returns 200/404/409 with cache headers; export JSON returns 401/200 with attachment and no-store. No unsupported mismatch found."
+    },
+    {
+      "id": "pokedojo/security.secrets",
+      "status": "pass",
+      "evidence": "Metadata-only tracked-file scan for private keys, Google API keys, AWS keys, GitHub tokens, OpenAI-like keys, and JWT shapes found 0 hits (values never printed). Prior tracked browser-context file is gone; .gitignore:29-31 ignores context captures and CI runs pnpm ops scan-contexts (.github/workflows/ci.yml:51-52), covered by scripts/commands/scan-contexts.test.ts. Env example files were not opened."
+    },
+    {
+      "id": "pokedojo/security.auth",
+      "status": "pass",
+      "evidence": "Session cookie is HttpOnly, SameSite=Lax, Secure in production; same-origin checks on session/workshop mutations; server-verified uid; Firestore rules deny all; tracker bearer tokens with rate limit; ingest invoker restricted to deploy/ingest service accounts; web invoker public by design. Feature flags now gate every flagged loader and action, with inventory test apps/web/app/lib/feature-flags-routes.test.ts."
+    },
+    {
+      "id": "pokedojo/security.input",
+      "status": "fail",
+      "evidence": "Form actions use shared streamed cap (request-body.ts:35-79), workshop mutations cap 8 MiB, tracker uses streamed readCappedBody (envelope.ts:86-122), gyms snapshots are 64 KiB bounded and schema-decoded, card APIs validate query schemas, and errors map to tags. One public JSON path remains uncapped: apps/web/app/lib/auth/session-handler.server.ts:54-62 calls request.json() after same-origin/content-type checks, and apps/web/server.js:16-21 rejects only declared Content-Length above 8 MiB, so chunked POST without that header reaches unbounded JSON parsing. Finding F1."
+    },
+    {
+      "id": "pokedojo/security.dependencies",
+      "status": "pass",
+      "evidence": "Single pnpm lockfile with integrity hashes; registry resolutions only (no git+, tarball:, or http(s) dependency URLs; link: entries are workspace links); renovate.json enables vulnerability alerts, minimum release age/stability, pin strategy, and documented major holds; @dierkens.dev packages resolve from the registry with sha512; patchright-core override is explicit. Version/toolchain drift and unpinned Docker tsx are recorded in F4."
+    },
+    {
+      "id": "pokedojo/security.headers",
+      "status": "pass",
+      "evidence": "apps/web/app/root.tsx:22-51,80-89 sets CSP with default-src self, base-uri self, object-src none, frame-ancestors self, form-action self, analytics allowlisted for script/connect, YouTube nocookie frames, card image hosts, and no unsafe-eval. The unsafe-inline allowance for script/style is documented at root.tsx:22-27 because React Router emits per-request hydration scripts and the app emits JSON-LD. Permissions-Policy, Referrer-Policy, HSTS, X-Content-Type-Options, and X-Frame-Options remain; root.test.tsx asserts the policy; server.js disables x-powered-by."
+    },
+    {
+      "id": "pokedojo/performance.build",
+      "status": "not_run",
+      "evidence": "No committed build output or bundle report exists; git ls-files has no app dist/build outputs and no bundle-size report was found. Production build and bundle size require a committed build artifact/report or an approved runtime check; static audits must not run builds."
+    },
+    {
+      "id": "pokedojo/performance.data",
+      "status": "pass",
+      "evidence": "StandardCardPool module singleton TTL cache 60 minutes with in-flight dedupe (standard-card-pool.ts:14,72-125); CardBuilderSearch module singleton TTL cache for card_functions (card-builder-search.ts:81-98,243-263); CardFunctionSearch bounded FIFO query caches (card-function-search-live.ts:60-73,126-183,406-424); client card face cache; loaders use Effect.all concurrency. Minor sequential dojo loader reads dropped as low impact."
+    },
+    {
+      "id": "pokedojo/performance.assets",
+      "status": "pass",
+      "evidence": "22 public files totaling 1,779,133 bytes; largest article PNGs 364 KB, 225 KB, 200 KB, 189 KB, and 81 KB with mobile variants 182 KB to 55 KB; icons/OG max 31 KB. Article images use Image with alt, width/height, loading=lazy, and mobile source (ArticleFigure.tsx:47-70); cards lazy-load; card images use self-hosted GCS CDN immutable 1-year cache. No oversized above-fold asset found."
+    },
+    {
+      "id": "audit/scope",
+      "status": "pass",
+      "evidence": "No docs/agents/managed-projects.md; current-repo fallback only. Target . resolves inside repo; full find found no symlinks outside .git. docs/audits and docs/reports real paths are inside repo; destination files are new and not symlinks; outputs written through temp files renamed into place."
+    },
+    {
+      "id": "audit/cross-project",
+      "status": "pass",
+      "evidence": "Not applicable: exactly one target pokedojo (current repo) is declared and readable, so no pair comparison exists; within-repo duplication is recorded in F3."
+    },
+    {
+      "id": "audit/evidence",
+      "status": "pass",
+      "evidence": "Every check and finding cites static file paths, lines, lockfile entries, git tree metadata, or metadata-only scan counts. No target scripts, builds, installs, tests, or lifecycle commands ran; no escaping symlink was read; untrusted repo/tracker content was treated as data; secret inspection printed only metadata and env examples were not opened."
+    },
+    {
+      "id": "audit/rationalizations",
+      "status": "pass",
+      "evidence": "Every finding was tested against references/rationalizations.md and retains concrete cost and fix direction; dropped items are recorded with reasons and evidence; duplicate root causes are merged into F2, F3, and F4."
+    },
+    {
+      "id": "audit/artifact",
+      "status": "pass",
+      "evidence": "Frontmatter has title, active status, date 2026-12-29; slug pokedojo is lowercase ASCII kebab-case; audit path docs/audits/2026-12-29-pokedojo.md and report path docs/reports/audit-architecture-2026-12-29-pokedojo.report.json do not collide; all required sections are present; accepted gap pokedojo/performance.build is recorded with approver/date/reason; Selection records all five selected candidates and ticket URLs #621-#625; tracker config merge, docs/agents/tracker-notes.md, and required labels are recorded; outputs are contained and no dated record was overwritten."
+    },
+    {
+      "id": "audit/challenge",
+      "status": "pass",
+      "evidence": "Challenge round 3 returned pass/proceed at confidence 90 with no findings and no missing audits, bound to audited-content SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312 (docs/reports/challenge-artifact-audit-2026-12-29-pokedojo-round-3.report.json). Rounds 1 and 2 returned partial/revise at confidence 86 and 88 (R1-F1, R1-F2, R2-F1); all fixes were verified before round 3 passed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Trigger: the session exchange handler calls request.json() after same-origin and JSON content-type checks, while Express only rejects a declared Content-Length above 8 MiB. Consequence: an attacker can send a chunked JSON POST to /auth/session and force unbounded in-memory buffering before the schema sees the body. Fix: read a small streamed cap with readCappedBytes and decode JSON with Effect Schema before identity exchange; add oversized and chunked route tests.",
+      "evidence": "apps/web/app/lib/auth/session-handler.server.ts:54-62; apps/web/server.js:16-21; shared capped reader exists at apps/web/app/lib/request-body.ts:35-79 and tracker uses streamed cap at apps/web/app/features/tracker-sync/envelope.ts:86-122; session-handler.server.ts:62 is the only remaining non-test request.json() in apps/web/app.",
+      "location": "apps/web/app/lib/auth/session-handler.server.ts:54-62; apps/web/server.js:16-21"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Trigger: apps/web declares @pokedojo/ingest-framework against a documented prohibition, apps/ingest makes 41 non-test deep imports into ingest-framework/src across 24 files, and scripts imports apps/ingest/src internals. Consequence: internal renames break other packages and package seams cannot be refactored safely. Fix: export needed symbols through package root or declared exports, remove the web dependency, move shared meta helpers behind a public API, and add lint restrictions for deep src imports and forbidden workspace edges.",
+      "evidence": "apps/web/package.json:33 vs packages/db/src/queries/ingest-status.ts:10; apps/ingest/src/main.ts:5-10 and 41 non-test import lines across 24 files from @pokedojo/ingest-framework/src/*; scripts/lib/meta-bq.ts:10-12 imports ../../apps/ingest/src/scripts/meta-analysis.js and ../../apps/ingest/src/bigquery/raw-items.js.",
+      "location": "apps/web/package.json:33; apps/ingest/src/main.ts:5-10; scripts/lib/meta-bq.ts:10-12"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Trigger: slugify has 8 local definitions with apostrophe and regex-flag divergence, toRecord has 10 definitions with array/assertion differences, FirestoreClient is defined twice with the same tag, and readChunks is duplicated between request-body and tracker-sync. Consequence: slug keys can mismatch across pipeline stages, unknown-object coercion varies by module, and shared services/readers drift. Fix: extract tested shared slugify and toRecord helpers, use one FirestoreClient from @pokedojo/db, and share one capped stream reader.",
+      "evidence": "slugify definitions at apps/ingest/src/pokemon-com/rules-parser.ts:162, sources/limitless-matchup-source.ts:266, sources/youtube-vod-source.ts:160, sources/youtube-creators-source.ts:59, sources/youtube-community-source.ts:108, transform/archetype-profiler/sink.ts:76, transform/glossary-refiner/aggregate-terms.ts:95-100 (strips apostrophes), transform/matchup-baseline/sink.ts:40. toRecord definitions across GymLeaderPlayer.tsx:219, getDecklistFenceText.ts:23, creator-history.ts:229, seed.ts:30, bigquery/schema.ts:296, youtube.ts:123, extract-text.ts:47, pass-normalize.ts:295, packages/logic/src/decklist/migration.ts:77, card-function-classifier-firestore.ts:282. FirestoreClient: packages/db/src/firestore-client.ts:11-13 and apps/ingest/src/firestore-client.ts:13-24. readChunks: apps/web/app/lib/request-body.ts:15 and apps/web/app/features/tracker-sync/envelope.ts:86.",
+      "location": "apps/ingest/src/**; packages/db/src/firestore-client.ts:11-13; apps/ingest/src/firestore-client.ts:13-24; apps/web/app/lib/request-body.ts:15; apps/web/app/features/tracker-sync/envelope.ts:86"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Trigger: packages/types pins vitest ^2.1.8 resolving vitest 2.1.9/vite 5.4.21 while the catalog uses 4.1.7/7.3.6; apps/web declares zod, zodix, react-markdown, and remark-gfm with zero imports; version-baseline describes them as active; apps/ingest/Dockerfile installs unpinned global tsx for production. Consequence: split test toolchains, dead dependencies, misleading docs, and non-reproducible ingest images. Fix: use catalog vitest, remove unused web deps after confirming no dynamic imports, update the version baseline, and pin tsx or run built output in the ingest image.",
+      "evidence": "packages/types/package.json:21; pnpm-lock.yaml:627-641,8788,8859 vs :8819,8884; pnpm-workspace.yaml:15-17; apps/web/package.json:55-60; source scan found 0 imports for all four packages while markdown-to-jsx is used at routes/academy.$guide.$chapter.tsx:4 and routes/articles.$slug.tsx:10; docs/agents/version-baseline.md:54-55,67-68,117; apps/ingest/Dockerfile:32,38.",
+      "location": "packages/types/package.json:21; apps/web/package.json:55-60; docs/agents/version-baseline.md:54-55,67-68,117; apps/ingest/Dockerfile:32,38"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Trigger: PR CI has no production build job; success gate omits both build and set-catalog-check from its needs/checks; production web build runs only in Dockerfile during deploy-web after merge; E2E uses Vite dev; success gate has a dead dynamic needs loop. Consequence: build-only SSR/bundle failures can merge and only fail deploy, and catalog drift is not gated by Success unless separately required. Fix: add a required build job with a built-server smoke check, include it and set-catalog-check in the success gate (or document separate branch protection), and remove the dead loop.",
+      "evidence": ".github/workflows/ci.yml:27-145 checks; :71-92 set-catalog-check; :223-259 deploy-web; :295-320 success gate with needs list omitting set-catalog-check; :311-313 dead needs[job] loop; Dockerfile:21; apps/web/playwright.config.ts:32.",
+      "location": ".github/workflows/ci.yml:27-145,223-259,295-320; Dockerfile:21; apps/web/playwright.config.ts:32"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Trigger: web coverage.include covers only app/routes/** while 79 feature tests and 15 lib tests live outside routes and CI test:coverage has no thresholds. Consequence: coverage report under-reports tested surface and hides untested feature/lib modules. Fix: widen coverage include to app/** excluding tests/stories/content or document route-only coverage and rename the CI step; add thresholds.",
+      "evidence": "apps/web/vite.config.ts:25-31; apps/web/package.json:14; .github/workflows/ci.yml:66-69; 95 app tests total, 79 in features, 15 in lib, 0 in routes.",
+      "location": "apps/web/vite.config.ts:25-31; .github/workflows/ci.yml:66-69"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Trigger: packages use mixed test placement conventions without recorded reason. Consequence: newcomers guess where tests belong and discovery/config/review must account for multiple layouts. Fix: choose one convention per package (co-located is dominant) and move or document exceptions.",
+      "evidence": "packages/ui/src/__tests__ has 16 tests and packages/ui/src/components has 11 co-located tests; apps/ingest/src/context/__tests__ has 8 tests and apps/ingest/src/sources has 22 co-located tests; apps/web has 95 co-located app tests plus test/, tests/e2e/ (9 specs), and tests/emulator/ (2 tests).",
+      "location": "packages/ui/src/__tests__/ and packages/ui/src/components/; apps/ingest/src/context/__tests__/ and apps/ingest/src/sources/; apps/web/test/ and apps/web/tests/"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Scope is the current repo only because docs/agents/managed-projects.md is absent and no other project paths were named.",
+      "impact": "low",
+      "validation": "If another target is intended, provide its path or add the managed-projects config."
+    },
+    {
+      "text": "Secret inspection was metadata-only and apps/ingest/.env.example and apps/web/.env.example were not opened.",
+      "impact": "low",
+      "validation": "No secret values were read or emitted; a human with approved tooling can review env files if needed."
+    },
+    {
+      "text": "pokedojo/performance.build is not_run because no committed build output or bundle report exists and static audits cannot run builds; Chris (cdierkens) accepted this gap on 2026-12-29 under Accepted gaps.",
+      "impact": "medium",
+      "validation": "The check remains not_run and sources_missing remains 1; a future CI build artifact or bundle report can replace the gap."
+    },
+    {
+      "text": "Findings F6 (coverage scope) and F7 (test placement) remain evidenced but are outside the top five ranked candidates for this cycle.",
+      "impact": "low",
+      "validation": "The human can select them or request a revised ranking."
+    },
+    {
+      "text": "Tracker setup: docs/agents/issue-tracker.md was rebuilt on 2026-12-29 by manually merging the setup-repo default template with existing PokeDojo notes because the base file lacked frontmatter and init-tracker --update does not preserve custom body sections. PokeDojo board, blocking, claiming, and wayfinding notes plus the canonical restore checklist live in docs/agents/tracker-notes.md. Required labels and wayfinder/triage labels are declared and created (#621-#625 captured with no stage labels).",
+      "impact": "low",
+      "validation": "ensure-labels reports no missing config keys, sections, or labels; apply the restore checklist in docs/agents/tracker-notes.md after any setup-repo update."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Challenge round 3 returned pass/proceed at confidence 90 with no findings and no missing audits, bound to audited-content SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312. Missing audits: none required. pokedojo/performance.build remains not_run as an accepted gap (Chris/cdierkens, 2026-12-29). All five selected candidates were captured as backlog tickets #621-#625 after the tracker config and required labels were refreshed. Runtime, deployed-service, external branch-protection, GCS bucket, and git history behavior remain outside static audit scope; future build/bundle evidence can replace the accepted gap.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "architecture.targets": 1,
+    "architecture.checks_total": 25,
+    "architecture.checks_failed": 8,
+    "architecture.checks_not_run": 1,
+    "architecture.findings_total": 7,
+    "architecture.findings_high_critical": 0,
+    "architecture.findings_medium": 5,
+    "architecture.findings_low": 2,
+    "architecture.improvements_ranked": 5,
+    "architecture.tickets_created": 5,
+    "architecture.sources_missing": 1,
+    "architecture.audits_missing": 0,
+    "architecture.confidence": 90,
+    "architecture.challenge_round": 3
+  }
+}

@@ -39,7 +39,7 @@ INSERT INTO todos (id, title, description, status) VALUES
   ('wf-spec', 'Publishing technical spec', 'Invoke to-spec skill. Synthesizes the current conversation into a spec, publishes as a GitHub Issue with ready-for-agent label. Effect additions: include @effect/schema shapes, Data.TaggedError classes, Context.Tag interfaces, Layer plan in the Implementation Decisions section.', 'pending'),
   ('wf-branch', 'Creating feature branch', 'Invoke using-worktrees skill. Branch from main: feat/<desc> or fix/<desc>. Run pnpm install.', 'pending'),
   ('wf-baseline', 'Verifying baseline passes', 'Run pnpm lint && pnpm typecheck && pnpm test on clean branch. Pre-existing failure? Note it, proceed.', 'pending'),
-  ('wf-tickets', 'Breaking spec into tracer-bullet tickets', 'Invoke to-tickets skill. Each ticket = vertical slice cutting through every layer, sized for one context window, with blocking edges recorded per docs/agents/issue-tracker.md. Apply ready-for-agent label and place each ticket on the Main board. Work the frontier one at a time.', 'pending'),
+  ('wf-tickets', 'Breaking spec into tracer-bullet tickets', 'Invoke to-tickets skill. Each ticket = vertical slice cutting through every layer, sized for one context window, with blocking edges recorded per docs/agents/tracker-notes.md. Apply ready-for-agent label and place each ticket on the Pokedojo project board (project 4). Work the frontier one at a time.', 'pending'),
   ('wf-preflight', 'Loading Effect preflight', 'Load effect-preflight skill. Walk through 9 steps. Confirm which patterns apply.', 'pending'),
   ('wf-implement', 'Implementing tickets (frontier-first)', 'Invoke implement skill per ticket. It orchestrates test-driven-development (local, Effect-flavored) and code-review (local). Commit after each GREEN. Clear context between tickets.', 'pending'),
   ('wf-verify', 'Full verification', 'pnpm lint && pnpm typecheck && pnpm test — ALL must pass.', 'pending'),
@@ -84,7 +84,7 @@ AND NOT EXISTS (
 
 ## Phase → Skill Routing
 
-The canonical mapping lives in [`agent-patterns/skill-routing.md`](../../agent-patterns/skill-routing.md).
+The canonical mapping lives in [`agent-patterns/skill-routing.md`](../../../agent-patterns/skill-routing.md).
 Load it when in doubt about which orchestrator or discipline to invoke.
 
 | Phase | Skill to invoke | PokeDojo additions |
@@ -94,7 +94,7 @@ Load it when in doubt about which orchestrator or discipline to invoke.
 | Spike | `prototype` (optional) | Throwaway; capture decision, discard code |
 | Spec | `to-spec` | Effect types/interfaces required in Implementation Decisions (see below) |
 | Branch | `using-worktrees` (local) | Branch from `main` |
-| Tickets | `to-tickets` | Blocking edges + board per `docs/agents/issue-tracker.md`. Deprecates local `writing-plans`. |
+| Tickets | `to-tickets` | Blocking edges + board per `docs/agents/tracker-notes.md`. Deprecates local `writing-plans`. |
 | Preflight | `effect-preflight` (local) | Non-negotiable before any `.ts` write |
 | Implement | `implement` | Orchestrates `test-driven-development` (local) + `code-review` (local) |
 | Review | `code-review` (local) → `finishing-branch` (local) | Effect Self-Check (see below) |

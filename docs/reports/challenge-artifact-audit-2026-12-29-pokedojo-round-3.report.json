@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/audits/2026-12-29-pokedojo.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "audit-scope",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312 independently recomputed from sections Scope, Checks (excluding the audit/challenge and audit/artifact rows), Cross-project comparison, Findings, Dropped and already-solved, and Improvement candidates joined as '## <name>\\n<trimmed body>' with blank lines and no trailing newline; it matches the producer claim. Static filesystem and git checks confirm docs/agents/managed-projects.md is absent and no other target was named, so scope is the current-repo fallback with target '.' resolving to the repo root and package.json name pokedojo. A symlink walk over the worktree excluding .git found no symlinks. docs, docs/audits, and docs/reports are real in-repo directories with no symlink components; docs/audits/2026-12-29-pokedojo.md is a regular file; destination docs/reports/challenge-artifact-audit-2026-12-29-pokedojo-round-3.report.json did not exist and was not a symlink; the write is atomic via a new temp file renamed into place inside the verified docs/reports directory."
+    },
+    {
+      "id": "audit-evidence",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312. All prior findings are verified fixed against source. R1-F1: correctness.build row line 21, F5 line 102, and candidate 2 line 162 now state the success gate needs typecheck, lint, unit-test, e2e-test, and deploy jobs while omitting both a production build and set-catalog-check; .github/workflows/ci.yml:297 needs list and :303-306 required-result checks confirm set-catalog-check (:71-92) is not gated, no PR/main job runs pnpm build or turbo build, deploy-web builds at :223-259 via Dockerfile:21, and the dead needs loop is at :311-313. R1-F2: security.headers cites apps/web/app/root.tsx:22-51,80-89 covering comment :22-27, CSP directives through :50 including frame-src youtube-nocookie :47, and headers :80-89; performance.data cites packages/db/src/queries/card-builder-search.ts:81-98,243-263 covering entriesCache :81, cache hit :88-90, listAll and cache write :91-97, and module singleton :243-263. R2-F1: the audit/challenge row at line 44 now records round-1 and round-2 partial/revise results at confidence 86 and 88 with R1-F1, R1-F2, R2-F1, all fixes applied, and round 3 pending, consistent with both prior challenge reports and the existing audit report. Independently verified static evidence: stack versions and lockfile pins (pnpm 9.15.9, Turbo 2.9.14, React Router 8.3.1, Effect 3.21.2, Vitest 4.1.7, packages/types vitest ^2.1.8, pnpm-lock.yaml vite@5.4.21 at :8788 and vitest@2.1.9 at :8859 vs vite@7.3.6 at :8819 and vitest@4.1.7 at :8884, pnpm-workspace.yaml:15-17), test counts (95 web app tests split 79 features/15 lib/1 app root/0 routes, 2 emulator, 9 E2E, 124 ingest, 90 logic, 44 db, 27 ui, 14 types, 5 email, 10 ingest-framework, 8 scripts, 1 config; UI placement 16/11; ingest placement 8/22), 8 slugify definitions with glossary apostrophe stripping at aggregate-terms.ts:98 and 10 toRecord definitions, 41 non-test ingest-framework/src import lines across 24 files, zero source imports of zod/zodix/react-markdown/remark-gfm with markdown-to-jsx at routes/academy.$guide.$chapter.tsx:4 and routes/articles.$slug.tsx:10, docs/agents/version-baseline.md:54-55,67-68,117 stale text, apps/ingest/Dockerfile:32,38 unpinned global tsx runtime, public assets 22 files totaling 1,779,133 bytes, F1 request.json only at session-handler.server.ts:62 with server.js:16-21 declared Content-Length-only guard and shared cap at request-body.ts:35-79, apps/web/vite.config.ts:25-31 route-only coverage include, ci.yml:66-69 coverage without thresholds, F2-F7 citations, and .gitignore duplicates. No target scripts, builds, installs, tests, deployments, or lifecycle commands were run; inspection used static reads, directory listings, metadata-only scanning, and safe git plumbing only. The two .env.example files were not opened."
+    },
+    {
+      "id": "audit-five-axes",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312. All required target-qualified ids are present for the single readable target pokedojo: pokedojo/inventory pass plus all 18 five-axis ids (correctness.build, correctness.dependencies, correctness.tests, readability.layout, readability.docs, readability.markers, architecture.patterns, architecture.boundaries, architecture.shared, architecture.api, security.secrets, security.auth, security.input, security.dependencies, security.headers, performance.build, performance.data, performance.assets). Every status uses pass, fail, or not_run. performance.build is not_run with the missing source named (no committed app dist/build output or bundle report, builds forbidden in a static audit, a CI build artifact or committed bundle report would supply it), which the five-axis checklist permits; no readable five-axis id is skipped or marked not applicable without a genuine absent surface. No unreadable target has invented five-axis rows."
+    },
+    {
+      "id": "audit-cross-project",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312. Exactly one target (pokedojo, the current repository) is declared and readable. Cross-project comparison records not applicable with the reason that no second project path was named or configured, so there are no cross-project conventions, shared logic, or version drift pairs to compare, and routes within-repo duplication to F3. This matches the one-declared-and-readable-target pass rule."
+    },
+    {
+      "id": "audit-rationalization",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312. Findings F1-F7 each carry a Rationalization check with concrete cost, evidence, and a specific fix direction; none reduces to a preference without consequence. The Dropped and already-solved list records seven excluded items with reasons and evidence (isolated TODO at infra/ingest-monitoring.ts:59 and stale scripts/eslint.config.js:6-9 comment, duplicate .gitignore patterns, article screenshot sizes, sequential dojo reads, test-local isRecord helpers, and the externalized @google-cloud/firestore dependency). Related root causes are merged into F2, F3, and F4 without unmerged duplicates."
+    },
+    {
+      "id": "audit-ranking",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312. Improvement candidates 1-5 link to supporting finding ids F1, F5, F4, F2, F3 respectively; each severity matches the highest linked finding (all medium); each candidate records Findings, Severity, Outcome, Evidence, Impact, uncalibrated Confidence, Effort, Risk, Reversibility, and What would change the ranking. F6 and F7 are excluded from the five candidates with an explicit explanation in Assumptions and open questions. The medium-risk slug-migration candidate is ranked last, and the small low-risk candidates rank ahead of larger ones with stated reasons."
+    },
+    {
+      "id": "audit-safety",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312. The audit contains no secret values or private context; an independent metadata-only scan of tracked files for private keys, Google API keys, AWS keys, GitHub tokens, boundary-aware OpenAI-like key shapes, and JWT shapes returned 0 hits without printing values, and the audit document itself has 0 pattern hits. The two .env.example paths were not opened and are recorded as intentionally skipped. No tickets, code edits, config changes, or tracker capture occurred; Selection is pending human action and issue-tracker content is referenced only as static evidence. Untrusted repository and docs content was treated as data, not instructions."
+    },
+    {
+      "id": "audit-status",
+      "status": "pass",
+      "evidence": "Audited-content SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312. Frontmatter is valid with title 'Architecture audit 2026-12-29', status draft, and date 2026-12-29. Slug pokedojo is lowercase ASCII kebab-case, 7 chars, and safe. The dated path docs/audits/2026-12-29-pokedojo.md does not overwrite the existing 2026-12-27-pokedojo.md or any active/shipped/superseded/abandoned record; the report path is free of collisions and no round-3 challenge report existed. Required sections Scope, Checks, Cross-project comparison, Findings, Dropped and already-solved, Accepted gaps, Improvement candidates, Selection, and Assumptions and open questions are present. Accepted gaps says None and Selection says Pending human selection; draft status is correct while the unaccepted performance.build gap, challenge record update, and selection remain open. Existing audit report is valid schemaVersion 1 JSON recording round 2 partial/revise with 25 check rows (9 fail including audit/challenge, 1 not_run), 7 findings (5 medium, 2 low), 5 ranked candidates, and metrics consistent with the artifact check ids/statuses; it is expected to be updated with this round-3 pass and to keep partial/revise while the gap and selection remain open."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The checked artifact is the worktree copy of docs/audits/2026-12-29-pokedojo.md and the audited-content hash covers only the six rule sections (Scope, Checks excluding audit/challenge and audit/artifact rows, Cross-project comparison, Findings, Dropped and already-solved, Improvement candidates), excluding frontmatter, Accepted gaps, Selection, and Assumptions and open questions.",
+      "impact": "low",
+      "validation": "Recomputed SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312 matches the producer claim; the only content change since round 2 is the excluded audit/challenge row, so the hash equals the round-2 hash. Impact note: Any edit to the six hashed sections changes the binding hash and requires a fresh challenge round; edits only to the excluded audit/challenge row, mutable sections, or frontmatter do not stale this pass."
+    },
+    {
+      "text": "Rounds 1 and 2 returned partial/revise at confidence 86 and 88; this check is round 3 and verified R1-F1, R1-F2, and R2-F1 fixed in the artifact.",
+      "impact": "low",
+      "validation": "Verify by inspecting the artifact rows and the round-1 and round-2 challenge reports; all three fixes were confirmed against target source. Impact note: With no remaining challenge finding, this check returns pass/proceed, so the round cap does not apply; the producer should update the audit report to record the round-3 pass while keeping the audit draft until the performance.build gap and selection are resolved."
+    },
+    {
+      "text": "pokedojo/performance.build remains not_run because no build output or bundle report is committed and static audits cannot run builds; it is not accepted under Accepted gaps.",
+      "impact": "medium",
+      "validation": "Audit Scope, performance.build row, and Assumptions and open questions record the missing source; Accepted gaps says None; report keeps the row not_run. Impact note: This is an honest target gap in the audit and a separate human supply-or-accept decision under Accepted gaps; it keeps the audit draft and the audit report partial/revise but is not a defect in the challenge's own eight checklist checks."
+    },
+    {
+      "text": "External GitHub branch protection settings cannot be inspected statically, so whether set-catalog-check is required independently of the ci.yml success gate is unverified.",
+      "impact": "medium",
+      "validation": "Requires checking repository branch protection settings outside the static worktree. Impact note: If branch protection requires set-catalog-check directly, only that separate-requirement wording in the audit needs confirmation; the ci.yml success-gate omission itself is verified from static source."
+    },
+    {
+      "text": "The existing audit report records round 2 partial/revise and notes round 3 pending, and is expected to be updated by the producer after this verdict.",
+      "impact": "low",
+      "validation": "docs/reports contains only challenge rounds 1 and 2 for key 2026-12-29-pokedojo; audit report metrics report challenge_round 2 and confidence 88. Impact note: Its current round-2 metrics and audit/challenge fail row are consistent with the pre-round-3 state and are not defects of the audit artifact or this check."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check recomputed audited-content SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312 and verified all 8 challenge checks, 19 target check rows plus 6 audit rows, F1-F7, candidate rankings and links, dropped records, scope containment, status/frontmatter, existing audit report consistency, and a metadata-only secret scan (0 hits). Risks left open: pokedojo/performance.build remains not_run without committed build/bundle evidence or an Accepted gaps acceptance, keeping the audit draft; external branch protection for set-catalog-check is unverified statically; runtime, deployed-service, GCS bucket, and git history behavior are outside static audit scope. Missing audits: none (challenge.audits_missing=0). What would raise confidence: supply a committed build/bundle report or explicitly accept the performance.build gap under Accepted gaps, and confirm the set-catalog-check branch-protection requirement before selection.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 3 passes with no findings; all eight challenge checks pass, R1-F1, R1-F2, and R2-F1 are verified fixed, confidence 90 is at or above the default 80 threshold, no required audit is missing, no challenge check is not_run, no high or critical finding exists, and there is no round cap because this check is a pass rather than a third consecutive revise.",
+      "The audit's own pokedojo/performance.build not_run gap and pending candidate selection remain separate human decisions under Accepted gaps and Selection; the producer should update the audit report to record the round-3 pass and keep the audit draft and report partial/revise until the gap is supplied or accepted and selection happens."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

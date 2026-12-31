@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#626 docs(audit): add 2026-12-29 audit and refresh tracker config @ 597721b6ca8b8f72dc656c4d57badfe61e2dff89",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "PR #626 head is 597721b6ca8b8f72dc656c4d57badfe61e2dff89, matching worktree HEAD; git status --porcelain --untracked-files=all is clean."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh-context lenses ran at round 5 on head 597721b. Security passed at 94 with no findings; architecture, behavior, tests, and tracker reported findings. All four non-security lenses independently reported the sub-issue command bug; tracker reported the board name mismatch; tests reported the query matcher/limit issue and the broken workflow link."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate judge merged four duplicate command-bug reports into one finding, accepted four distinct findings J5-F1 through J5-F4, rejected none, and set outcome fail / recommendation escalate at confidence 95 because residual fix findings remain after the second human-authorized targeted docs-only fix round."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No findings rejected. Duplicates merged: architecture, behavior, tracker, and tests all report the same gh issue edit sub-issue command defect at docs/agents/tracker-notes.md:71 and become J5-F1."
+    },
+    {
+      "id": "fix-loop-cap",
+      "status": "fail",
+      "evidence": "Round 3 reached the three-round fix-loop cap. The human authorized a first targeted docs-only fix round (verified in round 4) and then a second targeted docs-only fix round (verified here at head 597721b). That second authorization is consumed and four fix findings remain, so another automatic fix round is not authorized and escalation is required."
+    },
+    {
+      "id": "round4-fixes",
+      "status": "pass",
+      "evidence": "Head 597721b fixes the round-4 findings: tracker-notes.md:10 restores the full closing-rule bullet including the wayfinder child clause (J4-F4 fixed); tracker-notes.md:43-55 and 71 now prefer native parent/sub-issue and blocking relationships with gh 2.103.2 and body-text fallback (J4-F3 fixed); tracker-notes.md:76 now matches the **Parent:** convention (J4-F1 fixed for the asterisks, with new delimiter and limit defects captured in J5-F3); PR #626 Verification now lists round-4 report (J4-F2 fixed for round 4). The new parent/sub-issue guidance introduced J5-F1, and board-name, link, and query defects remain."
+    },
+    {
+      "id": "requirement-baseline",
+      "status": "pass",
+      "evidence": "Human accepted the PR #626 body and audit contract as the requirement baseline and waived a separate linked ticket, plan, spec, plan checker, and spec checker. Human authorized a second targeted docs-only fix after round 4; this review evaluates that round and does not treat it as a cap reset."
+    },
+    {
+      "id": "sub-issue-command",
+      "status": "fail",
+      "evidence": "J5-F1. docs/agents/tracker-notes.md:71 says `gh issue edit --add-sub-issue <map-issue>`. Installed gh 2.103.2 help requires an edited-issue positional and takes child numbers for --add-sub-issue: usage examples are `gh issue edit 100 --add-sub-issue 123,124` and `gh issue edit 23 --parent 100`. The documented command fails with missing argument and reverses parent/child semantics."
+    },
+    {
+      "id": "project-board-name",
+      "status": "fail",
+      "evidence": "J5-F2. `gh project list` shows project 4 titled Pokedojo; `gh project view 4 --owner cdierkens --format json -q .title` returns Pokedojo. No project is titled Main. Docs still call the board Main at docs/agents/tracker-notes.md:26, docs/agents/issue-tracker.md:123, docs/agents/README.md:31, docs/INDEX.md:202 and 209, AGENTS.md:392, docs/audits/2026-12-29-pokedojo.md:212, and .agents/skills/pokedojo-workflow/SKILL.md:42."
+    },
+    {
+      "id": "wayfinder-query",
+      "status": "fail",
+      "evidence": "J5-F3. docs/agents/tracker-notes.md:76 uses startswith(\"**Parent:** #<map-number>\") without a delimiter after the number, so map #26 matches #262. The loop at lines 74-76 also calls gh issue list without --limit; gh issue list --help shows default --limit 30, so maps with more than 30 open labeled children silently truncate."
+    },
+    {
+      "id": "workflow-link",
+      "status": "fail",
+      "evidence": "J5-F4. .agents/skills/pokedojo-workflow/SKILL.md:87 links ../../agent-patterns/skill-routing.md, which resolves to missing .agents/agent-patterns/skill-routing.md. The file exists at repo-root agent-patterns/skill-routing.md, so the correct link is ../../../agent-patterns/skill-routing.md. The link predates the PR on main, but this PR edits the same file."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "fail",
+      "evidence": "Behavior lens reported the sub-issue command defect (merged into J5-F1)."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "fail",
+      "evidence": "Architecture lens reported the sub-issue command defect (merged into J5-F1)."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "fail",
+      "evidence": "Tests lens findings accepted as J5-F1, J5-F3 (matcher prefix and default limit), and J5-F4 (broken link)."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens returned no findings at confidence 94 on head 597721b."
+    },
+    {
+      "id": "tracker-operations",
+      "status": "fail",
+      "evidence": "Tracker lens findings accepted as J5-F1 (sub-issue command) and J5-F2 (Main vs Pokedojo board title)."
+    },
+    {
+      "id": "pr-body-verification",
+      "status": "pass",
+      "evidence": "PR #626 Verification lists review reports round 1 through round 4, matching the reports present at head 597721b. Round 5 report is not yet written and should be added when it is."
+    },
+    {
+      "id": "report-schema",
+      "status": "pass",
+      "evidence": "Round-4 review report added at 597721b parses and uses allowed schema enum values; no schema regressions observed."
+    },
+    {
+      "id": "audits-missing",
+      "status": "pass",
+      "evidence": "No missing audits. Baseline ticket, plan, spec, plan checker, and spec checker were explicitly waived by human acceptance of the PR body and audit contract; challenge round 3 remains present and passing."
+    }
+  ],
+  "findings": [
+    {
+      "id": "J5-F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. docs/agents/tracker-notes.md:71 documents `gh issue edit --add-sub-issue <map-issue>`, which omits the edited-issue positional and reverses the placeholder meaning. gh 2.103.2 requires the edited issue as a positional and takes child numbers for --add-sub-issue (example `gh issue edit 100 --add-sub-issue 123,124`; parent form is `gh issue edit 23 --parent 100`). Fix to `gh issue edit <map-issue> --add-sub-issue <child-issue>` or `gh issue edit <child-issue> --parent <map-issue>`.",
+      "location": "docs/agents/tracker-notes.md:71",
+      "evidence": "Installed gh 2.103.2 gh issue edit --help usage examples: gh issue edit 23 --parent 100, gh issue edit 100 --add-sub-issue 123,124. Four independent lenses (architecture 90, behavior 95, tracker 97, tests 88) reported the same defect."
+    },
+    {
+      "id": "J5-F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. Docs refer to the project board as Main, but project 4 is titled Pokedojo and no Main project exists. Rename references to Pokedojo (project 4) in tracker-notes.md:26, issue-tracker.md:123, docs/agents/README.md:31, docs/INDEX.md:202 and 209, AGENTS.md:392, docs/audits/2026-12-29-pokedojo.md:212, and .agents/skills/pokedojo-workflow/SKILL.md:42.",
+      "location": "docs/agents/tracker-notes.md:26; docs/agents/issue-tracker.md:123; docs/agents/README.md:31; docs/INDEX.md:202,209; AGENTS.md:392; docs/audits/2026-12-29-pokedojo.md:212; .agents/skills/pokedojo-workflow/SKILL.md:42",
+      "evidence": "gh project list shows project 4 titled Pokedojo; gh project view 4 --owner cdierkens --format json -q .title returns Pokedojo. No project is titled Main. Tracker lens reported at confidence 88."
+    },
+    {
+      "id": "J5-F3",
+      "severity": "medium",
+      "summary": "Disposition: fix. The wayfinder child query uses startswith(\"**Parent:** #<map-number>\") with no delimiter after the number, so map #26 matches #262. The loop also relies on gh issue list default --limit 30, silently truncating maps with more than 30 open children. Match the first line exactly (for example split the body on newline and compare the first line to the exact parent marker) and pass an explicit --limit or paginate.",
+      "location": "docs/agents/tracker-notes.md:74-76",
+      "evidence": "Prefix startswith(\"**Parent:** #26\") returns true for a body starting `**Parent:** #262`. gh issue list --help shows `-L, --limit int Maximum number of issues to fetch (default 30)`. Tests lens reported at confidence 88."
+    },
+    {
+      "id": "J5-F4",
+      "severity": "low",
+      "summary": "Disposition: fix. The Phase to Skill Routing link at .agents/skills/pokedojo-workflow/SKILL.md:87 points to ../../agent-patterns/skill-routing.md, resolving to missing .agents/agent-patterns/skill-routing.md. Change to ../../../agent-patterns/skill-routing.md, which resolves to repo-root agent-patterns/skill-routing.md. The link is pre-existing on main but the PR edits this file.",
+      "location": ".agents/skills/pokedojo-workflow/SKILL.md:87",
+      "evidence": "File exists at ./agent-patterns/skill-routing.md; .agents/agent-patterns does not exist. The PR diff modifies the same file at lines 42 and 94. Tests lens reported at confidence 100."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Human accepted PR #626 body and the audit contract as the requirement baseline and waived a separate linked ticket, implementation plan, approved spec, plan checker, and spec checker report.",
+      "impact": "low",
+      "validation": "Carried from rounds 3 and 4; no missing audits claimed."
+    },
+    {
+      "text": "Human authorized a second targeted docs-only fix round after round 4; round 5 verifies that round and does not reset the fix-loop cap.",
+      "impact": "medium",
+      "validation": "Stated in the round-5 review context; residual fix findings J5-F1 through J5-F4 show the second authorized round did not resolve all docs defects."
+    },
+    {
+      "text": "Live checks were read-only against installed gh help output, project metadata, and repository files; no issues, PR body, files, branches, or commits were changed by the judge.",
+      "impact": "low",
+      "validation": "gh project list/view, gh issue edit --help, gh issue list --help, and local file reads were used; worktree HEAD stayed 597721b and git status stayed clean."
+    }
+  ],
+  "openQuestions": [
+    "Round 5 was the second human-authorized targeted docs-only fix round after the round-3 cap, and residual fix findings remain. Should the human authorize one more targeted docs-only fix for J5-F1 through J5-F4 (plus adding the round-5 report to the PR body), or accept them as follow-up and close PR #626?",
+    "Should existing wayfinder map #262 children #263-#269 be backfilled with native parent and blocking links now that tracker-notes.md prefers native relationships, or should native use apply only to new wayfinder tickets?",
+    "Do the native relationship flags require raising issue-tracker.md minVersion above 2.72.0, or must the docs keep a body-text fallback for operators on older gh versions?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Head 597721b matched PR #626 and the worktree was clean. All four findings were verified directly: gh issue edit --help shows the positional requirement and --add-sub-issue/--parent semantics; gh project list/view shows project 4 titled Pokedojo with no Main project; tracker-notes.md:74-76 shows the undelimited startswith and missing --limit against gh issue list default 30; .agents/agent-patterns does not exist while repo-root agent-patterns/skill-routing.md does.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "fix-loop-cap: round 3 reached the three-round cap. Round 5 was the second human-authorized targeted docs-only fix round and still has residual fix findings, so no further automatic fix round is authorized.",
+      "J5-F1 medium/fix: documented gh issue edit sub-issue command omits the edited-issue positional and reverses placeholders.",
+      "J5-F2 medium/fix: docs call the board Main while project 4 is titled Pokedojo.",
+      "J5-F3 medium/fix: wayfinder child query lacks a delimiter after the map number and relies on default gh issue list limit 30.",
+      "J5-F4 low/fix: pokedojo-workflow skill relative link to agent-patterns/skill-routing.md is broken.",
+      "Human decides whether to authorize one more targeted docs-only fix round or accept these docs findings as follow-up and close PR #626."
+    ]
+  },
+  "metrics": {
+    "review.round": 5,
+    "review.lenses": 5,
+    "review.findings_reported": 7,
+    "review.findings_accepted": 4,
+    "review.findings_rejected": 0,
+    "review.findings_merged": 3,
+    "review.confidence": 95,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}

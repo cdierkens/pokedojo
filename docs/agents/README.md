@@ -13,7 +13,7 @@ Code *patterns* live in `agent-patterns/`; these are the *facts* and *rules*.
 | Building or modifying UI | `ui-guidelines.md` — primitive-first controls, pending/empty/error states, semantic tokens |
 | Checking or adding a dependency | `version-baseline.md` — exact pinned versions |
 | Looking up domain language | `domain.md` (+ root `CONTEXT.md` for the full glossary) |
-| Working with GitHub issues / labels | `issue-tracker.md`, `triage-labels.md` |
+| Working with GitHub issues / labels | `issue-tracker.md`, `triage-labels.md`, `tracker-notes.md` |
 | Managing the card image CDN (reorg, upload, adding a set) | `image-cdn.md` — object key scheme, reorg + coverage gate, gsutil upload |
 | Releasing, deploying, or rolling back a change | `release.md` — merge, tag, deploy paths, rollback, follow-up window |
 
@@ -26,10 +26,13 @@ Code *patterns* live in `agent-patterns/`; these are the *facts* and *rules*.
 | `ui-guidelines.md` | Primitive-first UI, control contracts, semantic tokens |
 | `version-baseline.md` | Exact versions (Effect 3.21.2, React Router 8.3.1, Tailwind 3.4.19, …) |
 | `domain.md` | Domain-language contribution rules |
-| `issue-tracker.md` | Where issues live + agent workflow |
+| `issue-tracker.md` | Where issues live + tracker contract |
 | `triage-labels.md` | The five canonical triage labels |
+| `tracker-notes.md` | Pokedojo project board, blocking edges, claiming, and wayfinding operations |
 | `image-cdn.md` | Self-hosted card image CDN: key scheme, reorg, upload, adding sets |
 | `release.md` | Release contract: merge/tag deploy paths, rollback, health signals, follow-up window |
+
+> Do not run setup-repo `init-tracker --update` against `issue-tracker.md` without applying the restore checklist in `tracker-notes.md`; update rewrites the generated body and drops custom sections.
 
 ## Sibling indexes
 

@@ -386,3 +386,7 @@ Available root commands:
 - `agent-patterns/react-router-data-loading.md` — Data loading and single-fetch patterns
 - `agent-patterns/react-router-forms.md` — Form/action patterns
 - `agent-patterns/effect-react-router-integration.md` — Effect + React Router wiring
+
+## Agent skills
+
+Read [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) for tracker config, labels, and ticket rules, and [docs/agents/tracker-notes.md](docs/agents/tracker-notes.md) for the Pokedojo project board, blocking edges, and wayfinding workflow.
