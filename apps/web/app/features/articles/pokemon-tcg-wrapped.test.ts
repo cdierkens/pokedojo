@@ -26,6 +26,7 @@ interface EventRow {
 
 interface HedrickRow {
   readonly deck: string;
+  readonly decklistLabel: string;
   readonly decklistUrl: string;
   readonly event: string;
   readonly eventUrl: string;
@@ -84,6 +85,7 @@ function extractHedrickRows(article: string): readonly HedrickRow[] {
     const decklistLink = parseMarkdownLink(decklistCell ?? "");
     return {
       deck: deck ?? "",
+      decklistLabel: decklistLink.text,
       decklistUrl: decklistLink.url,
       event: eventLink.text,
       eventUrl: eventLink.url,
@@ -236,10 +238,54 @@ describe("2026 Pokemon TCG Wrapped article", () => {
     const decklistUrls = rows.map((row) => row.decklistUrl);
     expect(new Set(decklistUrls).size).toBe(35);
     expect(raw).not.toMatch(/\/tournaments\/\d+\/decklists/u);
+    const expectedDecklists = new Map([
+      ["515", "https://limitlesstcg.com/decks/list/28752"],
+      ["517", "https://limitlesstcg.com/decks/list/23944"],
+      ["518", "https://limitlesstcg.com/decks/list/28249"],
+      ["529", "https://limitlesstcg.com/decks/list/23063"],
+      ["530", "https://limitlesstcg.com/decks/list/23387"],
+      ["531", "https://limitlesstcg.com/decks/list/23604"],
+      ["532", "https://limitlesstcg.com/decks/list/23722"],
+      ["533", "https://limitlesstcg.com/decks/list/25398"],
+      ["534", "https://limitlesstcg.com/decks/list/25918"],
+      ["535", "https://limitlesstcg.com/decks/list/26823"],
+      ["536", "https://limitlesstcg.com/decks/list/26835"],
+      ["538", "https://limitlesstcg.com/decks/list/22754"],
+      ["539", "https://limitlesstcg.com/decks/list/26243"],
+      ["540", "https://limitlesstcg.com/decks/list/27927"],
+      ["542", "https://limitlesstcg.com/decks/list/22913"],
+      ["543", "https://limitlesstcg.com/decks/list/24816"],
+      ["544", "https://limitlesstcg.com/decks/list/27142"],
+      ["550", "https://limitlesstcg.com/decks/list/27431"],
+      ["551", "https://limitlesstcg.com/decks/list/21752"],
+      ["552", "https://limitlesstcg.com/decks/list/25610"],
+      ["553", "https://limitlesstcg.com/decks/list/23624"],
+      ["558", "https://limitlesstcg.com/decks/list/26507"],
+      ["559", "https://limitlesstcg.com/decks/list/27608"],
+      ["560", "https://limitlesstcg.com/decks/list/24757"],
+      ["563", "https://limitlesstcg.com/decks/list/25608"],
+      ["574", "https://limitlesstcg.com/decks/list/31359"],
+      ["577", "https://limitlesstcg.com/decks/list/29001"],
+      ["578", "https://limitlesstcg.com/decks/list/29182"],
+      ["579", "https://limitlesstcg.com/decks/list/29493"],
+      ["580", "https://limitlesstcg.com/decks/list/27175"],
+      ["581", "https://limitlesstcg.com/decks/list/29678"],
+      ["582", "https://limitlesstcg.com/decks/list/29659"],
+      ["583", "https://limitlesstcg.com/decks/list/29678"],
+      ["584", "https://limitlesstcg.com/decks/list/30165"],
+      ["585", "https://limitlesstcg.com/decks/list/29678"],
+      ["586", "https://limitlesstcg.com/decks/list/31414"],
+      ["587", "https://limitlesstcg.com/decks/list/32026"],
+    ]);
+    expect(expectedDecklists.size).toBe(37);
     for (const row of rows) {
       expect(row.url).toMatch(/^https:\/\/limitlesstcg\.com\/tournaments\/\d+$/u);
       expect(row.eventUrl).toBe(row.url);
       expect(row.decklistUrl).toMatch(/^https:\/\/limitlesstcg\.com\/decks\/list\/\d+$/u);
+      const tournamentId = row.url.split("/").at(-1) ?? "";
+      expect(row.decklistUrl, `${row.event} (${tournamentId})`).toBe(
+        expectedDecklists.get(tournamentId),
+      );
       expect(isValidCalendarDate(row.date)).toBe(true);
       expect(row.players).toBeGreaterThan(0);
     }
@@ -299,6 +345,11 @@ describe("2026 Pokemon TCG Wrapped article", () => {
     expect(body).toContain(
       "This is a calendar-year recap, not a single championship season: it includes the close of the 2026 season and the early 2027 season majors played in fall 2026.",
     );
+    expect(body).toContain(
+      "([winning list](https://limitlesstcg.com/decks/list/29678))",
+    );
+    expect(raw).not.toContain("[event decklists]");
+    expect(raw).not.toContain("[Event decklists]");
     expect(new Set(rows.slice(0, 12).map((row) => row.deck)).size).toBe(8);
     expect(body).toContain("Eight different decks won the first twelve events of the year.");
 
@@ -384,6 +435,7 @@ describe("2026 Pokemon TCG Wrapped article", () => {
     expect(rows).toEqual([
       {
         deck: "Dragapult",
+        decklistLabel: "Winning list",
         decklistUrl: "https://limitlesstcg.com/decks/list/26507",
         event: "Regional Los Angeles, CA",
         eventUrl: "https://limitlesstcg.com/tournaments/558",
@@ -391,6 +443,7 @@ describe("2026 Pokemon TCG Wrapped article", () => {
       },
       {
         deck: "Dragapult",
+        decklistLabel: "Decklist",
         decklistUrl: "https://limitlesstcg.com/decks/list/27612",
         event: "Regional Indianapolis, IN",
         eventUrl: "https://limitlesstcg.com/tournaments/559",
@@ -398,6 +451,7 @@ describe("2026 Pokemon TCG Wrapped article", () => {
       },
       {
         deck: "Dragapult",
+        decklistLabel: "Winning list",
         decklistUrl: "https://limitlesstcg.com/decks/list/28752",
         event: "World Championships 2026",
         eventUrl: "https://limitlesstcg.com/tournaments/515",
@@ -405,6 +459,7 @@ describe("2026 Pokemon TCG Wrapped article", () => {
       },
       {
         deck: "Dragapult",
+        decklistLabel: "Winning list",
         decklistUrl: "https://limitlesstcg.com/decks/list/29678",
         event: "Regional Puebla",
         eventUrl: "https://limitlesstcg.com/tournaments/583",
