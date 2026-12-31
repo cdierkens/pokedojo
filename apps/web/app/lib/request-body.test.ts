@@ -85,13 +85,20 @@ describe("request body caps", () => {
         controller.enqueue(new TextEncoder().encode("x".repeat(51)));
       },
     });
+    const timeoutStarted = Date.now();
     const timedOut = await Effect.runPromise(
       Effect.either(readCappedBytes({ body: open, headers: new Headers({ "content-length": "51" }) }, 50, 20)),
     );
+    const timeoutElapsed = Date.now() - timeoutStarted;
     expect(timedOut).toMatchObject({ _tag: "Left", left: { reason: "too-large" } });
     expect(cancelled).toBe(true);
+    expect(timeoutElapsed).toBeLessThan(1_000);
 
+    let readCancelled = false;
     const failing = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      cancel() {
+        readCancelled = true;
+      },
       start(controller) {
         controller.enqueue(new TextEncoder().encode("x".repeat(51)));
         setTimeout(() => {
@@ -99,10 +106,15 @@ describe("request body caps", () => {
         }, 5);
       },
     });
+    const readStarted = Date.now();
     const readFailed = await Effect.runPromise(
       Effect.either(readCappedBytes({ body: failing, headers: new Headers({ "content-length": "51" }) }, 50, 100)),
     );
+    const readElapsed = Date.now() - readStarted;
     expect(readFailed).toMatchObject({ _tag: "Left", left: { reason: "too-large" } });
+    expect(readCancelled).toBe(false);
+    expect(failing.locked).toBe(false);
+    expect(readElapsed).toBeLessThan(90);
   });
 
   it("rejects malformed form data as unreadable", async () => {

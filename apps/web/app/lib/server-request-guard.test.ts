@@ -19,9 +19,10 @@ type ClientOutcome =
       readonly headers: IncomingHttpHeaders;
       readonly kind: "response";
       readonly status: number;
+      readonly uploadedBytes: number;
     }
-  | { readonly error: string; readonly kind: "error" }
-  | { readonly kind: "timeout" };
+  | { readonly error: string; readonly kind: "error"; readonly uploadedBytes: number }
+  | { readonly kind: "timeout"; readonly uploadedBytes: number };
 
 const CLIENT_TIMEOUT_MS = 10_000;
 const CHUNK_SIZE = 512;
@@ -57,6 +58,15 @@ const sendDeclared = (
   Effect.async<ClientOutcome, never>((resume) => {
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let uploadedBytes = 0;
+    let uploadDone = false;
+    let responseOutcome:
+      | undefined
+      | {
+          readonly body: string;
+          readonly headers: IncomingHttpHeaders;
+          readonly status: number;
+        };
     const finish = () => {
       if (timer === undefined) return;
       clearTimeout(timer);
@@ -83,29 +93,46 @@ const sendDeclared = (
           chunks.push(chunk);
         });
         response.on("end", () => {
-          settle({
+          responseOutcome = {
             body: Buffer.concat(chunks).toString("utf8"),
             headers: response.headers,
-            kind: "response",
             status: response.statusCode ?? 0,
-          });
+          };
+          maybeSettleResponse();
         });
       },
     );
-    const settle = (outcome: ClientOutcome) => {
+
+    function settle(outcome: ClientOutcome) {
       if (settled) return;
       settled = true;
       finish();
       request.destroy();
       activeRequests.delete(request);
       resume(Effect.succeed(outcome));
-    };
+    }
+
+    function maybeSettleResponse() {
+      if (responseOutcome === undefined || !uploadDone) return;
+      settle({
+        body: responseOutcome.body,
+        headers: responseOutcome.headers,
+        kind: "response",
+        status: responseOutcome.status,
+        uploadedBytes,
+      });
+    }
+
     activeRequests.add(request);
     request.on("error", (error) => {
-      settle({ error: error.message, kind: "error" });
+      settle({ error: error.message, kind: "error", uploadedBytes });
+    });
+    request.on("finish", () => {
+      uploadDone = true;
+      maybeSettleResponse();
     });
     timer = setTimeout(() => {
-      settle({ kind: "timeout" });
+      settle({ kind: "timeout", uploadedBytes });
     }, options.timeoutMs);
     activeTimers.add(timer);
     let offset = 0;
@@ -117,6 +144,7 @@ const sendDeclared = (
       }
       const next = body.subarray(offset, Math.min(offset + options.chunkSize, body.byteLength));
       offset += next.byteLength;
+      uploadedBytes += next.byteLength;
       if (request.write(next)) {
         writeNext();
       } else {
@@ -164,28 +192,48 @@ describe("server request guard", () => {
     expect(MAX_DECLARED_BODY_BYTES).toBe(8 * 1024 * 1024);
     expect(MAX_GUARD_DRAIN_MS).toBe(5_000);
     const { nextCalls, port } = await startGuardServer();
+    const body = Buffer.alloc(512, 0x78);
     const outcome = await Effect.runPromise(
-      sendDeclared(port, Buffer.alloc(512, 0x78), {
+      sendDeclared(port, body, {
         chunkSize: CHUNK_SIZE,
         end: true,
         timeoutMs: CLIENT_TIMEOUT_MS,
       }),
     );
     assert(outcome.kind === "response", "expected the under-limit request to receive a response");
+    expect(outcome.uploadedBytes).toBe(body.byteLength);
+    expect(outcome.status).toBe(204);
+    expect(nextCalls()).toBe(1);
+  });
+
+  it("passes declared body exactly at the maxBytes boundary to next", async () => {
+    const { nextCalls, port } = await startGuardServer({ drainDeadlineMs: 1_000, maxBytes: 1024 });
+    const body = Buffer.alloc(1024, 0x78);
+    const outcome = await Effect.runPromise(
+      sendDeclared(port, body, {
+        chunkSize: CHUNK_SIZE,
+        end: true,
+        timeoutMs: CLIENT_TIMEOUT_MS,
+      }),
+    );
+    assert(outcome.kind === "response", "expected the exact-boundary request to receive a response");
+    expect(outcome.uploadedBytes).toBe(body.byteLength);
     expect(outcome.status).toBe(204);
     expect(nextCalls()).toBe(1);
   });
 
   it("drains default over-8-MiB declared streaming body and returns 413", async () => {
     const { nextCalls, port } = await startGuardServer();
+    const body = Buffer.alloc(MAX_DECLARED_BODY_BYTES + 1, 0x78);
     const outcome = await Effect.runPromise(
-      sendDeclared(port, Buffer.alloc(MAX_DECLARED_BODY_BYTES + 1, 0x78), {
+      sendDeclared(port, body, {
         chunkSize: 64 * 1024,
         end: true,
         timeoutMs: CLIENT_TIMEOUT_MS,
       }),
     );
     assert(outcome.kind === "response", "expected the over-limit request to receive a response");
+    expect(outcome.uploadedBytes).toBe(body.byteLength);
     expect(outcome.status).toBe(413);
     expect(outcome.body).toBe("Payload Too Large");
     expect(outcome.headers["content-type"] ?? "").toContain("text/plain");
@@ -203,7 +251,8 @@ describe("server request guard", () => {
         timeoutMs: 1_000,
       }),
     );
-    expect(outcome.kind).toBe("error");
+    expect(outcome.kind).not.toBe("response");
+    expect(outcome.kind).not.toBe("timeout");
     expect(Date.now() - started).toBeLessThan(1_000);
     expect(nextCalls()).toBe(0);
   });

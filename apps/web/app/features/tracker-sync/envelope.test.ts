@@ -143,15 +143,22 @@ describe("readCappedBody", () => {
         controller.enqueue(new TextEncoder().encode("x".repeat(MAX_BODY_BYTES + 1)));
       },
     });
+    const timeoutStarted = Date.now();
     const timedOut = await Effect.runPromise(
       Effect.either(
         readCappedBody({ body: open, headers: new Headers({ "content-length": String(MAX_BODY_BYTES + 1) }) }, MAX_BODY_BYTES, 20),
       ),
     );
+    const timeoutElapsed = Date.now() - timeoutStarted;
     expect(timedOut).toMatchObject({ _tag: "Left", left: { _tag: "PayloadTooLargeError" } });
     expect(cancelled).toBe(true);
+    expect(timeoutElapsed).toBeLessThan(1_000);
 
+    let readCancelled = false;
     const failing = new ReadableStream<Uint8Array<ArrayBuffer>>({
+      cancel() {
+        readCancelled = true;
+      },
       start(controller) {
         controller.enqueue(new TextEncoder().encode("x".repeat(MAX_BODY_BYTES + 1)));
         setTimeout(() => {
@@ -159,12 +166,17 @@ describe("readCappedBody", () => {
         }, 5);
       },
     });
+    const readStarted = Date.now();
     const readFailed = await Effect.runPromise(
       Effect.either(
         readCappedBody({ body: failing, headers: new Headers({ "content-length": String(MAX_BODY_BYTES + 1) }) }, MAX_BODY_BYTES, 100),
       ),
     );
+    const readElapsed = Date.now() - readStarted;
     expect(readFailed).toMatchObject({ _tag: "Left", left: { _tag: "PayloadTooLargeError" } });
+    expect(readCancelled).toBe(false);
+    expect(failing.locked).toBe(false);
+    expect(readElapsed).toBeLessThan(90);
   });
 
   it("counts bytes, not characters", async () => {

@@ -16,8 +16,9 @@ type ClientOutcome =
       readonly headers: IncomingHttpHeaders;
       readonly ok: true;
       readonly status: number;
+      readonly uploadedBytes: number;
     }
-  | { readonly error: string; readonly ok: false };
+  | { readonly error: string; readonly ok: false; readonly uploadedBytes: number };
 
 type DuplexRequestInit = RequestInit & { readonly duplex: "half" };
 
@@ -66,6 +67,15 @@ const send = (port: number, headers: Record<string, string>, body: Buffer): Effe
   Effect.async<ClientOutcome, never>((resume) => {
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let uploadedBytes = 0;
+    let uploadDone = false;
+    let responseOutcome:
+      | undefined
+      | {
+          readonly body: string;
+          readonly headers: IncomingHttpHeaders;
+          readonly status: number;
+        };
     const finish = () => {
       if (timer === undefined) return;
       clearTimeout(timer);
@@ -87,29 +97,46 @@ const send = (port: number, headers: Record<string, string>, body: Buffer): Effe
           chunks.push(chunk);
         });
         response.on("end", () => {
-          settle({
+          responseOutcome = {
             body: Buffer.concat(chunks).toString("utf8"),
             headers: response.headers,
-            ok: true,
             status: response.statusCode ?? 0,
-          });
+          };
+          maybeSettleResponse();
         });
       },
     );
-    const settle = (outcome: ClientOutcome) => {
+
+    function settle(outcome: ClientOutcome) {
       if (settled) return;
       settled = true;
       finish();
       request.destroy();
       activeRequests.delete(request);
       resume(Effect.succeed(outcome));
-    };
+    }
+
+    function maybeSettleResponse() {
+      if (responseOutcome === undefined || !uploadDone) return;
+      settle({
+        body: responseOutcome.body,
+        headers: responseOutcome.headers,
+        ok: true,
+        status: responseOutcome.status,
+        uploadedBytes,
+      });
+    }
+
     activeRequests.add(request);
     request.on("error", (error) => {
-      settle({ error: error.message, ok: false });
+      settle({ error: error.message, ok: false, uploadedBytes });
+    });
+    request.on("finish", () => {
+      uploadDone = true;
+      maybeSettleResponse();
     });
     timer = setTimeout(() => {
-      settle({ error: "timeout", ok: false });
+      settle({ error: "timeout", ok: false, uploadedBytes });
     }, CLIENT_TIMEOUT_MS);
     activeTimers.add(timer);
     let offset = 0;
@@ -121,6 +148,7 @@ const send = (port: number, headers: Record<string, string>, body: Buffer): Effe
       }
       const next = body.subarray(offset, Math.min(offset + CHUNK_SIZE, body.byteLength));
       offset += next.byteLength;
+      uploadedBytes += next.byteLength;
       if (request.write(next)) {
         writeNext();
       } else {
@@ -186,16 +214,17 @@ describe("session handler Node adapter", () => {
 
     const firstOutcome = await Effect.runPromise(send(port, headers, uploadBody()));
     assert(firstOutcome.ok, "expected the chunked overflow request to receive an HTTP response");
+    expect(firstOutcome.uploadedBytes).toBe(MAX_UPLOAD_BYTES);
     expect(firstOutcome.status).toBe(413);
     expect(firstOutcome.body).toBe("Payload Too Large");
     expect(firstOutcome.headers["cache-control"]).toBe("no-store");
     expect(firstOutcome.headers["set-cookie"]).toBeUndefined();
     expect(calls()).toBe(0);
 
-    const secondOutcome = await Effect.runPromise(
-      send(port, headers, Buffer.from(JSON.stringify({ idToken: "good-token" }))),
-    );
+    const followUpBody = Buffer.from(JSON.stringify({ idToken: "good-token" }));
+    const secondOutcome = await Effect.runPromise(send(port, headers, followUpBody));
     assert(secondOutcome.ok, "expected the follow-up request to receive an HTTP response");
+    expect(secondOutcome.uploadedBytes).toBe(followUpBody.byteLength);
     expect(secondOutcome.status).toBe(204);
     expect(secondOutcome.headers["set-cookie"]).toEqual(
       expect.arrayContaining([expect.stringContaining("session:alice")]),
@@ -215,6 +244,7 @@ describe("session handler Node adapter", () => {
 
     const outcome = await Effect.runPromise(send(port, headers, uploadBody()));
     assert(outcome.ok, "expected the declared overflow request to receive an HTTP response");
+    expect(outcome.uploadedBytes).toBe(MAX_UPLOAD_BYTES);
     expect(outcome.status).toBe(413);
     expect(outcome.body).toBe("Payload Too Large");
     expect(outcome.headers["cache-control"]).toBe("no-store");
