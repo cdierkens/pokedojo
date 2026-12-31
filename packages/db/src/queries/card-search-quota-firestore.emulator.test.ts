@@ -135,6 +135,44 @@ describeEmulator("Firestore CardSearchQuotaStore (emulator)", () => {
     expect((await col.doc(docId("ip", ip)).get()).get("count")).toBe(600);
   }, 30_000);
 
+  it("reports the ip limit without incrementing uid when uid has room", async () => {
+    const uid = uidFor("ip-only");
+    const ip = ipFor("ip-only");
+    const windowKey = rateWindowKey(NOW);
+    await seed("uid", uid, 1, windowKey);
+    await seed("ip", ip, CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR, windowKey);
+
+    const blocked = await Effect.runPromise(Effect.either(store.consume({ ip, now: NOW, uid })));
+    expect(blocked).toMatchObject({
+      _tag: "Left",
+      left: { _tag: "CardSearchQuotaExceededError", bucket: "ip", retryAfterSeconds: 1800 },
+    });
+    expect((await col.doc(docId("uid", uid)).get()).get("count")).toBe(1);
+    expect((await col.doc(docId("ip", ip)).get()).get("count")).toBe(600);
+  }, 30_000);
+
+  it("resets the ip window in the next UTC hour for uid and pre-cookie requests", async () => {
+    const uid = uidFor("ip-reset");
+    const ipWithUid = ipFor("ip-reset-uid");
+    const ipAnon = ipFor("ip-reset-anon");
+    await seed("ip", ipWithUid, CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR, "2026101214");
+    await seed("ip", ipAnon, CARD_SEARCH_QUOTA_IP_LIMIT_PER_HOUR, "2026101214");
+
+    const nextHour = Date.UTC(2026, 9, 12, 15, 0, 0);
+    await Effect.runPromise(store.consume({ ip: ipWithUid, now: nextHour, uid }));
+    const ipWithUidDoc = await col.doc(docId("ip", ipWithUid)).get();
+    expect(ipWithUidDoc.get("count")).toBe(1);
+    expect(ipWithUidDoc.get("windowKey")).toBe("2026101215");
+    const uidDoc = await col.doc(docId("uid", uid)).get();
+    expect(uidDoc.get("count")).toBe(1);
+    expect(uidDoc.get("windowKey")).toBe("2026101215");
+
+    await Effect.runPromise(store.consume({ ip: ipAnon, now: nextHour, uid: null }));
+    const ipAnonDoc = await col.doc(docId("ip", ipAnon)).get();
+    expect(ipAnonDoc.get("count")).toBe(1);
+    expect(ipAnonDoc.get("windowKey")).toBe("2026101215");
+  }, 30_000);
+
   it("resets the same document to count 1 in the next UTC hour", async () => {
     const uid = uidFor("reset");
     const ip = ipFor("reset");

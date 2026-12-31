@@ -162,11 +162,13 @@ const run = (
 describe("CardFunctionSearch", () => {
   it("fails with RulesetNotPopulatedError for a ruleset without a pool", async () => {
     const { deps } = fixture();
-    const exit = await Effect.runPromiseExit(makeCardFunctionSearch(deps).search({ ruleset: "expanded", text: "heal" }, CTX));
-    expect(exit._tag).toBe("Failure");
-    if (exit._tag === "Failure") {
-      expect(JSON.stringify(exit.cause)).toContain("RulesetNotPopulatedError");
-    }
+    const result = await Effect.runPromise(
+      Effect.either(makeCardFunctionSearch(deps).search({ ruleset: "expanded", text: "heal" }, CTX)),
+    );
+    expect(result).toMatchObject({
+      _tag: "Left",
+      left: { _tag: "RulesetNotPopulatedError", ruleset: "expanded" },
+    });
   });
 
   it("ranks the structured function match and drops the dense-only card when a function facet is active", async () => {
