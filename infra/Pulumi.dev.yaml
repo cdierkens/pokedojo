@@ -1,21 +1,21 @@
-encryptionsalt: v1:fPTQfPaNuLg=:v1:g1lHTZplzihyY/A2:KsGQP2z4ufNctQILkChD0HxwiF04PQ==
+encryptionsalt: v1:dbFn8gZs+Js=:v1:6AwmQY3UpUuw/mu7:Il9plpJRuUoSuUPS5OHboHp8gnLfiA==
 config:
   gcp:project: pokemon-496719
   pokedojo-infra:billingAccountId: "01222B-C4DB32-487474"
   pokedojo-infra:youtubeApiKey:
-    secure: v1:yyfVG088/V1csVyX:Eun43a1aC/ovCrZ1cDl8NHei3id+7+4oq2jINuBCxLWvP4c8qBy0FSgfb/w7jvhK3UGB/f9czQ==
+    secure: v1:ozFCkn4wxaAZLkq7:5Q7iktk6lPkErTJUo7y3yDg1ikH+i2QBaqWX5sUgwT0StiWZPmzHyjjQ9cAAlfvibdx8CgELJA==
   pokedojo-infra:alertEmail:
-    secure: v1:m4ycDx+cllqhboyq:lPKOTCGvzQ8xWAYS8ZbhJLs3YQg1RwgWH/UK80IIOOFXgg==
+    secure: v1:jOCF00JTFwZT2NMW:8Yf9iEEkyhW2iDBL0qSySp3FaRBqv92rPOW+S0ZTd881dQ==
   gcp:userProjectOverride: "true"
   gcp:billingProject: pokemon-496719
   pokedojo-infra:googleOauthClientId: 966329529427-8mjv2ccf8tn9pp73u9iqa64ou570uuus.apps.googleusercontent.com
   pokedojo-infra:googleOauthClientSecret:
-    secure: v1:O9a/hFSMwvUik82x:Cgac99w4PFYUeYCtKLTq4MhbSX/znA88fqYDrywvc9zlkrxtdn90WB7W37EC2LgTayDi
+    secure: v1:Q4GNaoayZEsTSC6V:Xkf2QAnWatsXTXgbuSA3+TifsLfCNJY7mBjCAmEeAg37yn6w+xSIvTURiKoS+iSTi+S6
   pokedojo-infra:showcaseOwnerEmail: chris@dierkens.dev
   pokedojo-infra:budgetEnabled: "true"
   pokedojo-infra:newsletterUnsubscribeSecret:
-    secure: v1:w+IfZsgQaAJAEaIJ:ZSuPtEAtF2jSWwpfQ1gVbIjjMPMj3CU3DcEAArqFJufrEkdfFdSY36EFnkG5mqVfYO/5dFIz7elsGxcn
+    secure: v1:Aucpwi650pEO0ivd:WQ8mIt0cuJYUOqtOWNEWF4PXxP8YWVpsCGa6D3RizcgirzNpg8E/PVyL616W/b3CfjA6JiF03//wHMRAEVg0z+9yod+oc4N/z9BBbmnwLxw=
   pokedojo-infra:mailerSendApiKey:
-    secure: v1:+dL2tzt9YrJKPSxa:X1Oojp+DpiWLkL5WZLLYUnIWUtzCr/h5L2pzqDL2Of3zFgXsL04NFsMnl/1DSqqUnEfsZBcfz782fFNqzcFmYps/zvcqYGzg9eBXAnkgSxIxSZ0+0A==
+    secure: v1:6K7HmWAuPzmTpWfF:VLaAkhsGv+t7IFYrU29S0pDaXmA1obI+2wqkFc4GcQ5GF0R2J+oXDU6QH+s5637gIyMhy2lZFreyBJQ4gc0O+HfWaepA4GEDup91SZb3CNtp+LzexA==
   pokedojo-infra:mailerSendFromEmail:
-    secure: v1:2gM0YIea+lE4cpI6:SXsaQyG0xnVdGXaFuBf72HStqEZrzrJE8sJB8WXIKBX800Nuc5R0
+    secure: v1:BeNHhUxkMkOKSrmp:CZaSFSf8XbU9CD6NuhvxmThxrdiU3QhdywQKoeLeCijYu7+tboC/
