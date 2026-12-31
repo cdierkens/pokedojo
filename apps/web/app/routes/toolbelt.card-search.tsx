@@ -1,11 +1,11 @@
-import type { FacetKey, FacetSpec, Ruleset } from "@pokedojo/logic";
-import type { LoaderFunctionArgs } from "react-router";
+import type { CardFunctionSearchResponse, FacetKey, FacetSpec, Ruleset } from "@pokedojo/logic";
+import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 
 import { CardFunctionSearch, CardFunctionSearchLive } from "@pokedojo/db";
 import { hasAnyFacet, POPULATED_RULESETS, RULESETS, shadowedKeys } from "@pokedojo/logic";
 import { KNOWN_RULESET_LABELS } from "@pokedojo/types";
 import { Badge, Button, CardFace, EmptyState, Field, FilterChip, Input, ResultCount, Select, Skeleton } from "@pokedojo/ui";
-import { Effect } from "effect";
+import { Effect, Layer, Option } from "effect";
 import { Loader2, Search, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Form, redirect, useLoaderData, useNavigate, useNavigation } from "react-router";
@@ -14,6 +14,8 @@ import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { facetChips, removeFacetChip } from "~/features/card-search/facet-chips";
 import { facetsToParams, parseFacetParams, parseSearchParams, searchUrl, TEXT_PREFIX } from "~/features/card-search/facet-params";
 import { FilterDialog } from "~/features/card-search/FilterDialog";
+import { clientIpForQuota } from "~/features/card-search/quota-subject.server";
+import { getVerifiedUidEffect, IdentityVerifierLive } from "~/lib/auth/identity.server";
 import { requireFlag } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
@@ -48,7 +50,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const program = Effect.gen(function* () {
     const search = yield* CardFunctionSearch;
-    return yield* search.search({
+    const uid = yield* getVerifiedUidEffect(request).pipe(Effect.map(Option.getOrNull));
+    const ip = clientIpForQuota(request.headers);
+    const now = Date.now();
+    const response = yield* search.search({
       facets,
       facetsMaterialized: materialized || countOnly,
       ruleset,
@@ -56,22 +61,62 @@ export async function loader({ request }: LoaderFunctionArgs) {
       limit: countOnly ? 0 : 25,
       text: q,
       textFacets,
-    });
+    }, { ip, now, uid });
+    return { _tag: "search" as const, response };
   });
 
+  const countResult = { _tag: "search" as const, response: NO_COUNT };
   // A background count must never take the page to the error boundary.
-  const guarded = countOnly
-    ? program.pipe(
-        Effect.catchTags({
-          CardFunctionSearchError: (error) => Effect.logWarning("card-search count failed", error).pipe(Effect.as(NO_COUNT)),
-          RulesetNotPopulatedError: (error) => Effect.logWarning("card-search count failed", error).pipe(Effect.as(NO_COUNT)),
-        }),
-      )
-    : program;
-  const response = await runLoader(guarded.pipe(Effect.provide(CardFunctionSearchLive)), {
-    errorMap: { RulesetNotPopulatedError: 422 },
-    spanName: "loader.card-search",
-  });
+  const countGuarded = program.pipe(
+    Effect.catchTags({
+      CardFunctionSearchError: (error) =>
+        Effect.logWarning("card-search count failed", error).pipe(Effect.as(countResult)),
+      CardSearchQuotaExceededError: (error) =>
+        Effect.logWarning("card-search rate limited", {
+          bucket: error.bucket,
+          retryAfterSeconds: error.retryAfterSeconds,
+        }).pipe(Effect.as(countResult)),
+      CardSearchQuotaStoreError: (error) =>
+        Effect.logWarning("card-search count failed", error).pipe(Effect.as(countResult)),
+      RulesetNotPopulatedError: (error) =>
+        Effect.logWarning("card-search count failed", error).pipe(Effect.as(countResult)),
+    }),
+  );
+  const fullGuarded = program.pipe(
+    Effect.catchTag("CardSearchQuotaExceededError", (error) =>
+      Effect.logWarning("card-search rate limited", {
+        bucket: error.bucket,
+        retryAfterSeconds: error.retryAfterSeconds,
+      }).pipe(Effect.as({ _tag: "limited" as const, retryAfterSeconds: error.retryAfterSeconds })),
+    ),
+  );
+  type SearchOutcome =
+    | { readonly _tag: "limited"; readonly retryAfterSeconds: number }
+    | { readonly _tag: "search"; readonly response: CardFunctionSearchResponse | typeof NO_COUNT };
+  const guarded: Effect.Effect<
+    SearchOutcome,
+    Effect.Effect.Error<typeof countGuarded> | Effect.Effect.Error<typeof fullGuarded>,
+    Effect.Effect.Context<typeof countGuarded> | Effect.Effect.Context<typeof fullGuarded>
+  > = countOnly ? countGuarded : fullGuarded;
+  const outcome = await runLoader(
+    guarded.pipe(Effect.provide(Layer.merge(CardFunctionSearchLive, IdentityVerifierLive))),
+    {
+      errorMap: { CardSearchQuotaStoreError: 503, RulesetNotPopulatedError: 422 },
+      spanName: "loader.card-search",
+    },
+  );
+  if (outcome._tag === "limited") {
+    // eslint-disable-next-line no-restricted-syntax -- Intentional: React Router requires thrown Response for error boundaries
+    throw new Response("Card Search is busy. Try again shortly.", {
+      headers: {
+        "Cache-Control": "no-store",
+        "Retry-After": String(outcome.retryAfterSeconds),
+      },
+      status: 429,
+      statusText: "Card Search is busy. Try again shortly.",
+    });
+  }
+  const response = outcome.response;
 
   // Parse once: fold the query's facets into the URL under the `p` namespace and
   // mark it materialized, so reload/back/share never re-parse (and never re-pay
@@ -106,6 +151,16 @@ export async function loader({ request }: LoaderFunctionArgs) {
     totalMatching: response.totalMatching,
   };
 }
+
+export const headers: HeadersFunction = ({ errorHeaders, loaderHeaders, parentHeaders }) => {
+  const merged = new Headers(parentHeaders);
+  const source = errorHeaders ?? loaderHeaders;
+  for (const name of ["Cache-Control", "Retry-After"]) {
+    const value = source?.get(name);
+    if (value !== null && value !== undefined) merged.set(name, value);
+  }
+  return merged;
+};
 
 export function meta() {
   return buildMeta({
