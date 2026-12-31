@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-card-search-rate-limit.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket cdierkens/pokedojo#630 (OPEN, labels bug and area:web, stage:plan) asks for a shared or edge quota before Gemini or Vertex work, 429 with Retry-After, anonymous first-query and pre-cookie handling, an explicit count=1 decision, tests for those paths, and documented limits. Revised plan lines 14-16, 22-28, 42-61, 84-100, 140-171 match all of those: Firestore transactional hourly windows shared across Cloud Run instances, 60 per verified uid and 600 per IP, rightmost X-Forwarded-For with unknown fallback, 429 with Retry-After and Cache-Control, count=1 degradation to NO_COUNT, TTL retention, and tests for first query, limit, window reset, pre-cookie, spoofed headers, materialized/cached, facet-only, and count=1. Non-goals remain inside the ticket scope. Source artifacts docs/discoveries/2026-12-30-post-public-next-work.md, docs/reports/discover-2026-12-30-post-public-next-work.report.json, and docs/reports/challenge-artifact-discovery-2026-12-30-post-public-next-work-round-3.report.json exist in the worktree; the discovery report records pass/proceed at confidence 88 and the round-3 challenge report records pass at confidence 88 with zero findings and zero missing audits."
+    },
+    {
+      "id": "plan-approach",
+      "status": "fail",
+      "evidence": "The core approach is now grounded and consistent with the repo: Firestore transactional windows match tracker-token-store-firestore.ts:72-90, cache-miss charging matches card-function-search-live.ts:165-184, the trusted rightmost X-Forwarded-For choice fixes CA-1 for direct Cloud Run traffic, and Slice 2 now restructures the parser and embed either fallbacks plus the catchIf wrapper for CA-2. TTL retention is backed by installed @pulumi/gcp 9.23.0 ttlConfig at infra/node_modules/@pulumi/gcp/firestore/field.d.ts:203-206 and existing gcp.firestore.Field usage at infra/ingest.ts:346-360. Two approach defects remain: the route headers export is specified as copying only Retry-After and Cache-Control from errorHeaders (plan lines 26, 51, 98, 165, 167), while React Router 8.3.1 getDocumentHeadersImpl replaces parentHeaders whenever a route headers function is present and only prepends cookies from parentHeaders (installed headers.js:49-59), so that implementation drops root CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, and Permissions-Policy on every Card Search response (root.tsx:80-88). Also the IP rule at plan lines 47 and 95 is 'rightmost syntactically valid entry', which scans left into caller-controlled entries if the trusted suffix is malformed or non-isIP."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Round-1 CA-8 citation fixes were verified against source. Plan line 122 now cites card-function-search-live.ts:63-71 deps, :151-184 caches, :168-184 cache hits, :198-202 parser either, :219-221 freeText debug log, :230-237 embed either, :370-379 catchIf wrapper, and :406-444 cached singleton and Live wiring, all resolving to the described code. Plan line 123 baseline counts 34 live tests, 5 integration tests, and 10 route tests were verified statically; integration calls at :367, :382, :395, :409, and :418 and route argument assertions at :151, :187, :274, and :303 resolve. Plan line 120 now describes run-effect.ts:17-65 as a status map with no custom headers or status text, matching run-effect.ts:52-57. Tracker logic and Firestore citations at lines 124-125 resolve to tracker-token-store.ts:13-54 and tracker-token-store-firestore.ts:74-90 with emulator test :72-80. Identity citation line 126 resolves to identity.server.ts:149-199. Server trust proxy citation line 128 resolves to server.js:14 and infra citations line 129 resolve to infra/index.ts:19-23, infra/ingest.ts:346-360, and field.d.ts:203-206. React Router 8.3.1 headers contract at line 127 matches installed headers.js:35-58."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Settled human decisions at plan lines 86-90 match the supplied 2026-12-31 decisions: Firestore transactional windows rather than edge infrastructure, 60/hour uid plus 600/hour IP, charge only on paid cache-miss calls at most once per search request, facet-only/cache-hit free, materialized free-text and count=1 paid embeds consuming, count=1 degradation to NO_COUNT when limited, fail closed, and no raw query, uid, or IP in logs. CA-4 is fixed: lines 34, 49, 90, and 155 consistently state that a materialized free-text query with an embed cache miss pays one unit because it calls Vertex, and Slice 2 acceptance includes a materialized embed miss case. Routine reversible decisions at lines 92-100 record window document shape, dual buckets, rightmost XFF with unknown fallback, 503 store failure, quota error propagation, route headers, TTL retention, and debug-log redaction. No decision contradicts a settled answer."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "All human-owned product, scope, behavior, and cost choices are recorded as settled at plan lines 86-90. Routine implementation and reversible choices are separated at lines 92-100, including TTL retention and route header behavior. Open Questions at line 184-186 is None. The TTL field and Pulumi resource added after round 1 are a reversible retention choice consistent with the human decision set and are recorded with rollback at lines 149 and 180. No open product branch was silently assumed."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "Most behavior and failure paths are now covered: quota charging before parser and embed cache misses, one charge per search invocation, dual-bucket transaction, window reset, TTL expiry, limit and store failure escaping existing either fallbacks and catchIf, 429 with Retry-After on document and .data responses, 503 fail-closed interactive behavior, count=1 NO_COUNT degradation, and redacted logging. Two concrete paths remain wrong or missing. First, the route headers export path at plan lines 51, 98, 165, and 167 records only copying Retry-After and Cache-Control from errorHeaders and never says to merge parentHeaders, which drops root security headers on all Card Search responses because getDocumentHeadersImpl replaces parent headers when a route headers function returns a Headers object. Second, the X-Forwarded-For path at lines 47 and 95 says rightmost syntactically valid entry; if the trusted rightmost entry is invalid, it skips left to a caller-supplied valid value instead of using the unknown fallback, leaving a spoofing path. The Slice 3 readback timing also conflicts with the risk stop point (line 168 says after release, lines 82 and 175 say before release)."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Slices 1 through 3 are vertical, ordered, and independently verifiable. Slice 1 delivers the pure quota policy, Firestore store, layer, and TTL resource with logic, emulator, and infra verification. Slice 2 now scopes extending CardFunctionSearchDeps, adding request context, narrowing provider fallback regions, excluding quota errors from the catch-all wrapper, wiring the quota layer, and updating existing unit, integration, and route fixtures, which addresses CA-7. Slice 3 scopes loader identity and IP context, 429 and 503 mapping, count=1 degradation, route headers export, redacted logging, direct loader tests, and router server-handler tests for document and .data requests, which addresses CA-3 and CA-6. Each slice has value, acceptance criteria, commands, rollback, and stop conditions. Verification coverage gaps are recorded under plan-verification rather than slice ordering or scope."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Commands resolve: @pokedojo/logic has test, @pokedojo/db has test, test:integration, and typecheck, web has vitest, root has lint, typecheck, and test, and scripts/with-firebase-emulators.sh is wired in CI at .github/workflows/ci.yml:131. Baseline counts 34 live tests, 5 integration tests, and 10 route tests are verified. Round-1 CA-2 tests are now specified for parser and embed limit and store failures, materialized embed miss, cache hits, and log redaction; round-1 CA-3 router tests are specified for document and .data responses. Remaining gaps: Slice 1 behavior line 144 claims concurrent transactions cannot overrun limits and quota store read/write errors map to the typed store error, but Slice 1 acceptance line 145 still omits tests for concurrent consume attempts at the limit boundary and for injected Firestore failure mapping to CardSearchQuotaStoreError. Slice 3 router server-handler test check at line 167 asserts Retry-After and Cache-Control but not preservation of root security headers by the new route headers export. Slice 3 verification at line 168 places the manual dev header readback after release while the risk at lines 82 and 175 requires it before release."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Rollback and stop points are generally clear, and CA-5 is fixed by the expireAt field and Pulumi TTL field resource with a documented eventual-consistency risk and stop if the field cannot target cardSearchQuota. CA-6 log redaction and CA-7 test fixture breakage are addressed. Remaining risks are missing or misstated: the risk at line 177 only considers losing Retry-After and Cache-Control on 429 responses and does not cover the new route headers export replacing root security headers such as CSP and HSTS on successful, redirect, and error responses. The IP trust risk at line 175 stops only if the caller can control the rightmost entry or the header is absent; it does not cover a malformed trusted rightmost entry causing the rightmost-valid scan to fall back to a caller-supplied entry. Slice 3 verification at line 168 puts manual dev readback after release while lines 82 and 175 require it before release. The coordination note with open active #605 for infra/index.ts is grounded in #605's open infra-scoped implementation state, though its exact file overlap was not statically visible in this worktree. TTL infrastructure risk is sound: writes set expireAt and the Pulumi field supports ttlConfig, with a preview stop point."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan lines 145-147, 156-158, 165-169 set repo docs updates to None and place quota constants in the pure logic module, tuning notes in the final ticket body, and dev readback evidence in the ticket follow-up, matching the ticket requirement to document the chosen limits and operator behavior. The TTL field is infrastructure code plus operator explanation, not a glossary or ADR change; no accepted ADR governs Card Search public quotas. No generated files or migrations are touched, and historical dated records are not rewritten."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Planning lenses at plan lines 132-136 select API, Data, and minimal UI with concrete triggers and reasons. Reused pieces resolve: tracker-token-store.ts:13-54 provides RateLimitedError, rateWindowKey, secondsUntilWindowEnd, and store service pattern exported through logic; tracker-token-store-firestore.ts:60-93 supplies the transactional window pattern; identity.server.ts:149-199 supplies getVerifiedIdentity, getVerifiedUidEffect, and getVerifiedUid; card-function-search-live.ts:151-184 and :406-444 supply caches and Live layer; toolbelt.card-search.tsx:28-74 supplies route error and count-only handling; route-error-boundary.tsx maps statuses; scripts/with-firebase-emulators.sh exists; infra/ingest.ts:346-360 supplies the Pulumi Firestore field pattern. Missing shared pieces states no generic Card Search quota contract exists, maps the new pure policy, service tag, error, and Firestore store to Slice 1 with tracker keeping its own implementation, and justifies keeping rightmost-XFF extraction local to the route feature unless a second caller appears."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter lines 1-5 has title Rate-limit paid Card Search queries across Cloud Run instances, status draft, and date 2026-12-31 matching docs/plans/2026-12-31-card-search-rate-limit.md. Worktree branch is fix/630-card-search-rate-limit at base c1ed8f6; git status shows only untracked source artifacts, the plan, and round-1 report, with no tracked modifications, so no earlier dated record was rewritten. docs/reports resolves to a real directory inside the worktree, is not a symlink, and the round-2 destination was absent before this report was written atomically through a temp file rename."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CA-9",
+      "severity": "high",
+      "summary": "The new route headers export is specified to copy only Retry-After and Cache-Control from errorHeaders and does not preserve parentHeaders. Trigger: implementing the route headers export as described at plan lines 98 and 165 returns a new Headers containing only the two quota headers; React Router 8.3.1 replaces the inherited headers with the route function result and only re-prepends Set-Cookie from parentHeaders. Consequence: every Card Search response loses the root security headers, including Content-Security-Policy, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, and Permissions-Policy, and the two new router tests would pass while the regression ships. Fix: specify that the route headers function starts from new Headers(parentHeaders) and copies Retry-After and Cache-Control from errorHeaders when present, and add router-level assertions that root security headers remain on allowed, redirect, and 429 document and .data responses.",
+      "evidence": "Plan lines 26, 51, 98, 165, 167, and 177; apps/web/app/root.tsx:80-88 defines the root headers return with six security headers; node_modules/.pnpm/react-router@8.3.1_react-dom@19.2.8_react@19.2.8__react@19.2.8/node_modules/react-router/dist/development/lib/server-runtime/headers.js:35-59 replaces parentHeaders with the route headers function result and prepends only cookies from parentHeaders.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 26, 51, 98, 165, 167, 177"
+    },
+    {
+      "id": "CA-10",
+      "severity": "medium",
+      "summary": "The IP key rule selects the rightmost syntactically valid X-Forwarded-For entry, which can fall back to a caller-controlled entry instead of the unknown key. Trigger: if the trusted proxy-appended rightmost token is not accepted by isIP, for example an address with a port, bracketed form, or malformed suffix, the loader scans left and selects a valid caller-supplied entry. Consequence: an attacker can rotate leading valid IPs per request and bypass the IP bucket whenever the trusted suffix is invalid, contradicting the plan claim that caller-controlled leading entries are ignored. Fix: take only the final comma-separated token after trimming, validate that single token, and use the unknown fallback if it is invalid; never scan left. Add a route test with an attacker-supplied valid leading IP and an invalid final token proving one unknown bucket.",
+      "evidence": "Plan lines 47, 95, 165, 166, and 175 specify rightmost syntactically valid entry and claim leading entries are ignored; apps/web/server.js:14 sets trust proxy true and no other X-Forwarded-For parser exists; unit tests listed at line 166 cover spoofed leading values only with a valid rightmost entry and missing or invalid whole header, not an invalid final token after a valid attacker value.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 47, 95, 165, 166, 175"
+    },
+    {
+      "id": "CA-11",
+      "severity": "medium",
+      "summary": "Slice 1 acceptance still omits tests for two behavior claims added to its failure paths. Trigger: Slice 1 behavior line 144 claims concurrent transactions cannot overrun limits and quota store read/write errors map to CardSearchQuotaStoreError, while acceptance line 145 lists only first call, uid limit, IP-only call, dual-bucket limit, no increment on limit, window reset, expireAt timestamp, and hashed contents. Consequence: concurrency and error mapping can be implemented incorrectly or left untested while the slice is marked complete, causing rework in later slices that assume a typed store error and atomic dual-bucket enforcement. Fix: add Slice 1 acceptance cases that fire concurrent consume attempts at limit minus one with exactly one allowed and no count overrun, and tests that injected Firestore read and transaction failures map to CardSearchQuotaStoreError without writing partial state.",
+      "evidence": "Plan lines 143-146 and 156; packages/db/src/tracker-sync/tracker-token-store-firestore.emulator.test.ts:72-80 shows an existing sequential window test pattern but no concurrency or injected-failure coverage.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 144-145"
+    },
+    {
+      "id": "CA-12",
+      "severity": "low",
+      "summary": "The manual dev header readback timing contradicts the plan risk stop point. Trigger: Slice 3 verification at line 168 schedules the manual dev readback after release, while the approach at line 82 says readback is required before release and the risk at line 175 stops before release if the rightmost header is caller-controlled or absent. Consequence: a release can ship the IP quota before the trusted X-Forwarded-For behavior is confirmed, weakening the main security assumption behind the IP bucket. Fix: state in Slice 3 verification that the dev/staging header readback for rightmost X-Forwarded-For and 429 headers is a pre-release gate, with evidence recorded in the ticket before production rollout.",
+      "evidence": "Plan lines 82, 168, 169, and 175.",
+      "location": "docs/plans/2026-12-31-card-search-rate-limit.md lines 82, 168-169, 175"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "This challenge was static and read-only. No target lint, typecheck, unit tests, integration tests, emulator tests, Pulumi preview, or deployment commands were executed.",
+      "impact": "low",
+      "validation": "Run the plan verification commands during implementation and release after the findings are fixed."
+    },
+    {
+      "text": "The human settled decisions for 2026-12-31 are supplied by the caller and recorded at plan lines 86-90; the original conversation is outside the repo.",
+      "impact": "low",
+      "validation": "Matches ticket #630 constraints and the revised plan settled decisions."
+    },
+    {
+      "text": "Cloud Run appends the real peer address as a valid rightmost entry to X-Forwarded-For for direct Cloud Run traffic. infra/web.ts creates direct Cloud Run services and outputs prodService.uri, but the production pokedojo.pro routing path is not fully recorded in infra.",
+      "impact": "medium",
+      "validation": "Pre-release staging or dev header readback must confirm the rightmost entry and hop behavior before trusting the IP bucket."
+    },
+    {
+      "text": "Installed react-router 8.3.1 headers.js behavior was inspected in node_modules, and installed @pulumi/gcp 9.23.0 Field TTL typing was inspected in infra/node_modules. The actual Pulumi preview and deployment were not run.",
+      "impact": "low",
+      "validation": "Run Pulumi preview during release and assert security header preservation in the new router server-handler test."
+    },
+    {
+      "text": "Issue #605 is open and in implementation for an infra-scoped release and runtime identity change, so the plan coordination note for infra/index.ts is plausible; its exact file diff was not visible in this worktree because those commit objects are not present here.",
+      "impact": "low",
+      "validation": "Coordinate the infra/index.ts edit with the #605 branch or apply it after #605 lands; keep the Pulumi preview stop point."
+    }
+  ],
+  "openQuestions": [
+    "Which production path serves pokedojo.pro (direct Cloud Run run.app, Cloud Run domain mapping, or an external proxy), and does the pre-release header readback confirm that the rightmost X-Forwarded-For entry is the real client peer? The plan's readback gate must close this before production rollout."
+  ],
+  "uncertainty": {
+    "level": "high",
+    "basis": "Fresh-context static check read the full revised plan, ticket #630 via gh issue view, round-1 report, source discovery artifacts, all cited repo code and tests, package scripts, CI workflow, infra config, installed React Router 8.3.1 server headers code, and installed @pulumi/gcp Field types. Round-1 findings CA-1 through CA-7 are fixed in the plan, and CA-8 citation fixes resolve, except the remaining new findings above. Four findings remain: one high security header regression in the route headers export, two medium gaps on X-Forwarded-For malformed suffix fallback and missing Slice 1 concurrency and error mapping tests, and one low readback timing contradiction. All 12 plan checklist ids were evaluated: 8 pass and 4 fail. Risks open: production pokedojo.pro proxy hop chain must be confirmed by pre-release readback; route headers must merge parent headers; XFF parsing must not scan left after an invalid final token; Slice 1 needs concurrent and error mapping tests; #605 infra/index.ts overlap and Pulumi TTL preview remain coordination checks. Missing audits: none required (challenge.audits_missing=0). What would raise confidence: fix CA-9 through CA-12, add tests for root security header preservation and invalid final XFF token fallback, add the Slice 1 concurrency and error mapping acceptance cases, align the readback gate before release, then re-run targeted, emulator, lint, typecheck, and full test commands.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "High finding CA-9: the planned route headers export would replace root security headers on Card Search responses unless it merges parentHeaders, and the proposed router tests do not check that regression.",
+      "Medium findings CA-10 and CA-11: rightmost-valid X-Forwarded-For scanning can fall back to a caller-supplied value after an invalid final token, and Slice 1 acceptance omits concurrency and store error mapping tests for its own behavior claims.",
+      "Confidence is 74, below the 80 threshold, and four checklist checks fail; this is a second consecutive revise round, so a fresh re-check is required before write-spec."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 74,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0
+  }
+}
