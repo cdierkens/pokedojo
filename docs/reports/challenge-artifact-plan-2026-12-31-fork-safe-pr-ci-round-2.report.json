@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-fork-safe-pr-ci.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket cdierkens/pokedojo#631 (OPEN, labels area:infra and stage:plan) asks for secret-free PR CI, fork or controlled proof that Success passes without secrets, preserved main/scheduled coverage, #602 closed with disposition, #604 outcome recorded, #591 release work coordinated, and #605 production settings left alone. Plan lines 14-16, 20-38, 44-69, 94-100, and 154-174 cover each outcome, preserve emulator db/web/workshop coverage on PRs, preserve real-dev content E2E on main pushes, move catalog drift to schedule, keep #591/#605/#622 scope in non-goals, and record the human decisions. Round-1 fixes for atomic slice ordering, corrected deploy gating, named doc updates, committed guard test plus exact verification commands, and refreshed PR facts are present. Remaining #604 disposition detail and #605 live-state issues are recorded under plan-evidence, plan-decisions, and plan-risk, not as ticket-fit contradictions."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Plan lines 71-90 choose an atomic split of ci.yml into secret-free pull_request ci.yml, trusted push-main/workflow_dispatch main.yml, and schedule-only scheduled-checks.yml plus a committed boundary guard test. Grounded in live ci.yml (base c1ed8f6): triggers lines 3-19, secret-free checks 27-69, Firestore secret at 83-92 and 110-146, deploy needs at 179, 226, 264 and guards at 229, 267, Success gate 295-320. Live branch protection requires context Success with strict false and enforce_admins false; repo is public with 0 forks; production environment/ruleset work belongs to #605. Tradeoffs at lines 83-90 are concrete: duplicated checks, lost PR-time drift/content E2E feedback, 24h schedule lag, fork QA limits, drop of #604 release gate requiring human acceptance. Rejected alternatives at lines 118-127 are grounded."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Most citations resolve: ci.yml lines 3-19, 27-69, 71-92, 94-146, 149-174, 176-292, 294-320; docs/agents/release.md lines 5 and 14, .agents/skills/checking-deploy-status/SKILL.md lines 10, 13 and 19, docs/INDEX.md line 92; playwright.config.ts lines 8-24; package scripts in apps/web, packages/db and root; scripts/lib/agent-docs.test.ts Node readFileSync style; release.yml v* tag trigger and deploy-infra.yml workflow_dispatch only. Refreshed PR facts line 137 match live gh pr view: #602 base 7b306101, CONFLICTING/DIRTY, 6 files, updated 2026-12-27T16:17:44Z; #604 base 7b306101, CONFLICTING/DIRTY, 26 files, updated 2026-12-27T16:20:57Z. Corrected deploy gating lines 54, 66 and 186 match ci.yml: deploy-infra needs typecheck/lint/unit-test/detect-changes; deploy-ingest needs typecheck/lint/unit-test/detect-changes/deploy-infra; only deploy-web needs e2e-test. Two material evidence gaps remain: R2-F1, #604 disposition map lines 109-116 omits concrete live #604 change groups (deploy-infra.yml and ci.yml pulumi-up-dev concurrency, ci.yml detect-changes filter expansion and Success detect-changes guard, concurrency expression, release-gate doc rewrites); R2-F2, line 139 commit 927f0614 does not resolve locally or on GitHub (git cat-file fails; gh api commits returns 422; no remote fix/605 branch among 307 branches) and live issue #605 records different implementation commits adf9f9ef/bdf86b93, blocked review with critical finding and human action required, branch behind origin/main #636 with release.md conflict, and pending operator slices, contradicting the implied current release-protection coverage."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "fail",
+      "evidence": "Human decisions at lines 94-100 match the caller record and routine choices at lines 102-116 are recorded. Rejected alternatives at lines 118-127 are clear. But the #604 disposition decision lines 109-116 claims to map every change group while omitting live #604 groups (R2-F1), and the decision rationale at lines 90 and 111 says #604's main-defined release gate is superseded by #605's tag ruleset, protected production environment, release guard, and WIF conditions while live issue #605 shows implementation partial, review-change-605-round-1 blocked/escalate with a critical public passphrase finding and explicit human action required, release guard/WIF/environment changes still pending operator slices, and branch behind origin/main #636 (R2-F2). The drop is explicitly surfaced for human approval, but the supporting rationale overstates #605's current state."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Settled decisions at plan lines 94-100 match the 2026-12-31 human record: close #602 and #604 as superseded; secret-free pull_request workflow with typecheck, lint, unit tests, emulator db integration, web emulator tests, workshop emulator E2E and Success gate; real-dev content E2E on push main; catalog drift on schedule; no release script/content changes owned by #591/#605; small workflow-name doc updates; fork manual QA fallback is human acceptance if no second account. Dropping #604's main-defined workflow_run gate is not silently assumed: lines 38, 90, 188 and 199 state it is subject to explicit human acceptance at plan approval and record it as a risk/stop point. No product, scope, behavior, or hard-to-reverse choice is hidden."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Trigger and trust paths are specified: ci.yml only pull_request with no secrets or deploy/auth steps and no pull_request_target, push, or workflow_dispatch (lines 44-50, 57-59); secret-backed jobs only in main.yml (push main and workflow_dispatch) and scheduled-checks.yml (schedule only, default branch checkout, no dispatch); fork and same-repo PRs share emulator-only path; main push failure path line 66 now matches ci.yml where content E2E gates deploy-web only, not deploy-infra or deploy-ingest; manual dispatch with deploy_target none runs checks without deploying per existing conditions; scheduled drift failure marks schedule red without commit or deploy; rollback and stop points at lines 163, 174 and 184-195 cover atomic split, deploy parity, branch protection context, fork QA access, and schedule trust."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Slice 1 (plan lines 154-163) atomically rewrites ci.yml, adds main.yml and scheduled-checks.yml, adds scripts/lib/workflow-boundaries.test.ts, and updates named workflow docs in one change, so no intermediate merge state loses main checks, deploys, or catalog drift; it has observable value and exact independent verification commands. Slice 2 (lines 165-174) retires #602 and #604 with disposition comments, depends on Slice 1 merged or ready to merge with close only after replacement lands, and has observable tracker outcomes and read-only gh verification. Ordering is valid and rollback/stop points are explicit."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Slice 1 names a committed regression guard at scripts/lib/workflow-boundaries.test.ts matching the Node fs test style verified in scripts/lib/agent-docs.test.ts, and the command pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts resolves because pnpm-workspace includes scripts and @pokedojo/scripts has vitest and test script vitest run. Acceptance includes exact grep assertions for no secrets., only pull_request in ci.yml, push plus workflow_dispatch in main.yml, schedule only in scheduled-checks.yml, no pull_request_target, Ruby YAML parse command, pnpm lint/typecheck/test, and deploy condition diff review. Verification separates pre-merge committed test, local lint/typecheck/test, and controlled same-repo PR run from post-merge main.yml push/dispatch and scheduled-checks.yml observations, and states same-repo runs do not prove fork secret absence; scheduled run lag is acknowledged. Slice 2 verification uses gh pr view/issue view and git diff scope check."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Risks at lines 184-195 cover atomic split, duplicated definitions, deploy gating parity, branch protection context Success, dropped #604 release-gate group, #605/#591/#622 coordination, fork QA access, schedule trust boundary, stale docs, and schedule lag. But R2-F2 remains: lines 90, 139 and 189 rely on an unresolvable #605 commit 927f0614 and treat #605 release protection as covering release trust, while live issue #605 records blocked review with a critical security finding and human action required, branch behind origin/main #636 with release.md conflict, and pending release guard/WIF/environment slices; the risk that closing #604 leaves the main-defined gate dropped while #605 is blocked or delayed is understated and has no stop point tied to #605 status. R2-F1 also leaves dropped #604 hardening groups out of the disposition and risk record."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Plan lines 27, 108, 141, 157 and 161 name the direct stale workflow references verified in the repo: docs/agents/release.md lines 5 and 14, .agents/skills/checking-deploy-status/SKILL.md lines 10, 13 and 19, and docs/INDEX.md line 92. The settled human decision permits small workflow-name doc updates; plan keeps release command/tag content for #591/#605, records rebase coordination at line 190, and avoids touching release.yml and deploy-infra.yml. No ADR, glossary, or migration update is needed for a workflow trigger split; Slice 2 records dispositions in PR comments and ticket record."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "## Planning lenses exists at plan lines 146-150. API lens is selected with concrete triggers (workflow trigger, permission and secret boundaries, branch-protection check contract); UI and Data are excluded because no UI, schema, or migration changes occur. Reused paths resolve: existing ci.yml job definitions, scripts/with-firebase-emulators.sh, pnpm ops set-catalog --check, live branch protection context Success, scripts/lib/agent-docs.test.ts static test style, and unchanged release.yml and deploy-infra.yml. Missing shared pieces has no reusable workflow abstraction and justifies duplicate job definitions to avoid cross-workflow secret inputs; the new workflow-boundaries test is mapped to Slice 1."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter lines 1-5 has title, status: draft, and date: 2026-12-31 matching filename and title. Worktree branch ci/631-fork-safe-pr-ci is at HEAD c1ed8f6ccc377557841aa1545f57033aab85c61e equal to origin/main; untracked files are only the post-public discovery and report input artifacts, the plan, and the round-1 report. No earlier dated plan or report was rewritten. Round 1 is the highest existing report for key 2026-12-31-fork-safe-pr-ci, so this is round 2. docs/reports resolves inside the worktree to a real directory with no symlink redirect; the round-2 destination was absent and was written through a new temporary file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R2-F1",
+      "severity": "medium",
+      "summary": "The #604 disposition map still omits concrete change groups present in live PR #604. Location: docs/plans/2026-12-31-fork-safe-pr-ci.md lines 109-116, also lines 28 and 170. Trigger: close #604 and post the disposition comment from this map. Consequence: dropped hardening and doc groups are not assigned a disposition: shared pulumi-up-dev concurrency and ubuntu-24.04 changes in deploy-infra.yml and ci.yml, ci.yml detect-changes filter expansion (firestore.rules, scripts/cloud-run-images.sh, .nvmrc, shared actions), Success gate dependency on detect-changes, concurrency cancel-in-progress adjustment, removal of workflow_dispatch inputs, and release-gate doc rewrites in docs/agents/release.md and .agents/skills/checking-deploy-status/SKILL.md. The ticket requires #604 outcome recorded and plan scope says comments map every change group to a disposition. Fix direction: add explicit disposition bullets for these live #604 groups as dropped with rationale, owned by #605/#591, or replaced by #631, and include them in Slice 2 acceptance and closure comment.",
+      "evidence": "Live gh api repos/cdierkens/pokedojo/pulls/604/files patches show deploy-infra.yml concurrency group deploy-infra -> pulumi-up-dev plus setup action; ci.yml removes workflow_dispatch inputs, adds detect-changes filters firestore.rules/scripts/cloud-run-images.sh/.nvmrc/shared actions, adds detect-changes to Success and failure/cancelled guard, changes cancel-in-progress expression, adds deploy-infra concurrency pulumi-up-dev; docs/agents/release.md has 54 additions and 12 deletions rewriting release flow for the dropped main-defined gate; .agents/skills/checking-deploy-status/SKILL.md lines 24-28 reference release-trigger.yml and waiting on Success/e2e-content. Plan lines 110-116 map only setup/caching actions, release-trigger/release.yml gate/check scripts, release.sh/release contract, e2e-content, set-catalog-drift, image-cdn, and review reports.",
+      "location": "docs/plans/2026-12-31-fork-safe-pr-ci.md decisions disposition map and Slice 2 (lines 28, 109-116, 170)"
+    },
+    {
+      "id": "R2-F2",
+      "severity": "medium",
+      "summary": "#605 coordination and drop rationale rely on a stale, unresolvable branch reference and omit live blocked review state. Location: docs/plans/2026-12-31-fork-safe-pr-ci.md lines 90, 139, and 189. Trigger: rely on #605 as the replacement protection for dropped #604 main-defined release gate or coordinate rebase using plan facts. Consequence: commit 927f0614 resolves neither locally nor on GitHub, while live issue #605 records different implementation commits, partial implementation, blocked review with a critical public passphrase finding and explicit human action required, branch behind origin/main #636 with release.md conflict, and pending release guard/WIF/environment operator slices. The plan overstates #605 release protection as currently covering release trust and understates the risk of dropping #604's gate. Fix direction: refresh the #605 fact from live issue #605, use a resolvable reference or drop the hash, qualify 'superseded by #605' as pending completion, and add a risk/stop that closing #604 relies on #605 completing and on human acceptance of the gate drop while #605 is blocked; keep the release.md conflict rebase note.",
+      "evidence": "Plan line 90 says the drop is superseded by #605 release protection including tag ruleset, protected production environment with reviewer and v* tag policy, scripts/release-guard.sh, and WIF ref/event/environment conditions; line 139 cites active branch fix/605-release-deploy-protection at commit 927f0614; line 189 states #605 rebase coordination. Local git cat-file -t 927f0614 fails, gh api repos/cdierkens/pokedojo/commits/927f0614 returns 422, and the remote branch list has 307 branches without fix/605-release-deploy-protection. Live gh issue view 605 (updated 2026-12-31T16:40:26Z) records code commits adf9f9ef and bdf86b93, implementation report partial confidence 86, review-change-605-round-1 blocked/escalate confidence 82 with a critical finding and HUMAN ACTION required, only Slice 1 settings live, pending operator steps after merge, and branch behind origin/main #636 with release.md conflict.",
+      "location": "docs/plans/2026-12-31-fork-safe-pr-ci.md approach tradeoffs, repo facts, and risks (lines 90, 139, 189)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The caller-supplied 2026-12-31 human settled decisions are the human record; the raw planning conversation is not in the repository and was not re-read.",
+      "impact": "low",
+      "validation": "Matches plan lines 94-100 and ticket #631 body. Plan approval is the gate where explicit acceptance of dropping #604's main-defined release gate is recorded."
+    },
+    {
+      "text": "The check is static and read-only against repo base c1ed8f6 and live GitHub metadata on 2026-12-31; the #605 worktree is not present in this clone, so #605 state was read from live issue #605 and commit lookup.",
+      "impact": "medium",
+      "validation": "Re-check #605 branch, review status, and changed files before implementing #631 or closing #604. #604 disposition groups were read from live PR #604 patches."
+    },
+    {
+      "text": "No workflows, pnpm commands, tests, actions, settings, code, docs, plan, or tracker state were changed; only this round-2 report file was written.",
+      "impact": "low",
+      "validation": "Run the plan's exact local verification commands during implementation and verify GitHub runs after merge."
+    }
+  ],
+  "openQuestions": [
+    "Does plan approval explicitly record the human's acceptance of dropping #604's main-defined workflow_run release gate while #605 review is blocked and release guard/WIF/environment changes remain pending?",
+    "Which owner or follow-up, if any, should carry the dropped #604 hardening changes that #631 will not preserve (shared pulumi-up-dev concurrency, detect-changes filter expansion, Success detect-changes guard), or are they accepted as dropped with the release-gate rationale?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check read the full revised plan, ticket #631, round-1 report, post-public discovery and challenge reports, live workflows, docs, package scripts, Playwright config, scripts/lib/agent-docs.test.ts, worktree git state, branch protection, repo metadata, live PR #602/#604 states and #604 file patches, issues #591/#605/#622, and live issue #605 status. Round-1 findings verified fixed: F1 atomic Slice 1 split with Slice 2 dependent; F2 deploy gating corrected to deploy-web only matching ci.yml:179,226,229,264,267; F3 partial, main #604 groups mapped but live #604 hardening/doc groups remain unassigned (R2-F1); F4 coordination sections added but #605 facts stale and review blocked state omitted (R2-F2); F5 docs files and exact lines named and reconciled with human small workflow-name decision; F6 committed workflow-boundaries test and exact local/pre-merge/post-merge commands added; F7 PR #602/#604 facts refreshed and match live gh. Risks open: incomplete #604 disposition record for dropped hardening/doc groups; reliance on #605 protection while #605 review is blocked and operator slices pending, plus unresolvable #605 commit reference. Missing audits: none (challenge.audits_missing=0). What would raise confidence: complete the #604 disposition map for every live PR file group, refresh #605 status and reference from live issue state, qualify the dropped release-gate rationale with #605 blocked/pending risk and a stop point, and obtain explicit human confirmation of the drop at plan approval; then re-check in a fresh context.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Two medium findings remain and confidence 74 is below the default 80 threshold.",
+      "This is round 2 revise; the plan is not clear for the plan approval gate until the #604 disposition map and #605 live-state facts are fixed and rechecked in a fresh context.",
+      "Human must explicitly accept dropping #604's main-defined workflow_run release gate while #605 review is blocked with a critical finding and release protection slices remain pending."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 74,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

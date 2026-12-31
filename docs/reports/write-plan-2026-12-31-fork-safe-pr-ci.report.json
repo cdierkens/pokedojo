@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-fork-safe-pr-ci.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #631 is open, claimed by cdierkens, labeled area:infra and stage:plan, and In progress on project 4 before approval. Source artifact docs/discoveries/2026-12-30-post-public-next-work.md is active and present in the worktree with discover report and challenge-artifact-discovery-2026-12-30-post-public-next-work-round-3.report.json pass/proceed confidence 88, 0 missing audits. Ticket worktree ci/631-fork-safe-pr-ci is active at .worktrees/ci-631-fork-safe-pr-ci and no prior plan existed for this ticket."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, docs/agents/issue-tracker.md, tracker-notes, release contract, checking-deploy-status skill, docs/INDEX, .github/workflows/ci.yml, release.yml, deploy-infra.yml, package scripts, Playwright configuration, PR #602/#604 live API state, issue #605/#591/#622/#605 state, and branch protection required context Success. Plan cites workflow lines, job needs/conditions, secret references, PR facts, docs references, and #604/#605/#622 coordination. Workflow split has no existing test baseline; static test style verified at scripts/lib/agent-docs.test.ts."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "Planning round 1 asked five decisions: close stale PRs, secret-free PR workflow, content E2E on main push, catalog drift on schedule, and fork manual QA fallback; Chris answered yes on 2026-12-31. Plan approval on 2026-12-31 with 'i approve the plan' explicitly accepted closing #604 relying on pending #605 after the round-3 finding required human acceptance; human also reported the public Pulumi passphrase was fixed in another agent the same day, while live issue #605 still records blocked/stage:review with pending operator slices. Open questions: none."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-31-fork-safe-pr-ci.md has frontmatter title/status active/date, Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses, Slices, Manual QA notes, Risks and stop points, and Open questions. Fresh challenge rounds: round 1 partial/revise confidence 58 (F1-F7), round 2 partial/revise confidence 74 (R2-F1/F2), round 3 pass/proceed confidence 88 with 0 findings and 0 missing audits."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Plan chooses an atomic three-workflow split: PR ci.yml secret-free with emulator checks and Success, main.yml trusted checks/content E2E/deploys preserving existing gating, scheduled-checks.yml daily catalog drift; committed workflow-boundary test; doc workflow-name updates; per-file #604 disposition map including explicit pending #605 reliance for dropped release-gate hardening. Tradeoffs, rejected alternatives, rollback, stop points, coordination with #591/#605/#622, and exact verification commands are recorded across two slices."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or hard-to-reverse architecture decision arose; no glossary or ADR was written. Workflow split is reversible by reverting the slice."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The live #605 issue remains blocked in review and incomplete even though the human reports the public Pulumi passphrase was fixed in another agent; closing #604 relies on explicit human acceptance recorded at plan approval.",
+      "impact": "medium",
+      "validation": "Issue #605 live state checked 2026-12-31; #604 closure slice stops if human acceptance is withdrawn or wanted #604 groups need preservation."
+    },
+    {
+      "text": "Actual fork PR execution cannot be performed with one GitHub account and 0 forks; structural boundary tests plus same-repo controlled PR run are pre-merge evidence and human acceptance or a human-opened fork PR covers manual QA.",
+      "impact": "medium",
+      "validation": "Ticket #631 manual QA record requires fork evidence or explicit human acceptance."
+    },
+    {
+      "text": "Post-merge main pushes, controlled workflow_dispatch with deploy_target none, and first scheduled catalog drift run are observed after merge; implementation checks have not run at plan stage.",
+      "impact": "low",
+      "validation": "Slice 1 verification lists exact Vitest, Ruby YAML, grep, lint, typecheck, test, and post-merge gh run commands."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh challenge-artifact plan round 3 passed at confidence 88 with 0 findings and 0 missing audits after fixing all round-1 and round-2 findings against live PR #604 files and issue #605 state. Residual risks: fork PR proof needs human acceptance or human-opened fork, post-merge main/scheduled runs must be observed, #605 remains blocked/pending and its local branch conflicts with #636, and implementation tests/YAML parse have not run yet. What would raise confidence: actual fork PR Success run, post-merge main and scheduled workflow runs, and coordinated rebase with #605/#622.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approved by Chris on 2026-12-31 in direct conversation ('i approve the plan'), including explicit acceptance of dropping #604 main-defined release gate relying on pending #605. Human also reported public Pulumi passphrase fixed in another agent 2026-12-31."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 2,
+    "plan.questions": 5,
+    "plan.rounds": 1,
+    "plan.confidence": 88,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}

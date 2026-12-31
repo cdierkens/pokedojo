@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-fork-safe-pr-ci.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "fail",
+      "evidence": "Ticket cdierkens/pokedojo#631 (OPEN, area:infra, stage:plan) asks for secret-free PR CI, fork/controlled proof that Success passes without secrets, main/scheduled coverage still running, #602 closed with disposition, and #604's outcome recorded. Plan lines 14-16, 20-37, 43-67, 90-103, and 138-166 address all of those and keep #591 release script/docs and #605 production settings in non-goals. However the #604 outcome record is not supported: plan lines 14, 28, 92, and 103 say #604's release hardening stays with #591 and production settings with #605 so no work is lost, while #591 is only the pnpm release and release docs mismatch and #605's approved plan is a minimal release.yml environment patch plus tag ruleset, WIF, production environment, and Firestore key rotation/scoping. #604's main-defined release gate, workflow_run trigger, tag-push stub, release-tag-check, and ci-success-check hardening have no recorded owner or explicit drop, so closing #604 drops work without the ticket's required disposition record."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Plan lines 69-86 choose splitting ci.yml into secret-free pull_request ci.yml, trusted main push/dispatch main.yml, and schedule-only scheduled-checks.yml. This is grounded in the live ci.yml structure (lines 3-19 triggers, 27-69 secret-free checks, 71-92 and 94-146 secret jobs, 149-320 change detection, deploys, and Success gate), branch protection requiring context Success on main (gh api branches/main/protection), default workflow permissions read, and apps/web/playwright.config.ts projects. Tradeoffs are specific: duplicated job definitions, loss of PR-time drift and content E2E feedback, 24h schedule lag, and fork QA limits. Rejected alternatives at lines 105-112 are concrete."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Most citations resolve: ci.yml lines 3-19, 27-69, 71-92 (secret at 83-86), 94-146 (secret at 110-113, content E2E at 140-146), 149-174, 176-292, 294-320 with dead loop at 311-313; branch protection context Success with strict false and enforce_admins false; release.yml v* tag trigger; deploy-infra.yml workflow_dispatch only; playwright.config.ts projects; package.json scripts; #591 and #605 bodies; #604 cron 17 9 * * * in its set-catalog-drift.yml. But material claims contradict sources: plan line 123 says #602 reports mergeable UNKNOWN/mergeStateStatus UNKNOWN while live gh pr view 602 and the ticket report CONFLICTING/DIRTY (6 files), and #604 has 26 files, not 30; plan lines 65, 153, and 177 claim failed required checks or content E2E block main deploy jobs, while ci.yml:179 deploy-infra needs only typecheck, lint, unit-test, detect-changes and ci.yml:264,267 deploy-ingest needs only typecheck, lint, unit-test, detect-changes, deploy-infra; only deploy-web at ci.yml:226,229 needs e2e-test; plan lines 28, 92, and 103 claim #604 release hardening stays with #591/#605, contradicted by issue #591 (release command/docs only) and issue #605 approved plan (minimal release.yml patch plus settings/key rotation)."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "fail",
+      "evidence": "Human decisions recorded at lines 90-96 match the caller-supplied decisions, and routine choices at lines 98-103 are recorded. But the rejected alternative at line 112 and scope statement at line 179 assume #591 and #605 handle release script, production settings, and that fork-safe PR CI can land independently. Issue #605 has an approved plan and pending implementation commits (adf9f9ef, bdf86b93) whose scope includes main-only dispatch guards and updating Firestore key consumers, and issue #605 and #591 both touch or depend on ci.yml release/doc paths. Plan #631 moves deploy dispatch from ci.yml to main.yml and moves the Firestore secret consumers to main.yml and scheduled-checks.yml, so the independence and ownership premise is not grounded. The routine choice at line 102 also leaves open whether workflow-related docs edits may touch #591-owned docs/agents/release.md."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The settled decisions at plan lines 90-96 match the caller-supplied human record from 2026-12-31: close #602 and #604 as superseded; secret-free pull_request workflow with typecheck, lint, unit test, emulator db integration, web emulator, workshop emulator E2E, and Success gate; real-dev content E2E on push main; catalog drift on schedule; no #591 release script/docs changes and no #605 production settings; fork manual QA uses local controlled checks plus human acceptance if no second account. No new product, scope, behavior, or hard-to-reverse decision is silently assumed; rollback is commit revert and stop points are present."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "Trigger and trust paths are mostly specified: secret-free ci.yml on pull_request only, secret-backed jobs only in main.yml (push main and workflow_dispatch) and scheduled-checks.yml (schedule only, no workflow_dispatch, default branch checkout), fork and same-repo PRs follow the same emulator-only path, and scheduled failure is red with no commit or deploy. But the main-push failure path at lines 65, 153, and 177 is wrong: current deploy-infra and deploy-ingest do not depend on e2e-test or check its result (ci.yml:179, 264, 267), so a failing real-dev content E2E on main does not block infra or ingest deploys, only deploy-web. Slice 2 acceptance line 154 says deploy conditions match old behavior, which contradicts line 65 and leaves the main deploy/check gate ambiguous."
+    },
+    {
+      "id": "plan-slices",
+      "status": "fail",
+      "evidence": "Slice 1 (plan lines 138-147) is declared Depends on None and reduces ci.yml to pull_request while removing deploy jobs, change detection, and set-catalog-check. main.yml is not created until Slice 2 (line 157 depends on Slice 1) and scheduled-checks.yml not until Slice 3 (line 168 depends on Slice 2). Landing Slice 1 first leaves main pushes with no checks and no deploys and removes catalog drift entirely until later slices; no slice is independently safe to land in order. Slice 1 is also not independently verifiable for main behavior before Slice 2 exists."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Slices name intended checks but no concrete local verification commands or committed test path: line 128 states no workflow tests or lint script exist, yet lines 143-144, 154-155, and 165-166 rely on unnamed 'structural shell/Node check', 'local YAML/structural check', and 'structural YAML check' with no command, script, or actionlint/YAML parse invocation. Main push, controlled deploy_target none dispatch, scheduled first run, and fork PR observations are post-merge only. The controlled same-branch PR run uses a same-repo PR where repository secrets are available, so by itself it does not prove fork secret absence; plan relies on structural inspection plus human acceptance, which matches the human fallback but is not paired with an executable pre-merge assertion. No repeatable regression guard is proposed for no secrets., pull_request only, scheduled workflow trigger restrictions, or Success needs."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Risks at lines 171-180 cover duplicated job definitions, branch protection context Success, fork QA access, schedule trust, PR feedback loss, schedule lag, #591/#605 coordination, and secret scan scope. Gaps understate concrete risks: line 177 says the main deploy gate waits for content E2E and blocks deploy, false for deploy-infra and deploy-ingest (ci.yml:179, 264, 267); rollback/stop for Slice 1 does not note that reverting Slice 1 after main.yml exists or landing Slice 1 alone leaves main with no CI or deploys; #605 pending ci.yml secret-consumer and dispatch changes overlap the split; #604 release-gate hardening is closed with no recorded owner; and docs/agents/release.md and .agents/skills/checking-deploy-status/SKILL.md will reference the old ci.yml. Secret trust boundary is otherwise bounded: PR workflow has no secrets refs, scheduled workflow has no dispatch, default workflow permissions are read."
+    },
+    {
+      "id": "plan-docs",
+      "status": "fail",
+      "evidence": "Plan lines 27, 102, 145, 156, and 167 allow doc updates only if direct workflow references exist and leave docs/agents/release.md for #591, while line 102 also states no docs changes except workflow-related references. Direct stale references exist: docs/agents/release.md:5 lists ci.yml as one of the workflows and release.md:14 maps push main to CI (ci.yml) with change detection; .agents/skills/checking-deploy-status/SKILL.md:10 says Deploy Ingest is a job in .github/workflows/ci.yml on push main; docs/INDEX.md:92 names ci.yml for CI/CD. The plan neither names these files nor records that #591 owns updating release.md and checking-deploy-status, and its allowance for workflow-related docs edits conflicts with the settled human statement of no #591 docs changes. No ADR or glossary update is needed, and release.yml/deploy-infra.yml stay unchanged."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "## Planning lenses exists at lines 130-134. API lens is selected with concrete triggers (workflow trigger, permission, secret boundaries, branch-protection check contract) and UI and Data are excluded with reasons. Reused paths resolve: .github/workflows/ci.yml job definitions and lines, scripts/with-firebase-emulators.sh exists, pnpm ops set-catalog --check is the existing ci.yml command, branch protection context Success is live, and release.yml and deploy-infra.yml are described accurately. Missing shared pieces is None with justification that duplicate job definitions are copied directly to avoid cross-workflow secret inputs; no new shared primitive, workflow abstraction, schema, or contract is proposed."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter lines 1-5 has title, status: draft, and date: 2026-12-31 matching filename and title. Worktree branch ci/631-fork-safe-pr-ci has HEAD c1ed8f6 equal to origin/main c1ed8f6; untracked files are only the discovery and report source artifacts plus docs/plans/2026-12-31-fork-safe-pr-ci.md before this report. No earlier dated plan or report was rewritten. No round report exists yet for key 2026-12-31-fork-safe-pr-ci, so this is round 1. docs/reports resolves inside the worktree to a real directory with no symlink redirect, and the destination did not exist and was not a symlink before writing through a temp file and rename."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "summary": "Slice 1 strips push main, deploy, change detection, and set-catalog-check from ci.yml before main.yml or scheduled-checks.yml exists. Location: docs/plans/2026-12-31-fork-safe-pr-ci.md lines 137-147, 157, 168. Trigger: land Slice 1 alone as allowed by Depends on None. Consequence: main pushes stop running checks and deploys and catalog drift stops between Slice 1 and Slice 2/3; rollback text says revert slice with no deployed state while main CI/deploy are absent. Fix direction: create main.yml and scheduled-checks.yml before removing jobs from ci.yml (or make the split one atomic slice), then update dependencies, ordering, acceptance, and rollback.",
+      "evidence": "Plan lines 141 and 147 remove push/deploy/set-catalog in Slice 1 with Depends on None; Slice 2 line 157 depends on Slice 1 and creates main.yml; Slice 3 line 168 depends on Slice 2 and creates scheduled-checks.yml. Current ci.yml lines 3-19, 149-320 carry main push triggers and deploy jobs.",
+      "location": "docs/plans/2026-12-31-fork-safe-pr-ci.md slices 1-3 (lines 137-169)"
+    },
+    {
+      "id": "F2",
+      "severity": "high",
+      "summary": "Plan claims failed required checks or real-dev content E2E block main deploy jobs, but deploy-infra and deploy-ingest do not depend on e2e-test and do not check its result. Location: docs/plans/2026-12-31-fork-safe-pr-ci.md lines 65, 153, 154, 177. Trigger: content E2E fails on a main push touching infra or ingest paths. Consequence: deploy-infra and deploy-ingest can still run while only deploy-web is blocked; plan contradicts its own acceptance criterion to match old deploy conditions. Fix direction: either correct the behavior and risk text to state only Deploy Web waits on e2e-test, or explicitly add e2e-test to deploy-infra and deploy-ingest needs and conditions as a recorded behavior change with human approval and verification.",
+      "evidence": "ci.yml:179 deploy-infra needs [typecheck, lint, unit-test, detect-changes]; ci.yml:264,267 deploy-ingest needs [typecheck, lint, unit-test, detect-changes, deploy-infra] and checks only typecheck, lint, unit-test; ci.yml:226,229 deploy-web needs e2e-test and checks its result. Plan lines 65 and 177 assert all deploy jobs wait on content E2E.",
+      "location": "docs/plans/2026-12-31-fork-safe-pr-ci.md behavior/failure paths and risks (lines 65, 153-154, 177)"
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "summary": "Plan records closing #604 as superseded while claiming its release-gate hardening stays with #591 and production settings with #605, but neither source owns #604's release gate hardening. Location: docs/plans/2026-12-31-fork-safe-pr-ci.md lines 14, 28, 92, 103, 123. Trigger: close #604 and rely on the recorded ownership. Consequence: #604's main-defined release gate, workflow_run trigger, tag-push stub, release-tag-check, ci-success-check, and release.yml rewrite are dropped with no owner or explicit human-accepted drop, contradicting the plan's no-work-lost claim and the ticket's requirement to record #604's outcome. Fix direction: map each #604 change group to a disposition (#591, #605, this ticket, explicit dropped with human acceptance, or a new follow-up) and link it in the disposition comment and plan.",
+      "evidence": "Issue #591 body covers only pnpm release/current-HEAD tagging and release.md plus checking-deploy-status alignment. Issue #605 approved plan and implementation narrative list minimal release.yml environment patch, tag ruleset, production environment, WIF restriction, main-only dispatch guards, and Firestore key rotation/scoping; it does not adopt #604's workflow_run release gate. Live gh pr view 604 shows 26 files including release-trigger.yml, release-tag-check.sh, ci-success-check.sh, and a release.yml rewrite.",
+      "location": "docs/plans/2026-12-31-fork-safe-pr-ci.md ticket, scope, decisions, and repo facts (lines 14, 28, 92, 103, 123)"
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "summary": "Plan says fork-safe PR CI can land independently of #591/#605, but #605 has an approved plan and pending implementation touching ci.yml dispatch guards and Firestore key consumers, and #591 owns release docs that reference ci.yml. Location: docs/plans/2026-12-31-fork-safe-pr-ci.md lines 112, 179 (also lines 32-33, 36). Trigger: land #631 before or alongside #605/#591/#622 work. Consequence: merge conflicts and consumer drift, especially the Firestore secret moving from ci.yml to main.yml and scheduled-checks.yml while #605 plans key rotation/scoping and dispatch guards, and #622's active worktree edits the ci.yml Success gate; ownership and ordering are understated. Fix direction: record the overlapping files and work, state ordering or rebase coordination with #605, #591, and #622, and qualify any independence claim.",
+      "evidence": "Issue #605 body lists ci.yml workflow_dispatch deploy_target and PR Firestore secret among its evidence, and its approved plan narrative records main-only dispatch guards and Firestore key rotation with CI consumers; its implementation status lists pending commits adf9f9ef and bdf86b93. Issue #591 names docs/agents/release.md and .agents/skills/checking-deploy-status/SKILL.md. Issue #622 and worktree fix-622-pr-ci-build-smoke target the ci.yml Success gate and dead loop. Plan lines 112 and 179 treat #591/#605 as separate and #631 as independent.",
+      "location": "docs/plans/2026-12-31-fork-safe-pr-ci.md rejected alternatives and risks (lines 112, 179)"
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "summary": "Plan's docs rule is contradictory and does not name docs that directly reference the old ci.yml layout. Location: docs/plans/2026-12-31-fork-safe-pr-ci.md lines 27, 102, 145, 156, 167. Trigger: split ci.yml without updating or explicitly deferring the named docs. Consequence: docs/agents/release.md and .agents/skills/checking-deploy-status/SKILL.md ship stale workflow paths, and the allowance to update direct workflow references conflicts with the settled no-#591-docs decision. Fix direction: list the affected docs, state whether #591 updates them or this plan makes minimal reference-only edits with #591 coordination, and reconcile with the human decision.",
+      "evidence": "docs/agents/release.md:5 names .github/workflows/ci.yml and release.md:14 says push main runs CI (ci.yml) with change detection; .agents/skills/checking-deploy-status/SKILL.md:10 says Deploy Ingest is in .github/workflows/ci.yml on push main; docs/INDEX.md:92 names ci.yml. Plan line 27 allows docs updates if they directly describe the old layout, while line 156 leaves docs/agents/release.md for #591, and the settled decision says no #591 docs changes.",
+      "location": "docs/plans/2026-12-31-fork-safe-pr-ci.md scope and slice docs updates (lines 27, 102, 145, 156, 167)"
+    },
+    {
+      "id": "F6",
+      "severity": "medium",
+      "summary": "Verification relies on unnamed structural checks and post-merge observations with no executable pre-merge command or committed guard test. Location: docs/plans/2026-12-31-fork-safe-pr-ci.md lines 128, 143-144, 154-155, 165-166. Trigger: implement slices using only the described verification. Consequence: no repeatable local check proves triggers, secret-free invariant, scheduled-workflow restrictions, or Success needs before merge; same-repo PR run does not exercise the fork secret absence path. Fix direction: specify exact local commands or a committed test/script (for example YAML parse, actionlint if available, assertions for no secrets., pull_request only, schedule-only drift, and Success needs) and separate pre-merge checks from post-merge observations.",
+      "evidence": "Plan line 143 says local YAML/structural check passes without a command; line 144 says structural shell/Node check; lines 154-155 and 165-166 check main/scheduled runs only after merge; line 128 says no workflow tests or lint script exist today. ci.yml currently uses no workflow test harness.",
+      "location": "docs/plans/2026-12-31-fork-safe-pr-ci.md slice verification (lines 143-144, 154-155, 165-166)"
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Repo facts line 123 has stale PR status and file count. Location: docs/plans/2026-12-31-fork-safe-pr-ci.md line 123. Trigger: rely on the PR facts in the plan. Consequence: plan evidence disagrees with live GitHub and the ticket, weakening the stale-PR rationale. Fix direction: update #602 to mergeable CONFLICTING and mergeStateStatus DIRTY and #604 to 26 files, with the inspection date or command.",
+      "evidence": "Live gh pr view 602 returns mergeable CONFLICTING, mergeStateStatus DIRTY, 6 files, updatedAt 2026-12-27T16:17:44Z; ticket #631 also says both PRs are CONFLICTING/DIRTY. Live gh pr view 604 returns mergeable CONFLICTING, mergeStateStatus DIRTY, 26 files, updatedAt 2026-12-27T16:20:57Z. Plan says #602 is UNKNOWN/UNKNOWN and #604 spans 30 files.",
+      "location": "docs/plans/2026-12-31-fork-safe-pr-ci.md repo facts (line 123)"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The human decisions supplied by the caller for 2026-12-31 are the human record; the raw planning conversation is not in the repository and was not re-read.",
+      "impact": "low",
+      "validation": "Matches plan lines 90-96. Issue #631 body and live PR/issue states were checked read-only."
+    },
+    {
+      "text": "The plan is evaluated against repo base c1ed8f6 and live GitHub metadata on 2026-12-31; #605 worktree files were not present locally, so #605 scope was read from issue #605 body and its recorded plan/spec/review notes.",
+      "impact": "medium",
+      "validation": "Re-check #605 branch changes against ci.yml and main.yml before implementing or merging either ticket."
+    },
+    {
+      "text": "This challenge was static and read-only: no workflows, pnpm commands, tests, actions, or settings were executed or changed, and only the report file was written.",
+      "impact": "low",
+      "validation": "Run exact local verification commands once the plan names them and verify GitHub runs after merge."
+    }
+  ],
+  "openQuestions": [
+    "Should deploy-infra and deploy-ingest be gated on e2e-test/content E2E, or should the plan record that only deploy-web waits on E2E?",
+    "Which owner or follow-up records #604's main-defined release gate hardening now that #604 is closed as superseded?",
+    "Does the no-#591-docs decision permit minimal workflow-name edits in docs/agents/release.md and checking-deploy-status, or should #591 own them?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check read the full plan, ticket #631 via gh issue view, discovery and challenge round-3 reports, all workflow files, branch protection, live PR states, issues #591/#605/#622, #604's drift and content workflow files, repo scripts and Playwright config, and worktree git state. Concrete gaps remain: Slice 1 lands before replacement workflows exist; main deploy gating claim is false for deploy-infra and deploy-ingest against ci.yml:179,264,267; #604 release-gate hardening has no recorded owner; #605 pending ci.yml secret-consumer and dispatch changes plus #622 Success-gate work overlap; directly stale docs are not named and conflict with the no-#591-docs decision; verification has no executable pre-merge command; PR #602/#604 facts are stale. Risks open: regression window in slice order, content E2E not blocking infra/ingest deploys, dropped #604 hardening, #605/#591/#622 rebase conflicts, stale docs, weak pre-merge verification, and stale PR facts. Missing audits: none (challenge.audits_missing=0). What would raise confidence: reorder slices so new workflows land first or make the split atomic, resolve the deploy-gate claim or change conditions with human approval, map every #604 change group to an owner or explicit drop, record #605/#591/#622 overlap and ordering, name docs owners, add exact local verification commands or a committed workflow guard, and refresh PR facts.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Two high findings (slice ordering regression window; false deploy gate claim) and several medium findings remain; confidence 58 is below the default 80 threshold.",
+      "This is round 1 revise; the plan is not clear for the plan approval gate until findings are fixed and rechecked in a fresh context.",
+      "Human decisions needed or confirmed for deploy gating behavior and #604 release-gate disposition ownership."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 58,
+    "challenge.findings_total": 7,
+    "challenge.risks_open": 7,
+    "challenge.audits_missing": 0
+  }
+}
