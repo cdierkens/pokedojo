@@ -115,7 +115,6 @@ const { bucketName: cardImagesBucketName } = createImageCdn({ project });
 // --- Web ---
 
 const { devService, prodService } = createWebServices({
-    deploySaEmail: deploySa.email,
     webRuntimeSaEmail: webRuntimeSa.email,
     embeddingsBucketName: embeddingsBucket.name,
     project,
