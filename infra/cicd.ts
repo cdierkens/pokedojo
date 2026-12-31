@@ -51,13 +51,13 @@ export function createCiCd(args: {
     // Phase A: grant these one deploy ahead of Phase B, which updates the WIF
     // provider and creates the custom session-cookie role. IAM propagation needs
     // a separate apply; do not rely on same-apply grants.
-    new gcp.projects.IAMMember("deploy-sa-workload-identity-admin", {
+    const deploySaWorkloadIdentityAdmin = new gcp.projects.IAMMember("deploy-sa-workload-identity-admin", {
         project,
         role: "roles/iam.workloadIdentityPoolAdmin",
         member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
     });
 
-    new gcp.projects.IAMMember("deploy-sa-role-admin", {
+    const deploySaRoleAdmin = new gcp.projects.IAMMember("deploy-sa-role-admin", {
         project,
         role: "roles/iam.roleAdmin",
         member: pulumi.interpolate`serviceAccount:${deploySa.email}`,
@@ -71,7 +71,7 @@ export function createCiCd(args: {
         description: "WIF pool for GitHub Actions CI/CD",
     });
 
-    // Phase B tightens WIF after the Phase A IAM grants have propagated.
+    // Phase B: tighten WIF after the Phase A IAM grants have propagated.
     const wifProvider = new gcp.iam.WorkloadIdentityPoolProvider("github-provider", {
         workloadIdentityPoolId: wifPool.workloadIdentityPoolId,
         workloadIdentityPoolProviderId: "github-actions",
@@ -79,13 +79,20 @@ export function createCiCd(args: {
         attributeMapping: {
             "google.subject": "assertion.sub",
             "attribute.repository": "assertion.repository",
+            "attribute.ref": "assertion.ref",
+            "attribute.ref_type": "assertion.ref_type",
+            "attribute.event_name": "assertion.event_name",
+            "attribute.environment": "assertion.environment",
         },
         attributeCondition:
-            `attribute.repository == "${githubRepo}"`,
+            `attribute.repository == "${githubRepo}" && (` +
+            `(attribute.event_name == "push" && attribute.ref == "refs/heads/main") || ` +
+            `(attribute.event_name == "push" && attribute.ref_type == "tag" && attribute.ref.startsWith("refs/tags/v") && attribute.environment == "production") || ` +
+            `(attribute.event_name == "workflow_dispatch" && attribute.ref == "refs/heads/main"))`,
         oidc: {
             issuerUri: "https://token.actions.githubusercontent.com",
         },
-    });
+    }, { dependsOn: [deploySaWorkloadIdentityAdmin] });
 
     // Phase A: dedicated least-privilege runtime identity. Cloud Run services
     // stay on github-deploy until Phase C, after all runtime roles and bindings
@@ -94,6 +101,14 @@ export function createCiCd(args: {
         accountId: "web-runtime",
         displayName: "Web Runtime",
     });
+
+    // Phase B: custom role is created after the Phase A roleAdmin grant propagates.
+    const webSessionCookieRole = new gcp.projects.IAMCustomRole("web-session-cookie-role", {
+        project,
+        roleId: "pokedojoWebSession",
+        title: "PokeDojo Web Session Cookie",
+        permissions: ["firebaseauth.users.createSession"],
+    }, { dependsOn: [deploySaRoleAdmin] });
 
     new gcp.projects.IAMMember("web-runtime-datastore-user", {
         project,
@@ -110,6 +125,12 @@ export function createCiCd(args: {
     new gcp.projects.IAMMember("web-runtime-cloudtrace-agent", {
         project,
         role: "roles/cloudtrace.agent",
+        member: pulumi.interpolate`serviceAccount:${webRuntimeSa.email}`,
+    });
+
+    new gcp.projects.IAMMember("web-runtime-session-cookie", {
+        project,
+        role: webSessionCookieRole.name,
         member: pulumi.interpolate`serviceAccount:${webRuntimeSa.email}`,
     });
 
