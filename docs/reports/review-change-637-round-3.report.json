@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "subject": "cdierkens/pokedojo#637 feat(web): publish 2026 Pokemon TCG Wrapped article @ 6632d75e4bbef02c2c21a0471137a4717e12bdf3",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed commit 6632d75e4bbef02c2c21a0471137a4717e12bdf3 matches worktree HEAD on branch feat/637-pokemon-tcg-wrapped; worktree clean before review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context lenses ran: behavior-and-plan-conformance findings [], architecture-and-maintainability findings [], tests-and-edge-cases findings [] confidence 92, security-and-data-safety findings [] confidence 97/94."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate independent judge reviewed round 3 lenses, diff, ticket, plan, spec, and prior reports; accepted/rejected/merged no findings and returned verdict pass at overall confidence 94."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No findings reported in round 3, so there were no duplicates or rejections."
+    },
+    {
+      "id": "prior-findings-fixed",
+      "status": "pass",
+      "evidence": "Round 1 F1-F5, F8, F10, F11 and round 2 T1-T2 are fixed and verified. Behavior lens confirmed Slowking /584 and /586, Frankfurt attribution to Alakazam Dusknoir, eight-deck first-twelve count, linked 55/29 Top 8 counts, not-prose, and strengthened test assertions. F7 Tailwind MDX scan remains an unchanged non-blocking advisory."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "pass",
+      "evidence": "Behavior lens returned findings [] high confidence: frontmatter, headings, StatGrid, Callout, YouTube embed, tables, word count, Method and sources, appendix data, docs count 15, workshop migration, and shared MDX overrides all match plan/spec; prose claims matched linked sources."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "pass",
+      "evidence": "Architecture lens returned findings []: StatGrid not-prose excludes Typography dl/dt/dd rules in generated CSS; primitive APIs match spec; shared MDX extraction preserves existing article overrides and has no shared table override; workshop migration clean; round 2 test additions introduce no architecture issues."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "pass",
+      "evidence": "Tests lens returned findings [] at confidence 92: T1 prose claims pinned to appendix (eight-deck sentence, Slowking and deck-label citations, fall-outlook attributions) and T2 rendered href/src https scan covers inline, reference, autolink, and raw HTML forms; targeted wrapped tests 8/8 and Stat tests 5/5 pass."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens returned findings []: independently fetched all 37 Limitless pages and confirmed appendix winners/decks, 296 Top 8 slots, Dragapult 55 / Dragapult Dusknoir 29, Hedrick Top 8 rows; 44 unique article URLs all HTTPS and 200; no scripts/event handlers/dangerous HTML/secrets; nocookie embed; existing article behavior unchanged."
+    },
+    {
+      "id": "audits-missing",
+      "status": "pass",
+      "evidence": "No missing audits. Review round cap not reached; round 3 has zero open findings. Post-deploy live URL check remains downstream release/production-follow-up manual verification."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Review was read-only against commit 6632d75e4bbef02c2c21a0471137a4717e12bdf3 with a clean worktree; no code was changed by lenses, judge, or report author.",
+      "impact": "low",
+      "validation": "git status clean and head matched during review."
+    },
+    {
+      "text": "Live desktop/mobile visual confirmation and post-deploy article URL verification remain release-stage checks.",
+      "impact": "low",
+      "validation": "Implementation local Playwright checks passed at 375px and 1280px; release verification will confirm the deployed page."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses and independent judge found zero issues at confidence 94 after two fix rounds. Functional, data, architecture, security, and test-robustness findings were all verified resolved against commit 6632d75e. Residual risk is release-stage deployment and live URL confirmation, which is outside review-change. No missing audits.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 3,
+    "review.lenses": 4,
+    "review.findings_reported": 0,
+    "review.findings_accepted": 0,
+    "review.findings_rejected": 0,
+    "review.confidence": 94,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
