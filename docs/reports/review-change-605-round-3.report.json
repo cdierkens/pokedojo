@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#605 stacked phase-a/phase-b/phase-c round-3",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed stacked branches fix/605-phase-a @ 62a0a6f0, fix/605-phase-b @ 2526fa19, fix/605-phase-c @ f7c04034; original combined branch deleted; revised plan/spec and review round 2 remediation report reviewed."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh lenses ran: behavior/plan conformance, architecture/maintainability, tests/edge cases, security/data safety, risk-specific release/IAM boundaries; findings passed to an independent judge."
+    },
+    {
+      "id": "judge",
+      "status": "fail",
+      "evidence": "Judge merged two lens reports into F1, accepted 5 findings (1 high block, 1 medium fix, 3 low/medium fix), rejected none, verdict blocked/escalate confidence 90; third consecutive failed review round hits fix-loop cap. Prior round 2 findings F1-F5 were verified resolved (phase branches, breach recorded/enforced, preview wording, key rotation precondition, legacy secret cleanup)."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "fail",
+      "evidence": "R3-F1 ruleset bypass policy is circular and lacks mutation commands; phase B throwaway v* tag test blocked by empty bypass."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "R3-F1 bypass transition/circular freeze; R3-F2 legacy Release reruns not technically blocked."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "R3-F2 rerun freeze gap; R3-F3 release-guard refresh test weakened/order mismatch; R3-F4 release.sh empty/extra args accepted; R3-F5 invalid latest tag branch untested."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "R3-F1 break-glass recovery lacks exact ruleset bypass clear command/verification/no-release-run check."
+    },
+    {
+      "id": "concern-release-iam",
+      "status": "fail",
+      "evidence": "R3-F1 bypass commands/transition; R3-F2 old Release workflow still active and rerunnable during freeze."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits for this review boundary. Post-merge operator gates remain by design: phase-only Phase B/C previews after prior phase applies, live applies, key rotation, WIF positive/negative runs, Phase C runtime smoke, Slice 5 release."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R3-F1",
+      "severity": "high",
+      "summary": "Disposition: block. Ruleset bypass policy is circular and has no mutation commands. Live ruleset 30985572 has bypass_actors [] and current_user_can_bypass never; freeze says restore admin bypass only after Phase B positive/negative checks pass, but negative tag test and Slice 5 both require a v* tag push. Break-glass says reinstate freeze without a bypass-clear command/verification or no-new-Release-run check. Fix: document exact PUT payloads for bypass_actors [] and RepositoryRole 5, verification of current_user_can_bypass, and transition order; after Phase B applies and branch negative check passes, restore bypass after verifying throwaway commit has release.yml removed and no Release run starts, run tag negative test, then keep bypass consistent. Include clear-bypass command and no-run check in break-glass recovery. Update plan/spec/release/infrastructure docs.",
+      "evidence": "Live gh api ruleset 30985572; docs/agents/release.md:68-79,91-119; plan:176,178,227,229; spec:173,233,238,245.",
+      "location": "docs/agents/release.md:68-79,91-119; plan:176,178,227,229; spec:173,233,238,245; live ruleset 30985572"
+    },
+    {
+      "id": "R3-F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. Release freeze does not technically stop reruns of pre-patch Release runs. Run 53001046732 (v0.22.1) and older runs use old workflow without environment gate/guard; WIF repository-only until Phase B; ruleset bypass removal only blocks tag pushes. Write users could rerun old runs. Fix: add technical control until Phase B restricted WIF is live (disable Release workflow via API and verify reruns rejected, or remove old runs) or record accepted residual risk with collaborator scope/window; update plan/spec/release docs.",
+      "evidence": "Live gh run list shows 53001046732 completed success 2026-12-31T16:37:38Z; workflow release.yml state active; only collaborator cdierkens admin.",
+      "location": "docs/agents/release.md:91-105,117-119; plan:178,257; spec:236; live release run 53001046732 and release.yml workflow"
+    },
+    {
+      "id": "R3-F3",
+      "severity": "low",
+      "summary": "Disposition: fix. Refreshed-origin guard test was weakened and contradicts spec test 2. release-guard resolves SHA before fetching origin main; test commits locally and rewinds ref, so new commit is already local. True second-clone remote main commit would fail does not resolve to a commit. Fix: fetch origin main before resolving SHA and use true second-clone refresh test, or amend spec and add explicit rejection test; align script/spec/tests.",
+      "evidence": "scripts/release-guard.sh:17-25; scripts/lib/release-guard.test.ts:80-89; spec test 2 at docs/specs/...:184; reproduced stale-clone failure.",
+      "location": "scripts/release-guard.sh:17-25; scripts/lib/release-guard.test.ts:80-89; spec:184"
+    },
+    {
+      "id": "R3-F4",
+      "severity": "medium",
+      "summary": "Disposition: fix. release.sh treats empty argument as omitted (BUMP=${1:-patch}) and ignores extra arguments. pnpm release \"\" pushes a patch tag; pnpm release patch extra exits 0. Spec says only omitted defaults to patch, other values usage exit 1. Fix: default only when $# == 0, reject $# > 1 and empty first argument with usage exit 1, add tests for empty and extra args asserting no tags created.",
+      "evidence": "scripts/release.sh:7; scripts/lib/release-script.test.ts:221-230; spec:76,204; reproduced empty arg pushing v0.0.1.",
+      "location": "scripts/release.sh:7; scripts/lib/release-script.test.ts:221-230"
+    },
+    {
+      "id": "R3-F5",
+      "severity": "low",
+      "summary": "Disposition: fix. No test for fail-closed invalid latest release tag path. Tag matching --match glob but failing TAG_REGEX (e.g. v1.2.4-rc1) triggers error, but deleting validation leaves tests green. Fix: add bump test with v1.2.4-rc1 on origin/main asserting exit 1, stderr latest release tag is not valid vX.Y.Z:, no local/remote tag changes.",
+      "evidence": "scripts/release.sh:43-47; scripts/lib/release-script.test.ts:232-244; spec:76,205; temp repro produced error.",
+      "location": "scripts/release.sh:43-47; scripts/lib/release-script.test.ts:232-244"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The judge escalated due the review fix-loop cap: three consecutive failed review rounds (round 1 blocked, round 2 blocked, round 3 blocked) require human authorization before another fix loop.",
+      "impact": "high",
+      "validation": "Human decides whether to authorize review-fix round 3 remediation or accept/document residual risk."
+    }
+  ],
+  "openQuestions": [
+    "Authorize another fix loop to address R3-F1..F5?",
+    "For R3-F2, prefer disabling release.yml workflow while freeze active, removing old runs, or explicitly accepting residual risk given sole admin collaborator?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Five fresh lenses and separate judge verified stacked phase branches, revised plan/spec, review round 2 remediation, live GitHub state; round 2 findings resolved; round 3 found 5 new/remaining findings and escalated on fix-loop cap at confidence 90."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Third consecutive failed review round hits fix-loop cap (outcome fail/escalate).",
+      "High/block accepted finding R3-F1 on live ruleset bypass commands/circular freeze transition.",
+      "Production approval control gap: legacy Release reruns not technically blocked during freeze (R3-F2)."
+    ]
+  },
+  "metrics": {
+    "review.round": 3,
+    "review.lenses": 5,
+    "review.findings_reported": 6,
+    "review.findings_accepted": 5,
+    "review.findings_rejected": 0,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 2
+  }
+}
