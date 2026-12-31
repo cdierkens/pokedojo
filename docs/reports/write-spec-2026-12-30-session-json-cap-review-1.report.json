@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-30-session-json-cap-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-30-session-json-cap.md is active and approved; original spec docs/specs/2026-12-30-session-json-cap.md was active and is now superseded after this revision passed challenge; review-1 spec docs/specs/2026-12-30-session-json-cap-review-1.md is active with Supersedes pointing to original. Ticket #621 worktree matches fix/621-session-json-cap at .worktrees/fix-621-session-json-cap; review-1 finding report review-change-621-round-1.report.json is recorded with F1 low/fix within approved plan behavior/scope."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan challenge round 2 pass/proceed confidence 92 with 0 findings and 0 missing audits; original spec challenge round 2 pass/proceed confidence 92; review-1 spec challenge round 1 pass/proceed confidence 93 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-spec-2026-12-30-session-json-cap-review-1-round-1.report.json)."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Read review-change round-1 report F1, approved plan, original spec, current identity.server.test.ts (25 tests), session-handler.server.ts MAX_SESSION_BODY_BYTES and readCappedBytes strict > comparisons at request-body.ts:25 and :41, and Node probe: JSON wrapper is 14 bytes so idToken length MAX-14 gives exactly 16384 bytes; post(raw) has no content-length and explicit content-length 16384 is preserved. No new production behavior is required."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Review-1 delta is tests only in apps/web/app/lib/auth/identity.server.test.ts: add cap constant lock assertion and exact-limit acceptance test; keep existing // @vitest-environment node directive and all existing tests. No change to session-handler.server.ts, request-body.ts, routes, dependencies, docs, generated files, or ADRs."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Added Test cases 6 and 7: test 6 asserts expect(MAX_SESSION_BODY_BYTES).toBe(16 * 1024); test 7 builds JSON with idToken 16370 chars so byteLength is 16384, sends both streamed post(raw) and declared-equal post(raw, {content-length: '16384'}) through verifier spy, and asserts 204, session:alice cookie, Cache-Control no-store, calls=1. Existing 25 tests plus 2 review-1 guards yields 27 passing targets; exact boundary proves strict > behavior and constant lock catches drift."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Review-1 verification commands are pnpm --filter web exec vitest run app/lib/auth/identity.server.test.ts expecting 27 tests passing, plus pnpm lint, pnpm typecheck, and pnpm test all passing. No deploy, migration, or E2E command required; manual QA remains release-stage."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Revision addresses only accepted F1 low/fix test-coverage finding within approved plan behavior and scope; adds no behavior, scope, or product decision. Spec challenge round 1 confirmed all 10 checklist ids pass. Open gaps None; no new human approval required under review-fix revision rules. Note the inherited handler touchpoints cite original baseline lines while implementation is already applied; revision delta is test-only and explicit."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Tests 6 and 7 will pass immediately against current strict > implementation as regression guards rather than fail-first tests; implementation must run targeted and full checks after adding them.",
+      "impact": "low",
+      "validation": "Targeted vitest 27 tests and pnpm lint/typecheck/test after applying review-1 tests."
+    },
+    {
+      "text": "Node string Request body has no declared content-length and explicit content-length header is preserved; probed on local Node v26.5.0.",
+      "impact": "low",
+      "validation": "Test 7 asserts both paths; test environment node directive matches existing route tests."
+    },
+    {
+      "text": "Real dev ID token size and manual sign-in/sign-out QA remain release-stage ticket items.",
+      "impact": "low",
+      "validation": "Ticket Manual QA checklist and production follow-up."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-1 spec challenge round 1 passed at confidence 93 with 0 findings and 0 missing audits; plan challenge 92 and original spec challenge 92; exact-limit arithmetic and strict > boundary verified statically. Residual risk is pending implementation tests and repo checks plus manual dev auth QA. Missing audits: none; what would raise confidence: targeted 27/27 and full checks green then fresh review round 2.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "spec.test_cases": 27,
+    "spec.touchpoints": 1,
+    "spec.confidence": 93,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

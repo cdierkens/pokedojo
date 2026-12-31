@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#621 fix/621-session-json-cap round-1 @ d076d5044a0e3255fded3d7a88f6476d26bdfc49",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree HEAD d076d5044a0e3255fded3d7a88f6476d26bdfc49 on branch fix/621-session-json-cap matches the supplied reviewed head and ticket #621 Worktree branch/path (.worktrees/fix-621-session-json-cap). Working tree was clean before and after the diff read and targeted test run; code commit 25884f46cc3c083dbc879508ce60e20602df17b5 (parent 19532ac72e78f569fa080a3523b7c8191e729a73, branch base origin/main 2952e34ac511a73bc79ac40063055bd829ec1c88) changes only apps/web/app/lib/auth/session-handler.server.ts and apps/web/app/lib/auth/identity.server.test.ts; report commit d076d50 adds docs/reports/implement-ticket-621.report.json. Ticket stage label is stage:review and Reviewed head is still none, as expected before round 1. Plan challenge round 2 is pass/proceed at confidence 92 with 0 findings and 0 missing audits; spec challenge round 2 is pass/proceed at confidence 92 with 0 findings and 0 missing audits."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Five fresh-context lenses ran: behavior and plan conformance (0 findings), architecture and maintainability (0 findings), tests and edge cases (1 candidate finding on MAX_SESSION_BODY_BYTES and exact-limit test coverage), security and data safety (0 findings), and auth and public API risk (0 findings; risk-specific lens for the auth and public API surface)."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge independently read session-handler.server.ts, identity.server.test.ts, request-body.ts, request-body.test.ts, the ticket, active plan, active spec, and implementation report; reran pnpm --filter web exec vitest run app/lib/auth/identity.server.test.ts (25/25 pass). Accepted the single candidate as F1 low/fix: production behavior is correct and matches plan/spec, but the human-approved D1 16 KiB cap and exact-limit acceptance are not pinned by tests. No duplicate candidates to merge."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No candidate findings were rejected (0). The single tests-lens candidate was supported and accepted as F1. Minor detail corrected in evidence: the fixed valid exchange body JSON.stringify({ idToken: \"good-token\" }) is 24 bytes, not 23, which does not change the finding."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Behavior and plan conformance lens found 0 findings. Judge confirmed session-handler.server.ts:51-87 matches plan behavior lines 24-44 and spec lines 17-19: method 405, same-origin 403, DELETE 204 without reading a body, isJson 415, readCappedBytes(request, MAX_SESSION_BODY_BYTES) at 16 * 1024, too-large maps to 413 Payload Too Large with Cache-Control no-store, unreadable and JSON parse failure map to 400 Malformed JSON body, ExchangeBody failure maps to 400 Expected { idToken }, IdentityVerifier is resolved only after validation, and verifier 401/503 and 204 Set-Cookie behavior are preserved. Only the two in-scope files changed in 25884f4; the added // @vitest-environment node directive is test-harness parity for Node Blob Request streaming and stays in scope."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture and maintainability lens found 0 findings. Judge confirmed reuse of readCappedBytes instead of a new helper follows plan D2 and existing request-body patterns; MAX_SESSION_BODY_BYTES is exported beside ExchangeBody and decodeExchangeBody; two-stage Schema.decodeUnknown(Schema.parseJson()) then decodeExchangeBody follows the tracker-sync envelope pattern and D3; no coupling, boundary, duplication, or contract drift; server.js, session-sync.client.ts, routes, and dependencies are untouched."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Tests and edge cases lens found 1 candidate; accepted by judge as F1 (low/fix). Targeted identity.server.test.ts passes 25/25 and covers valid exchange, declared oversized, chunked oversized, absent body, malformed and schema-invalid bodies with zero verifier calls, plus existing guard tests. However, every artificial request derives its size from the imported MAX_SESSION_BODY_BYTES constant and the only valid body is a fixed 24-byte JSON payload. No test locks MAX_SESSION_BODY_BYTES to 16 * 1024 or sends a body exactly at the limit, so changing the constant or flipping strict > to >= in request-body.ts leaves all 25 tests green while altering D1 or rejecting exact-limit bodies."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security and data safety lens found 0 findings. Judge confirmed request-body.ts:15-52 enforces a byte cap before JSON parsing and rejects declared content-length above the limit before reading, cancels the reader on a streamed chunk crossing the cap without retaining the chunk, maps a null body to unreadable 400, and session-handler.server.ts never resolves IdentityVerifier before cap, parse, and schema validation pass. Oversized, malformed, and schema-invalid requests return without verifier calls; Cache-Control no-store is preserved; no secrets, permissions, dependencies, or migrations change."
+    },
+    {
+      "id": "concern-auth-public-api",
+      "status": "pass",
+      "evidence": "Auth and public API risk lens found 0 findings. Judge confirmed same-origin and JSON content-type guards, DELETE cookie clearing, 204 Set-Cookie issuance, 401 invalid token, 503 unavailable verifier, 403 cross-site, 405 method, 415 content type, and the two distinct 400 messages remain unchanged. The 16 KiB cap applies only to POST /auth/session bodies after guards; no request or response schema, client contract, or public API shape changes."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits. Plan challenge round 2 is pass/proceed at confidence 92 with 0 missing audits; spec challenge round 2 is pass/proceed at confidence 92 with 0 missing audits; implementation report records pnpm lint exit 0 (9 tasks), pnpm typecheck exit 0 (11 tasks), and pnpm test exit 0 (9 suites, 3470 tests); judge reran targeted identity.server.test.ts 25/25. Ticket Manual QA for dev sign-in and sign-out remains a release-stage item and is not a review audit."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Disposition: fix. The tests do not pin the human-approved D1 16 KiB cap or exact-limit acceptance. Every test derives request sizes from the imported MAX_SESSION_BODY_BYTES constant (MAX+1 for declared and chunked rejection) and uses only a fixed small valid body, while readCappedBytes enforces strict > on both declared Content-Length and streamed chunks. Changing MAX_SESSION_BODY_BYTES to another value, or changing > to >= in request-body.ts, leaves all 25 tests green while altering the D1 16 KiB contract or rejecting exact-limit bodies with 413. Current production behavior is correct; impact is future-regression protection rather than an active defect. Fix direction: add expect(MAX_SESSION_BODY_BYTES).toBe(16 * 1024) and an exact-limit acceptance test (valid JSON of exactly MAX_SESSION_BODY_BYTES bytes through a Blob body and/or an equal Content-Length header) asserting 204, session cookie issuance, and exactly one verifier call, keeping the existing MAX+1 rejection tests.",
+      "evidence": "apps/web/app/lib/auth/identity.server.test.ts:16 imports MAX_SESSION_BODY_BYTES; lines 174-187 declared oversized sends a small valid body with content-length String(MAX_SESSION_BODY_BYTES + 1); lines 189-197 chunked oversized builds an idToken of MAX_SESSION_BODY_BYTES + 1; lines 164-172 valid exchange sends fixed JSON.stringify({ idToken: \"good-token\" }); no test asserts the constant value or sends a body at the limit. apps/web/app/lib/auth/session-handler.server.ts:24 defines MAX_SESSION_BODY_BYTES = 16 * 1024 and line 64 passes it to readCappedBytes. apps/web/app/lib/request-body.ts:25 and 41 enforce strict > against limit. apps/web/app/lib/request-body.test.ts:35-57 tests declared MAX_FORM_BODY_BYTES + 1 and 200 bytes against limit 150 but no exact-limit case, while lines 66-70 lock other body limits; no equivalent lock exists for MAX_SESSION_BODY_BYTES. Judge reran targeted vitest: 25/25 pass. Confidence 95, impact low, severity low, disposition fix.",
+      "location": "apps/web/app/lib/auth/identity.server.test.ts:164-204; apps/web/app/lib/auth/session-handler.server.ts:24"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Production behavior of the session handler is correct as implemented; F1 is a test coverage gap and no active 413, 400, or cookie regression exists against the approved plan and spec.",
+      "impact": "low",
+      "validation": "Read session-handler.server.ts:51-87 and request-body.ts:15-52; judge reran targeted identity.server.test.ts 25/25 pass."
+    },
+    {
+      "text": "The 16 KiB cap (plan D1) and the over-16-KiB rejection threshold are approved plan/spec behavior, so adding a constant lock and exact-limit acceptance tests stays within approved behavior and scope without changing the constant or shared helper semantics.",
+      "impact": "low",
+      "validation": "Plan D1 line 54, behavior lines 32 and 44; spec lines 17-19, 70, and 74."
+    },
+    {
+      "text": "The judge did not rerun pnpm lint, pnpm typecheck, or the full 3470-test suite; it relied on the implementation report for those and reran only the targeted 25-test file.",
+      "impact": "low",
+      "validation": "Implementation report records exit 0 for lint, typecheck, and full test; run full verification again after the F1 test additions; ticket Manual QA remains for release."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Five fresh lenses and a separate judge verified code commit 25884f4 against the ticket, active plan, active spec, both passing challenge round 2 reports (confidence 92 each), and full source files. Judge reran targeted identity.server.test.ts 25/25. Residual risks: accepted low test-gap F1 remains until fixed; full lint, typecheck, and full test were reported by implementation but not rerun by the judge; manual dev sign-in and sign-out QA remains for release. No missing audits. What would raise confidence: applying F1 (constant lock plus exact-limit acceptance test) with green targeted tests, a fresh review round 2, and green CI on the branch.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No block, escalate, critical finding, missing audit, low confidence, unresolved question, or fix-loop cap; the single accepted finding is low severity with disposition fix.",
+      "F1 stays within approved plan behavior and scope, so routing is revise to write-spec to add the constant lock and exact-limit test cases, then implement-ticket, then a fresh multi-lens review; no human plan or scope decision is needed."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 5,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.confidence": 88,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

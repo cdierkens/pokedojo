@@ -1,6 +1,6 @@
 ---
 title: Cap session exchange JSON body with a streamed 16 KiB limit
-status: active
+status: superseded
 date: 2026-12-30
 ---
 

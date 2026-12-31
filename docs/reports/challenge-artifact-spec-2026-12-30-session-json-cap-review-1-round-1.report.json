@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-30-session-json-cap-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Revision docs/specs/2026-12-30-session-json-cap-review-1.md (SHA-256 8efaf6aabd3f056e506447901fa17a6881357d482c3ce901acd72abda3c342c8) supersedes the active original spec and traces to the active plan docs/plans/2026-12-30-session-json-cap.md (status active, approved by Chris 2026-12-30 per ticket #621). Review-1 change (spec lines 15, 25, 73, 96-97, 100, 106, 119-120) is test-only coverage for accepted low finding F1 from docs/reports/review-change-621-round-1.report.json (outcome partial/revise, confidence 88, F1 disposition fix, explicitly within approved plan behavior and scope). Plan D1 line 54 locks the 16 KiB cap; plan scope lines 20-22 and Slice 1 lines 89-93 name apps/web/app/lib/auth/session-handler.server.ts and apps/web/app/lib/auth/identity.server.test.ts and the baseline 22 tests. Revision keeps all plan behavior: readCappedBytes reuse (D2), two-stage Effect Schema decode before IdentityVerifier (D3), 413 Payload Too Large and existing 400 messages with Cache-Control no-store (D4), server.js unchanged (D5), original 25-test plan plus 2 review-1 regression guards = 27. Plan challenge round 2 is pass/proceed at confidence 92 with 0 findings and 0 missing audits. No required plan behavior, test, verification, or non-goal is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Review-1 additions are a mechanical translation of F1, not new decisions: test 6 asserts expect(MAX_SESSION_BODY_BYTES).toBe(16 * 1024) against the exported constant at session-handler.server.ts:24 (plan D1), and test 7 adds exact-limit acceptance coverage through streamed and declared-equal paths asserting 204, cookie issuance, Cache-Control no-store, and one verifier call, matching F1 fix direction and approved behavior. Spec lines 21-25 and 29-50 restate approved D1-D5 handler changes with no new product, scope, or behavior choice. Rollback/stop points line 120 explicitly route an off-by-one production defect back to planning/spec instead of deciding behavior in the fix. Open gaps is None. The finding stays within approved plan behavior and scope per the review report, so the write-spec review-fix rule requires no new human decision."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Spec targets only the two plan files. At reviewed head d076d5044a0e3255fded3d7a88f6476d26bdfc49 the original spec handler changes are already applied: import readCappedBytes at session-handler.server.ts:13, decodeJson at :21, MAX_SESSION_BODY_BYTES export at :24, capped read/decode/validate chain at :64-76, IdentityVerifier createSession after validation at :78-86. In identity.server.test.ts, line 1 has // @vitest-environment node, line 16 imports MAX_SESSION_BODY_BYTES, runWithVerifierSpy exists at :149-162, post helper at :140-145 accepts null, no-body test at :199-204, combined malformed/schema test at :217-228, and 25 tests are present statically. Review-1 delta requires only adding tests 6 and 7 to identity.server.test.ts; no production file or other caller changes. Spec lines 31 and 33 retain baseline line citations (:19-20 and :60-67) from the superseded original spec for handler changes already applied; because line 25 states no production behavior or source change is expected and the review-1 delta is test-only, they do not direct stale work."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes are concrete and unchanged: MAX_SESSION_BODY_BYTES is exported as a number equal to 16 * 1024 at session-handler.server.ts:24; ExchangeBody and decodeExchangeBody at :20 and :22 are unchanged; response shapes remain 204 empty body with Set-Cookie and Cache-Control no-store, 413 Payload Too Large, 400 Malformed JSON body, 400 Expected { idToken }, and existing 401/403/405/415/503 responses. No schema, persistence, migration, or compatibility change. Exact-limit shape arithmetic is correct: JSON.stringify({ idToken: 'x'.repeat(MAX_SESSION_BODY_BYTES - 14) }) has 14 bytes of JSON wrapper and a 16370-byte value, totaling 16384 bytes (verified with Node v26.5.0). request-body.ts:41 rejects declared content-length only when > limit and :25 rejects streamed totals only when > limit, so exactly 16384 bytes passes both paths, decodes as UTF-8, parses as JSON, and satisfies NonEmptyString. Node probe confirmed post(raw) string Request has content-length null (streamed path) while explicit content-length 16384 is preserved (declared-equal path)."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "All test cases are exact. Tests 6 and 7 fully cover F1: test 6 locks MAX_SESSION_BODY_BYTES to 16 * 1024; test 7 builds raw JSON of exactly MAX_SESSION_BODY_BYTES bytes, asserts byteLength equals MAX, sends it both via post(raw) with no declared content-length and via post(raw, { 'content-length': String(MAX_SESSION_BODY_BYTES) }), and asserts for each 204, Set-Cookie contains session:alice, Cache-Control no-store, and calls 1 through runWithVerifierSpy. Test 7 fails if the strict > comparison becomes >= or the limit comparison shrinks in readCappedBytes; test 6 fails if the constant drifts. Both are correctly labeled review-1 regression guards that pass against current strict boundary and constant, not fail-first tests. Tests 1-5 and 8 retain valid exchange, declared and chunked oversized 413 with zero verifier calls, malformed/schema 400 with zero calls, no-body unreadable 400, and all guard tests. Count arithmetic is consistent: current file has 25 static tests (22 baseline + 2 oversized fail-first + 1 no-body guard); adding tests 6 and 7 gives 27, matching spec line 100 (22+2+1+2) and verification line 106. The combined existing malformed/schema it block stays one test. The init at line 1/91 sets node environment as needed. No failure-path or edge-case assertion from F1 is missing."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands match the repo and plan: root package.json defines lint (turbo lint), typecheck (turbo typecheck), and test (turbo test), apps/web package name is web with test script vitest run, so pnpm --filter web exec vitest run app/lib/auth/identity.server.test.ts resolves; plan line 93 uses the same commands. Targeted expected outcome 27 tests matches the test plan (current 25 + 2 review-1 guards) and includes the two oversized cases, no-body guard, cap lock, exact-limit acceptance, and updated malformed/schema assertions. Lint, typecheck, and full test expectations match plan and ticket. No deployment, migration, or E2E command is required; manual dev sign-in/sign-out QA remains in ticket #621 for release. Commands were checked statically and not executed by this challenge."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Plan line 94 sets Docs updates to None, and spec lines 113-115 state None with no current-state docs, generated files, glossary terms, ADRs, or release notes changed. Review-1 adds tests only, so no doc or generated update is required. Rollback and stop points at spec lines 117-120 match plan line 96 and risks lines 100-104: revert the implementation commit with no data/config/flag/deploy change; review-1 rollback reverts the test-only commit; stop if readCappedBytes behavior or signature changes, cap changes, 400 message contract changes, unrelated auth test behavior changes, a real dev ID token exceeds 16 KiB, or exact-limit testing exposes an off-by-one production defect routed back through planning/spec."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Review-1 scope is limited to adding two tests in apps/web/app/lib/auth/identity.server.test.ts: cap constant assertion and exact-limit acceptance (streamed plus declared equal). No production source, server.js, session-sync.client.ts, routes, helper, schema, dependency, shared JSON helper, flag, migration, or deployment work is added. Spec lines 50 and 25 state unchanged files and no production source change. The added coverage exactly matches accepted F1 and stays within approved plan behavior and scope as recorded in review-change-621-round-1.report.json, so the write-spec review-fix revision contract (no new human approval when findings stay within approved plan behavior and scope) applies. Mechanical scope is clear."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None at spec lines 122-124. No hidden behavior or scope gap appears: F1 is fully addressed by constant lock plus exact-limit acceptance through both streamed and declared-equal paths with 204/cookie/calls=1, while existing MAX+1 rejection tests remain. Stop point line 120 routes any off-by-one production defect discovered by exact-limit coverage back to planning/spec instead of silently editing behavior. The only remaining operational risk (a future real token over 16 KiB) is already bounded by the existing stop point and release-stage manual QA, not an unrouted spec gap."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-6 has title with (review 1), status draft, date 2026-12-30, and Supersedes docs/specs/2026-12-30-session-json-cap.md, matching filename YYYY-MM-DD-<slug>-review-<round>.md. Original spec docs/specs/2026-12-30-session-json-cap.md remains active with body unchanged (SHA-256 a6c247bc73893bcca908ad60669c3410993207725ea6485bf476dcc262e2e478), which is allowed until this revision passes its challenge per write-spec review-fix rule. Revision is untracked, so no dated record was rewritten. Worktree branch fix/621-session-json-cap is at HEAD d076d5044a0e3255fded3d7a88f6476d26bdfc49 matching the reviewed implementation head; git status shows only the untracked review report and this revision spec before this report. Ticket #621 is OPEN with bug and stage:spec labels and records the review-1 spec as draft with check pending. No prior report exists for artifact key 2026-12-30-session-json-cap-review-1 (original key has rounds 1-2), so this is round 1. docs/reports and destination resolve inside the worktree under the exact docs/reports path with no symlink redirect, destination did not exist and was not a symlink."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "F1 stays within approved plan behavior and scope, so this review-fix spec revision adds tests only and requires no new human approval before implementation; the revision must pass this challenge first, then becomes the current active spec while the original is marked superseded.",
+      "impact": "low",
+      "validation": "Review report review-change-621-round-1.report.json gives F1 disposition fix, severity low, humanReview required false, and states it stays within approved plan behavior and scope; spec change summary line 25 and test additions lines 96-97 and 100 contain no behavior or scope change; write-spec review-fix rule lines 111-115 authorizes no new human approval under that condition."
+    },
+    {
+      "text": "The handler code touchpoints inherited from the original spec (spec lines 29-50) describe changes already applied at reviewed head d076d50, and their baseline citations (:19-20, :60-67) are stale against current line numbers; they are not part of the review-1 delta and require no implementation edit.",
+      "impact": "low",
+      "validation": "Read current session-handler.server.ts: import at 13, decodeJson at 21, MAX at 24, capped chain at 64-76, verifier after validation at 78-86; spec line 25 explicitly says no production behavior or source change is expected, and review-1 adds only tests 6 and 7 in identity.server.test.ts."
+    },
+    {
+      "text": "This challenge was static and read-only and did not run vitest, lint, typecheck, or full tests. Feasibility of tests 6 and 7 was checked by reading readCappedBytes and probing Node v26.5.0 Request behavior and JSON byte length, not by executing the new tests.",
+      "impact": "medium",
+      "validation": "Implementation report records earlier targeted 25/25 and green lint/typecheck/full test at commit 25884f4; run pnpm --filter web exec vitest run app/lib/auth/identity.server.test.ts (expect 27) plus pnpm lint, pnpm typecheck, and pnpm test after adding tests 6 and 7."
+    },
+    {
+      "text": "Original spec status active pending revision pass and ticket stage:spec state are consistent with the write-spec review-fix workflow, and this challenge intentionally did not modify spec, plan, code, docs, tracker, or prior reports.",
+      "impact": "low",
+      "validation": "Read original spec frontmatter, revision frontmatter, ticket #621 via gh issue view, and worktree git status; destination report path was new and no prior report for this artifact key existed."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static challenge read the full revision spec docs/specs/2026-12-30-session-json-cap-review-1.md (SHA-256 8efaf6aabd3f056e506447901fa17a6881357d482c3ce901acd72abda3c342c8), active plan docs/plans/2026-12-30-session-json-cap.md, original active spec docs/specs/2026-12-30-session-json-cap.md, review-change-621-round-1.report.json, ticket #621 via gh issue view, plan challenge round-2 pass report (confidence 92, audits_missing 0), original spec round-2 pass report, session-handler.server.ts, identity.server.test.ts, request-body.ts, request-body.test.ts, and report containment paths. All 10 spec checklist ids pass with no findings. Verified F1 is addressed exactly: test 6 locks MAX_SESSION_BODY_BYTES to 16 * 1024, test 7 sends valid JSON of exactly 16384 bytes (JSON wrapper 14 bytes plus 16370-byte idToken) through streamed post(raw) with content-length null and declared-equal content-length 16384, asserting 204, session:alice cookie, Cache-Control no-store, and calls 1; strict > in request-body.ts:25 and :41 accepts the exact boundary. Verified total 27 tests (current 25 static plus 2), Supersedes/status draft, no production behavior or scope change, no new design decisions, and no missing audits. Risks open: (1) tests 6 and 7 are not yet implemented or run, and lint/typecheck/full test after the fix are not executed; (2) exact-limit Request streaming and explicit content-length preservation were probed only on Node v26.5.0 and may differ across CI Node versions, though the test uses standard Request behavior and the implementation reads request.headers/body directly; (3) real dev ID token size and manual sign-in/sign-out QA remain release-stage items. Missing audits: none (challenge.audits_missing=0). What would raise confidence: add tests 6 and 7, run targeted vitest to 27/27 and root pnpm lint, pnpm typecheck, pnpm test, then run fresh review round 2.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No challenge escalation is required by policy: outcome pass, confidence 93 is at or above the default 80 threshold, no findings remain, no checklist check is not_run, no required audit is missing, uncertainty is low, openQuestions is empty, and this is round 1 with no consecutive revise streak.",
+      "Review-fix contract: F1 is low severity with disposition fix and stays within approved plan behavior and scope, and this revision adds tests only, so no new human approval is required. After this pass, mark the revision current active, set the original spec status to superseded, hand off to implement-ticket for tests 6 and 7, then run a fresh review round 2."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 93,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}
