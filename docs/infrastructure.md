@@ -10,7 +10,7 @@ PokeDojo runs on GCP (project: `pokemon-496719`, region: `us-central1`). Infrast
 - **Project:** `pokedojo-infra`
 - **State backend:** `gs://pokedojo-pulumi-state-pokemon-496719`
 - **Encryption:** Passphrase-based (stored as `PULUMI_CONFIG_PASSPHRASE` repo secret)
-- **Local env:** `export PULUMI_CONFIG_PASSPHRASE=pokedojo-dev-passphrase`
+- **Local env:** load `PULUMI_CONFIG_PASSPHRASE` from 1Password or your secret store; never write its value in the repo or docs.
 
 ### Running locally
 

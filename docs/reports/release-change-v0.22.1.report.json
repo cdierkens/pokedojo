@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "v0.22.1 production web release for #621 session JSON body cap and bounded drain",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md at main f9f1b77 including PR #636 update. Production web path: push lightweight v* tag on main; Release (Production) runs typecheck/lint/unit tests, builds web:<tag>, updates pokedojo-web-prod; release notes are manual after tag via draft/show/publish-or-no-draft and /release-notes plus /sitemap.xml checks; rollback uses prior Release run rerun or gcloud image update with --project pokemon-496719 --region us-central1."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "#621 review round5 pass/proceed confidence93 0 findings/0 missing audits; verify pass/proceed confidence95 13 checks/0 failed 6/6 criteria manual QA confirmed via emulator evidence; dev release PR #633 merged/readback and dev auth smoke passed; release report PR #634 merged; main f9f1b77 CI run 52999958945 success; v0.22.1 absent before tag; production readiness round4 pass/proceed confidence94 0 findings/0 missing audits."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Production readiness round3 returned partial/revise confidence88: release contract was stale for release-notes workflow and rollback command lacked project/region. PR #636 updated docs/agents/release.md and merged as f9f1b77; production plan retargeted to f9f1b77 and included draft/show/publish-or-no-draft, release-note write authorization, page/sitemap checks, exact rollback commands, and prod auth smoke. Fresh round4 passed 94 with 0 findings/0 missing audits (docs/reports/challenge-artifact-release-621-round-4.report.json)."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Explicit human release approval recorded in direct conversation 2026-12-31: after decision overview asked 'Approve production release v0.22.1? Reply approve production release or hold', Chris replied 'approved', authorizing v0.22.1 tag/push on f9f1b77, Release (Production) deploy to pokedojo-web-prod, conditional Firestore release-note draft/publish, production auth smoke, readback, and 24-hour follow-up."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Verified origin/main f9f1b7755e44e8d32963e8c67079bf288ddedbf8 and v0.22.1 absent locally/remotely. Ran git tag v0.22.1 f9f1b7755e44e8d32963e8c67079bf288ddedbf8 and pushed tag; refs/tags/v0.22.1 points to f9f1b77. Release (Production) run 53001046732 (https://github.com/cdierkens/pokedojo/actions/runs/53001046732) completed success at 2026-12-31T16:43:44Z with Type Check, Lint, Unit Tests, Deploy Web (prod), and Success all successful. Release-notes flow: pnpm ops release-notes draft v0.22.1 saved draft for v0.22.1; show printed '- The Newsletter now groups related stories more accurately.'; publish wrote publishedAt 2026-12-31T16:44:59.513Z. No ingest/infra deploy, flag, secret, or config change."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Readback: pokedojo-web-prod latestReady revision pokedojo-web-prod-00059-lsp (created 2026-12-31T16:42:28Z) serves 100% traffic Ready on image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web@sha256:33db4b8eec672287881581238f7a2333f42a693ba2e1753a08acecf9a43d1686; artifact tag v0.22.1 resolves to index digest sha256:07affc6a17b7bda8fff58f91da97ac19e3cd3b233c711fd3dba9f3f3c58389ee. Production https://pokedojo.pro/ returned 200 (31314 bytes). Production auth smoke with fresh real Firebase anonymous token: POST /auth/session 204 with pokedojo-auth session cookie HttpOnly/SameSite=Lax/Secure, Cache-Control no-store, empty body; Admin verifySessionCookie matched same uid; DELETE /auth/session 204 cleared cookie, no-store, empty body. Release-notes page https://pokedojo.pro/release-notes returned 200 (32040 bytes), contained v0.22.1 and the published Newsletter bullet; https://pokedojo.pro/sitemap.xml returned 200 and included https://pokedojo.pro/release-notes. No Cloud Run pokedojo-web-prod ERROR logs in the last 30 minutes. Prior production revision pokedojo-web-prod-00058-7jx/v0.22.0 and rollback commands remain available; rollback not invoked."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Tag v0.22.1 targets main f9f1b77, which includes #621, #635 ingest-only fix, and #636 release-contract docs. #635 code is not used by web runtime.",
+      "impact": "low",
+      "validation": "git diff v0.22.0..f9f1b77 scoped to #621 web, #635 ingest, and docs; production web auth smoke passed on deployed revision."
+    },
+    {
+      "text": "Artifact Registry v0.22.1 tag resolves to index digest 07affc..., while Cloud Run resolves the platform manifest digest 33db4... for the same tag push.",
+      "impact": "low",
+      "validation": "Artifact tag list and Cloud Run revision describe at readback; Deploy Web (prod) job built and updated image from tag v0.22.1."
+    },
+    {
+      "text": "Production release-notes publish wrote a Firestore release_notes document for v0.22.1; there is no automatic unpublish and any correction would be a manual Firestore edit.",
+      "impact": "low",
+      "validation": "Published entry verified on /release-notes and route in /sitemap.xml; contract documents manual correction."
+    },
+    {
+      "text": "Production follow-up window uses the 24-hour web contract window starting when Release (Production) succeeded at 2026-12-31T16:43:44Z (ends 2027-01-01T16:43:44Z); dev follow-up remains open to 2027-01-01T15:49:55Z.",
+      "impact": "low",
+      "validation": "Contract follow-up window; ticket follow-up checklist records both windows."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Readiness round4 pass94; Release workflow 53001046732 success; prod revision ready on v0.22.1 image; prod 200; prod auth POST/DELETE smoke passed with uid verification; release notes published and verified on page/sitemap; no prod error logs; no missing audits. Residual risk is the open 24-hour production follow-up window and unexercised rollback. What would raise confidence: follow-up readback through 2027-01-01T16:43:44Z and optional rollback drill outside this release.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit human approval 2026-12-31 authorized v0.22.1 production tag/push, Release (Production) deploy to pokedojo-web-prod, conditional Firestore release-notes draft/publish, production auth smoke, and 24-hour follow-up."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 94,
+    "release.audits_missing": 0,
+    "release.actions": 4,
+    "release.flags_enabled": 0,
+    "release.success": 1
+  }
+}
