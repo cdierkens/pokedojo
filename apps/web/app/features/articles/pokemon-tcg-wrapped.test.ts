@@ -211,6 +211,8 @@ describe("2026 Pokemon TCG Wrapped article", () => {
     for (const url of attributeUrls) {
       expect(url.startsWith("https://"), `non-https rendered link ${url}`).toBe(true);
     }
+
+    expect(html).toMatch(/<canvas[^>]*aria-hidden="true"[^>]*class="[^"]*pointer-events-none[^"]*fixed[^"]*inset-0[^"]*"/u);
   });
 
   it("pins the article route to the shared MDX overrides", () => {
@@ -298,6 +300,9 @@ describe("2026 Pokemon TCG Wrapped article", () => {
     const byUrl = new Map(rows.map((row) => [row.url, row]));
     const body = raw.slice(0, raw.indexOf("## Method and sources"));
 
+    expect(body).toContain(
+      "This is a calendar-year recap, not a single championship season: it includes the close of the 2026 season and the early 2027 season majors played in fall 2026.",
+    );
     expect(new Set(rows.slice(0, 12).map((row) => row.deck)).size).toBe(8);
     expect(body).toContain("Eight different decks won the first twelve events of the year.");
 

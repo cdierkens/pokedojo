@@ -181,6 +181,8 @@ From the worktree root:
 - Link every appendix winning deck to its winner's Limitless decklist (`https://limitlesstcg.com/decks/list/<id>`) when the list page matches the winner, or to the event's decklists page (`https://limitlesstcg.com/tournaments/<id>/decklists`) when the list link on Limitless points to a different player. Link Hedrick's Top 8 decklists, award winners' decklists, and prose deck labels to the same verified decklist URLs.
 - Add season depth data: a Distinct winning deck labels row (20), plus Top 8 player breadth (237 players, Brent Tonisson five Top 8s without a title, Tord Reklev four without a win) and event size extremes (EUIC London 4,010; Special Event Auckland 80).
 - Content tests cover spacing classes, 37 unique decklist URLs, deck-label prose links resolving to matching decklist/tournament rows, the new table row, and the extra prose data.
+- Clarify the intro says calendar year, not a single championship season, covering the close of the 2026 season and early 2027-season majors played in fall 2026.
+- Add continuous decorative `ConfettiRain` canvas to the article via MDX, fixed and pointer-events-none, respecting prefers-reduced-motion and pausing when the tab is hidden.
 
 ## Open gaps
 
