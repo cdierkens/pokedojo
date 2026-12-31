@@ -173,6 +173,7 @@ From the worktree root:
 - F4: report only the required Dragapult 55 / Dragapult Dusknoir 29 Top 8 counts with a Limitless source link; omit extra unlinked Top 8 counts.
 - F5: `StatGrid` default classes include `not-prose` so article prose typography does not affect cards.
 - F8/F10/F11: content test covers full aggregates, table values, valid dates/range, matching event/Hedrick links, absolute https links, and route shared-override wiring.
+- Review round 2 T1/T2: content test derives and pins the eight-deck sentence, Slowking and deck-label citation links to appendix winners, fall-outlook attributions, and scans every rendered `href`/`src` for `https://`.
 
 ## Open gaps
 

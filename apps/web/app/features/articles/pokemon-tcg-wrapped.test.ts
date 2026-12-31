@@ -194,6 +194,14 @@ describe("2026 Pokemon TCG Wrapped article", () => {
     ).length;
     expect(wrappedTableCount).toBe(tableCount);
     expect(Object.hasOwn(MDXComponents, "table")).toBe(false);
+
+    const attributeUrls = [...html.matchAll(/\b(?:href|src)="([^"]*)"/gu)].map(
+      (match) => match[1] ?? "",
+    );
+    expect(attributeUrls.length).toBeGreaterThan(0);
+    for (const url of attributeUrls) {
+      expect(url.startsWith("https://"), `non-https rendered link ${url}`).toBe(true);
+    }
   });
 
   it("pins the article route to the shared MDX overrides", () => {
@@ -266,6 +274,56 @@ describe("2026 Pokemon TCG Wrapped article", () => {
       Slowking: 2,
     });
     expect(new Set(rows.slice(0, 12).map((row) => row.deck)).size).toBe(8);
+  });
+
+  it("pins corrected prose claims and citations to the appendix", () => {
+    const rows = extractEventRows(raw);
+    const byUrl = new Map(rows.map((row) => [row.url, row]));
+    const body = raw.slice(0, raw.indexOf("## Method and sources"));
+
+    expect(new Set(rows.slice(0, 12).map((row) => row.deck)).size).toBe(8);
+    expect(body).toContain("Eight different decks won the first twelve events of the year.");
+
+    expect(body).toContain(
+      "as did Slowking with wins in [Gdańsk](https://limitlesstcg.com/tournaments/584) and [Stuttgart](https://limitlesstcg.com/tournaments/586)",
+    );
+    expect(byUrl.get("https://limitlesstcg.com/tournaments/584")?.deck).toBe("Slowking");
+    expect(byUrl.get("https://limitlesstcg.com/tournaments/586")?.deck).toBe("Slowking");
+
+    const deckLabels = new Set(rows.map((row) => row.deck));
+    const deckLinks = [...body.matchAll(/\[([^\]]+)\]\((https:\/\/limitlesstcg\.com\/tournaments\/\d+)\)/gu)]
+      .map((match) => ({ text: match[1] ?? "", url: match[2] ?? "" }))
+      .filter((link) => deckLabels.has(link.text));
+    expect(deckLinks.length).toBeGreaterThan(0);
+    for (const link of deckLinks) {
+      expect(byUrl.get(link.url)?.deck, `${link.text} -> ${link.url}`).toBe(link.text);
+    }
+
+    const outlookStart = raw.indexOf("## What to watch in 2027");
+    expect(outlookStart).toBeGreaterThan(-1);
+    const outlook =
+      raw
+        .slice(outlookStart)
+        .split("\n\n")
+        .find((paragraph) => paragraph.includes("Basic Box winning")) ?? "";
+    expect(outlook).toContain(
+      "Basic Box winning [Baltimore](https://pokedojo.pro/articles/baltimore-2027-tcg-recap), [Nice](https://limitlesstcg.com/tournaments/582), and [Las Vegas](https://limitlesstcg.com/tournaments/587)",
+    );
+    expect(outlook).toContain(
+      "Dragapult winning [Brisbane](https://pokedojo.pro/articles/brisbane-2027-tcg-recap) and [Louisville](https://pokedojo.pro/articles/louisville-2027-tcg-recap)",
+    );
+    expect(outlook).toContain(
+      "Slowking taking [Gdańsk](https://limitlesstcg.com/tournaments/584) and [Stuttgart](https://limitlesstcg.com/tournaments/586)",
+    );
+    expect(outlook).toContain(
+      "Alakazam Dusknoir winning [Frankfurt](https://pokedojo.pro/articles/frankfurt-2027-tcg-recap)",
+    );
+    expect(byUrl.get("https://limitlesstcg.com/tournaments/577")?.deck).toBe("Basic Box");
+    expect(byUrl.get("https://limitlesstcg.com/tournaments/578")?.deck).toBe("Dragapult");
+    expect(byUrl.get("https://limitlesstcg.com/tournaments/579")?.deck).toBe("Alakazam Dusknoir");
+    expect(byUrl.get("https://limitlesstcg.com/tournaments/581")?.deck).toBe("Dragapult");
+    expect(byUrl.get("https://limitlesstcg.com/tournaments/582")?.deck).toBe("Basic Box");
+    expect(byUrl.get("https://limitlesstcg.com/tournaments/587")?.deck).toBe("Basic Box");
   });
 
   it("keeps the year-in-numbers table aligned with the appendix", () => {
