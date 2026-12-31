@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#626 docs(audit): add 2026-12-29 audit and refresh tracker config",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "PR #626 head 4fbd3da83b23f9a8417566a6304d3f50a04f1988 matches the clean worktree HEAD on branch docs/audit-2026-12-29. The round-6 review passed at 517ee2c81db6a01927083181bf1d4cd693fd8ef3; the only commit after review is 4fbd3da adding docs/reports/review-change-626-round-6.report.json. The change is documentation, tracker setup, and report artifacts only."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "`pnpm lint` => exit 0; all workspace tasks successful."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "`pnpm typecheck` => exit 0; all workspace tasks successful."
+    },
+    {
+      "id": "command-test",
+      "status": "pass",
+      "evidence": "`pnpm test` => exit 0; 11 tasks successful; web 95 test files / 805 tests passed."
+    },
+    {
+      "id": "command-scan-contexts",
+      "status": "pass",
+      "evidence": "`pnpm ops scan-contexts` => exit 0; browser context scan passed: 2583 tracked files, 2563 content scanned, 20 skipped; no context or secret findings."
+    },
+    {
+      "id": "command-setup-github",
+      "status": "pass",
+      "evidence": "`node scripts/check-github.mjs --root <worktree>` => exit 0; ok true; gh 2.103.2 authenticated and satisfies minVersion 2.72.0."
+    },
+    {
+      "id": "command-ensure-labels",
+      "status": "pass",
+      "evidence": "`node scripts/ensure-labels.mjs --root <worktree>` => exit 0; ok true; missing, missingConfigKeys, and missingConfigSections all empty; all configured labels exist including needs-triage, needs-info, wayfinder labels, blocked, and seven stage labels."
+    },
+    {
+      "id": "command-report-schema",
+      "status": "pass",
+      "evidence": "Effect ReportSchema validation over all audit, challenge, and review report JSON files for 2026-12-29 => all OK: audit report, challenge rounds 1-3, review rounds 1-6. Round-5 and round-6 reports are schema-valid."
+    },
+    {
+      "id": "criterion-audit-integrity",
+      "status": "pass",
+      "evidence": "docs/audits/2026-12-29-pokedojo.md is status active with accepted performance.build gap and selection tickets #621-#625; audit report is outcome pass/proceed with 7 findings (5 medium, 2 low), 5 ranked candidates, 5 tickets; challenge round 3 pass/proceed confidence 90; recomputed audited-content SHA-256 64ad435a61c63f11d7e9950976151ff689cb9bdf7dd1d62c78d186ccac467312 matches round-3 challenge and report."
+    },
+    {
+      "id": "criterion-tracker-setup",
+      "status": "pass",
+      "evidence": "docs/agents/issue-tracker.md has valid YAML label contract and Ticket body/Operations; docs/agents/tracker-notes.md holds PokeDojo board/blocking/wayfinding notes and restore checklist; AGENTS.md, README, INDEX, and workflow skill pointers resolve; labels are declared and present on GitHub; check-github and ensure-labels pass."
+    },
+    {
+      "id": "criterion-ticket-capture",
+      "status": "pass",
+      "evidence": "Issues #621-#625 are open with seven required body sections, repo-relative Source artifact code-span paths that exist, no stage labels, and project 4 board fields Status Ready, Priority P1/P1/P2/P2/P2, Size S/M/S/M/M."
+    },
+    {
+      "id": "criterion-review-convergence",
+      "status": "pass",
+      "evidence": "Round-6 multi-lens review report at docs/reports/review-change-626-round-6.report.json records outcome pass, recommendation proceed, confidence 95, 5 lenses, 0 findings accepted or rejected, no missing audits; PR body Verification lists review reports rounds 1-6."
+    },
+    {
+      "id": "criterion-pr-ci",
+      "status": "pass",
+      "evidence": "GitHub PR #626 CI at head 4fbd3da: Success, Lint, Type Check, Unit Tests, Set Catalog Drift, and E2E Tests all pass; deploy and detect-changes skipped as expected."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "Not required: change is documentation, tracker configuration, and report artifacts only. CI and local lint/typecheck/test plus live gh readback cover the change; no runtime UI or deployed behavior changed."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "PR #626 is an audit/tracker documentation change with no linked ticket, plan, spec, plan checker, or spec checker; Chris accepted the PR body and audit contract as the requirement baseline and waived those artifacts.",
+      "impact": "low",
+      "validation": "Recorded in review-change-626-round-6.report.json assumptions and audit acceptance."
+    },
+    {
+      "text": "The PR head 4fbd3da adds only the round-6 review report after the reviewed head 517ee2c and was pushed only to persist verification evidence; no code or runtime behavior changed.",
+      "impact": "low",
+      "validation": "git show --stat of 4fbd3da shows one docs/reports JSON addition; worktree clean at head 4fbd3da."
+    },
+    {
+      "text": "A clean worktree was used for verification; pnpm install wrote ignored node_modules only and did not change tracked files. No unrelated repository state was modified.",
+      "impact": "low",
+      "validation": "git status --porcelain --untracked-files=all after commands is clean before writing this report."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Verified at head 4fbd3da: local install/lint/typecheck/test, scan-contexts, setup-repo config/labels checks, report schema validation, audit hash, issue/board readback, and GitHub CI all pass. Round-6 review passed at 95 with no missing audits. Residual risk is limited to docs-only changes; runtime behavior is unchanged and no deployment was performed. What would raise confidence: post-merge readback of source artifact paths on main.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "verify.checks_run": 14,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 5,
+    "verify.criteria_verified": 5,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 96,
+    "verify.audits_missing": 0
+  }
+}
