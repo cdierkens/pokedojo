@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "skill": "production-follow-up",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#605 production follow-up for release and deploy protection rollout (v0.22.2)",
+  "outcome": "partial",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "release-evidence",
+      "status": "pass",
+      "evidence": "docs/reports/release-change-605.report.json is pass/proceed at confidence 94 with 0 missing audits. Release contract docs/agents/release.md sets a 24-hour web production follow-up window and ingest/infra follow-up until the next scheduled source run and next weekly newsletter edition (up to 7 days). Released v0.22.2 at main 6f05c7d4; production release run 53024891926 succeeded after production environment approval; ticket #605 is stage:follow-up."
+    },
+    {
+      "id": "post-release-checks",
+      "status": "partial",
+      "evidence": "Checked at 2026-12-31T20:44Z, about 1h17m after release. Production web serves revision pokedojo-web-prod-00062-k5r on image web:v0.22.2 with service account web-runtime; routes /, /release-notes, /newsletter, /toolbelt/card-search, and /sitemap.xml return 200 and sitemap includes /release-notes. pokedojo-web-dev and pokedojo-ingest are Ready; dev runs web:980cda7c, ingest runs ingest:d0f8487b. Main CI runs after release succeeded (53026863543, 53030168772, 53033121510). Ingest ops status shows 16/16 healthy, 0 failing, 0 stale, 0 running, with last scheduled source runs from before the release day. Next scheduled ingest runs are 2027-01-01T03:00Z compaction and 08:00Z source jobs; next weekly newsletter edition is scheduled 2027-01-07T14:00Z. The latest newsletter edition 2026-12-31 is sent with 4 sections / 6 stories. Release notes v0.22.2 remain undrafted/unpublished pending the human decision."
+    },
+    {
+      "id": "success-signals",
+      "status": "partial",
+      "evidence": "Web release success signals pass: deploy run green, revised Cloud Run service Ready with 100% traffic, production image web:v0.22.2, required routes 200, release tag v0.22.2 on 6f05c7d4, ruleset 30985572 active with admin bypass restored, Release workflow active, production environment requires reviewer cdierkens with v* tag policy. Infra/ingest success signals remain open until the next scheduled ingest source run and next weekly newsletter edition confirm no regressions."
+    },
+    {
+      "id": "health-signals",
+      "status": "pass",
+      "evidence": "Cloud Run conditions Ready/ConfigurationsReady/RoutesReady true for pokedojo-web-prod, pokedojo-web-dev, and pokedojo-ingest. Last 2h logs: prod had one unrelated 404 route error for bot path /wp-admin/install.php, no permission errors; dev had 0 error/permission entries; ingest had 0 ERROR entries. pnpm ops status --json reports 16 healthy sources, 0 failing, 0 stale, 0 running; persistent zero-output items are existing quiet sources (limitless-decklists, limitless-tournaments, rss-feeds, tcgdex, tcgplayer-articles) and not new failures. No new Release run occurred after v0.22.2 (latest remains 53024891926)."
+    },
+    {
+      "id": "rollout",
+      "status": "pass",
+      "evidence": "Production rollout completed all-at-once via release run 53024891926; prod revision pokedojo-web-prod-00062-k5r is serving 100% traffic on image web:v0.22.2 and service account web-runtime. Phase A/B/C infrastructure, Firestore key rotation, WIF checks, and runtime cutover were already verified in the release report; main CI remains green after release."
+    },
+    {
+      "id": "flag-cleanup",
+      "status": "pass",
+      "evidence": "No feature flags were introduced or changed by the release; feature flags are code defaults and require no cleanup. release.metrics flags_enabled is 0."
+    },
+    {
+      "id": "linked-issues",
+      "status": "pass",
+      "evidence": "No production issue or incident was found during the current checks. The only prod error log was a 404 for /wp-admin/install.php from a bot, not a release regression. No linked production issue ticket was opened."
+    },
+    {
+      "id": "ticket-closed",
+      "status": "partial",
+      "evidence": "Ticket #605 remains OPEN with stage:follow-up. Closure is intentionally blocked while the web 24-hour window (through 2027-01-01T19:27Z), next scheduled ingest runs, next weekly newsletter edition, and release-notes decision remain open. Ticket Follow-up updated with current evidence and report path; readback confirmed still OPEN."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Follow-up is incomplete because the 24-hour web window and the ingest/infra window (next scheduled source run and next weekly newsletter edition, up to 7 days) have not elapsed.",
+      "impact": "medium",
+      "validation": "At 2026-12-31T20:44Z, next scheduled ingest runs are 2027-01-01T03:00Z and 08:00Z; next weekly newsletter is 2027-01-07T14:00Z; web 24-hour window ends 2027-01-01T19:27Z. Re-run follow-up after those events."
+    },
+    {
+      "text": "Release notes for v0.22.2 remain an open human decision. The tag includes player-facing Wrapped article publication #640 and polish #642 in addition to infra changes, but no draft or publish was run during follow-up.",
+      "impact": "low",
+      "validation": "pnpm ops release-notes list shows no v0.22.2 entry; human should decide whether to run draft/show/publish. Note local tag v0.22.2 in the main checkout/worktree points at 6c1a0408 while origin tag and release run point at 6f05c7d4, so refresh local tags before drafting."
+    }
+  ],
+  "openQuestions": [
+    "Should v0.22.2 release notes be drafted and published for player-facing changes (#640/#642)?",
+    "Should local stacked branches/worktree be cleaned up after follow-up, and should the stale local v0.22.2 tag be refreshed to 6f05c7d4?",
+    "Complete the follow-up window checks after 2027-01-01T19:27Z and after the next scheduled ingest/newsletter runs, then close #605 if green."
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Current production, web, ingest, and CI health signals pass, but the web 24-hour window is still open and the ingest/infra follow-up window extends to the next scheduled source runs and weekly newsletter edition (up to 7 days). No missing audits were reported by release evidence; residual uncertainty is a regression appearing later in the window. What would raise confidence: repeat health checks after the window and after the next ingest/newsletter runs.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Follow-up window is still open and blocks ticket closure.",
+      "Release notes decision for v0.22.2 remains open.",
+      "Optional worktree/branch cleanup and stale local v0.22.2 tag refresh require a human decision."
+    ]
+  },
+  "metrics": {
+    "followup.window_hours": 168,
+    "followup.signals_checked": 10,
+    "followup.linked_issues": 0,
+    "followup.flags_cleaned": 0,
+    "followup.confidence": 86,
+    "followup.audits_missing": 0
+  }
+}
