@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#630 fix(web): rate-limit /toolbelt/card-search LLM queries",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md: merged PR runs Main CI (`main.yml`) with change-detected deploy jobs; Deploy Web updates dev web, Deploy Ingest updates ingest, and Deploy Infra applies Pulumi dev stack changes; Success fails if a required deploy fails. Production web release requires a separate human-cut v* tag and Release (Production) human approval. This approved release merged #630 to main, deployed dev web/ingest, applied the Firestore TTL field through Pulumi dev, and created no production tag or production image release. Follow-up starts when the deploy run succeeds; web uses 24h and ingest/infra uses until the next scheduled source run and weekly newsletter edition (up to 7 days)."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "Active plan docs/plans/2026-12-31-card-search-rate-limit-review-2.md and spec docs/specs/2026-12-31-card-search-rate-limit-review-2.md; plan/spec challenges pass 88/90 with 0 findings and 0 missing audits; review round 3 pass/proceed confidence 90 with 0 findings and 0 missing audits (docs/reports/review-change-630-round-3.report.json); verify-change pass/proceed confidence 88 with all 20 checks, 7/7 criteria, 0 failures, 0 missing audits (docs/reports/verify-change-630.report.json), including Chris's 2026-12-31 acceptance to defer live dev readback to post-merge follow-up; release readiness round 2 pass/proceed confidence 90 with 0 findings and 0 missing audits."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Fresh challenge-artifact release round 2 passed at confidence 90 after round 1 partial/revise 86 findings F1-F4 (deploy-failure handling, ingest/infra follow-up window and async TTL verification, rollback wording for shared Pulumi stack/manual cleanup, validation check count 20) were fixed in ticket/verify report; reports docs/reports/challenge-artifact-release-630-round-1.report.json and -round-2.report.json."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Explicit human release approval recorded in direct conversation 2026-12-31: after the decision overview asked 'Approve release of #630? Reply Approve release, Revise <part>, or Stop.', Chris replied 'Approved', authorizing branch push, PR creation, squash merge after checks, dev web/ingest/infra deploy, Pulumi TTL apply, and post-merge readback/follow-up for pinned head 735a15599039fb5935a62697ac77e09854e44297. No production tag or production image release was authorized."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Pushed fix/630-card-search-rate-limit at 735a15599039fb5935a62697ac77e09854e44297; opened PR #650 (https://github.com/cdierkens/pokedojo/pull/650). PR checks run 53053270807 green for Type Check, Lint, Unit Tests, E2E Tests, Success; head matched 735a155 and base matched live origin/main 6092215a195057d2e851c6160ba0637024bd64b1. Merged with squash --delete-branch --match-head-commit at 2026-12-31T23:13:22Z as 75b26335fde5ab88b13c264e7f88e83fdf02f596. Main CI run 53053794412 (https://github.com/cdierkens/pokedojo/actions/runs/53053794412) completed success at 2026-12-31T23:28:05Z: Detect Changes, Lint, Type Check, Unit Tests, E2E Tests (including real dev content E2E), Deploy Infra, Deploy Web, Deploy Ingest, and Success all success. Pulumi dev output: 3 changes, 134 unchanged; +1 created gcp:firestore:Field card-search-quota-ttl, ~2 updated monitoring dashboards; Verify Cloud Run images unchanged passed. No v* tag, no Release (Production) run, no production image release. Ticket worktree removed and local branch deleted; ticket Worktree record updated Status removed, Cleanup removed."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Readback: origin/main is 75b26335fde5ab88b13c264e7f88e83fdf02f596; PR #650 MERGED. Cloud Run pokedojo-web-dev latest ready revision pokedojo-web-dev-00271-s4h created 2026-12-31T23:26:54Z and pokedojo-ingest-00321-6g7 created 23:26:52Z, both Ready/Active; https://dev.pokedojo.pro/ HTTP 200; https://pokedojo.pro/ HTTP 200; pokedojo-web-prod remains pokedojo-web-prod-00063-6t7 Ready and image verification passed. gcloud firestore fields ttls list --collection-group=cardSearchQuota shows expireAt ttlConfig state ACTIVE. Live dev readback at 23:29Z: normal anonymous free-text Card Search query returned 302 materialized redirect then 200 results (Jumbo Ice Cream, Wally) with root security headers; one quota doc ip_d95c8b6103a64d679255289569a82888eb046453ddde1a76103b265384e01ee4 created count 1, windowKey 2026123123, expireAt 2027-01-01T23:29:05.782Z. After setting that doc count to 600 for window 2026123123: document request with leading XFF 198.51.100.1, 203.0.113.50 returned 429 with Retry-After 1828, Cache-Control no-store, friendly 'Card Search is busy. Try again shortly.' body, and root CSP/X-Frame-Options headers; .data request with different leading XFF 192.0.2.99, 6.6.6.6 returned 429 with Retry-After 1827 and Cache-Control no-store; facet-only ?fn=gust query remained 200; quota docs remained one IP doc count 600, proving spoofed leading XFF values map to one final-IP bucket. Application stdout limited logs show only message 'card-search rate limited' with bucket ip and retryAfterSeconds 1828/1827, no raw query, uid, or IP; standard Cloud Run HTTP request access logs still contain request URL as normal platform logging. No production tag or production image release fired."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "This release deployed dev web/ingest and applied shared Pulumi dev stack changes; production web image remained 00063-6t7 and production image release remains a separate v* tag human gate.",
+      "impact": "medium",
+      "validation": "Pulumi Verify Cloud Run images unchanged passed; Cloud Run pokedojo-web-prod remains pokedojo-web-prod-00063-6t7; latest Release run predates merge and no tag exists."
+    },
+    {
+      "text": "Pulumi dev apply also updated two monitoring dashboards and reported a warning about 4 pending operations from a prior interrupted deployment; those operations were pre-existing and did not change Cloud Run images or block the TTL field creation.",
+      "impact": "low",
+      "validation": "Deploy Infra job success; Verify Cloud Run images unchanged passed; field TTL state ACTIVE; mediation follow-up candidate to run interactive pulumi refresh if warning persists."
+    },
+    {
+      "text": "Live dev readback passed for normal query, document/.data 429 headers, facet responsiveness, one final-IP bucket with spoofed leading XFF, and redacted application quota logs; standard Cloud Run access logs include request URLs as platform behavior.",
+      "impact": "medium",
+      "validation": "Recorded curl evidence, Firestore doc readback, and stdout log entries at 2026-12-31T23:29Z; application limited log entries contain only bucket/retry fields."
+    },
+    {
+      "text": "Follow-up window starts at Main CI success 2026-12-31T23:28:05Z: 24-hour web window ends 2027-01-01T23:28:05Z, and ingest/infra contract window runs until next scheduled source run and next weekly newsletter edition, up to 7 days ending 2027-01-07T23:28:05Z.",
+      "impact": "medium",
+      "validation": "Post-release follow-up must observe dev web/ingest logs, next ingest source run/watermark, next newsletter edition, quota doc increment/reset/next-hour behavior, and asynchronous TTL deletion or explicit acceptance."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review round 3 pass 90, validation pass 88 with accepted dev readback deferral, readiness round 2 pass 90; PR checks and main CI all deploy jobs green; Pulumi created TTL field and image guard passed; dev web/ingest revisions healthy; live dev readback passed all listed checks; production untouched. Missing audits: none. Residual risks: async TTL deletion observation, ingest/weekly newsletter follow-up window, shared Pulumi dev stack pending-operation warning, and production release remains separate human gate.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit human release approval was given 2026-12-31 for pushing fix/630-card-search-rate-limit, opening PR #650, squash merge after checks, dev web/ingest/infra deploy, Pulumi TTL apply, and post-merge readback/follow-up; production tag/image release excluded."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 92,
+    "release.audits_missing": 0,
+    "release.actions": 5,
+    "release.flags_enabled": 0,
+    "release.success": 1
+  }
+}

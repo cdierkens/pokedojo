@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#631 ci: make PR CI fork-safe and split trusted workflows",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md at head 3b9ff9b: any merged PR triggers main CI with change detection; deploy jobs run on main only; production web release requires a human-cut v* tag through Release (Production); manual infra dispatch runs deploy-infra.yml. This approved release merged the workflow split to main, deployed dev web/ingest via main CI, and created no production tag or production deploy. Rollback is reverting merge commit 6092215a195057d2e851c6160ba0637024bd64b1 on main; no data or migration rollback. Follow-up uses the 24-hour web window starting when Main CI succeeded at 2026-12-31T21:30:57Z."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-31-fork-safe-pr-ci-review-1.md active; spec docs/specs/2026-12-31-fork-safe-pr-ci-review-6.md active; review-change round9 pass/proceed confidence94 with 0 findings and 0 missing audits; verify-change-631 pass/proceed confidence90 with 18 checks, 0 failed, 5/5 criteria, 0 missing audits; release readiness round2 pass/proceed confidence92 with 0 findings and 0 missing audits; human accepted deferred fork/runtime/#602/#604 observation evidence; no unresolved pre-release manual QA."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Fresh release-readiness challenge round2 passed at confidence92 after round1 partial/revise88 finding stale base 61bd3b8a; branch was rebased, #605 guards/docs preserved, round8 review fixes applied (infrastructure rotation runbook and deploy-infra pulumi-up guard assertion), then fresh review round9, validation, and readiness all passed (docs/reports/challenge-artifact-release-631-round-2.report.json)."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Explicit human release approval recorded in direct conversation 2026-12-31: after decision overview asked 'Approve release of #631? Reply Approve release, Revise <part>, or Stop.', Chris replied 'Approved', authorizing push of ci/631-fork-safe-pr-ci, PR creation, squash merge after checks, post-merge verification, and closing #602/#604. No production tag or production deploy was authorized."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Pushed ci/631-fork-safe-pr-ci at pinned head 3b9ff9b3f1fc22f078301fd3b44eb182115a8aa6 after confirming live origin/main 61bd3b8a7b66530539770889090c6e5a805976dd unchanged; opened PR #649 (https://github.com/cdierkens/pokedojo/pull/649). PR checks run 53039889681 green for Type Check, Lint, Unit Tests, E2E Tests, and Success with secret-free ci.yml; head matched 3b9ff9b and base matched 61bd3b8a. Merged with squash --delete-branch --match-head-commit at 2026-12-31T21:21:56Z as 6092215a195057d2e851c6160ba0637024bd64b1. Main CI run 53040355815 completed success at 2026-12-31T21:30:57Z: Type Check, Lint, Unit Tests, E2E Tests (including real dev content E2E), Detect Changes, Deploy Web, Deploy Ingest, and Success success; Deploy Infra skipped. Controlled dispatch of main.yml on main with deploy_target=none, run 53041513769, completed success at 2026-12-31T21:39:29Z. No production v* tag created, no Release (Production) run fired, no flag changed. Closed #602 and #604 with disposition comments; #591 and #605 remain OPEN and unchanged."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Readback: origin/main is 6092215a195057d2e851c6160ba0637024bd64b1; PR #649 state MERGED; new workflows registered as Main CI (476098982) and Scheduled Checks (476098984) alongside CI, Deploy Infrastructure (Manual), Release (Production), and existing WIF test. Cloud Run pokedojo-web-dev latest ready revision pokedojo-web-dev-00270-s4n created 2026-12-31T21:38:03Z and pokedojo-ingest-00320-ldk created 2026-12-31T21:37:38Z, both Ready/Active/ContainerHealthy/ContainerReady/ResourcesAvailable true. https://dev.pokedojo.pro/ returned HTTP 200; https://pokedojo.pro/ returned HTTP 200. pokedojo-web-prod remains pokedojo-web-prod-00063-6t7 Ready; no production release or tag fired. Dispatch readback showed Deploy Web/Ingest/Infra ran rather than skipped because dorny/paths-filter reported last-commit changes with missing before payload; Pulumi up verified Cloud Run images unchanged and dev web/ingest redeployed. Ticket worktree removed and local branch deleted after release readback; ticket Worktree record updated Status removed, Cleanup removed, Reviewed head 3b9ff9b3f1fc22f078301fd3b44eb182115a8aa6."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "This release merged workflow-only changes plus test/docs/dependency updates; production web, ingest, and production settings were not deployed.",
+      "impact": "medium",
+      "validation": "Cloud Run pokedojo-web-prod remains 00063-6t7; no v* tag push, no Release (Production) run, and release.yml/deploy-infra.yml/infra/release scripts unchanged from base 61bd3b8a."
+    },
+    {
+      "text": "The controlled main.yml dispatch with deploy_target=none ran Deploy Web, Deploy Ingest, and Deploy Infra because dorny/paths-filter lacks an event before SHA and reported the last commit paths; this reflects preserved baseline dispatch behavior and is not a failure.",
+      "impact": "low",
+      "validation": "Run 53041513769 succeeded; Deploy Infra Verify Cloud Run images unchanged passed; dev web/ingest revisions 00270-s4n and 00320-ldk healthy; production unchanged. Candidate follow-up to clarify dispatch input behavior and path-filter base."
+    },
+    {
+      "text": "Actual fork PR runtime, first Scheduled Checks run, and #602/#604 closure readback were deferred by prior human acceptance; #602/#604 are now closed with dispositions and next Scheduled Checks run is expected 2027-01-01T09:17Z within the 24-hour follow-up window ending 2027-01-01T21:30:57Z.",
+      "impact": "medium",
+      "validation": "Production follow-up must verify first scheduled run, workflow stability, and record deferred fork PR observation or acceptance."
+    },
+    {
+      "text": "PR #649 body wording matched GitHub closing keywords for #602 and #631, so GitHub auto-closed #602 at merge time and #631 at 2026-12-31T21:21:57Z; #602 disposition comment was added afterward and #631 was reopened at 2026-12-31T21:42:31Z because its 24-hour follow-up remains open.",
+      "impact": "low",
+      "validation": "GitHub issue timeline readback; both PRs #602/#604 are CLOSED with disposition comments and #631 is OPEN with labels area:infra and stage:follow-up."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review round9 pass94, validation pass90, readiness round2 pass92; PR checks and main CI including content E2E and dev deploys green; controlled dispatch green; dev web HTTP 200 and revisions healthy; production untouched. Missing audits: none. Residual risk is the open 24-hour follow-up window, untested fork PR runtime, and the first scheduled-checks run; dispatch ran deploy jobs because of preserved paths-filter baseline behavior. What would raise confidence: scheduled-checks success and fork PR observation during follow-up.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit human release approval was given 2026-12-31 for pushing ci/631-fork-safe-pr-ci, opening PR #649, merging after checks, post-merge verification, and closing #602/#604; production tag/deploy was excluded."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 90,
+    "release.audits_missing": 0,
+    "release.actions": 5,
+    "release.flags_enabled": 0,
+    "release.success": 1
+  }
+}
