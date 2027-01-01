@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Spec check round 1 for 2027-01-01-shared-helpers-review-1",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "Read docs/specs/2027-01-01-shared-helpers-review-1.md (SHA-256 01f05e8baca46b1d0cf4f1310604b154bae5f3fc76bb6b8fa44028b1b4ec53fb), original spec docs/specs/2027-01-01-shared-helpers.md (SHA-256 d2e62e158a31fc5c71a09dea72da89895e9a29df2bb7bba384497c654957daa3), approved plan docs/plans/2027-01-01-shared-helpers.md (SHA-256 a5bcc17f6e655358e7e8804a410eb6c627a934fc3d475b5cf30180ad9d27595d), review round 1, and ticket #625 at code head 2a7c1a44edaa23a615b71f70e5eb9dd0ce68957c / HEAD 6b9d94b. F1, F2, F3, and F5 trace cleanly to the plan and ticket done criterion. F4 does not: plan Decisions line 79 and Slice 3 Scope/Behavior lines 136-137 explicitly choose FirestoreClientLive from @pokedojo/db for curate and state the direct new Firestore() layer is replaced, and original spec line 86 repeats that touchpoint, while review-1 spec section 4 lines 50-58 removes FirestoreClientLive and restores a local new Firestore() layer. The choice honors plan non-goal line 34 and risk line 160 (same live initialization/target), but the spec neither marks the original spec/plan curate mechanism as superseded nor records a plan amendment, while line 20 says all original spec sections remain unchanged. See finding F1."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "fail",
+      "evidence": "F1-F3 and F5 are mechanical additions/tests within approved behavior. F4 selects between the two review fix directions (preserve new Firestore() in curate vs align resolvers) by keeping the canonical @pokedojo/db FirestoreClient tag with a local CurateFirestoreLive layer. This is a behavior-relevant mechanism reversal of the approved plan's explicit curate decision (plan line 79, lines 136-137) and conflicts with the unchanged original spec line 86. The review report assumption lets the spec revision pin the canonical tag shape, and the non-goal controls behavior, but the spec should explicitly record that it supersedes the plan/original-spec curate mechanism or route the plan change back to planning. See finding F1."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Verified at 2a7c1a4. Route lines match: toResultRecord call sites and helper deletions resolve at gyms.$gymSlug.$scenarioSlug.tsx:161,218-222; dojo.$beltSlug.$kataSlug.tsx:74,208-212; dojo.$beltSlug.gym-leader.tsx:64,145-149. kata and gym-leader routes already import from @pokedojo/logic at line 4, but gyms.$gymSlug.$scenarioSlug.tsx has no @pokedojo/logic import (lines 1-23), so spec line 30's instruction to add toRecord to a @pokedojo/logic import is wrong for that file (finding F2). schema.ts:125 already calls toRecordFromJson(row.metadata) ?? {}, and makeRow defaults source reddit/source_item_id abc123 so case 17 expectations resolve match schema.ts:125-140,225-234. curate-newsletter.ts line 1 imports FirestoreClientLive from @pokedojo/db, runnable provides it at line 198, and packages/db/src/firestore.ts:15-26 shows getDb pins pokemon-496719, confirming the F4 problem; packages/db/src/index.ts exports getDb and FirestoreClient. slugify.ts lines 1-3 only have JSDoc on slugify, confirming F5. Test files exist: capped-stream.test.ts, request-body.test.ts, envelope.test.ts, progress-routes.test.ts, schema.test.ts, curate-newsletter.test.ts. Curate touchpoint self-contradiction noted in F1."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "No persisted data, request/response, or stored slug changes. CurateFirestoreLive is a concrete exported Layer value with the canonical @pokedojo/FirestoreClient tag and { db: Firestore } shape matching packages/db/src/firestore-client.ts:11-13, constructed with new Firestore() with no explicit project/database so SDK/ADC resolution matches prior behavior. Shared toRecord export exists at packages/logic/src/record.ts and is re-exported by packages/logic/src/index.ts. F1 array semantics are stated. No shape ambiguity remains."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Reviewed every proposed case against code and Web Streams semantics. F2 case 17 is exact and executable: makeRow defaults (schema.test.ts:101-117) plus schema.ts toNewsletterItem/resolveItemUrl give summary fallback, creatorName undefined from malformed or [1,2] metadata, and https://reddit.com/r/pkmntcg/comments/abc123 URL; JSON-string metadata yields canonicalUrl/channel_name/summary. F3 high-water-mark-0 pull pattern is technically sound: verified in Node that pulls fire 1,2,3 with enqueued chunks and close, and a never-resolving second pull plus reader.cancel() invokes underlying cancel, matching drainOrFail timeout path in capped-stream.ts:25-39; Infinity declared overflow drains through drainBodyOrFail at capped-stream.ts:41-53 and consumes three pulls before releasing lock. Case 16 source scan currently returns three matches (routes lines shown above), and progress-routes.test.ts imports all three route modules. F5 case 19 is a manual inspection, acceptable for JSDoc. Weakness in F4 case 18 (finding F3): assertions db !== getDb() and db instanceof Firestore do not prove the layer used implicit no-option construction; new Firestore({ projectId: \"pokemon-496719\" }) would satisfy both, and the test does not assert runnable provides CurateFirestoreLive (only greps mitigate)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All commands use existing repo tooling: root package.json defines lint/typecheck/test via turbo; @pokedojo/logic, @pokedojo/db, @pokedojo/ingest, and web define test and typecheck scripts (web typecheck is tsc). Vitest filters name existing files/dirs (curate-newsletter.test.ts, bigquery/schema.test.ts, progress-routes.test.ts, transform/glossary-refiner, editions, transform/newsletter). Static replay: grep toResultRecord finds the three route files before fix and should exit 1 after; grep FirestoreClientLive in curate should exit 1 after removing the import while CurateFirestoreLive still matches new Firestore(); grep @pokedojo/FirestoreClient one-hit and drainChunks/readChunks locations match current tree. Expected outcomes stated; git diff --check included. Commands were not executed under read-only rules."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "F5 adds JSDoc to SlugifyApostrophePolicy and SlugifyOptions while keeping existing slugify JSDoc, satisfying original spec docs line 184 and plan line 118; no other generated files, migrations, or backfills. Release/follow-up report requirement for next ingest transform stored-slug check is retained at line 123, matching plan risk line 162 and ticket #625 follow-up checkbox."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "F1 stays within ticket done criterion 'all duplicate definitions are deleted or delegate to shared helpers' and plan intended outcome of one shared unknown-to-record helper set; the three route helpers are byte-identical duplicates and current callers pass action result objects, so behavior is preserved. F2 and F3 are test-only additions. F5 is documentation only. F4 preserves persisted data, request limits/error shapes, stored slugs, and Firestore target behavior; only the mechanism question is tracked in F1. No migration, backfill, new package, or dependency change is introduced."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "fail",
+      "evidence": "Open gaps line 134 states none, but the approved-plan curate mechanism reversal (F1) is not surfaced as a plan deviation or routed to planning/amendment; the spec asserts all F1-F5 stay inside approved plan behavior and scope while its section 4 replaces plan Slice 3's named FirestoreClientLive wiring and original spec line 86. This is a hidden traceability gap that should be routed explicitly."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Review-1 spec frontmatter lines 1-6 has title matching #625 and plan, status: draft (correct before approval), date: 2027-01-01, Supersedes original spec path. File is untracked at HEAD 6b9d94b and original active spec d2e62e158a31fc5c71a09dea72da89895e9a29df2bb7bba384497c654957daa3 was not rewritten. Code head 2a7c1a4 matches review report; branch HEAD 6b9d94b is docs-only. This check modified no code, spec, plan, or ticket state."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "location": "docs/specs/2027-01-01-shared-helpers-review-1.md:20,50-58,134",
+      "summary": "Curate F4 touchpoint contradicts the spec's own inherited-requirements sentence and the approved plan's explicit curate mechanism. Trigger: reading line 20 ('all original spec sections remain required and unchanged') alongside section 4 (remove FirestoreClientLive import, add new Firestore() local layer) and original spec line 86 / plan lines 79,136-137 (use FirestoreClientLive from @pokedojo/db; replace direct new Firestore() layer). Consequence: an implementer gets contradictory instructions, plan traceability is broken, and the spec unilaterally reverses an approved plan decision without recording supersession or routing a plan amendment. Fix direction: explicitly state that section 4 supersedes original spec line 86 and plan Slice 3's FirestoreClientLive mechanism for curate (citing plan non-goal line 34 and risk line 160 as the controlling behavior), or route the plan change back to planning; remove the blanket 'unchanged' wording and note the deviation in Open gaps or Source.",
+      "evidence": "Original spec line 86: remove Firestore import, import FirestoreClientLive, remove local layer; plan line 79: use FirestoreClientLive in curate; plan line 137: direct new Firestore() layer is replaced by shared lazy layer; review-1 spec line 53: remove FirestoreClientLive import, line 55-56: add new Firestore() CurateFirestoreLive layer; review-1 spec line 20: original sections remain required and unchanged."
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-shared-helpers-review-1.md:30",
+      "summary": "Gyms route touchpoint says add toRecord to a @pokedojo/logic import, but that route has no @pokedojo/logic import. Trigger: implementing section 1 literally on apps/web/app/routes/gyms.$gymSlug.$scenarioSlug.tsx. Consequence: minor rework/ambiguity; implementer must add a new import statement rather than edit an existing one. Fix direction: state 'add import { toRecord } from \"@pokedojo/logic\";' for the gyms route; keep the existing-import wording only for kata and gym-leader routes.",
+      "evidence": "apps/web/app/routes/gyms.$gymSlug.$scenarioSlug.tsx:1-23 imports @pokedojo/types, react-router, @pokedojo/db, effect, react, ~ components/libs; grep for @pokedojo/logic in that file returns no match, while dojo.$beltSlug.$kataSlug.tsx:4 and dojo.$beltSlug.gym-leader.tsx:4 import @pokedojo/logic."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-shared-helpers-review-1.md:58,86",
+      "summary": "Curate layer test does not actually prove implicit SDK project resolution or runnable wiring. Trigger: implementing CurateFirestoreLive with an explicit pinned project such as new Firestore({ projectId: \"pokemon-496719\", databaseId: \"(default)\" }) still yields a distinct db instance that is instanceof Firestore, so the stated assertions pass while reintroducing the F4 mismatch; similarly the test does not assert runnable provides CurateFirestoreLive. Consequence: the regression F4 was raised for is not guarded by the unit test; only verification greps (new Firestore() exact string and FirestoreClientLive absence) indirectly catch it. Fix direction: assert the Firestore constructor is called with no arguments (module mock/spy on @google-cloud/firestore) and add a source/behavior assertion that the runnable provides CurateFirestoreLive, or explicitly document that the test is paired with the source grep.",
+      "evidence": "Review-1 spec lines 58 and 86 assert only db not same instance as getDb() and db instanceof Firestore; packages/db/src/firestore.ts:16,26 pins projectId via process.env.GOOGLE_CLOUD_PROJECT ?? 'pokemon-496719'; curate-newsletter.ts:193-198 current runnable provides FirestoreClientLive at line 198; spec line 101 grep checks new Firestore() and line 100 checks FirestoreClientLive absence."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The plan's non-goal 'No change to Firestore live initialization or credentials behavior' (line 34) and risk line 160 control curate behavior, so restoring new Firestore() preserves approved behavior even though plan Slice 3 names FirestoreClientLive.",
+      "impact": "medium",
+      "validation": "Confirm with the human or plan owner whether section 4 requires a plan amendment or is acceptable as a review-driven spec override; F1 records the ambiguity."
+    },
+    {
+      "text": "Production Firestore stored-key counts and IDs cited in plan Repo facts were not re-queried in this static read-only check; the post-release next ingest transform stored-slug check remains required.",
+      "impact": "medium",
+      "validation": "Run the planned next-ingest stored-slug comparison during release follow-up; recheck policies if keys differ."
+    },
+    {
+      "text": "Tests and verification commands were not executed under read-only rules; F3 high-water-mark-0 pull/cancel behavior, F2 schema expectations, and curate layer behavior were validated by static code reading plus a Node Web Streams behavior check.",
+      "impact": "low",
+      "validation": "Implement F1-F5 and run the listed package suites, typechecks, lint, root test, and source greps."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check read the review-1 spec, original spec, approved plan, review round 1 report, ticket #625 data, implementation report, all touched route files, schema/schema.test, capped-stream implementation and tests, request-body/envelope tests, slugify.ts, record.ts, curate-newsletter.ts and test, packages/db firestore/firestore-client/exports, package scripts, and report path safety; validated the proposed high-water-mark-0 stream pull/cancel semantics with a local Node Web Streams check. Findings: F1 medium curate plan/original-spec contradiction and missing supersession routing; F2 low nonexistent gyms logic import; F3 low curate test does not prove implicit no-option construction or runnable wiring. Risks left open: approved plan wording not amended for curate; verifier has not executed pnpm suites; production stored-slug follow-up still pending. Missing audits: none. What would raise confidence: resolve F1 by recording plan supersession/amendment explicitly, correct the gyms import wording, strengthen or qualify the curate test, and rerun this check in a fresh context before human spec approval and implementation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Findings are one medium consistency/plan-traceability defect and two low defects; no high or critical finding, no not_run check, no missing audit, and no open question.",
+      "Confidence 80 is at the default threshold and uncertainty is medium; this is round 1 of the review-1 spec, so the round cap does not apply.",
+      "Hand the three findings to the producer for revision, then run a fresh round 2 challenge."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 80,
+    "challenge.findings_total": 3,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-shared-helpers-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-shared-helpers.md is status active and approved by Chris on 2027-01-01; original spec docs/specs/2027-01-01-shared-helpers.md is superseded by this review-1 revision. Review report docs/reports/review-change-625-round-1.report.json returned partial/revise with accepted fix findings F1 through F5. Ticket #625 is open and labels stage:spec during the revision; worktree check confirms branch refactor/625-shared-helpers at .worktrees/refactor-625-shared-helpers."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan challenge rounds 1 and 2 returned partial/revise for F1 through F4 and a grep portability issue; round 3 mapped to fail/escalate only because of the three-round cap after one low-severity grep finding, and Chris approved after the escalation brief. No missing audits remain. This review-fix revision explicitly supersedes the plan Slice 3 curate mechanism that used imported FirestoreClientLive because its rationale claim of identical default project/database configuration was false; the revision preserves the plan non-goal no-change-to-live-initialization by keeping the canonical FirestoreClient tag with { db: new Firestore() }."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Verified against current code: three toResultRecord helpers exist at the cited line ranges in apps/web/app/routes; gyms route lacks a @pokedojo/logic import while dojo routes already import computeProgressUpdate and computeGymLeaderProgressUpdate; apps/ingest/src/bigquery/schema.test.ts has only object/null metadata inputs while ingest.ts writes JSON strings and schema.ts:125 uses toRecordFromJson; capped-stream/request-body/envelope tests and high-water-mark-0 pull stream mechanics were verified; curate-newsletter.ts currently imports FirestoreClientLive and packages/db/src/firestore.ts pins projectId via GOOGLE_CLOUD_PROJECT fallback; packages/logic/src/slugify.ts lacks JSDoc on the two types."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Review-1 spec gives concrete touchpoints for all five findings: exact imports/call sites/deletions in three route files; schema test additions; pull-counting stream updates and streamed-overflow timeout test; curate removal of FirestoreClientLive and addition of exported CurateFirestoreLive = Layer.succeed(FirestoreClient, { db: new Firestore() }) plus runnable wiring and constructor-arg test; and JSDoc on both slugify types. All inherited original spec touchpoints remain referenced."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec keeps inherited test cases 1 through 13 and updates cases 14 and 15 for drain assertions and streamed-overflow cancel semantics, plus adds cases 16 through 19 for toResultRecord removal scan, BigQuery JSON/malformed metadata, curate constructor-arg implicit resolution and runnable wiring scans, and slugify JSDoc. Exact assertions and fail-before behavior are stated, including vi.hoisted recorder/vi.mock subclass args.length === 0 and pulls === 3 checks."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec lists all original verification commands plus toResultRecord grep, curate FirestoreClientLive/new Firestore()/Effect.provide(CurateFirestoreLive) greps, targeted web progress-routes test, package test/typecheck commands, repo lint/typecheck/test, and git diff --check. Spec challenge round 2 passed all checks at confidence 90 with 0 findings and 0 missing audits."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "No new product behavior, scope, stored data, or slug policy decisions are introduced. F1 follows the ticket done criterion for deleting duplicate definitions; F2/F3/F5 add tests/docs for already approved behavior; F4 explicitly restores the pre-existing implicit Firestore project resolution and is recorded as a mechanism supersession of plan Slice 3 so no silent behavior change occurs."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The review-1 curate mechanism supersedes plan Slice 3's imported FirestoreClientLive for curate only while preserving the canonical @pokedojo/db tag and { db } shape.",
+      "impact": "medium",
+      "validation": "Spec challenge round 2 verified the explicit supersession and plan non-goal alignment; test case 18 and greps verify zero-argument Firestore construction and runnable wiring."
+    },
+    {
+      "text": "Shared toRecord array rejection does not change behavior for the three web route action result callers.",
+      "impact": "low",
+      "validation": "Current callers pass fetcher.data action result records or undefined; existing dojo progress route tests and full web suite cover the routes."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-1 spec challenge pass round 2 at confidence 90 with 0 findings and 0 missing audits after resolving three round 1 findings. Implementation has not yet run the verification commands. Residual risks: vi.mock wrapper timing with eager top-level CurateFirestoreLive construction, high-water-mark-0 pull stream behavior under host load, and curate runner project resolution still depending on environment/ADC. What would raise confidence: implement F1 through F5, run all listed tests/typechecks/lint/greps, and run fresh review round 2.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "spec.test_cases": 19,
+    "spec.touchpoints": 5,
+    "spec.confidence": 90,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

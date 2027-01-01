@@ -1,6 +1,6 @@
 ---
 title: Extract shared helpers and remove duplicate Firestore client and capped reader
-status: active
+status: superseded
 date: 2027-01-01
 ---
 
