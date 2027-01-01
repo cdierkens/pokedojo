@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "fix/653-scenario-e2e-locator",
+  "outcome": "fail",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed commit 5be9aa4e6dba7b6b7d6accfd4788df624920f16b matches worktree HEAD and branch fix/653-scenario-e2e-locator; git status --porcelain --untracked-files=all was clean before writing this report. Diff 443e4ca..5be9aa4 touches only apps/web/tests/e2e/scenario-player.spec.ts (4 insertions, 1 deletion)."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context lenses ran: behavior-and-plan-conformance (no findings), architecture-and-maintainability (1 low finding, confidence medium), tests-and-edge-cases (1 low finding, confidence high), security-and-data-safety (no findings, one non-blocking sibling-XPath nit merged into the architecture finding). No risk-specific lens required for a test-only change."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Independent judge reviewed ticket #653, diff 443e4ca..5be9aa4, full scenario-player.spec.ts, Board.tsx, opening-hand seed, and all four lens reports. Merged the security lens XPath nit into F1 as a duplicate; accepted 2 findings (F1 low/advisory, F2 low/fix); rejected 0; verdict revise at overall confidence 90."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No lens findings rejected as weak or unsupported. One duplicate merged: security lens non-blocking nit that following-sibling::span could match a future sibling span (suggesting following-sibling::span[1] or + span) shares the same root cause and location as architecture finding F1 and is recorded there instead of as a separate finding."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "pass",
+      "evidence": "Behavior lens returned no findings. Diff replaces global getByText('6') with getByText('Prizes', { exact: true }) and asserts count 2 and each Prizes label's following sibling span has text 6, matching Board.tsx:23-24 and 72-73 and seed prizes 6 in packages/db/src/seed/scenarios/opening-hand.ts:19,55. Strict-mode violation resolved; change is test-only and scoped to the ticket."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "pass",
+      "evidence": "Architecture lens raised F1 (low confidence medium): XPath following-sibling::span couples the test to DOM sibling order. Accepted as low/advisory only; no architectural boundary, contract, or shared-state issue. Repo already uses data-testid patterns in ProReplayPlayer.tsx:52,84 and TrackerConnectPage.tsx:175, noted as fix direction rather than a required change."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "fail",
+      "evidence": "Accepted F2 (low/fix, confidence high): the revised assertions toHaveCount(2) and toHaveText('6') do not require visibility, so the original toBeVisible() guarantee was lost and hidden or covered prize values could still pass. Ticket constraint requires the assertion to prove the board state value renders. Other edge cases checked: exactly 2 Prizes labels exist, each following sibling is unique today, and the other three tests in the spec are untouched."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens returned no findings. Test-only diff in apps/web/tests/e2e; no production code, config, workflow, secrets, network, or data writes changed. Route is read-only; dev Firestore seed coupling is pre-existing by design for the content project."
+    },
+    {
+      "id": "audits-missing",
+      "status": "pass",
+      "evidence": "No missing audits. Formal plan/spec and their checker reports were skipped under the pokedojo-workflow trivial-fix exception, and ticket #653 records this; review round 1, fix loop cap not reached."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "disposition": "advisory",
+      "confidence": 65,
+      "impact": "low",
+      "location": "apps/web/tests/e2e/scenario-player.spec.ts:16-17",
+      "summary": "Test locator is coupled to DOM sibling structure via xpath=following-sibling::span, so wrapping, moving, or adding a sibling span near the Prizes value in Board.tsx would break the test. Advisory: prefer stable anchors on the prize readouts and assert against them.",
+      "evidence": "Board.tsx:22-25 and 71-74 place the value span immediately after the Prizes label span. XPath following-sibling::span matches every following span; a future added span reintroduces strict-mode ambiguity. Repo already places data-testid anchors in ProReplayPlayer.tsx:52,84 and TrackerConnectPage.tsx:175.",
+      "fixDirection": "Optionally add data-testid anchors (for example board-prizes-opponent and board-prizes-player) or accessible labels to the prize value spans in Board.tsx and assert them via getByTestId toHaveText('6'). Also consider following-sibling::span[1] or + span if the XPath stays. Blast radius is test-only; not required for this ticket."
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 90,
+      "impact": "low",
+      "location": "apps/web/tests/e2e/scenario-player.spec.ts:15-17",
+      "summary": "The revised locator assertions drop the original visibility check, so toHaveCount and toHaveText can pass for hidden or covered prize values. Add an explicit visibility assertion to keep the test proving the board state value renders.",
+      "evidence": "Original line was expect(page.getByText('6')).toBeVisible(); new lines assert count 2 and text 6 on following-sibling spans with no toBeVisible(). Playwright toHaveText matches text content without requiring visibility. Ticket #653 constraint: keep the test assertion meaningful (proves the board state value renders).",
+      "fixDirection": "Assert toBeVisible() on each prize value span (or on the prizes locator) alongside toHaveText('6'), for example const value = prizes.first().locator('xpath=following-sibling::span'); await expect(value).toBeVisible(); await expect(value).toHaveText('6'); and repeat for last(). Keep the count assertion."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review was read-only against commit 5be9aa4e6dba7b6b7d6accfd4788df624920f16b with a clean worktree; no code was changed by lenses, judge, or report author.",
+      "impact": "low",
+      "validation": "git status was clean before writing this report and HEAD matched 5be9aa4e6dba7b6b7d6accfd4788df624920f16b."
+    },
+    {
+      "text": "Formal plan and spec were skipped under the pokedojo-workflow trivial-fix exception because the change is test-only and the failing E2E was the reproduction; ticket #653 records this and the intent is unambiguous.",
+      "impact": "low",
+      "validation": "Ticket #653 Implementation section documents the exception and lists the code head and local test evidence; diff is 4 insertions and 1 deletion in one test file."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses and an independent judge reviewed the full diff, ticket #653, scenario-player.spec.ts, Board.tsx, and the opening-hand seed. Both accepted findings are directly grounded in the diff and markup; the fix is small and stays inside the ticket's test-only scope. Residual risk is that no local Playwright re-run was performed by the reviewer (relying on the ticket's recorded 4/4 targeted and 22/22 content-project run), and F1's markup-anchor refactor is optional. No missing audits.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 2,
+    "review.findings_accepted": 2,
+    "review.findings_rejected": 0,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

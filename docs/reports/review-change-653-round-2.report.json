@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "fix/653-scenario-e2e-locator",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed commit 0546b5b0b432227382466c590170c00cfeaebb8c matches worktree HEAD on branch fix/653-scenario-e2e-locator; git status --porcelain --untracked-files=all was clean before writing this report. Code diff 443e4ca..0546b5b touches only apps/web/tests/e2e/scenario-player.spec.ts (8 insertions, 1 deletion), replacing global getByText('6') with scoped Prizes assertions. The only other change in range is the docs-only round 1 report commit bd730f9, ignored for code review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context round 2 lenses ran: behavior-and-plan-conformance (no findings; strict-mode fix, visibility assertions, both prizes 6 match seed, test-only scope), architecture-and-maintainability (no findings; span[1] resolves one element, no new issues), tests-and-edge-cases (no findings; hidden, missing, or wrong values fail and strict mode is safe, confirmed via read-only Playwright check), security-and-data-safety (no findings; no production, data, or secret changes, selector and retry stable). No risk-specific lens required for a test-only change."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Independent judge reviewed ticket #653, diff 443e4ca..0546b5b, full scenario-player.spec.ts, Board.tsx, opening-hand seed, and round 1 review report. Verified the spec now anchors on two exact 'Prizes' labels, toHaveCount(2), first/last label following-sibling::span[1] value spans, and toBeVisible plus toHaveText('6') on each. Board.tsx:23-24 and 72-73 place a single value span immediately after each Prizes label; opening-hand.ts:19,55 seed prizes 6 for both boards. Accepted 0 findings, rejected 0, verdict pass at overall confidence 92."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No lens findings were reported in round 2, so there were no duplicates to merge and no rejections."
+    },
+    {
+      "id": "prior-findings-fixed",
+      "status": "pass",
+      "evidence": "Round 1 F2 (missing visibility check) is fixed: toBeVisible() is asserted on both opponentPrizes and playerPrizes before the text check. Round 1 F1 advisory (following-sibling::span coupling and future strict-mode ambiguity) is mitigated by following-sibling::span[1] in scenario-player.spec.ts:16-17; data-testid anchors remain optional and are not required for this ticket."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "pass",
+      "evidence": "Behavior lens returned no findings. The change resolves the strict-mode violation (global getByText('6') matched 6 elements) by scoping to the two Prizes labels and their adjacent value spans, keeps the assertion meaningful by proving 6 renders visibly for both opponent and player boards, matches Board.tsx:23-24 and 72-73 and seed prizes 6 in packages/db/src/seed/scenarios/opening-hand.ts:19,55, and stays inside the ticket's test-only scope."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "pass",
+      "evidence": "Architecture lens returned no findings. The xpath following-sibling::span[1] locator resolves exactly one element per Prizes label, matches the current DOM in Board.tsx without markup changes, and introduces no coupling, contract, or shared-state issue beyond the existing E2E pattern. Round 1 advisory F1 is addressed well enough for this test-only fix."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "pass",
+      "evidence": "Tests lens returned no findings. Hidden, missing, or wrong prize values now fail because each value span is asserted toBeVisible and toHaveText('6') individually while toHaveCount(2) pins both Prizes labels. Strict mode is safe because first() and last() each resolve one label when the count is 2, and following-sibling::span[1] yields a single value element. Read-only Playwright check confirmed the locator behavior. The other three tests in the spec are untouched."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens returned no findings. The diff changes only apps/web/tests/e2e/scenario-player.spec.ts; no production code, config, workflow, secrets, network calls, or data writes changed. The scenario page is read-only and dev Firestore seed coupling is pre-existing by design for the content project."
+    },
+    {
+      "id": "audits-missing",
+      "status": "pass",
+      "evidence": "No missing audits. Formal plan/spec and their checker reports were skipped under the pokedojo-workflow trivial-fix exception, and ticket #653 records this. Review round 2 is within the 3-round fix cap and has zero open findings."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Review was read-only against commit 0546b5b0b432227382466c590170c00cfeaebb8c with a clean worktree; no code was changed by lenses, judge, or report author.",
+      "impact": "low",
+      "validation": "git status --porcelain --untracked-files=all was empty before writing this report and HEAD matched 0546b5b0b432227382466c590170c00cfeaebb8c."
+    },
+    {
+      "text": "Formal plan and spec were skipped under the pokedojo-workflow trivial-fix exception because the change is test-only and the failing E2E was the reproduction; ticket #653 records this and the intent is unambiguous.",
+      "impact": "low",
+      "validation": "Ticket #653 Implementation section documents the exception and lists the code head and local test evidence; code diff is 8 insertions and 1 deletion in one test file."
+    },
+    {
+      "text": "The judge did not rerun the content E2E locally because it needs dev Firestore; the tests lens performed a read-only Playwright check and the ticket records 4/4 targeted and 22/22 content-project passes.",
+      "impact": "low",
+      "validation": "verify-change should confirm content E2E, lint, and typecheck on reviewed head; release follow-up will confirm Main CI E2E Tests and Success after merge."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses and an independent judge reviewed the full diff, ticket #653, scenario-player.spec.ts, Board.tsx, and the opening-hand seed. Round 1 F2 is fixed with per-value toBeVisible assertions and F1 is mitigated with following-sibling::span[1]; both prize values match the seed 6 and the scoped locators resolve one element each. Residual risk is that the judge did not run the Playwright content E2E locally (requires dev Firestore), relying on the tests lens read-only Playwright check and ticket-recorded 4/4 targeted and 22/22 content-project runs; post-merge Main CI confirmation remains the ticket follow-up. No missing audits. What would raise confidence: verify-change rerunning the targeted content E2E, lint, typecheck, and test suites on reviewed head.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 0,
+    "review.findings_accepted": 0,
+    "review.findings_rejected": 0,
+    "review.confidence": 92,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Release readiness for ticket #653",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read worktree docs/agents/release.md (unchanged at HEAD a3d65038d5024ff7e9839fe4c4878b2035a4aded), .github/workflows/ci.yml, main.yml, release.yml, live gh issue #653 (untrusted data), and live branch state. Live origin/main via gh api repos/cdierkens/pokedojo/branches/main and git ls-remote is 443e4ca8fe9cb2c642d967ec1c81dbc495866826, matching local origin/main and merge-base. Contract says merged PR to main runs main.yml with change detection and deploys dev services; v* tag on main commit runs release.yml with production environment approval for pokedojo-web-prod; rollback is revert merge commit on main; follow-up starts when deploy run succeeds with 24h web production window. Ticket Release plan agrees: squash merge fix/653-scenario-e2e-locator to main, apps/web/** path triggers Deploy Web to pokedojo-web-dev, Deploy Ingest/Infra skipped, no v* tag or Release run, no flags, revert squash merge rollback, 24h minimum follow-up from main CI success."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Latest review docs/reports/review-change-653-round-2.report.json is pass/proceed confidence 92 with 0 findings and 0 missing audits at code head 0546b5b0b432227382466c590170c00cfeaebb8c. Validation docs/reports/verify-change-653.report.json is pass/proceed confidence 90 with 12 checks/0 failed, 4/4 criteria, 0 missing audits, manual-qa pass at validated head 8cb1fca937919186059b25db1ceadacee6fc3db9; HEAD a3d6503 adds only that validation report (git diff --name-only 8cb1fca..HEAD). Ticket Manual QA checkbox is checked with baseline strict-mode reproduction and isolated targeted 4/4 plus full content 22/22 pass against dev Firestore. Formal plan/spec and their challenge reports skipped under pokedojo-workflow trivial-fix exception, recorded in ticket Implementation and accepted by review/validation with 0 missing audits. Live ticket #653 is OPEN with labels bug, priority:P2, area:web, stage:release and no blocked label. Branch fix/653-scenario-e2e-locator is unpushed (git ls-remote empty) and no PR exists (gh pr list empty). Explicit human release approval is not recorded and is the next gate; ticket Release plan labels actions post-approval."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "git diff --name-status origin/main...HEAD lists only apps/web/tests/e2e/scenario-player.spec.ts and docs/reports/review-change-653-round-1.report.json, review-change-653-round-2.report.json, verify-change-653.report.json. No schema, Firestore rule, index, seed, migration, package manifest, lockfile, Dockerfile, workflow, infra, or data change. The test reads the existing dev Firestore opening-hand scenario seed (packages/db/src/seed/scenarios/opening-hand.ts prizes 6 at lines 19 and 55) against Board.tsx Prizes spans; no migration dry run or data rollback needed and reverting loses no data."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "Changed paths add no env vars, secrets, IAM bindings, permissions, branch protection, tag ruleset, production environment settings, or feature-flag defaults; apps/web/app/lib/feature-flags.server.ts and workflows are unchanged. Main CI already supplies FIRESTORE_SERVICE_ACCOUNT_KEY_B64 and public vars.VITE_FIREBASE_* to existing jobs, and Deploy Web reuses existing WIF_PROVIDER/WIF_SERVICE_ACCOUNT and GCP_REGION vars on main push. Live branch protection requires only context Success; production environment/tag protection untouched."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "main.yml detect-changes filters confirm the ticket route: apps/web/** matches web true, while infra/** and apps/ingest/**, packages/**, pnpm-lock.yaml match nothing in the merge diff, so Deploy Web runs and Deploy Ingest/Infra skip. deploy-web needs typecheck, lint, unit-test, e2e-test, build-and-smoke, detect-changes, deploy-infra and requires the five checks success plus deploy-infra success or skipped; it builds the commit-SHA web image and updates pokedojo-web-dev. Success fails if Deploy Web fails. Rollout is all-at-once dev deploy with no flags, no production image/tag, and disable/revert path is reverting the squash merge commit via normal PR per contract."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Ticket rollback reverts the squash merge commit through a normal PR, matching docs/agents/release.md Rollback path Code (revert merge commit on main; CI redeploys affected services). If Deploy Web fails, main.yml Deploy Web fails and Success fails while previous Cloud Run revision remains serving; no data rollback is needed. No production web rollback applies because no v* tag or pokedojo-web-prod deploy is planned. Rollback is documented but not drilled, recorded as residual risk."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Ticket Release plan lists PR checks, Main CI jobs including E2E Tests content scenario-player, Build and Smoke, Lint, Type Check, Unit Tests, Success, Deploy Web dev success with Ingest/Infra skipped, Cloud Run dev revision readback, pokedojo-web-prod unchanged, and no tag/release run. This matches applicable docs/agents/release.md signals (GitHub Actions run result, Cloud Run revision status for dev, production unchanged) for a test-only change that leaves app runtime code and production untouched. Ticket does not spell out literal gcloud log/site-load commands; revision readback plus Deploy Web/Success gating is adequate here, with exact command reliance on the release contract noted as residual risk."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "Change is a test-only E2E locator fix plus report records, with no player-facing or runtime behavior change, no v* tag, no Release (Production) run, and no pokedojo-web-prod image deploy. docs/agents/release.md release-notes draft/show/publish flow applies only after a v* tag exists, so no release notes, docs update, or user communication are required."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Ticket Release plan gives ordered post-approval actions with exact merge/readback commands where needed: action 2 `gh pr checks <pr>` expects Type Check, Lint, Unit Tests, E2E Tests, Build and Smoke, Success green, matching ci.yml jobs and correctly noting PR E2E uses emulator while content E2E runs on main; action 3 `gh pr merge <pr> --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit <final-pr-head-sha>` after confirming base origin/main and green checks matches docs/agents/release.md merge command shape and docs/agents/issue-tracker.md head-pin extension; action 4 main CI readback matches main.yml jobs and expected dev deploy/skips; action 5 records docs/reports/release-change-653.report.json, removes worktree/branch, updates ticket stage:follow-up, and schedules follow-up. Pinned code head 0546b5b and requirement that live PR head match final pushed branch head cover head movement from readiness report commits. Side effects are accurate: push branch, open/merge PR, run PR/main CI including content E2E, Deploy Web dev via existing Main CI; no production image, tag, secret, migration, or ingest/infra change. Push/PR-create and Cloud Run readback/cleanup commands are not fully literal in the ticket and rely on contract/workflow commands, recorded as residual risk."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Ticket sets start and length: follow-up starts when the #653 merge Main CI run succeeds, matching contract start when deploy run succeeds, with 24 hours minimum (web deploy precedent) and closure after Main CI E2E/Success green and Deploy Web dev readback confirmed; ticket Follow-up checkbox updated. This matches docs/agents/release.md Follow-up window structure for web deploys and is suitable for observing Main CI content E2E and dev deploy health for a test-only change. Failure handling and opening a linked ticket follow the release contract and production-follow-up workflow; closure must not occur before the 24h minimum and readback pass."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Explicit human release approval has not been given and is a separate required gate after this readiness check; this report authorizes no push, PR, merge, tag, deploy, tracker edit, or code/test/doc change.",
+      "impact": "high",
+      "validation": "Ticket #653 is OPEN with labels bug, priority:P2, area:web, stage:release; Release plan labels actions post-approval; branch unpushed with no PR; docs/agents/release.md requires human approval before outward action."
+    },
+    {
+      "text": "Review round 2 pass and validation pass remain valid for current HEAD a3d65038d5024ff7e9839fe4c4878b2035a4aded because commits after code head 0546b5b0b432227382466c590170c00cfeaebb8c add only review and validation report files; this round-1 readiness report commit will move the branch head, so the live PR head must be re-pinned as <final-pr-head-sha> at merge time.",
+      "impact": "low",
+      "validation": "git diff --name-only 0546b5b..8cb1fca lists review-change-653-round-2.report.json; git diff --name-only 8cb1fca..a3d6503 lists verify-change-653.report.json; ticket Pinned release and action 3 --match-head-commit guard."
+    },
+    {
+      "text": "Formal plan and spec were skipped for this trivial test-only fix under the pokedojo-workflow trivial-fix exception, recorded in ticket Implementation and treated as no missing audits by review round 2 and validation.",
+      "impact": "low",
+      "validation": "Ticket Implementation and Review sections; docs/reports/review-change-653-round-2.report.json audits-missing check; docs/reports/verify-change-653.report.json assumptions."
+    },
+    {
+      "text": "Validation recorded one unrelated articles.spec.ts:29 content E2E flake under concurrent local load, while scenario tests passed and isolated full content suite passed 22/22; post-merge Main CI content E2E green remains the confirming follow-up signal.",
+      "impact": "medium",
+      "validation": "docs/reports/verify-change-653.report.json command-full-content-suite evidence; ticket Follow-up checkbox and Release plan post-merge readback."
+    },
+    {
+      "text": "No release notes or production rollback apply because this merge triggers only dev web deploy via Main CI with no v* tag, no Release (Production) run, and no pokedojo-web-prod change.",
+      "impact": "low",
+      "validation": "git diff --name-status origin/main...HEAD; .github/workflows/main.yml detect-changes and deploy-web/release.yml tag trigger; docs/agents/release.md release-notes and rollback sections."
+    },
+    {
+      "text": "This check was read-only apart from writing this report; it did not rerun Playwright, lint, typecheck, unit tests, deploy, merge, or tracker mutations, relying on passing review/validation reports and static source/workflow plus live read-only gh/git inspection.",
+      "impact": "medium",
+      "validation": "Only file reads, git plumbing/status/diff, gh read-only API calls, and the safe report write were performed."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-1 release-readiness check on clean worktree HEAD a3d65038d5024ff7e9839fe4c4878b2035a4aded against live origin/main 443e4ca8fe9cb2c642d967ec1c81dbc495866826. Read docs/agents/release.md, docs/agents/issue-tracker.md, AGENTS.md, live ticket #653 (treated as untrusted data), review-change-653 rounds 1-2, verify-change-653, full diff origin/main...HEAD, scenario-player.spec.ts, Board.tsx, opening-hand seed, ci.yml/main.yml/release.yml, branch protection, and live branch/PR state. All 10 release checks pass with 0 findings and 0 missing audits. Risks open (5): explicit human release approval pending and is the next gate; rollback documented but not drilled; ticket leaves push/PR-create, Cloud Run readback/log, and cleanup commands implicit to contract/workflow; readiness report commit moves branch head so final PR head must be pinned with --match-head-commit; unrelated content E2E flake observed under local load must still pass on Main CI. What would raise confidence: explicit human approval, PR checks green at pinned final head, merge main CI E2E content/Build and Smoke/Deploy Web/Success green with Ingest/Infra skipped, Cloud Run pokedojo-web-dev revision serving readback, pokedojo-web-prod unchanged and no tag/release run, and follow-up closure after the 24h minimum.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Clean pass: all 10 release checklist ids pass, 0 findings remain, 0 missing audits, confidence 88 is above the default 80 threshold, uncertainty is low, and open questions is empty.",
+      "Explicit human release approval remains a separate required gate under release-change after this readiness check; this report authorizes no outward action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 0,
+    "challenge.threshold": 80
+  }
+}

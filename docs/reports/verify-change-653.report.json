@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #653",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Ticket worktree .worktrees/fix-653-scenario-e2e-locator branch fix/653-scenario-e2e-locator clean at validated head 8cb1fca937919186059b25db1ceadacee6fc3db9, which equals code head 0546b5b0b432227382466c590170c00cfeaebb8c plus round 2 review report 8cb1fca (round 1 report bd730f9 earlier). Latest review-change round 2 passed at confidence 92 with 0 findings and 0 missing audits (docs/reports/review-change-653-round-2.report.json). Trivial test-only fix; formal plan/spec skipped and recorded in ticket Implementation."
+    },
+    {
+      "id": "command-baseline-content-spec",
+      "status": "pass",
+      "evidence": "Before the fix, `bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web exec playwright test tests/e2e/scenario-player.spec.ts --project=content` reproduced the strict-mode failure: `getByText('6') resolved to 6 elements` at scenario-player.spec.ts:14, 1 failed, 3 passed."
+    },
+    {
+      "id": "command-targeted-content-spec",
+      "status": "pass",
+      "evidence": "After the fix at code head 0546b5b, `bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web exec playwright test tests/e2e/scenario-player.spec.ts --project=content` passed 4/4 tests against dev Firestore."
+    },
+    {
+      "id": "command-full-content-suite",
+      "status": "pass",
+      "evidence": "`bash scripts/with-firebase-emulators.sh --client-only pnpm --filter web test:e2e --project=content` passed 22/22 tests in isolation against dev Firestore. A concurrent first run under heavy lint/typecheck/test load saw one unrelated flaky failure in `tests/e2e/articles.spec.ts:29` (clicking an article navigates to detail page); scenario tests passed in that run and the isolated rerun passed all 22, including articles."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "`pnpm --filter web exec eslint tests/e2e/scenario-player.spec.ts` exit 0; `pnpm lint` exit 0 (9 workspace lint tasks successful)."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "`pnpm typecheck` exit 0 (11 workspace typecheck tasks successful)."
+    },
+    {
+      "id": "command-test",
+      "status": "pass",
+      "evidence": "`pnpm test` exit 0 (11 workspace test tasks successful; web 103 files/861 tests passed)."
+    },
+    {
+      "id": "command-diff-check",
+      "status": "pass",
+      "evidence": "`git diff --check` exit 0."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Ticket constraint 'Scope the locator to the specific scenario board-state element instead of matching all text 6': scenario-player.spec.ts now uses `getByText('Prizes', { exact: true })` (count 2) and each label's immediate following sibling `span[1]` for opponent and player prize values; no global `getByText('6')` remains; strict mode resolves one element per assertion."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "Ticket constraint 'Keep the test assertion meaningful (proves the board state value renders)': test asserts both Prizes labels exist (count 2), each value span is visible (`toBeVisible`), and each has text `6`, matching seed `packages/db/src/seed/scenarios/opening-hand.ts` player/opponent prizes `6`."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "Ticket done criteria 'content project or targeted spec passes locally/with dev Firestore': targeted scenario-player content spec 4/4 and full content project 22/22 pass locally against dev Firestore; baseline reproduced strict-mode failure before fix."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "Ticket done criteria 'lint/typecheck pass': targeted eslint, pnpm lint, pnpm typecheck, pnpm test, and git diff --check all pass."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "Ticket Manual QA 'Run the scenario-player content E2E against dev Firestore and confirm it passes' completed locally: targeted content spec 4/4 passed and full content suite 22/22 passed in isolation against dev Firestore using local ADC credentials."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The isolated content suite passed 22/22 after a concurrent run hit an unrelated articles.spec.ts:29 flake under CPU load; the changed scenario-player test passed in both runs and the failing test passed in rerun.",
+      "impact": "low",
+      "validation": "Recorded in command-full-content-suite; rerun of full content suite in isolation passed 22/22."
+    },
+    {
+      "text": "This is a trivial test-only fix and formal plan/spec artifacts were skipped per pokedojo-workflow trivial-fix exception; ticket records this and review round 2 passed with all lenses clean.",
+      "impact": "low",
+      "validation": "Ticket Implementation/Review sections; review-change-653-round-2.report.json pass 92."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review round 2 pass/proceed confidence 92 with 0 findings and 0 missing audits. Baseline content E2E reproduced strict-mode failure; after fix targeted 4/4 and full content 22/22 pass in isolation, plus eslint/lint/typecheck/full tests and diff check pass. Residual risk: post-merge Main CI E2E/Success and dev web deploy confirmation remain for release/follow-up. Missing audits: none. What raises confidence: PR checks, merge and main CI run with content E2E green, and Deploy Web dev readback.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "verify.checks_run": 12,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 4,
+    "verify.criteria_verified": 4,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 90,
+    "verify.audits_missing": 0
+  }
+}
