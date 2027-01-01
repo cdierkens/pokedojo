@@ -256,9 +256,13 @@ export function createAnalytics(args: {
         },
     };
 
+    // Monitoring returns normalized dashboardJson with etag/name and default
+    // fields, so Pulumi plans an update on every deploy. Dashboards are
+    // console-managed after initial create; drop ignoreChanges to push a code
+    // edit deliberately.
     const dashboard = new gcp.monitoring.Dashboard("pokedojo-web-analytics-dashboard", {
         dashboardJson: JSON.stringify(dashboardJson),
-    });
+    }, { ignoreChanges: ["dashboardJson"] });
 
     return { dataset, sink, dashboard, pageViewMetric };
 }
