@@ -944,6 +944,9 @@ export function createIngestInfra(args: {
     new gcp.cloudscheduler.Job("decision-trainer-daily", {
         name: "pokedojo-decision-trainer-daily",
         description: "Daily decision trainer transform — processes new VOD transcripts into scenarios",
+        // Paused while #657 is open: every run fails on a null metadata stage and
+        // re-spends Gemini tokens on the same 47-item backlog.
+        paused: true,
         schedule: "0 9 * * *", // 09:00 UTC daily (after scraping completes)
         timeZone: "Etc/UTC",
         region,
