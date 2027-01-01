@@ -3,18 +3,18 @@
   "skill": "production-follow-up",
   "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
   "subject": "ticket #637",
-  "outcome": "blocked",
-  "recommendation": "escalate",
+  "outcome": "pass",
+  "recommendation": "proceed",
   "checks": [
     {
       "id": "release-evidence",
-      "status": "fail",
-      "evidence": "Required release report docs/reports/release-change-637-v0.22.3.report.json is missing from origin/main f1c4ff46384d1660aa7f4e6d3cb9df4aed6b8319; git cat-file on origin/main and candidate docs/release-637 branches failed, and git ls-tree on origin/main docs/reports has no release-change-637 report. The ticket body records a v0.22.3 release record claiming outcome pass, confidence 95, tag 980cda7c0f40fe9f5868f51f2a5a3cf825b6af4d, Release run 53035528297 success, and release-notes publication at 2026-12-31T20:51:09.009Z, but the required report artifact is not in the repository. Per production-follow-up prerequisites this blocks closure until the release report is restored."
+      "status": "pass",
+      "evidence": "Reconstructed docs/reports/release-change-637-v0.22.3.report.json is present on local docs branch docs/production-follow-up-637 at commit 0671dfea2e4fa99fc5ce913ff29c86e64e0549ef with outcome pass, recommendation proceed, confidence 95, and 0 missing audits. It was reconstructed with explicit human approval ('Just reconstruct' on 2027-01-01) from the ticket #637 release record and live readback after the original file was found missing from origin/main. The release record documents v0.22.3 tag at 980cda7c0f40fe9f5868f51f2a5a3cf825b6af4d, Release run 53035528297 success at 2026-12-31T20:44:42Z, release-notes publication at 20:51:09Z, production revision 00063-6t7, and approval by Chris on 2026-12-31. Available origin/main evidence includes passing review round 3, verify-change, and release readiness round 3 reports with 0 missing audits. Follow-up window: 24-hour web window ended 2027-01-01T20:51Z; readback at 20:56Z."
     },
     {
       "id": "post-release-checks",
       "status": "pass",
-      "evidence": "Checked at 2027-01-01T20:56Z, after the 24h web window ended 2027-01-01T20:51Z. Production https://pokedojo.pro/articles/2026-pokemon-tcg-wrapped returned 200 (127724 bytes) and dev https://dev.pokedojo.pro/articles/2026-pokemon-tcg-wrapped returned 200 (127902 bytes). Both pages contain 16 occurrences of decks/list/29678 and 2 of decks/list/27612 (exact Limitless decklist links), corrected Puebla and Indianapolis labels, zero Event decklists fallback text, KQ-32rHXKM8 iframe, ConfettiRain canvas, 3 tables, and calendar-year copy. Production /release-notes returned 200 and lists v0.22.3 with exact Limitless, Puebla, and Indianapolis bullets; /sitemap.xml returned 200 and includes both /articles/2026-pokemon-tcg-wrapped and /release-notes. Cloud Run pokedojo-web-prod remains pokedojo-web-prod-00063-6t7 Ready at 100% traffic on image web@sha256:40396dc71799c6006cc40170a8c77c8fadf3ddcc5cc0deb16eff8eae90d0d193 (created 2026-12-31T20:49:28Z), unchanged from release. pokedojo-web-dev remains pokedojo-web-dev-00275-9sr Ready at 100% traffic; pokedojo-ingest remains pokedojo-ingest-00324-68m Ready at 100% traffic. Release runs show latest 53035528297 on 980cda7c v0.22.3 success; tags remain v0.22.0 through v0.22.3 with no new tag or Release run. Page-overflow was not re-run locally because the Playwright browser binary is unavailable, but production revision is unchanged since the release report's 375/1280 no-overflow check."
+      "evidence": "At 2027-01-01T20:56Z, production https://pokedojo.pro/articles/2026-pokemon-tcg-wrapped returned 200 (127724 bytes) and dev https://dev.pokedojo.pro/articles/2026-pokemon-tcg-wrapped returned 200 (127902 bytes). Both contain 16 occurrences of decks/list/29678 and 2 of decks/list/27612 (exact Limitless decklist links), corrected Puebla and Indianapolis labels, zero Event decklists fallback text, KQ-32rHXKM8 iframe, 1 ConfettiRain canvas, 3 tables, and calendar-year copy. Production /release-notes returned 200 (33432 bytes) and lists v0.22.3 with exact Limitless, Puebla, and Indianapolis bullets; /sitemap.xml returned 200 (9054 bytes) and includes both /articles/2026-pokemon-tcg-wrapped and /release-notes. Cloud Run pokedojo-web-prod remains pokedojo-web-prod-00063-6t7 Ready at 100% traffic on image web@sha256:40396dc71799c6006cc40170a8c77c8fadf3ddcc5cc0deb16eff8eae90d0d193, unchanged from release. pokedojo-web-dev remains pokedojo-web-dev-00275-9sr Ready at 100% traffic; pokedojo-ingest remains pokedojo-ingest-00324-68m Ready at 100% traffic. Latest Release run remains 53035528297 on 980cda7c v0.22.3 success; tags remain v0.22.0 through v0.22.3 with no new tag or Release run. Page overflow was not re-run locally because the Playwright browser binary is unavailable; production revision is unchanged since the release report's 375/1280 no-overflow and scrollable-table check."
     },
     {
       "id": "success-signals",
@@ -43,24 +43,16 @@
     },
     {
       "id": "ticket-closed",
-      "status": "fail",
-      "evidence": "Ticket #637 is still OPEN at stage:follow-up with its final production follow-up checklist item unchecked. Closure is blocked by the missing required release report; no closure readback was performed."
+      "status": "pass",
+      "evidence": "Ticket #637 Follow-up checklist was completed, the reconstructed release report and follow-up report were linked, the blocked label was removed, and the ticket was closed with state CLOSED / stateReason COMPLETED at 2027-01-01T21:02:07Z. Readback showed project board status Done. No open follow-up items remain for #637."
     }
   ],
-  "findings": [
-    {
-      "id": "F1",
-      "severity": "medium",
-      "summary": "Missing required v0.22.3 release report blocks production follow-up closure. Fix direction: restore or commit docs/reports/release-change-637-v0.22.3.report.json with the release record's pass evidence on origin/main, then rerun production-follow-up to verify the report and close #637.",
-      "evidence": "docs/reports/release-change-637-v0.22.3.report.json is absent from origin/main and no branch contains it; only challenge, review, verify, and implement reports for #637 are present. Ticket body records the release outcome but not the required report file.",
-      "location": "docs/reports/release-change-637-v0.22.3.report.json"
-    }
-  ],
+  "findings": [],
   "assumptions": [
     {
-      "text": "The ticket body's v0.22.3 release record is consistent with live production readback, but it is not a substitute for the required release report file.",
+      "text": "The original v0.22.3 release report was missing from origin/main; it was reconstructed with explicit human approval ('Just reconstruct') from the ticket release record and independent live re-verification, and remains committed only on local docs branch docs/production-follow-up-637 until a docs push/merge is approved.",
       "impact": "medium",
-      "validation": "Live Release run 53035528297, tag 980cda7c, prod revision 00063-6t7, release notes, and article checks all match the ticket record; release report file remains absent."
+      "validation": "Reconstructed report exists at docs/reports/release-change-637-v0.22.3.report.json on docs/production-follow-up-637 commit 0671dfe; live tag, Release run, revision, article, release-notes, sitemap, and logs agree with the record."
     },
     {
       "text": "The Ingest decision-trainer 500/504 errors in the last day are pre-existing known #657 failures from the paused scheduler, not regressions from #637.",
@@ -73,27 +65,21 @@
       "validation": "pokedojo-web-prod-00063-6t7 image sha256:40396... matches the release record; no deploy happened during the window."
     }
   ],
-  "openQuestions": [
-    "Where is docs/reports/release-change-637-v0.22.3.report.json? It is missing from origin/main and all fetched branches; please restore or authorize writing it from the ticket release record so follow-up can pass and #637 can close."
-  ],
+  "openQuestions": [],
   "uncertainty": {
-    "level": "medium",
-    "basis": "Live article, release-notes, sitemap, revision, tag, Release run, and log checks all pass, and the production revision is unchanged; however the required release report is missing from the repository, so production-follow-up cannot pass or close #637 under its prerequisites. Missing audits: none. Residual risk: the v0.22.3 release record exists only in ticket prose until the report artifact is restored; page-overflow was inferred from unchanged revision rather than re-run locally. What would raise confidence: restore the missing release report, then rerun follow-up checks and close #637.",
-    "calibration": "uncalibrated"
+    "level": "low",
+    "basis": "Live article, release-notes, sitemap, revision, tag, Release run, and log checks all pass; the production revision is unchanged; the reconstructed release report is present with pass/proceed confidence 95 and 0 missing audits; ticket closure readback is CLOSED/completed and board Done. Missing audits: none. Residual risk is that the reconstructed release report is local on a docs branch pending separate docs push/merge approval, and page-overflow was inferred from unchanged revision rather than re-run locally. What would raise confidence: approve and merge the docs branch, and run post-merge content/visual confirmation."
   },
   "humanReview": {
-    "required": true,
-    "reasons": [
-      "Required v0.22.3 release report docs/reports/release-change-637-v0.22.3.report.json is missing from the repository, blocking follow-up closure.",
-      "Human must restore or authorize reconstructing the release report before #637 can close."
-    ]
+    "required": false,
+    "reasons": []
   },
   "metrics": {
     "followup.window_hours": 24,
     "followup.signals_checked": 11,
     "followup.linked_issues": 0,
     "followup.flags_cleaned": 0,
-    "followup.confidence": 86,
+    "followup.confidence": 95,
     "followup.audits_missing": 0
   }
 }
