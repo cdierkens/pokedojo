@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #623",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md: merging a PR to main triggers Main CI (main.yml) checks and change-detected deploy jobs. This change includes apps/web/package.json, packages/**, apps/ingest/**, and pnpm-lock.yaml, matching both web and ingest filters; Deploy Web updates pokedojo-web-dev, Deploy Ingest builds/pushes and updates pokedojo-ingest, and Deploy Infra skips. Production web requires a separate human-cut v* tag and Release (Production) with production environment approval; no tag or production release was approved or created. Rollback is reverting the squash merge commit through a normal PR, with ingest able to return to the prior commit-SHA image tag; no data migration or rollback."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "Active plan and review-1 spec; review round 2 pass/proceed confidence 88 with 0 missing audits (docs/reports/review-change-623-round-2.report.json); validation pass/proceed confidence 92 with 29 checks, 8/8 criteria, 0 failed, 1 completed manual QA step, 0 missing audits (docs/reports/verify-change-623.report.json). Manual QA checked with linux/amd64 image build log tsx v4.22.3, local image tsx v4.22.3, no global tsx, /health ok, and startup logs."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Release readiness round 1 pass/proceed confidence 89 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-release-ticket-623-round-1.report.json; all 10 release checks passed (contract, prerequisites, migrations none, config none, rollout, rollback, observability, docs/notes, exact actions, follow-up window)."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Explicit human release approval recorded in direct conversation on 2027-01-01: after the decision overview asked 'Approve release of #623? Reply Approve, Revise <named part>, or Stop.', Chris replied 'Approve', authorizing push of fix/623-dependency-toolchain, PR creation, PR checks, squash merge with head pinning, Main CI/readback, dev web and ingest deployments via Main CI, release report, worktree cleanup, and follow-up. No v* tag or production image release authorized."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Pushed fix/623-dependency-toolchain at 2a16fad6ebd731251bf834e19ff03cb2c35589ad; opened PR #655 (https://github.com/cdierkens/pokedojo/pull/655). PR run 53121927598 on 2a16fad all green: Type Check, Lint, Unit Tests, E2E Tests, Build and Smoke, Success. Merged with `gh pr merge 655 --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit 2a16fad6ebd731251bf834e19ff03cb2c35589ad` at 2027-01-01T09:56:37Z as 61e8f726f0678aef9c56d04f9b55bea2316cbe31; PR #655 MERGED, origin/main moved c6b0cde -> 61e8f. No v* tag or Release run created."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Post-merge Main CI run 53122323393 (https://github.com/cdierkens/pokedojo/actions/runs/53122323393) on 61e8f completed success at 2027-01-01T10:04:39Z: Lint, Type Check, Unit Tests, Detect Changes, E2E Tests (including content), Build and Smoke, Deploy Ingest (job 164501564702, 3m30s, build log `tsx v4.22.3`), Deploy Web (job 164501564703, 3m18s), and Success succeeded; Deploy Infra skipped. Images built and pushed for merge commit 61e8f. Cloud Run readback: pokedojo-web-dev latest ready revision pokedojo-web-dev-00273-r87 created 2027-01-01T10:03:22Z, image web@sha256:cf82374e0408ec01685e603f5908d8ce5135382f4e3a4ac05862056363bba747, Ready true, https://dev.pokedojo.pro/ HTTP 200; pokedojo-ingest latest ready revision pokedojo-ingest-00322-ssr created 2027-01-01T10:03:33Z, image ingest@sha256:0308defc2304fe20b536dd38bcf5919400c4577992696fe8ae8d36775134a0c2, Ready true, startup logs show Firestore initialization and `🚀 Ingest server starting on :8080 (cloud mode)` with startup TCP probe succeeded, authenticated `/health` returned 200 `ok` (anonymous request returned expected 403); pokedojo-web-prod remains pokedojo-web-prod-00063-6t7 Ready true, https://pokedojo.pro/ HTTP 200. Baseline Release run list unchanged, latest remains 53035528297 v0.22.3 from 2026-12-31T20:44:42Z; no new v* tag beyond v0.22.3. Follow-up: deploy and runtime readback passed; follow-up window runs to next scheduled source run and weekly newsletter edition up to 7 days from deploy success."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Changed paths matched both main.yml deploy filters, so merging deployed both dev web and ingest; production and infrastructure were untouched and no release tag was cut.",
+      "impact": "low",
+      "validation": "Main run 53122323393 jobs show Deploy Web and Deploy Ingest success and Deploy Infra skipped; prod revision unchanged; no new Release run or v* tag."
+    },
+    {
+      "text": "The ingest service rejects anonymous /health requests with 403 by design; authenticated /health returned 200 ok and runtime startup/probe logs confirmed the new revision is serving.",
+      "impact": "low",
+      "validation": "gcloud logging read for pokedojo-ingest-00322-ssr showed startup TCP probe succeeded; gcloud auth print-identity-token curl returned 200 ok."
+    },
+    {
+      "text": "The local arm64 Docker default cannot install the amd64 Chrome deb; production builds are linux/amd64 and CI/local linux/amd64 build logs confirmed tsx v4.22.3.",
+      "impact": "low",
+      "validation": "Deploy Ingest build log line showed tsx v4.22.3; ticket Manual QA recorded linux/amd64 verification."
+    },
+    {
+      "text": "Follow-up for ingest changes extends until the next scheduled source run and weekly newsletter edition, up to 7 days from deploy success, per docs/agents/release.md.",
+      "impact": "medium",
+      "validation": "Scheduled follow-up checks will inspect Main CI stability, ingest source runs/watermarks, and weekly newsletter completion before closing #623."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Readiness passed at confidence 89 with 0 findings and 0 missing audits; explicit human approval; PR #655 and Main CI run 53122323393 green including E2E, Build and Smoke, Deploy Web, and Deploy Ingest; Deploy Ingest log confirmed tsx v4.22.3; dev web and ingest revisions healthy; production unchanged; Release runs and v0.22 tags unchanged. Missing audits: none. Residual risks: scheduled source-run and weekly newsletter follow-up remain to be observed; no production release occurred.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit release approval by Chris on 2027-01-01 ('Approve') for #623 push, PR, squash merge, Main CI readback, dev web and ingest deployments, release report, cleanup, and follow-up; no production tag or release authorized."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 92,
+    "release.audits_missing": 0,
+    "release.actions": 4,
+    "release.flags_enabled": 0,
+    "release.success": 1
+  }
+}
