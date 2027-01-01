@@ -379,10 +379,11 @@ export function createIngestInfra(args: {
         clusterings: ["source", "category"],
         deletionProtection: false,
         // Must match the live table exactly. BigQuery omits NULLABLE modes and
-        // descriptions and returns JSON keys alphabetically; any textual schema
-        // difference makes Pulumi plan a table replacement (data loss), so do
-        // not add descriptions, modes, or reorder fields here without a
-        // deliberate table migration.
+        // descriptions and returns JSON keys alphabetically, and a mismatch can
+        // plan a destructive replacement of ingest data. Re-run `pulumi preview`
+        // before editing: all columns are NULLABLE except `tags` (REPEATED);
+        // `metadata` is a source-specific JSON blob; `content_type` is the
+        // semantic type; `row_id` is run-stable, not run-scoped.
         schema: JSON.stringify([
             { name: "row_id", type: "STRING" },
             { name: "source_item_id", type: "STRING" },
@@ -397,7 +398,7 @@ export function createIngestInfra(args: {
             { name: "metadata", type: "JSON" },
             { name: "content_type", type: "STRING" },
         ]),
-    });
+    }, { protect: true });
 
     // IAM: ingest SA can write to BigQuery
     new gcp.projects.IAMMember("ingest-sa-bigquery-editor", {
