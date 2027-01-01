@@ -1,6 +1,6 @@
 ---
 title: Align dependency toolchain and make the ingest runtime reproducible
-status: active
+status: superseded
 date: 2027-01-01
 ---
 

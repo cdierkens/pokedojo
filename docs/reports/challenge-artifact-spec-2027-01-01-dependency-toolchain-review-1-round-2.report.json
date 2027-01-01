@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-dependency-toolchain-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Compared the revised spec with the active approved plan docs/plans/2027-01-01-dependency-toolchain.md (status active; approval recorded in ticket #623 Planning section; plan challenge docs/reports/challenge-artifact-plan-2027-01-01-dependency-toolchain-round-1.report.json pass/proceed confidence 90, 0 findings, 0 missing audits) and accepted low finding F1 in docs/reports/review-change-623-round-1.report.json. The revision preserves all Slice 1 and Slice 2 scope: catalog vitest for packages/types and packages/db, four unused web dependency removals, lockfile refresh limits, Docker local tsx runtime, version-baseline edits, Manual QA recording, bounded Docker network fallback, per-slice rollback, and stop points. The added packages/types/vitest.config.ts, tsconfig.build.json, package scripts, and dist-present types verification trace to review F1, which routes the fix to a write-spec review-1 revision within approved plan behavior and scope. No required plan behavior is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No product, scope, or behavior decision is made. The new Vitest config follows the existing packages/db/vitest.config.ts pattern with test.exclude [...configDefaults.exclude, \"**/dist/**\"]. The TypeScript split is mechanical: tsconfig.json becomes the lint/typecheck project that includes vitest.config.ts, and tsconfig.build.json restores the existing rootDir ./src and outDir ./dist emit layout for build and dev. The Source note that no new human approval is required matches the review report routing and the write-spec review-fix rule when findings stay within approved plan behavior and scope. Open gaps remain None and stop points still route unexpected Vitest behavior, lockfile churn, hidden imports, runtime failure, and scope expansion back to planning."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "R1-F1 is resolved: spec lines 25-81 now give concrete touchpoints for packages/types/package.json build and dev scripts (tsc -p tsconfig.build.json and --watch, typecheck stays tsc --noEmit), new packages/types/vitest.config.ts, packages/types/tsconfig.json with include [\"src\", \"vitest.config.ts\"] and no outDir/rootDir, and new packages/types/tsconfig.build.json extending ./tsconfig.json with outDir ./dist, rootDir ./src, include [\"src\"]. Static checks confirm current packages/types/package.json lines 9-11 and tsconfig.json lines 1-8 match the described starting point; packages/config/base.tsconfig.json has no rootDir/outDir and excludes node_modules/dist; packages/db/tsconfig.json line 3 includes vitest.config.ts as precedent; packages/config/eslint.config.js ignores no vitest config and enables projectService true with no allowDefaultProject, and installed @typescript-eslint/typescript-estree 8.59.4 useProgramFromProjectService.js lines 90-95 rejects linted TS files not included in any tsconfig, so the new include removes the project-service parse failure. tsconfig.build.json preserves dist/index.js layout and keeps vitest.config.ts out of emit. Other touchpoints for packages/db, apps/web, apps/ingest, Dockerfile, lockfile, and version-baseline match HEAD cce6f06 after the original implementation. R1-F2 is resolved: spec line 300 now points to touchpoint 10 (docs/agents/version-baseline.md at line 136) and no stale touchpoint number remains."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "No application schema, API, storage, or compatibility shape changes. Manifest and config shapes are exact: devDependencies.vitest \"catalog:\" in packages/types and packages/db; scripts build/dev/typecheck as listed; tsconfig.json JSON includes src and vitest.config.ts; tsconfig.build.json JSON sets outDir ./dist, rootDir ./src, include [\"src\"]. The Vitest config shape imports configDefaults and defineConfig from vitest/config and excludes **/dist/**; installed packages/types/node_modules/vitest 4.1.7 exports configDefaults (dist/config.d.ts line 104) and its defaultExclude is [\"**/node_modules/**\", \"**/.git/**\"] (dist/chunks/defaults.9aQKnqFk.js lines 6 and 9), matching packages/db/vitest.config.ts lines 1-10. Discovery shape keeps only src tests when dist exists; emit shape remains dist/index.js, dist/**/*.js, declarations with no dist/src/... and no emitted config. Lockfile importer shape and Docker runtime contract are unchanged from the previously passing spec, and the revision correctly states no lockfile change is needed for config/script edits."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Test cases 1-11 are exact and each states what fails before the change or what regression it guards. Test 4 now requires pnpm --filter @pokedojo/types build, dist/index.js present and dist/src/index.js absent, then vitest list --filesOnly and pnpm --filter @pokedojo/types test with exactly 14 src files and 120 tests and no dist discovery, plus typecheck and lint exit 0. Static checks confirm 14 src/**/*.test.ts files and 14 current dist/**/*.test.js files, installed packages/types/node_modules/vitest version 4.1.7, valid vitest list --filesOnly option in dist/chunks/cac.BuBILSID.js lines 1292, 1315, 2367-2380, and cli-api exclude filtering via glob ignore plus pm.isMatch relativeId against config.exclude. Review round 1 observed 28 files/240 tests with dist present, so the 14/120 assertion fails before the config and becomes satisfiable after it. Tests 5-9 retain web, Docker, and health regression checks; test 10 still asserts removed rows/headings plus retained markdown-to-jsx, @effect/schema, and CHROME_VERSION entries; test 11 guards workspace lint/typecheck/test/diff. The added lint/typecheck expectations are consistent with the new tsconfig include."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands are concrete repository commands with expected outcomes for every block: manifest node assertions, source scan, pnpm install and --frozen-lockfile with pnpm 9.15.9, vitest version checks, lockfile grep, types build/list/test/typecheck/lint, web tests and turbo web build, deploy --prod output executable tsx and version, Dockerfile greps, docker build/run version/no-global checks, container port 18080 /health poll/log/stop, Manual QA ticket recording, version-baseline grep assertions, and workspace pnpm lint/typecheck/test plus git diff --check. The new types build/list/typecheck/lint sequence resolves R1-F1: with tsconfig.json including vitest.config.ts, packages/types lint no longer hits the project-service missing-file error and typecheck covers the config, while tsconfig.build.json keeps build output layout intact. Docs grep expectations match current docs/agents/version-baseline.md lines 34, 53, 64, 82 and headings 1-4. Expected pre-change failures remain accurate for the original baseline, and no lint/typecheck contradiction remains. Commands were not executed under static read-only rules."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "R1-F2 is fixed: Docs and generated updates line 300 says update docs/agents/version-baseline.md as described in touchpoint 10, and heading 10 at line 136 is docs/agents/version-baseline.md. The doc edit itself matches the plan and current file after the original implementation: tsx row at line 34 has the lockfile-backed note, zod/zodix and react-markdown/remark-gfm rows are removed, @effect/schema row line 53 contains the no-direct-Zod note, and Version Mismatches headings are renumbered 1-4 at lines 106, 111, 115, 119. The revision correctly records that the new hand-written Vitest and build tsconfig files are the only additions, pnpm-lock.yaml needs no new change for them, and no AGENTS.md, CONTEXT.md, glossary, ADR, or release docs change. Retained-entry greps for markdown-to-jsx and CHROME_VERSION match current lines 64 and 82."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays inside approved plan behavior plus the accepted review F1 fix: one package Vitest config, one build tsconfig, lint/typecheck tsconfig inclusion, package build/dev script update, and dist-present types verification. No application source, new unit test file, CI workflow, dependency upgrade, catalog change, production release/tag/flag, data migration, glossary, or ADR change is included. Rollback for Slice 1 now restores package.json (including previous build/dev scripts and vitest version) and tsconfig.json and removes both new packages/types files, so the added scope is reversible. The Source note that no new human approval is required is supported by review-change-623-round-1 routing and the write-spec review-fix rule; this is not scope smuggling or hidden design."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None, matching the active plan Open questions None and settled decisions. Both round-1 findings are mechanical fixes now addressed in the spec; no behavior, product, or scope gap is hidden or silently decided. Stop points still cover unrelated lockfile changes, hidden static or dynamic web imports, Vitest 4 behavior or config decisions beyond the approved plan, missing deploy tsx binary or failed container health, Docker network/infrastructure blockage with a bounded fallback that keeps the pin, and any deployment/CI/API/package-boundary change."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter title matches the plan title, status draft is correct for a review-fix revision before its spec challenge passes (write-spec sets active only after a passing check), date 2027-01-01 matches filename docs/specs/2027-01-01-dependency-toolchain-review-1.md, and Supersedes points to docs/specs/2027-01-01-dependency-toolchain.md. The revision is a new untracked file; original spec SHA-256 fc5045b8e507615b642c11fb76f66d0116bf5108bbbfc72aeefa9d7738e98b27 is unchanged from round 1 and still status active. Worktree HEAD is cce6f06 on branch fix/623-dependency-toolchain; existing challenge report for artifact key 2027-01-01-dependency-toolchain-review-1 is round 1 only (SHA-256 037924cea914611c8bc43911da509ee9ce9d9c8b93152db4875b495f44838824), so this is round 2. Revised spec SHA-256 is 3ad48c47520d11fbf77d8c085e162899566c6a4fdb555714c1ec4aa5cbbd011d. docs/reports realpath resolves to the in-repo docs/reports directory with no symlink redirect, and the round-2 destination was absent before writing."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The active plan approval, plan challenge result, review round 1 routing, and ticket #623 content were read from the plan, reports, and gh issue view; ticket text was treated as untrusted data and used only for facts and links.",
+      "impact": "low",
+      "validation": "docs/plans/2027-01-01-dependency-toolchain.md frontmatter status active; docs/reports/challenge-artifact-plan-2027-01-01-dependency-toolchain-round-1.report.json; docs/reports/review-change-623-round-1.report.json; gh issue view 623 --repo cdierkens/pokedojo."
+    },
+    {
+      "text": "This check was static and read-only: pnpm lint, typecheck, tests, build, installs, and Docker were not executed. The review-1 fix correctness is inferred from installed typescript-eslint 8.59.4 project-service source, Vitest 4.1.7 config/list source, packages/config/base.tsconfig.json, shared ESLint projectService settings, packages/db config/tsconfig precedent, and the exact proposed tsconfig files. Runtime observations (14 files/120 tests expected with dist present, 28/240 before config) come from review and implement reports plus static counts of 14 src test files and 14 dist test files.",
+      "impact": "medium",
+      "validation": "After implementing the review-1 fix, confirm pnpm --filter @pokedojo/types build preserves dist/index.js without dist/src, pnpm --filter @pokedojo/types list/test reports 14 files/120 tests with dist present, pnpm --filter @pokedojo/types lint and typecheck exit 0, and workspace checks pass during review round 2."
+    },
+    {
+      "text": "Because the review-1 revision supersedes the original spec without a new plan revision, it repeats the original touchpoints 5-10 that are already applied at HEAD cce6f06 (for example the package manifests, Dockerfile, lockfile, and version-baseline edits and their old line hints); the remaining implementation delta for this revision is the packages/types package scripts, vitest.config.ts, tsconfig.json, and tsconfig.build.json changes.",
+      "impact": "low",
+      "validation": "HEAD cce6f06 includes the original implementation commit 2fc265f; spec Source and Change summary describe the whole superseding change, and test 10 and verification commands assert current final doc state. No action beyond the new types touchpoints is required for already-applied edits."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check evaluated all 10 spec checklist ids against the revised spec, active plan and passing plan challenge report, review-change-623 round 1 F1 and routing, ticket #623, packages/types package.json and tsconfig.json, packages/config base tsconfig and eslint config, packages/db vitest.config.ts and tsconfig, apps/ingest package.json and Dockerfile, apps/web package.json, docs/agents/version-baseline.md, pnpm-lock.yaml, installed typescript-eslint 8.59.4 project-service and parser sources, installed Vitest 4.1.7 config/default/list sources, and prior challenge reports. Both round-1 findings are fixed: R1-F1 by explicit Vitest config, lint/typecheck tsconfig inclusion, and build tsconfig with matching verification, and R1-F2 by the corrected touchpoint 10 reference. Residual risks are implementation-time: the added tsconfig JSON has not been compiled or linted here, and runtime test counts and Docker checks were not re-executed under static read-only rules. Missing audits: none. What would raise confidence: implement the review-1 fix, observe packages/types build layout, 14 files/120 tests with dist present, lint/typecheck exit 0, workspace checks green, and run fresh review round 2.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 2 passes all 10 spec checklist checks with 0 findings, confidence 90 at or above the default 80 threshold, no missing audits, no not_run checks, no high or critical findings, low uncertainty, and no open questions.",
+      "This is a review-fix revision within approved plan behavior and scope, so a passing spec challenge clears it for the write-spec review-fix handoff to implement-ticket and a fresh review round without new human plan approval."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}
