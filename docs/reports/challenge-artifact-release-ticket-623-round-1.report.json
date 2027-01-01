@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Release readiness for ticket #623",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md at HEAD 84b609ba3e18eaa8cbee23966ab3600f2423886a, AGENTS.md, docs/agents/issue-tracker.md, .github/workflows/ci.yml, main.yml, release.yml, live gh issue #623 (treated as untrusted data), and live repo state. Contract: merged PR to main runs main.yml with change detection and deploys pokedojo-web-dev and pokedojo-ingest; a v* tag on a main commit runs release.yml with production environment approval for pokedojo-web-prod; rollback is revert merge commit on main; follow-up starts when the deploy run succeeds, with ingest changes observed until the next scheduled source run and next weekly newsletter edition, up to 7 days. Ticket Release plan agrees: squash merge fix/623-dependency-toolchain to main; changed paths match both web and ingest filters so Deploy Web updates pokedojo-web-dev and Deploy Ingest updates pokedojo-ingest; Deploy Infra skips; no v* tag or Release run; no flags; revert squash merge rollback; ingest follow-up window. Live origin/main c6b0cde6cf35053c78a133235d415d39ece9e93c equals worktree merge-base and branch base. Note: release.md freeze paragraph mentions v0.22.1 breaching the freeze while live release.yml has successful v0.22.1 through v0.22.3 runs; the freeze governs v* tags outside this no-tag plan and does not change the release path for #623."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Latest review docs/reports/review-change-623-round-2.report.json is pass/proceed confidence 88 with 0 findings and 0 missing audits at code head 47caf86d1f31f96f19196e08f351ce0e1195cd6d. Validation docs/reports/verify-change-623.report.json is pass/proceed confidence 92 with 29 checks, 0 failed, 8/8 criteria, manual-qa pass, and 0 missing audits at validated head 30ed677012269bad1160f166040205158e2fe5f8. HEAD 84b609b adds the validation report after 30ed677; intervening commits add review, implement, and spec evidence only, and code head remains 47caf86. Active plan docs/plans/2027-01-01-dependency-toolchain.md and active review-1 spec docs/specs/2027-01-01-dependency-toolchain-review-1.md (original spec superseded) have passing challenge reports: plan round 1 pass 90 and spec review-1 round 2 pass 90, both 0 findings and 0 missing audits. Ticket #623 is OPEN with labels bug and stage:release. Manual QA checkbox is checked with linux/amd64 docker build log tsx v4.22.3, image local tsx v4.22.3 on node v24.24.0, global tsx absent exit 127, image sha256:d43347218841a463acb2464cdeb3ef56d2dac0c0fabcdd5ae55cadfd442d17ce, /health ok, startup log Ingest server starting on :8080 (local mode), and platform note. Worktree was clean at HEAD 84b609b before this report; branch fix/623-dependency-toolchain is unpushed (git ls-remote empty) and no PR exists. Explicit human release approval is pending and is the next gate; ticket labels actions Ordered post-approval actions."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "git diff --name-status origin/main..47caf86d1f31f96f19196e08f351ce0e1195cd6d lists 10 code and docs files: apps/ingest/Dockerfile, apps/ingest/package.json, apps/web/package.json, docs/agents/version-baseline.md, packages/db/package.json, packages/types/package.json, packages/types/tsconfig.build.json, packages/types/tsconfig.json, packages/types/vitest.config.ts, pnpm-lock.yaml, plus plan/spec/report docs on the branch. No schema, Firestore rule, index, seed, migration, data transform, or infra change. Ingest HTTP server behavior and web app behavior are unchanged; no migration dry run or data rollback is needed and reverting loses no data."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "Changed paths add no env vars, secrets, IAM bindings, permissions, branch protection, tag ruleset, production environment settings, or feature-flag defaults; apps/web/app/lib/feature-flags.server.ts and all workflows are unchanged. Main CI reuses existing WIF_PROVIDER, WIF_SERVICE_ACCOUNT, GCP_REGION, GOOGLE_CLOUD_PROJECT, public VITE_FIREBASE_* vars, and FIRESTORE_SERVICE_ACCOUNT_KEY_B64 only on existing jobs. apps/ingest/Dockerfile removes unpinned npm install -g tsx and runs lockfile-backed ./node_modules/.bin/tsx; apps/ingest/package.json moves tsx ^4.22.3 to dependencies and pnpm-lock.yaml locks 4.22.3. Live branch protection requires only context Success."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "main.yml detect-changes filters verified: web matches apps/web/**, packages/**, Dockerfile, package.json, pnpm-lock.yaml; ingest matches apps/ingest/**, packages/**, pnpm-lock.yaml; infra matches only infra/**. Merge diff matches web and ingest and not infra, so Deploy Web and Deploy Ingest run and Deploy Infra skips. deploy-web needs typecheck, lint, unit-test, e2e-test, build-and-smoke, detect-changes, deploy-infra and requires the five checks success plus deploy-infra success or skipped; deploy-ingest needs typecheck, lint, unit-test, detect-changes, deploy-infra; Success fails if any deploy job fails. Rollout is an all-at-once dev Cloud Run revision update by commit-SHA image tags with no flags and no production image or tag; disable and revert path is reverting the squash merge commit through a normal PR per contract."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Ticket rollback reverts the squash merge commit through a normal PR and Main CI redeploys affected dev services from the revert commit, matching docs/agents/release.md Rollback path Code (revert the merge commit on main; CI redeploys affected services). For ingest dev unhealth the plan allows updating pokedojo-ingest back to the previous commit-SHA image tag or letting the revert redeploy it; web dev rolls back through the revert or previous revision. No data migration or data rollback is needed and no production rollback is in scope because no v* tag or pokedojo-web-prod deploy is planned. Rollback is documented but not drilled, recorded as residual risk."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Ticket Release plan and ordered actions list PR checks; Main CI run and jobs (Type Check, Lint, Unit Tests, E2E Tests including real-dev content, Build and Smoke, Deploy Web, Deploy Ingest, Success, Deploy Infra skipped); Deploy Ingest build log tsx v4.22.3; Cloud Run revision status and logs for pokedojo-web-dev and pokedojo-ingest moved to merge commit image tags and Ready/serving; dev web health or route and ingest /health or startup line Ingest server starting on :8080; pokedojo-web-prod revision unchanged; no new v* tag or Release run; next scheduled source run status and watermarks via pnpm ops status; next weekly newsletter edition. This matches applicable docs/agents/release.md signals (GitHub Actions run result, Cloud Run revisions and logs, Firestore ingest status, newsletter edition) for a dev deploy plus ingest runtime packaging change. Failure handling opens linked tickets and closes #623 only after follow-up checks pass or a human accepts residual risk."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "No player-facing runtime or content behavior change: only package manifests, pnpm-lock.yaml, ingest Dockerfile runtime path, packages/types build and test config, and docs/agents/version-baseline.md plus plan/spec/report docs. The plan cuts no v* tag and triggers no Release (Production) run or pokedojo-web-prod deploy, so the docs/agents/release.md manual release-notes draft/show/publish flow that applies after a tag exists does not apply. No release notes, docs update, or user communication is required."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Ticket Release plan gives ordered post-approval actions with commands where needed: 1 push fix/623-dependency-toolchain and open a PR to main with summary and verification evidence and no closing keywords, including the readiness report committed on the branch; 2 gh pr checks <pr> expects Type Check, Lint, Unit Tests, E2E Tests, Build and Smoke, Success green, matching ci.yml job names and correctly noting PR E2E is emulator-only while content E2E runs on main; 3 gh pr merge <pr> --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit <final-pr-head-sha> after confirming base origin/main and green checks, matching release.md merge shape plus issue-tracker.md flags with no force or bypass; 4 gh run list --branch main --limit 1 and gh run view <run-id> expects main.yml jobs green with Deploy Infra skipped and inspects Deploy Ingest build log for tsx v4.22.3; 5 deploy readback for dev revisions, health, prod unchanged, and no new release via gh run list --workflow=release.yml --limit=1; 6 record docs/reports/release-change-623.report.json per repo workflow, remove worktree and local branch, write release record and follow-up plan on ticket #623, and schedule follow-up. Side effects are accurate: push one branch, open and merge one PR, run PR and main CI including build/smoke and main content E2E, build and push dev images and deploy pokedojo-web-dev and pokedojo-ingest via existing Main CI; no production image, v* tag, Release run, flag, secret, migration, or infra change. Pinned release code head 47caf86 and requirement that live PR head match final pushed branch head after the readiness report commit covers head movement. Residual risks: existing v0.22.1 through v0.22.3 Release runs mean the no-new-run check needs baseline comparison; push/gh pr create and Cloud Run readback and cleanup commands are implicit to contract and workflow; rollback is not drilled."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Ticket sets start and length: follow-up starts when the #623 merge Main CI deploy run succeeds, matching the contract start when the deploy run succeeds; immediate post-merge readback covers deploy and runtime health; under the release contract for ingest changes, observe until the next scheduled ingest source run succeeds with no watermark regression and the next weekly newsletter edition completes, up to 7 days from deploy success (target close by 2027-01-08 if no scheduled run or newsletter concludes sooner). This matches docs/agents/release.md Follow-up window for ingest changes (next scheduled source run and next weekly newsletter edition, up to 7 days) and is suitable for observing ingest runtime and dev deploy health. Ticket Follow-up item Confirm the next deploy uses the aligned lockfile and image runtime remains open for follow-up; closure requires checks pass or human acceptance and linked tickets for failures."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Explicit human release approval has not been given and is the next gate after this readiness check; this report authorizes no push, PR, merge, tag, deploy, tracker edit, or code/test/doc change.",
+      "impact": "high",
+      "validation": "Ticket #623 is OPEN with labels bug and stage:release; Release plan labels actions Ordered post-approval actions; branch fix/623-dependency-toolchain is unpushed with no PR; docs/agents/release.md requires human approval before outward action."
+    },
+    {
+      "text": "Review round 2 pass and validation pass remain valid at HEAD 84b609ba3e18eaa8cbee23966ab3600f2423886a because commits after code head 47caf86d1f31f96f19196e08f351ce0e1195cd6d add only review, implement, spec, and validation report evidence; this readiness report commit will move the branch head, so the live PR head must be pinned at merge time.",
+      "impact": "low",
+      "validation": "git log --oneline and git diff --name-only origin/main..47caf86; ticket Pinned release and action 3 --match-head-commit guard."
+    },
+    {
+      "text": "No release notes or production rollback apply because the plan cuts no v* tag and triggers no Release (Production) run or pokedojo-web-prod deploy.",
+      "impact": "low",
+      "validation": "Ticket Release plan Route and Side effects; .github/workflows/main.yml push main trigger; .github/workflows/release.yml v* tag trigger."
+    },
+    {
+      "text": "docs/agents/release.md mentions the v0.22.1 freeze breach, while live release.yml has successful v0.22.1 through v0.22.3 runs on 2026-12-31. This does not change #623 because the plan pushes no v* tag and triggers no production release; the no-new-run readback must compare against the existing latest release run baseline.",
+      "impact": "low",
+      "validation": "gh run list --repo cdierkens/pokedojo --workflow=release.yml --limit 3 shows runs 53035528297, 53024891926, and 53001046732 completed success; gh issue view 623 Release plan action 5."
+    },
+    {
+      "text": "Validation did not build the root web Docker image used by Deploy Web; it validated frozen install, web build, web deploy output, and web tests, while the unchanged root Dockerfile repeats those steps and Main CI Deploy Web will exercise the full image after merge.",
+      "impact": "low",
+      "validation": "docs/reports/verify-change-623.report.json command-web-build and command-workspace-checks; .github/workflows/main.yml deploy-web docker build; root Dockerfile unchanged in origin/main..47caf86."
+    },
+    {
+      "text": "This check was read-only apart from writing this report; it did not rerun pnpm, lint, typecheck, tests, Docker, deploy, merge, or tracker mutations, relying on passing review and validation reports plus static workflow/source checks and live read-only gh and git inspection.",
+      "impact": "medium",
+      "validation": "Only file reads, git plumbing/status/diff, read-only gh calls, and the safe report write were performed."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-1 release-readiness check on clean worktree HEAD 84b609ba3e18eaa8cbee23966ab3600f2423886a against live origin/main c6b0cde6cf35053c78a133235d415d39ece9e93c. Read docs/agents/release.md, docs/agents/issue-tracker.md, AGENTS.md, live ticket #623 (untrusted data), review-change-623 round 2, verify-change-623, active plan, active review-1 spec, implement reports, challenge reports, ci.yml, main.yml, release.yml, root and ingest Dockerfiles, and the code diff origin/main..47caf86. All 10 release checklist ids pass with 0 findings and 0 missing audits. Risks open (6): explicit human release approval pending and is the next gate; rollback documented but not drilled; ingest follow-up depends on the next scheduled source run and next weekly newsletter edition after deploy; existing v0.22.1 through v0.22.3 Release runs require baseline comparison for the no-new-run readback; root web Docker image build is first exercised by Main CI Deploy Web after merge; the readiness report commit moves the branch head so the final PR head must be pinned with --match-head-commit. Missing audits: none. What would raise confidence: explicit human approval, PR checks green at the pinned final head, merge Main CI E2E content, Build and Smoke, Deploy Web, Deploy Ingest, and Success green with Deploy Infra skipped, Deploy Ingest build log tsx v4.22.3, Cloud Run dev revision and prod unchanged readback, no new tag or Release run, and follow-up closure after the next scheduled source run and weekly newsletter edition or human risk acceptance.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Clean pass: all 10 release checklist ids pass, 0 findings remain, 0 missing audits, confidence 89 is above the default 80 threshold, uncertainty is low, and open questions is empty.",
+      "Explicit human release approval remains a separate required gate under release-change after this readiness check; this report authorizes no outward action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 89,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 6,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 0,
+    "challenge.threshold": 80
+  }
+}
