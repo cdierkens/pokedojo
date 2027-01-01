@@ -1,5 +1,5 @@
-import { Firestore } from "@google-cloud/firestore";
-import { Data, Effect, Layer } from "effect";
+import { FirestoreClientLive } from "@pokedojo/db";
+import { Data, Effect } from "effect";
 /**
  * Curate job entrypoint: reads recent items from BigQuery, runs AI summarization,
  * and writes the resulting edition to Firestore.
@@ -24,7 +24,7 @@ import {
   CreatorHistory,
   CreatorHistoryLive,
 } from "./editions/creator-history.js";
-import { EditionStore, EditionStoreLive, FirestoreClient } from "./editions/store.js";
+import { EditionStore, EditionStoreLive } from "./editions/store.js";
 import { summarize } from "./summarize/pipeline.js";
 import { NEWSLETTER_CONTENT_TYPES } from "./transform/newsletter/pipeline.js";
 
@@ -190,10 +190,6 @@ const program = Effect.gen(function* () {
 });
 
 // --- Run ---
-const FirestoreClientLive = Layer.succeed(FirestoreClient, {
-  instance: new Firestore(),
-});
-
 const runnable = program.pipe(
   Effect.provide(BigQueryReaderLive),
   Effect.provide(BigQueryClientLive),

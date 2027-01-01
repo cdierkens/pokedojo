@@ -1,4 +1,5 @@
 import { NodeHttpClient } from "@effect/platform-node";
+import { FirestoreClientLive } from "@pokedojo/db";
 import { Command } from "commander";
 import { Cause, Effect } from "effect";
 import * as fs from "fs";
@@ -9,7 +10,6 @@ import type { PassContext } from "./transform/types.js";
 import { BigQueryClient, BigQueryClientLive } from "./bigquery/client.js";
 import { readLatestRawItems } from "./bigquery/reader.js";
 import { Crawler } from "./crawler.js";
-import { FirestoreClientLive } from "./firestore-client.js";
 import { parseJustinBasilHtml } from "./parser.js";
 import { GeminiService, GeminiServiceLive } from "./summarize/gemini.js";
 import { parseDecklistsFromTranscript, toPassContextDecklists } from "./transform/decision-trainer/decklist-parser.js";

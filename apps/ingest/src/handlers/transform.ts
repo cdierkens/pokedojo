@@ -1,5 +1,6 @@
 import { HttpServerRequest, HttpServerResponse } from "@effect/platform";
 import { HttpRouter } from "@effect/platform";
+import { FirestoreClient, FirestoreClientLive } from "@pokedojo/db";
 import { MailerSendClientLive, MailerSendConfig } from "@pokedojo/email";
 import { Effect, Layer, Schema } from "effect";
 import { randomUUID } from "node:crypto";
@@ -7,7 +8,6 @@ import { randomUUID } from "node:crypto";
 import type { PassContext, Pipeline } from "../transform/types.js";
 
 import { BigQueryClientLive } from "../bigquery/client.js";
-import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { GeminiService, GeminiServiceLive } from "../summarize/gemini.js";
 import { createArchetypeProfilerPipelineWithSink } from "../transform/archetype-profiler/pipeline.js";
 import { TransformerBQReaderLive } from "../transform/bq-reader-live.js";

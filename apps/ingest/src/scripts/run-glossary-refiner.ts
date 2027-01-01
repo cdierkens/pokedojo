@@ -9,12 +9,11 @@
  *   --since ISO   Only process items newer than this date
  *   --dry-run     Extract and aggregate terms but don't write to Firestore
  */
-import { GlossaryQueriesLive } from "@pokedojo/db";
+import { FirestoreClientLive, GlossaryQueriesLive } from "@pokedojo/db";
 import { GlossaryQueries } from "@pokedojo/db";
 import { Effect, Layer, Logger, LogLevel } from "effect";
 
 import { BigQueryClientLive } from "../bigquery/client.js";
-import { FirestoreClientLive } from "../firestore-client.js";
 import { GeminiService, GeminiServiceLive } from "../summarize/gemini.js";
 import { TransformerBQReaderLive } from "../transform/bq-reader-live.js";
 import { aggregateExtractedTerms } from "../transform/glossary-refiner/aggregate-terms.js";

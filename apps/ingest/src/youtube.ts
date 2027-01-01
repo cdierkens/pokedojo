@@ -4,12 +4,11 @@
  * legacy newsletter pipeline until it is migrated.
  */
 import { HttpClient, HttpClientRequest } from "@effect/platform";
+import { FirestoreClient } from "@pokedojo/db";
 import { toRecord } from "@pokedojo/logic";
 import { Context, Effect, Layer } from "effect";
 import * as S from "effect/Schema";
 import { fetchTranscript } from "youtube-transcript";
-
-import { FirestoreClient } from "./firestore-client.js";
 
 // --- Errors ---
 

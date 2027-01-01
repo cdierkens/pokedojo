@@ -4,11 +4,11 @@
  *
  * Used to dampen over-representation of a single creator across consecutive editions.
  */
+import { FirestoreClient } from "@pokedojo/db";
+import { toRecord } from "@pokedojo/logic";
 import { Context, Data, Effect, Layer } from "effect";
 
 import type { EditionDocument } from "./store.js";
-
-import { FirestoreClient } from "./store.js";
 
 // --- Types ---
 
@@ -226,21 +226,13 @@ function toCreatorAppearance(raw: unknown): CreatorAppearance {
   };
 }
 
-function toRecord(value: unknown): Record<string, unknown> {
-  if (typeof value === "object" && value !== null) {
-    // Object.fromEntries + Object.entries is assertion-free
-    return Object.fromEntries(Object.entries(value));
-  }
-  return {};
-}
-
 // --- Live layer (uses FirestoreClient directly) ---
 
 export const CreatorHistoryLive = Layer.effect(
   CreatorHistory,
   Effect.map(FirestoreClient, (client) =>
     serviceForCollection(
-      firestoreCollection(client.instance.collection(COLLECTION)),
+      firestoreCollection(client.db.collection(COLLECTION)),
       () => new Date(),
     ),
   ),

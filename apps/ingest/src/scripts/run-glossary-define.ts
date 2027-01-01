@@ -13,10 +13,9 @@
  *   --min-sources N   Minimum distinct sources threshold (default: 1)
  *   --dry-run         Show what would be defined but don't write to Firestore
  */
-import { GlossaryQueries, GlossaryQueriesLive } from "@pokedojo/db";
+import { FirestoreClientLive, GlossaryQueries, GlossaryQueriesLive } from "@pokedojo/db";
 import { Effect, Layer, Logger, LogLevel } from "effect";
 
-import { FirestoreClientLive } from "../firestore-client.js";
 import { GeminiService, GeminiServiceLive } from "../summarize/gemini.js";
 import { executeDefinitionPass, filterEligibleTerms } from "../transform/glossary-refiner/pass-definition.js";
 import { publishDefinedTerms } from "../transform/glossary-refiner/publish.js";
