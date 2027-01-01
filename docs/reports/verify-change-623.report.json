@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #623",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Validated head 30ed677012269bad1160f166040205158e2fe5f8 on branch fix/623-dependency-toolchain in worktree .worktrees/fix-623-dependency-toolchain, with code head 47caf86d1f31f96f19196e08f351ce0e1195cd6d and latest review round 2 pass/proceed confidence 88, 0 missing audits at docs/reports/review-change-623-round-2.report.json. Working tree clean before validation report; review round 2 confirmed review-1 F1 fixed and left only low-severity advisory notes."
+    },
+    {
+      "id": "command-frozen-install",
+      "status": "pass",
+      "evidence": "After repairing a locally corrupted node_modules entry with `pnpm install --frozen-lockfile --force` (exit 0), `pnpm install --frozen-lockfile` exited 0 with lockfile up to date and no lockfile diff."
+    },
+    {
+      "id": "command-manifest",
+      "status": "pass",
+      "evidence": "Node manifest assertions exited 0: packages/types and packages/db devDependencies.vitest are both catalog:, apps/web has none of react-markdown/remark-gfm/zod/zodix, and apps/ingest dependencies.tsx is ^4.22.3 with no devDependencies.tsx."
+    },
+    {
+      "id": "command-source-scan",
+      "status": "pass",
+      "evidence": "`rg` source scan excluding node_modules, .git, pnpm-lock.yaml, package.json, and docs across apps, packages, scripts, and infra exited 1 with 0 matching lines, confirming no remaining source references to react-markdown, remark-gfm, zod, or zodix."
+    },
+    {
+      "id": "command-lockfile-check",
+      "status": "pass",
+      "evidence": "`grep -nE 'vitest@2\\.1\\.9|vite@5\\.4\\.21|specifier: \\^2\\.1\\.8' pnpm-lock.yaml` exited 1 with 0 matching lines; lockfile retains zod@3.25.76 for root dev tooling and removes zod@4.4.3, react-markdown, remark-gfm, and zodix as expected."
+    },
+    {
+      "id": "command-vitest-versions",
+      "status": "pass",
+      "evidence": "`pnpm --filter @pokedojo/types exec vitest --version`, `pnpm --filter web exec vitest --version`, and `pnpm --filter @pokedojo/db exec vitest --version` all exited 0 and reported vitest/4.1.7."
+    },
+    {
+      "id": "command-types-build-layout",
+      "status": "pass",
+      "evidence": "`rm -rf packages/types/dist && pnpm --filter @pokedojo/types build` exited 0; packages/types/dist/index.js exists, packages/types/dist/src/index.js and packages/types/dist/vitest.config.js do not exist, and build still emits 14 compiled *.test.js files under dist as before."
+    },
+    {
+      "id": "command-types-discovery",
+      "status": "pass",
+      "evidence": "With packages/types/dist present, `pnpm --filter @pokedojo/types exec vitest list --filesOnly` exited 0 and listed exactly 14 test files, all under src/...; 0 dist/ paths were listed."
+    },
+    {
+      "id": "command-types-tests",
+      "status": "pass",
+      "evidence": "With packages/types/dist present, `pnpm --filter @pokedojo/types test` exited 0 and reported Test Files 14 passed (14), Tests 120 passed (120) on Vitest 4.1.7."
+    },
+    {
+      "id": "command-types-typecheck-lint",
+      "status": "pass",
+      "evidence": "`pnpm --filter @pokedojo/types typecheck` exited 0 and `pnpm --filter @pokedojo/types lint` exited 0, confirming vitest.config.ts is covered by projectService/typecheck without a default-project exception."
+    },
+    {
+      "id": "command-web-tests",
+      "status": "pass",
+      "evidence": "First `pnpm --filter web test` run under host load average 23-94 failed one async render test (workshop-deck-route-component.test.tsx tracks builder-card-add outcomes without card names) with an empty body after 132s. Targeted rerun passed 1 file/9 tests, and full rerun passed Test Files 103 passed (103), Tests 861 passed (861)."
+    },
+    {
+      "id": "command-web-build",
+      "status": "pass",
+      "evidence": "`pnpm turbo build --filter=web` exited 0 (2 tasks successful, 1 cached) with React Router production build completed."
+    },
+    {
+      "id": "command-ingest-tests",
+      "status": "pass",
+      "evidence": "`pnpm --filter @pokedojo/ingest test` exited 0 with Test Files 124 passed (124), Tests 1226 passed (1226)."
+    },
+    {
+      "id": "command-ingest-deploy",
+      "status": "pass",
+      "evidence": "`rm -rf /tmp/p623-ingest-out && pnpm --filter @pokedojo/ingest deploy --prod /tmp/p623-ingest-out` exited 0; /tmp/p623-ingest-out/node_modules/.bin/tsx is executable and `tsx --version` printed `tsx v4.22.3` (host node v26.5.0)."
+    },
+    {
+      "id": "command-dockerfile-static",
+      "status": "pass",
+      "evidence": "Static Dockerfile checks passed: no `npm install -g tsx`; line 33 contains `RUN ./node_modules/.bin/tsx --version`; line 38 contains `CMD [\"./node_modules/.bin/tsx\", \"src/main.ts\"]`."
+    },
+    {
+      "id": "command-docker-build",
+      "status": "pass",
+      "evidence": "`docker build --platform linux/amd64 -f apps/ingest/Dockerfile -t pokedojo-ingest:623 .` exited 0; build log line contains `tsx v4.22.3`; image is `sha256:d43347218841a463acb2464cdeb3ef56d2dac0c0fabcdd5ae55cadfd442d17ce` amd64/linux. Default arm64 build fails in the unchanged amd64 Chrome apt block, so production linux/amd64 was used."
+    },
+    {
+      "id": "command-docker-runtime",
+      "status": "pass",
+      "evidence": "`docker run --rm --platform linux/amd64 pokedojo-ingest:623 ./node_modules/.bin/tsx --version` exited 0 and printed `tsx v4.22.3` (node v24.24.0). `docker run --rm --platform linux/amd64 --entrypoint sh pokedojo-ingest:623 -c 'command -v tsx'` exited 127 with empty output, proving no global tsx."
+    },
+    {
+      "id": "command-container-health",
+      "status": "pass",
+      "evidence": "Container started from pokedojo-ingest:623 on port 18080; `/health` returned `ok` on attempt 9 and final health was `ok`; logs showed Firestore initialization and `🚀 Ingest server starting on :8080 (local mode)`; container stopped cleanly."
+    },
+    {
+      "id": "command-docs",
+      "status": "pass",
+      "evidence": "Direct docs grep assertions all exited 0: removed old zod/zodix/react-markdown/remark-gfm rows and old tension headings absent; `no direct Zod or zodix dependency`, `Ingest production runtime from the frozen lockfile`, retained markdown-to-jsx and @effect/schema rows, and CHROME_VERSION note present and matching."
+    },
+    {
+      "id": "command-workspace-checks",
+      "status": "pass",
+      "evidence": "`pnpm lint` exited 0 (9/9 tasks); `pnpm typecheck` exited 0 (11/11 tasks); `pnpm test` exited 0 (11/11 tasks cached after full serialized `pnpm exec turbo test --concurrency=1` pass; types 14/120, logic 682, ui 97, db 372, ingest-framework 78, email 12, web 861, ingest 1226, scripts 125); `git diff --check` exited 0."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Catalog toolchain: packages/types and packages/db use vitest catalog:; all three package version checks report vitest/4.1.7; lockfile has no vitest@2.1.9 or vite@5.4.21; types tests pass under 4.1.7."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "Vitest dist exclusion and build layout: packages/types/vitest.config.ts exists, clean build yields dist/index.js with no dist/src or dist/vitest.config.js, vitest list with dist present has only 14 src test files, and types test/typecheck/lint pass."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "Unused web dependencies removed: apps/web manifest has no react-markdown, remark-gfm, zod, or zodix; source scan has 0 hits; web tests 103/861 pass; web production build passes."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "Lockfile refreshed without unrelated upgrades: frozen install passes; lockfile diff adds only tsx production dependency position, catalog specifier changes, and prunes old toolchain/markdown packages with no added package resolutions or changed integrity entries."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "Ingest image reproducible runtime: tsx is in production dependencies; deploy output carries local tsx v4.22.3; Dockerfile has no global tsx install, checks local version during build, and runs local CMD; linux/amd64 image builds, reports tsx v4.22.3, has no global tsx, serves /health ok, and logs normal startup."
+    },
+    {
+      "id": "criterion-6",
+      "status": "pass",
+      "evidence": "Version baseline matches actual dependencies: stale Zod/zodix and React Markdown/Remark GFM rows removed, Zod transitive note added, stale Zod and Vitest tension headings removed with renumbered remaining sections, tsx lockfile-backed runtime and Chrome pin retained."
+    },
+    {
+      "id": "criterion-7",
+      "status": "pass",
+      "evidence": "Repository checks and scope: pnpm lint, pnpm typecheck, pnpm test, frozen install, and git diff --check exit 0; final code change covers exactly 10 expected files across manifests, lockfile, Dockerfile, docs baseline, and packages/types config/tsconfig split, with no unrelated application or workflow changes."
+    },
+    {
+      "id": "criterion-8",
+      "status": "pass",
+      "evidence": "Review and acceptance path: review round 1 finding F1 was fixed via spec review-1 revision; review round 2 passed at confidence 88 with behavior-plan and security lenses clean and five low-severity advisory notes only; no blocking or escalation findings remain."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "Ticket #623 Manual QA checkbox is checked with concrete validation evidence: linux/amd64 build log tsx v4.22.3, image local tsx v4.22.3, global command -v tsx exit 127 empty, image sha256:d43347218841a463acb2464cdeb3ef56d2dac0c0fabcdd5ae55cadfd442d17ce, /health ok, startup log on :8080 local mode, and platform note."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Initial `pnpm install --frozen-lockfile` failed because local node_modules lacked package.json for msgpackr-extract; repaired with `pnpm install --frozen-lockfile --force` exit 0 without changing lockfile or tracked files, and subsequent frozen install passed.",
+      "impact": "low",
+      "validation": "Repair command exit 0; final frozen install exit 0; git status clean."
+    },
+    {
+      "text": "Host load average 23-94 caused isolated 5-132s timeouts in unrelated web/scripts/logic tests; reruns isolated or serialized passed, and no failure was caused by the change.",
+      "impact": "low",
+      "validation": "Web targeted test 9/9 and full web suite 103/861 passed on rerun; serialized turbo test passed 11/11 tasks; final pnpm test exit 0; lint/typecheck exit 0."
+    },
+    {
+      "text": "Docker runtime validation used --platform linux/amd64 because local Apple Silicon defaults to arm64 and the unchanged Chrome deb is amd64-only; production builds are linux/amd64.",
+      "impact": "low",
+      "validation": "Full linux/amd64 build exit 0; image version, no-global-tsx, /health, and startup log checks passed."
+    },
+    {
+      "text": "Review round 2 left five low-severity advisory items (bare tsc noEmit hardening, stale-dist clean step, automated discovery assertion, zod subpath regex, stronger docs row assertions) that are non-blocking and do not invalidate completed validation evidence.",
+      "impact": "low",
+      "validation": "Review report marks all five advisory with pass/proceed confidence 88 and no missing audits; validation performed clean build, count assertions, and retained-row checks directly."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All required commands, criteria, and manual QA passed at validated head 30ed677/code head 47caf86, including types dist-present discovery 14/120, build layout preservation, web tests/build, ingest tests/deploy output, full linux/amd64 Docker build/runtime/health, docs assertions, and workspace lint/typecheck/test. Residual risks are environment-induced test timeouts resolved by isolated/serialized reruns and optional advisory hardening noted by review round 2; production deployment remains release-stage and follow-up work. Missing audits: none. What would raise confidence: release-change review of the release plan, PR CI runs, and post-merge deploy/follow-up verification.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "verify.checks_run": 29,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 8,
+    "verify.criteria_verified": 8,
+    "verify.manual_qa_required": 1,
+    "verify.confidence": 92,
+    "verify.audits_missing": 0
+  }
+}
