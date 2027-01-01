@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Plan check for 2027-01-01-package-boundaries",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "fail",
+      "evidence": "Read plan docs/plans/2027-01-01-package-boundaries.md and ticket #624 via gh issue view. Most ticket requirements are preserved (web dependency removal, ingest root export, deep import cleanup, lint rule, runtime/Cloud Run concern), but CA-1 shows the plan substitutes declared @pokedojo/ingest subpaths for the ticket's explicit constraint to move the shared meta helpers to a public module or a scripts-local wrapper over a public API, and rephrases that intended outcome in the Ticket section. Static checks confirm 42 total deep import lines in apps/ingest (41 non-test across 24 files plus sources/registry.test.ts), web package.json:33 dependency, zero web source imports, and scripts relative imports matching the plan."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Chosen approach (framework root export plus BatchLoaderLive, named apps/ingest exports subpaths for scripts, custom ESLint workspace-boundaries rule, keep frontmatter import as documented exception) is grounded in repo reads: packages/ingest-framework/src/index.ts exports Source/WorkUnit/context types and all Live layers except BatchLoaderLive, which batch-loader.ts:37 defines; packages/db/package.json uses explicit named exports; packages/config/eslint.config.js already loads repo-local rules and package.json runs eslint-rules/*.test.js with node --test; scripts relative imports are 13 lines across 6 files matching scope; tradeoffs (scripts->@pokedojo/ingest dependency, exposed app modules, Cloud Run packaging) and rejected alternatives are recorded. The incorrect ./collected subpath citation is tracked under plan-evidence and does not undermine the approach's grounding."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "CA-2 and CA-3 cite concrete repo discrepancies. Static scan: grep -rn '@pokedojo/ingest-framework/src/' over apps/packages/scripts/infra returns 42 lines across 25 files, of which 41 lines across 24 files are non-test and 1 line is apps/ingest/src/sources/registry.test.ts; plan line 93 says 24 files including registry.test.ts and line 111 says 41 deep import lines including registry.test.ts. packages/db/package.json:10 declares './collections', not './collected' as plan line 62 states; its other named exports are ./scoped-db, ./seed, ./seed/scenarios, ./seed/types, ./newsletter-verb. Verified other cited facts: apps/web/package.json:33 has @pokedojo/ingest-framework: workspace:* with no web source imports; packages/db/src/queries/ingest-status.ts:10 carries the prohibition comment; scripts relative imports at meta-bq.ts:10,12, commands/meta.ts:30, commands/transcripts.ts:12-21, glossary-firestore-verify.ts:7, glossary-seed.ts:9-11, glossary-seed.test.ts:8; packages/config/package.json test glob matches; apps/ingest/Dockerfile:9-10,38 matches deploy and tsx command; HEAD and origin/main both f942d4171faa28bfab87e2cd58667950e789e52b; all deep-imported framework symbols except BatchLoaderLive are already root-exported."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "fail",
+      "evidence": "CA-1: the Decisions line 76 decision to expose scripts-facing ingest modules as named @pokedojo/ingest subpaths and add a scripts workspace dependency on the app is recorded as agent/routine/reversible while it conflicts with ticket #624's settled constraint 'Move shared meta helpers to a public module or a scripts-local wrapper over public API' and audit F2's fix direction 'move the shared meta helpers into an exported package module or a scripts-local wrapper over a public ingest API'. Other decisions (root framework export, frontmatter out of scope, keep raw-items path) are recorded and consistent with ADR 0011 and repo docs."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "fail",
+      "evidence": "CA-1: the plan adopts a third scope option (declared public subpaths on apps/ingest plus scripts->@pokedojo/ingest dependency) instead of the ticket-stated move/extraction, labels it agent/routine/reversible at line 76, and records no human decision or ticket amendment for the deviation. All other choices are reversible manifest/import/lint changes, Open questions is None, and no production release/tag/flag/data migration is authorized."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Behavior and systems model covers actors and triggers for ingest deploy/start, scripts tsx/typecheck subpath resolution, lint in CI/local, and developer re-adding forbidden imports; failure and recovery covers missing framework root export, blocked package exports resolution, pnpm deploy omitting a workspace package, lint false positives, and unrelated lockfile churn. Slice sections repeat failure paths and rollback/stop criteria. Static facts support the model: apps/ingest/Dockerfile:9-10 deploy command and :38 tsx start, scripts tsconfig extends Bundler moduleResolution, apps/ingest tsconfig NodeNext, packages/config eslint config loads rules, and scripts frontmatter import is outside /src/."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Three slices each carry Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback or stop. Slice 1 yields ingest importing the framework public entrypoint; Slice 2 yields the web dependency removal and scripts public-subpath consumption; Slice 3 yields the tested lint enforcement. Ordering is valid: Slice 3 depends on Slices 1-2 for a clean lint baseline; no impossible ordering or purely horizontal layer without observable value was found. The Slice 1 line-count error is a citation/scope-count defect recorded under CA-2 rather than a slice-order or value failure, and acceptance uses a repo-wide grep that still covers the test file."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "CA-4: ticket #624 done criteria require pnpm lint, pnpm typecheck, and pnpm test to pass and Cloud Run bundling/externalization to stay intact. Slice verification only runs filtered commands: Slice 1 framework test plus ingest typecheck/test; Slice 2 scripts test/typecheck, ingest test, web test, frozen install, lockfile diff; Slice 3 config test, repo-wide pnpm lint, targeted eslint replay. No slice runs repo-wide pnpm typecheck or pnpm test. Approach line 71 and risk line 143 mention a prod deploy dry check and ingest start/module graph under tsx, but no slice verification defines that command or expected output. Ticket follow-up/Manual QA (run pnpm ops and a web build after release) is not carried into plan verification or risks. Static verification commands were not executed by this checker."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and stop points cover Cloud Run bundling/externalization with a deploy dry check and tsx module-graph check, lockfile churn stop if unrelated resolutions move, lint false positives with RuleTester before enablement, the remaining frontmatter cross-app import as follow-up, #625 overlap ordering, and per-slice rollback/stop criteria. No production tag, deploy config, flag, or data migration is authorized; changes are manifest, lockfile, import, and lint changes reversible per slice."
+    },
+    {
+      "id": "plan-docs",
+      "status": "fail",
+      "evidence": "CA-5: agent-patterns/adding-ingest-source.md:25 currently documents the exact forbidden import '@pokedojo/ingest-framework/src/source.js', and agent-patterns/architecture.md has a Package Boundaries table that lacks the new apps/web->@pokedojo/ingest-framework prohibition and the deep /src/ boundary rule. Both are indexed in agent-patterns/README.md. Plan line 27 says update docs where imports or boundary convention would mislead, but Slice 1 says docs updates none required (line 115) and Slice 3 only checks docs/agents/README.md for a fitting page (line 137); docs/agents/README.md has no architecture page, yet the authoritative package-boundaries doc is agent-patterns/architecture.md outside that index."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Plan includes ## Planning lenses with API lens and triggers (package exports maps, workspace dependency edges, ESLint boundary rule contract). Reused pieces resolve in repo: packages/ingest-framework/src/index.ts root exports (BatchLoaderLive the only missing symbol, defined at batch-loader.ts:37), packages/db/package.json explicit named exports pattern, packages/config/eslint-rules/raw-items-access.js and raw-items-access.test.js RuleTester style, scripts/package.json workspace dependency style. Missing shared pieces (@pokedojo/ingest named subpaths, workspace-boundaries rule) map to Slices 2 and 3 with tests/typecheck and rule justification (Approach lines 63-64, rejected no-restricted-imports-only alternative). No new shared piece lacks inventory citation or recorded justification."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter has title 'Route ingest and web imports through package boundaries', status draft, date 2027-01-01; filename docs/plans/2027-01-01-package-boundaries.md matches date and lowercase kebab slug. write-plan SKILL.md requires status: draft before human approval and active only after explicit approval. Worktree branch is refactor/624-package-boundaries at HEAD f942d4171faa28bfab87e2cd58667950e789e52b equal to origin/main; the plan is a new untracked file and no earlier dated package-boundaries record exists to rewrite. No prior challenge report exists for this key, so this is round 1. Destination docs/reports/challenge-artifact-plan-2027-01-01-package-boundaries-round-1.report.json did not exist; docs and docs/reports resolve inside the worktree with no symlink components and no destination symlink; report written via exclusive no-follow temp file renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CA-1",
+      "severity": "medium",
+      "summary": "The plan replaces the ticket's explicit shared-meta-helper constraint with declared @pokedojo/ingest subpaths and a scripts->@pokedojo/ingest dependency, recorded as an agent routine decision. Trigger: ticket #624 constraints require 'Move shared meta helpers to a public module or a scripts-local wrapper over public API' and intended outcome says shared meta helpers live behind a public API; the plan keeps apps/ingest/src/scripts/meta-analysis.ts in place, maps ./scripts/meta-analysis as an app subpath, rephrases the ticket outcome at plan line 15, and lists the choice at line 76 as agent/routine/reversible without human approval or ticket amendment. Consequence: accepting the plan would authorize a third approach that may not satisfy the ticket's done criteria and creates an app-as-library dependency edge without an explicit scope decision. Fix: either add a slice moving the shared meta helpers into an exported package/public module or a scripts-local wrapper over public API, or record the declared-subpath alternative as a scope/approach decision requiring human approval and update the ticket contract accordingly before spec.",
+      "evidence": "docs/plans/2027-01-01-package-boundaries.md lines 15, 25, 68, 76, 84; ticket #624 body Constraints and done criteria and Intended outcome via gh issue view 624; docs/audits/2026-12-29-pokedojo.md F2 fix direction; apps/ingest/src/scripts/meta-analysis.ts exists under apps/ingest/src and scripts/package.json currently has no @pokedojo/ingest dependency.",
+      "location": "docs/plans/2027-01-01-package-boundaries.md Ticket line 15, Scope line 25, Decisions line 76, Rejected alternatives line 84"
+    },
+    {
+      "id": "CA-2",
+      "severity": "low",
+      "summary": "Deep-import counts and the registry.test.ts inclusion are misstated in Repo facts and Slice 1 scope. Trigger: plan line 93 says deep imports occur in 24 files including sources/registry.test.ts, and line 111 says all 41 deep import lines in apps/ingest/src including sources/registry.test.ts. Static scan finds 42 lines across 25 files: 41 non-test lines in 24 non-test files plus 1 line in apps/ingest/src/sources/registry.test.ts. Consequence: an implementer treating the slice scope as 41 lines that include the test file could miscount coverage or skip the test import during edits, though the acceptance grep still covers it. Fix: state 41 non-test lines across 24 files plus the one test line in sources/registry.test.ts (42 lines across 25 files) and make Slice 1 scope explicitly 42.",
+      "evidence": "grep -rn '@pokedojo/ingest-framework/src/' apps packages scripts infra --include=*.ts --include=*.tsx --include=*.js --include=*.mts returns 42 lines / 25 files; excluding *.test.* returns 41 lines / 24 files; apps/ingest/src/sources/registry.test.ts:1 is the one test line.",
+      "location": "docs/plans/2027-01-01-package-boundaries.md Repo facts line 93 and Slice 1 Scope line 111"
+    },
+    {
+      "id": "CA-3",
+      "severity": "low",
+      "summary": "The packages/db subpath pattern citation names a non-existent export. Trigger: plan line 62 says packages/db already uses named exports subpaths ./seed, ./collected, ./scoped-db. packages/db/package.json declares ./collections, not ./collected. Consequence: the cited fact does not resolve and an implementer mirroring the pattern sees a wrong subpath name. Fix: cite ./collections (with ./seed and ./scoped-db) or list the actual exports.",
+      "evidence": "packages/db/package.json exports: '.', './collections', './newsletter-verb', './scoped-db', './seed', './seed/scenarios', './seed/types'; no ./collected entry.",
+      "location": "docs/plans/2027-01-01-package-boundaries.md Approach line 62"
+    },
+    {
+      "id": "CA-4",
+      "severity": "medium",
+      "summary": "Slice verification does not cover the ticket's repo-wide checks or the stated Cloud Run deploy check. Trigger: plan Done criteria line 16 requires pnpm lint, pnpm typecheck, and pnpm test to pass, and Approach line 71 / Risk line 143 say verification includes a prod deploy dry check showing @pokedojo/ingest-framework is present and resolveable plus ingest starting or loading its module graph under tsx. Slice 1 verification (line 114) runs only filtered framework test, ingest typecheck, ingest test, and grep; Slice 2 (line 125) runs frozen install, scripts test/typecheck, ingest test, web test, and lockfile inspection; Slice 3 (line 136) runs config test, pnpm lint, and targeted eslint. No slice runs repo-wide pnpm typecheck or pnpm test, no slice defines the deploy dry-check command/evidence, and ticket follow-up (pnpm ops and web build after release) is not carried. Consequence: the implementation could satisfy every listed slice check while failing the ticket's done criteria or deploy resolution, and the plan's own claim that verification includes the deploy check is unsupported. Fix: add explicit final or per-slice commands for repo-wide pnpm lint, pnpm typecheck, and pnpm test; define the pnpm --filter @pokedojo/ingest deploy --prod output check and tsx module-load/start evidence in a slice; carry ticket manual QA/follow-up into plan verification or risks.",
+      "evidence": "docs/plans/2027-01-01-package-boundaries.md lines 16, 71, 114, 125, 136, 143; ticket #624 Constraints and done criteria and Follow-up via gh issue view 624; package scripts/package.json test/typecheck/lint and root package.json lint/typecheck/test scripts.",
+      "location": "docs/plans/2027-01-01-package-boundaries.md Done criteria line 16, Approach line 71, Slice verification lines 114/125/136, Risks line 143"
+    },
+    {
+      "id": "CA-5",
+      "severity": "medium",
+      "summary": "Plan docs updates miss the existing agent-patterns docs that document the old deep import and package-boundaries convention. Trigger: agent-patterns/adding-ingest-source.md:25 instructs new source authors to import '@pokedojo/ingest-framework/src/source.js', which Slice 1 removes and Slice 3's lint rule rejects; agent-patterns/architecture.md has a Package Boundaries table that omits the new apps/web->@pokedojo/ingest-framework prohibition and the deep /src/ rule. Plan line 27 says update docs where member imports or boundary convention would mislead, but Slice 1 line 115 says docs updates none required and Slice 3 line 137 only checks docs/agents/README.md for a fitting page, while both files are indexed by agent-patterns/README.md. Consequence: after implementation the indexed agent docs would still teach an import rejected by lint and omit the enforced boundary convention, causing rework for source authors. Fix: add doc updates to Slice 1/Slice 3 to change adding-ingest-source.md to the root @pokedojo/ingest-framework import and add the forbidden web edge and deep /src/ ban to architecture.md Package Boundaries, or explicitly record why no doc change is needed.",
+      "evidence": "agent-patterns/adding-ingest-source.md:25; agent-patterns/architecture.md Package Boundaries table; agent-patterns/README.md lists architecture.md and adding-ingest-source.md; docs/plans/2027-01-01-package-boundaries.md lines 27, 115, 133, 137.",
+      "location": "docs/plans/2027-01-01-package-boundaries.md Scope line 27, Slice 1 Docs updates line 115, Slice 3 Scope/Docs updates lines 133 and 137"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The checked artifact is the untracked draft plan docs/plans/2027-01-01-package-boundaries.md in worktree .worktrees/refactor-624-package-boundaries on branch refactor/624-package-boundaries at HEAD f942d4171faa28bfab87e2cd58667950e789e52b (same as origin/main); status draft is correct before human approval and no prior challenge round exists for key 2027-01-01-package-boundaries.",
+      "impact": "low",
+      "validation": "write-plan SKILL.md requires status draft before approval and active only after explicit approval; git rev-parse and ls of docs/reports confirm HEAD and absence of prior round reports; worktree status showed only the untracked plan before this check."
+    },
+    {
+      "text": "This was a static read-only check: no target tests, builds, installs, lint, typecheck, or deploy commands were executed for evidence. One attempted pnpm dev sdlc status --ticket 624 --json call failed before running because the local Turborepo platform binary was missing; it produced no state or evidence and no code, ticket, plan, spec, or other docs were modified.",
+      "impact": "low",
+      "validation": "Implementation must run the planned verification commands, including repo-wide lint/typecheck/test and the ingest deploy dry check, after findings are fixed."
+    },
+    {
+      "text": "The ticket source chain was read as supplied: audit docs/audits/2026-12-29-pokedojo.md with F2/candidate 4, audit report docs/reports/audit-architecture-2026-12-29-pokedojo.report.json outcome pass/proceed, and passing challenge report docs/reports/challenge-artifact-audit-2026-12-29-pokedojo-round-3.report.json confidence 90 with 0 findings and 0 missing audits.",
+      "impact": "low",
+      "validation": "Read ticket #624 via gh issue view, the audit markdown, the audit report JSON, and round-3 challenge report JSON directly in the worktree."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check verified all 12 plan checklist ids against the plan, ticket #624 via gh issue view, audit F2 and source reports, package manifests, repo-wide import scans for package /src/ and cross-workspace relative imports, ESLint config and RuleTester harness, scripts imports, Dockerfile, tsconfigs, and indexed docs. Five supported findings remain: medium CA-1 ticket-constraint/scope deviation for shared meta helpers, medium CA-4 missing repo-wide checks and deploy verification command, medium CA-5 stale agent-patterns docs, and low CA-2/CA-3 citation count and subpath errors. Risks open (4): ticket interpretation of declared app subpaths versus moving shared meta helpers needs revision or human acceptance; repo-wide typecheck/test and deploy dry check are not defined/executed; agent-patterns docs updates are missing from slices; implementation-time lint false positives and tsx/export resolution remain to be exercised in the planned verification. Missing audits: none (challenge.audits_missing=0). What would raise confidence: fix CA-1 through CA-5, add explicit full-check and deploy dry-check verification commands, update the two agent-patterns docs or record a justified doc decision, correct the two citations/counts, then run a fresh plan challenge round 2; verify by static reads of revised plan and cited files without running target commands.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 1 returns partial/revise with five supported findings (three medium, two low), confidence 82 is at or above the default 80 threshold, no required audit is missing, no checklist check is not_run, no high or critical finding exists, and this is the first round so the consecutive-revise cap does not apply.",
+      "CA-1 requires the producer either to follow the ticket's shared-meta-helper constraint or bring the declared-subpath alternative to the human as a scope decision; CA-2 through CA-5 are plan edits and verification/doc corrections. After revision, request a fresh plan challenge in a new context."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 5,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

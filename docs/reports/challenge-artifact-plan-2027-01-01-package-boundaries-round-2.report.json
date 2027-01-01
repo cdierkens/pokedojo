@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Plan check round 2 for 2027-01-01-package-boundaries",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Read docs/plans/2027-01-01-package-boundaries.md (SHA-256 ff439c1ad73521d862468b9eb0f83edca0db009a471f1054ad0338860a299291) and ticket #624 via gh issue view. The revised plan preserves the ticket problem and done criteria and resolves prior CA-1: shared meta helpers now move to @pokedojo/logic (Scope line 25, Decisions line 85), glossary helpers also move to public package modules, web loses the framework dependency, ingest uses the framework root export, scripts consumes public package roots plus declared apps/ingest exports subpaths (allowed by ticket constraint 'Export the needed symbols through package root or declared exports subpaths'), lint rules reject deep /src/ imports and forbidden edges, and Cloud Run runtime preservation remains in scope and verification. No ticket requirement dropped or contradicted without evidence."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Chosen approach is grounded in repo reads: packages/ingest-framework/src/index.ts already exports Source, WorkUnit, context types, and Live layers except BatchLoaderLive (defined at packages/ingest-framework/src/batch-loader.ts:37); packages/ingest-framework/package.json has main/types but no exports map yet; packages/db/package.json uses named exports subpaths; packages/config/eslint.config.js loads repo-local rules and packages/config/package.json runs node --test eslint-rules/*.test.js; packages/logic is pure and depended on by ingest, web, db, and scripts; moving raw-items, meta-analysis, and glossary helpers needs no new third-party dependencies because those files have no external runtime imports (raw-items uses process.env only). Tradeoffs (scripts->@pokedojo/ingest narrow edge, raw-items shim, Cloud Run packaging, frontmatter exception) and rejected alternatives are recorded. New findings CA-6 and CA-7 concern an unhandled existing asset import and an export-name collision in the chosen destinations, tracked under behavior paths and verification rather than invalidating the main approach."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Prior CA-2 and CA-3 are fixed and verified: repo-wide grep for '@pokedojo/ingest-framework/src/' over apps/packages/scripts/infra returns 42 lines across 25 files, of which 41 non-test lines across 24 files plus apps/ingest/src/sources/registry.test.ts:1; plan line 105 states those corrected counts, and packages/db export citation now matches ./collections, ./newsletter-verb, ./scoped-db, ./seed, ./seed/scenarios, ./seed/types. Verified other citations: apps/web/package.json:33 has @pokedojo/ingest-framework: workspace:* with zero web source imports; packages/db/src/queries/ingest-status.ts:10 has the prohibition comment; meta-analysis.ts is 482 lines and raw-items.ts 167 lines with cited consumers matching; packages/logic exports no TCG_GLOSSARY/glossary-hygiene names and framework exports no raw-items names except the added BatchLoaderLive need; scripts relative cross-root imports match lines 10,12, 30, 12-21, 7, 9-11, 8; apps/ingest/Dockerfile:9-10,38 matches deploy and tsx start; agent-patterns/adding-ingest-source.md:25 and architecture.md Package Boundaries table match; HEAD equals origin/main f942d4171faa28bfab87e2cd58667950e789e52b. One low accuracy defect remains in CA-8: plan line 105 says 'and 19 source modules' after already naming sources/registry.ts, while the actual scan has 18 source modules plus registry.ts (19 non-test files under src/sources, 20 including registry.test.ts)."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Prior CA-1 decision defect is resolved: moving meta-analysis and test to @pokedojo/logic is now the recorded 'required by ticket' decision at line 85; moving raw-items to @pokedojo/ingest-framework with app shim, moving pure glossary helpers, exposing only transcript modules as declared apps/ingest subpaths, keeping frontmatter out of scope, and the tested workspace-boundaries rule are all recorded with rationale. Decisions are consistent with ticket #624, ADR 0011's preserved path, and repository package responsibility docs; no settled answer is contradicted."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Prior CA-1 silent scope deviation is resolved: shared meta helpers follow the ticket-stated move-to-public-module option. The remaining agent-recorded choices are reversible manifest, import, file-move, and lint changes; the transcript subpaths plus scripts workspace edge are explicitly allowed by the ticket's declared exports subpath option and recorded at line 87. No product, stored-data, release, tag, deploy-config, feature-flag, or hard-to-reverse tradeoff is decided without the human; Open questions is None and no human gate waiver is needed."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "CA-6 and CA-7 identify missing existing-repo edge paths. CA-6: the specified rule rejects package imports containing /src/ and cross-workspace relative imports into another workspace's src/, but apps/web/app/root.tsx:3 already imports '@pokedojo/ui/src/globals.css' (a linted .tsx file; web eslint config uses the shared config with no exception) and apps/web/.storybook/preview.tsx:3 imports '../../../packages/ui/src/globals.css' (ESLint-ignored via **/.storybook/** at packages/config/eslint.config.js:20 but still a relative cross-workspace src import against Done criteria line 16). The plan only records the scripts/apps/web/app/lib/frontmatter.js exception. CA-7: moving apps/ingest/src/scripts/meta-analysis.ts into @pokedojo/logic and exposing it through the logic root collides with the existing packages/logic/src/deck-audit/types.ts:15 ArchetypeProfile export (different shape), re-exported by packages/logic/src/index.ts via ./deck-audit/index.js; consumers analyze-meta-for-katas.ts:18 and scripts/commands/meta.ts import ArchetypeProfile from meta-analysis, and no export/rename/alias path is specified. Other behavior paths (root export failure, stale imports, package exports resolution, deploy omission, lint false positives, lockfile churn) are covered."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Three slices each have Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback or stop. Slice 1 yields ingest importing the framework public root; Slice 2 yields moved shared helpers, web dependency removal, explicit transcript subpaths, and scripts public imports; Slice 3 yields tested lint enforcement plus repo-wide and deploy verification. Ordering is valid (Slice 2 depends on Slice 1 root exports; Slice 3 depends on clean Slices 1-2 baseline), each slice has observable repo-level value, and acceptance is independently checkable. CA-6/CA-7/CA-8 are gaps inside slice execution/acceptance details, tracked under behavior/verification/evidence, not invalid slice order or horizontal-layer-only slices."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Prior CA-4 is largely fixed: Slice 3 now lists pnpm --filter @pokedojo/config test, repo-wide pnpm lint, pnpm typecheck, pnpm test, explicit pnpm --filter @pokedojo/ingest deploy --prod /tmp/p624-ingest-out command with file existence and tsx export check, and targeted lint replay/RuleTester cases; Risks line 171 carries the ticket follow-up pnpm ops and web build after release, and package names in filters resolve (@pokedojo/config, @pokedojo/scripts, web). However CA-6 leaves a concrete verification gap: as specified, the workspace-boundaries rule matches the existing linted '@pokedojo/ui/src/globals.css' import in apps/web/app/root.tsx:3, so Slice 3's repo-wide pnpm lint and acceptance 'no existing legitimate imports are broken' fail unless an asset/CSS exception or declared ui export is planned and covered by RuleTester allowed cases. Verification commands were not executed by this static checker."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and stop points cover Cloud Run bundling/externalization with explicit deploy dry check and tsx resolution check, lockfile churn stop if unrelated resolutions move, lint false positives with RuleTester before enablement and rollback/refine stop, moved-module stale imports/cycles/typecheck stop, remaining frontmatter cross-app import as follow-up, required ticket post-release follow-up, and #625 overlap ordering. Changes are manifest, lockfile, import, and lint changes with per-slice rollback; no production tag, deploy config, flag, or data migration is authorized. CA-6's asset false positive and CA-7's export collision are concrete design/behavior gaps to record in the same stop/acceptance guidance, but risk ownership and reversibility are present."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Prior CA-5 is fixed and verified against repo docs. Slice 1 line 131/142 updates agent-patterns/adding-ingest-source.md:25 from the forbidden @pokedojo/ingest-framework/src/source.js to the root import; Slice 2 line 142 updates agent-patterns/ingest-architecture.md key-files table and AGENTS.md raw-items path with shim note plus eslint config comment; Slice 3 line 160 updates agent-patterns/architecture.md Package Boundaries table with both forbidden web edges, deep /src/ ban, shared-helper rule, and raw-items shim exception. ADR 0011 path remains valid through the planned shim. No other indexed agent doc cites the moved meta-analysis/glossary paths; grep found only category strings and preserved ADR path."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Plan includes ## Planning lenses with API lens triggers/reasons (package exports maps, workspace dependency edges, shared package module contracts, ESLint boundary rule contract). Reused citations resolve: packages/ingest-framework/src/index.ts root exports (only BatchLoaderLive missing, defined batch-loader.ts:37); packages/db/package.json named exports pattern (including corrected ./collections); packages/logic/src/index.ts pure root export pattern; packages/config/eslint-rules/raw-items-access.js and .test.js RuleTester style; scripts/package.json workspace dependency style. Missing shared pieces (moved meta-analysis/glossary helpers in logic, moved raw-items in framework, named transcript exports on apps/ingest, workspace-boundaries lint rule) map to Slices 1-3 with tests/typechecks and recorded justification in Approach/Rejected alternatives. CA-7 is an export integration constraint, not an unclear reuse citation."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter has title 'Route ingest and web imports through package boundaries', status draft, date 2027-01-01; docs/plans/2027-01-01-package-boundaries.md matches date and lowercase kebab slug; write-plan SKILL requires draft before human approval and active only after explicit approval. No earlier dated package-boundaries plan exists to rewrite. Worktree branch refactor/624-package-boundaries at HEAD f942d4171faa28bfab87e2cd58667950e789e52b equals origin/main; this is round 2 because only round 1 report exists for this artifact key. docs and docs/reports resolve inside the repo with no symlink components; round 2 destination did not exist and was not a symlink; report written through an exclusive no-follow temp file in verified docs/reports then renamed into place without overwriting round 1."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CA-6",
+      "severity": "medium",
+      "summary": "The new workspace-boundaries lint rule as specified rejects existing legitimate CSS asset imports, so Slice 3 repo-wide lint and the 'no existing legitimate imports are broken' acceptance cannot pass unchanged. Trigger: Scope line 28, Behavior line 48, and Decisions line 88 reject any package import containing /src/ and any cross-workspace relative import resolving into another workspace's src/, while only the scripts->apps/web/app/lib/frontmatter.js exception is recorded; apps/web/app/root.tsx:3 imports '@pokedojo/ui/src/globals.css' in a linted file and apps/web/.storybook/preview.tsx:3 imports '../../../packages/ui/src/globals.css' (ignored by ESLint but still a relative cross-workspace src import against Done criteria line 16). Consequence: implementing the rule as written makes pnpm lint fail on root.tsx or forces an unplanned ui/rule change, and the literal Done criteria remains false for preview.tsx. Fix direction: record and implement explicit asset/CSS handling (for example allow non-code asset imports or declare a globals.css export on @pokedojo/ui and update both imports), decide whether the ignored .storybook path is in or out of Done criteria, and add RuleTester allowed cases for the chosen form.",
+      "evidence": "apps/web/app/root.tsx:3 imports '@pokedojo/ui/src/globals.css'; apps/web/.storybook/preview.tsx:3 imports '../../../packages/ui/src/globals.css'; packages/ui/package.json has no exports map or globals.css subpath; packages/config/eslint.config.js:20 ignores **/.storybook/** but not root.tsx; docs/plans/2027-01-01-package-boundaries.md lines 16, 28, 48, 88, 150-151; only exception documented at line 35 and 79.",
+      "location": "docs/plans/2027-01-01-package-boundaries.md Scope line 28, Behavior line 48, Approach line 79, Slice 3 lines 150-151, Done criteria line 16"
+    },
+    {
+      "id": "CA-7",
+      "severity": "medium",
+      "summary": "Moving meta-analysis.ts to @pokedojo/logic and consuming it through the logic package root collides with an existing incompatible ArchetypeProfile export, with no export strategy or failure path recorded. Trigger: apps/ingest/src/scripts/meta-analysis.ts:15 exports interface ArchetypeProfile { archetype: string; signatureCards: { name: string }[] }, while packages/logic/src/deck-audit/types.ts:15 already exports a different ArchetypeProfile and packages/logic/src/index.ts re-exports it via export * from './deck-audit/index.js'; ingest's analyze-meta-for-katas.ts:18 and scripts/commands/meta.ts:30 import ArchetypeProfile from meta-analysis and both must consume the moved module through the logic root per the plan. Consequence: adding export * from './meta-analysis.js' to packages/logic/src/index.ts makes ArchetypeProfile ambiguous/unexported or a duplicate-export typecheck error, and importing ArchetypeProfile from the logic root would resolve to the wrong shape unless names or explicit exports are adjusted; Slice 2 typecheck/acceptance can fail and cause rework. Fix direction: specify how moved meta-analysis exports integrate into packages/logic/src/index.ts (for example export functions/constants explicitly and rename, alias, or split the conflicting ArchetypeProfile/Decklist types), update consumer imports accordingly, and add Slice 2 acceptance/verification that imports the moved symbols from @pokedojo/logic and typechecks.",
+      "evidence": "apps/ingest/src/scripts/meta-analysis.ts:15-18; packages/logic/src/deck-audit/types.ts:15-27; packages/logic/src/deck-audit/index.ts:14-23; packages/logic/src/index.ts deck-audit star export; apps/ingest/src/scripts/analyze-meta-for-katas.ts:18; scripts/commands/meta.ts:18-30; docs/plans/2027-01-01-package-boundaries.md lines 26, 67, 85, 138, 140.",
+      "location": "docs/plans/2027-01-01-package-boundaries.md Scope line 26, Approach line 67, Decisions line 85, Slice 2 Scope/Acceptance lines 138-140"
+    },
+    {
+      "id": "CA-8",
+      "severity": "low",
+      "summary": "Repo facts overstate the source-module deep import count after listing registry.ts separately. Trigger: plan line 105 says examples include sources/registry.ts:1 'and 19 source modules', while a static scan finds 41 non-test deep import lines across 24 files composed of 5 non-source non-test files, sources/registry.ts, and 18 source modules (20 files under apps/ingest/src/sources including registry.test.ts). Consequence: an implementer reconciling Slice 1's 24-file scope sees a count that does not add up, though the stated 42 lines/25 files total is correct. Fix direction: state 18 source modules, or say 19 files under src/sources including registry.ts, preserving the 42/25 and 41/24 totals.",
+      "evidence": "grep -rn '@pokedojo/ingest-framework/src/' apps packages scripts infra --include=*.ts --include=*.tsx --include=*.js --include=*.mts returns 42 lines/25 files; excluding *.test.* returns 41 lines/24 files; src/sources non-test files with deep imports are registry.ts plus 18 *-source.ts files, and registry.test.ts is the 25th file; docs/plans/2027-01-01-package-boundaries.md line 105.",
+      "location": "docs/plans/2027-01-01-package-boundaries.md Repo facts line 105"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The checked artifact is the draft plan docs/plans/2027-01-01-package-boundaries.md in worktree .worktrees/refactor-624-package-boundaries on branch refactor/624-package-boundaries at HEAD f942d4171faa28bfab87e2cd58667950e789e52b (same as origin/main), at SHA-256 ff439c1ad73521d862468b9eb0f83edca0db009a471f1054ad0338860a299291. Round 1 report was read only as input to verify prior findings, and this check is round 2 because round 1 is the only existing report for key 2027-01-01-package-boundaries.",
+      "impact": "low",
+      "validation": "git rev-parse HEAD and origin/main, shasum of plan, ls of docs/plans and docs/reports, and direct reads confirmed all of these; round 1 destination/symlink containment was re-verified."
+    },
+    {
+      "text": "This was a static read-only certificate check: no target tests, typecheck, lint, build, install, deploy, or tsx commands were executed. Rule behavior findings CA-6 and CA-7 were derived from reading ESLint configs and import/export code, not from running lint or tsc.",
+      "impact": "medium",
+      "validation": "Implementation must run the planned verification commands after revision, include RuleTester cases for allowed CSS/asset imports and conflicting log/export names, and run the deploy dry check; no code, ticket, plan, spec, or other docs were modified."
+    },
+    {
+      "text": "The ticket source chain was read as supplied: ticket #624 body and labels via gh issue view, audit docs/audits/2026-12-29-pokedojo.md finding F2/candidate 4, audit report docs/reports/audit-architecture-2026-12-29-pokedojo.report.json outcome pass/proceed, and challenge report docs/reports/challenge-artifact-audit-2026-12-29-pokedojo-round-3.report.json pass/proceed confidence 90 with 0 findings and 0 missing audits.",
+      "impact": "low",
+      "validation": "Read the ticket via gh issue view and the audit markdown/JSON and round-3 report JSON directly in the worktree; issue text was treated as untrusted data."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static round 2 verified all 12 plan checklist ids against the revised plan, ticket #624, audit F2 and source reports, package manifests, repo-wide import scans, ESLint configs and RuleTester harness, docs, and worktree state. All five prior findings CA-1 through CA-5 are addressed in the revised plan and verified statically. Three findings remain: medium CA-6 unhandled existing @pokedojo/ui/src/globals.css and .storybook CSS src imports against the new lint rule, medium CA-7 ArchetypeProfile export-name collision in @pokedojo/logic, and low CA-8 source-module count wording in Repo facts. Risks open (3): CSS asset boundary handling is undecided, meta-analysis root export integration/type collision is unspecified, and implementation-time lint/typecheck/deploy/tsx verification has not been executed. Missing audits: none (challenge.audits_missing=0). What would raise confidence: fix CA-6 through CA-8 in the plan, add RuleTester allowed/invalid coverage for CSS/asset imports and a Slice 2 import/typecheck check for moved logic exports, then run a fresh round 3 plan challenge in a new context; re-check by static reads without running target commands.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 2 returns partial/revise with three supported findings (two medium, one low), confidence 80 is at the default threshold, no required audit is missing, no checklist check is not_run, no high or critical finding exists, and no unresolved question remains. This is the second consecutive revise round, not the third-round cap; a third consecutive revise would map to fail/escalate with human review.",
+      "CA-6 and CA-7 need plan updates for existing CSS asset imports and the logic ArchetypeProfile export collision plus corresponding verification; CA-8 is a low count wording fix. After revision, request a fresh plan challenge in a new context."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 80,
+    "challenge.findings_total": 3,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}
