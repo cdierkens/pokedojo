@@ -1,7 +1,7 @@
-import { toRecord } from '@pokedojo/logic';
 import { makeScopedDb } from '@pokedojo/db/scoped-db';
 import { registry } from '@pokedojo/db/seed';
 import { assertAllIds } from '@pokedojo/db/seed/types';
+import { toRecord } from '@pokedojo/logic';
 import { Data, Effect } from 'effect';
 
 const force = process.argv.includes('--force');

@@ -1,3 +1,4 @@
+import { toRecordFromJson } from "@pokedojo/logic";
 import * as S from "effect/Schema";
 /**
  * BigQuery `raw_items` table schema and conversion functions.
@@ -6,8 +7,6 @@ import * as S from "effect/Schema";
  * Source-specific fields live in the `metadata` JSON blob.
  */
 import { createHash } from "node:crypto";
-
-import { toRecordFromJson } from "@pokedojo/logic";
 
 import type { NewsletterItem } from "../adapters/newsletter-item.js";
 import type { EnrichedNewsletterItem } from "../adapters/newsletter-item.js";

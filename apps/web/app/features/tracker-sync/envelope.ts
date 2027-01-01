@@ -90,7 +90,7 @@ export const readCappedBody = (
   limit: number,
   drainDeadlineMs = MAX_BODY_DRAIN_MS,
 ): Effect.Effect<string, EnvelopeError | PayloadTooLargeError> =>
-  readCappedRequestBody(request, limit, drainDeadlineMs, {
+  readCappedRequestBody<EnvelopeError | PayloadTooLargeError>(request, limit, drainDeadlineMs, {
     tooLarge: () => new PayloadTooLargeError({ limit }),
     unreadable: () => new EnvelopeError({ message: "Request body could not be read", reason: "not-json" }),
   }).pipe(Effect.map((bytes) => new TextDecoder().decode(bytes)));

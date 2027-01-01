@@ -1,4 +1,4 @@
-import { cardDocId, DEFAULT_PADDING_WIDTH, DuplicateLiveCodeError, isRetiredSetId, liveAddressableSets, SET_CATALOG, toRecord, tokenize } from "@pokedojo/logic";
+import { cardDocId, DEFAULT_PADDING_WIDTH, DuplicateLiveCodeError, isRetiredSetId, liveAddressableSets, SET_CATALOG, tokenize, toRecord } from "@pokedojo/logic";
 /**
  * Card Normalizer Pass — transforms raw BQ card/set rows into normalized
  * Firestore-ready documents.

@@ -1,5 +1,6 @@
-import { slugify } from "@pokedojo/logic";
 import type { GlossarySourceRef } from "@pokedojo/types";
+
+import { slugify } from "@pokedojo/logic";
 
 import type { GlossaryExtractionOutput } from "./pass-extraction.js";
 

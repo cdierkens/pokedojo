@@ -1,5 +1,4 @@
 import { FirestoreClient } from "@pokedojo/db";
-
 /**
  * EditionStore — Firestore persistence for newsletter editions.
  *
