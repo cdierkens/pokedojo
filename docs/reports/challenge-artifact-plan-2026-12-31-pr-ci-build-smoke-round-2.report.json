@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-pr-ci-build-smoke.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Live ticket cdierkens/pokedojo#622 is OPEN with labels bug and stage:plan. Plan lines 11-16 preserve the ticket problem and outcome: production Dockerfile build plus standalone assembly and built-server smoke on PR CI, secret-free PR workflow, catalog drift documented separately, dead needs[job] loop noted as removed by #631. Main.yml mirroring and deploy-web gating remain beyond the ticket PR wording but are recorded with rationale at lines 24, 48, 87, 101 and bounded to CI wiring with no deploy credentials, DNS changes, or new deployment steps."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Lines 61-76 choose one build-and-smoke job mirrored in ci.yml and main.yml plus shared scripts/smoke-web-build.sh. Grounded in verified repo state: Dockerfile lines 21-27 run pnpm turbo build --filter=web with the four public VITE_FIREBASE_* args, check apps/web/build/server/index.js, run pnpm --filter web deploy --prod /app/out, and copy apps/web/build and apps/web/server.js; apps/web/server.js imports ./build/server/index.js, serves build/client paths relative to cwd, listens on PORT ?? 3000; apps/web/app/routes/privacy.tsx has no loader/action and renders Privacy notice; apps/web/app/root.tsx exports headers() with CSP default-src self and its loader uses in-process OpenFeature defaults. Tradeoffs (duplicate build minutes, empty fork vars, single-route smoke, duplicated job definitions, main deploy coupling) are stated at lines 71-76."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "All cited line ranges now resolve. Verified ci.yml lines 1-5 and 95-111; main.yml is 296 lines and lines 1-18, 24-121, 203, 276, 280-296 all match the described triggers, checks, deploy-web needs, and success gate result checks (round-1 F2 fixed). Dockerfile lines 9-27 and 29-37 match; scheduled-checks.yml runs set-catalog-check only on cron 17 9 * * * with FIRESTORE_SERVICE_ACCOUNT_KEY_B64; docs/agents/release.md lines 19-22, docs/agents/image-cdn.md lines 113-117, and docs/infrastructure.md lines 124 and 132 match. Live gh api branch protection reports required_status_checks.contexts [Success], strict false, enforce_admins false. Targeted workflow-boundaries vitest passes 5/5 at HEAD 75b26335fde5ab88b13c264e7f88e83fdf02f596 equal to origin/main. Independently started /tmp/p622-out with NODE_ENV=production and confirmed /privacy 200 with Content-Security-Policy containing default-src self and body Privacy notice, / 200, /robots.txt 200, and a missing route 404."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Lines 80-92 separate human-settled #631 decisions (secret-free PR CI with scheduled catalog drift; branch protection context Success) from agent-recorded routine choices (main.yml mirror and deploy-web dependency, /privacy route, shared bash script, public Vite vars, unchanged Dockerfile, no glossary/ADR). Rejected alternatives at lines 96-103 cite concrete reasons: fork secret absence, missing runtime/standalone coverage, cwd-relative server paths, credential-free route, #631 inline-workflow boundary, independent ingest/infra deploys, and release already building the Docker image. Round-1 F3 wording conflict is fixed: lines 16, 31, 47, 83, and 141 now consistently say Success is the sole branch-protection required context and build-and-smoke is enforced through the Success gate."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The two human-settled #631 decisions (secret-free PR CI with catalog drift on schedule; Success as branch-protection context) are cited at lines 80-83 and match docs/plans/2026-12-31-fork-safe-pr-ci.md and its review-1 amendment. The main.yml mirror and deploy-web dependency remain explicitly recorded as agent routine and reversible at line 87 with rejected alternative at line 101 and risk at line 154; it adds no credentials, DNS, or new deploy step and is revertible in one commit. Plan approval remains the human gate for that scope extension."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Lines 40-57 cover trigger behavior, success/failure paths, fork variable fallback, build/Vite failures, missing build/server/index.js, pnpm deploy/copy failure, server exit, readiness timeout, non-200/CSP/body assertion failure, server log output, EXIT trap cleanup, main Success failure skipping deploy-web, unchanged deploy-ingest/deploy-infra gating, manual dispatch deploy_target none, and single-commit rollback. Risks lines 149-155 cover route dependence, process cleanup, absent fork vars, port/cleanup fixture flakiness, strict workflow guard updates, main deploy coupling, and stop points."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Single Slice 1 (lines 128-145) is a vertical deliverable: new smoke script and fixture test, build-and-smoke jobs in both workflows, Success/deploy-web wiring, workflow-boundary test updates, and two docs updates. It has observable value, scoped files, acceptance criteria, verification commands, no dependency, and rollback/stop conditions in one coherent change. No horizontal-layer or impossible ordering issue."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Lines 133-142 add the fixture-based smoke test, script env overrides (SMOKE_PORT, SMOKE_STARTUP_TIMEOUT_SECONDS), and runtime PR and main verification, addressing round-1 F1. Two concrete verification gaps remain in the fixture design and runtime gate proof. First, line 24 tests missing CSP header but no case where the CSP header is present yet does not contain default-src self, so a script that only checks header presence passes every listed fixture despite the line 47 assertion. Second, line 141 suggests failing the smoke assertion by changing the expected body in scripts/smoke-web-build.sh, but the same slice adds a success fixture test for that script in unit-test (pnpm test -- --filter=!web), so that temporary commit also fails Unit Tests and Success fails regardless of whether Success checks build-and-smoke. See F1 and F2."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Lines 71-76 and 149-155 record bounded risks: duplicate build minutes, absent fork Vite vars, single-route coverage, port collision/cleanup via bounded wait and trap plus job timeout, smoke route future loader drift, fixture port/cleanup flakiness, strict workflow guard updates, and main deploy coupling. Rollback is a single commit revert at lines 57 and 145; stop points at lines 145 and 155 cover secret-dependent build, Firestore-dependent /privacy, flaky/unbounded smoke, unexpected required-context/deploy-condition change, and weakening workflow guards."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Lines 27, 143, 93 plan updates to docs/agents/release.md (PR/main production build and smoke, scheduled set-catalog-check outside PR branch protection) and docs/agents/image-cdn.md (scheduled workflow runs catalog check). Verified docs/agents/release.md lines 19-22 omit build/smoke and docs/agents/image-cdn.md lines 113-117 say CI (set-catalog-check) without naming the scheduled workflow; docs/infrastructure.md lines 124 and 132 already name scheduled-checks.yml; docs/INDEX.md line 92 and .agents/skills/checking-deploy-status/SKILL.md make no job-list claim that would contradict the new job. No glossary, ADR, or migration needed for reversible CI wiring."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "## Planning lenses exists at lines 120-124. Selected lens API names CI job/secret/required-check/deploy-gate and GET /privacy smoke contracts with reasons; UI and data lenses are excluded with reasons. Reused pieces cite existing workflow steps and Success gates, Dockerfile:21-27, apps/web/server.js, root headers and privacy route, scripts/cloud-run-images.sh style, scripts/lib/workflow-boundaries.test.ts, release.md and image-cdn.md; all cited paths exist and match described behavior. Missing shared pieces scripts/smoke-web-build.sh and scripts/lib/smoke-web-build.test.ts are mapped to Slice 1 and justified by shared behavior and rejected reusable workflow alternative at lines 101 and 124."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-5 has title, status draft matching pre-approval plan convention, date 2026-12-31, filename docs/plans/2026-12-31-pr-ci-build-smoke.md, and ticket worktree branch fix/622-pr-ci-build-smoke. Worktree HEAD equals origin/main 75b26335fde5ab88b13c264e7f88e83fdf02f596; plan file and prior round-1 report are untracked new records; no earlier dated record was rewritten. Prior report exists for round 1, so this is round 2. docs/reports realpath equals the worktree docs/reports path with no symlink redirect and destination was absent."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "location": "docs/plans/2026-12-31-pr-ci-build-smoke.md:24, 47, 133, 138",
+      "summary": "The fixture test list has no case for a CSP header that is present but lacks default-src self. Location: slice scope line 24 and acceptance/verification lines 133 and 138. Trigger: implement the fixture cases exactly as listed and rely on them to guard the CSP assertion. The script contract at line 47 requires a Content-Security-Policy header containing default-src self, but the listed negative case is only 'missing CSP header'. A stub returning 200, Privacy notice, and Content-Security-Policy: default-src none would not be tested, so a script that checks only header presence passes all listed fixtures. Consequence: the header-content assertion can regress without any fixture failure, weakening the required build-and-smoke gate. Fix direction: add a fixture case with a present CSP header that lacks default-src self (for example default-src none) and assert the script exits non-zero and prints the server log, matching the missing-CSP and wrong-body cases.",
+      "evidence": "Plan line 24 test cases: success (200, CSP header, Privacy notice), 404/wrong-route, wrong body text, missing CSP header, missing server.js/build output, early server exit, startup timeout, printed server log, child-process cleanup. Plan line 47: asserts status 200, a Content-Security-Policy response header containing default-src self, and body containing Privacy notice. Plan line 138 repeats the same case list. Existing fixture-test convention scripts/lib/release-script.test.ts and scripts/lib/release-guard.test.ts assert exact failure messages for negative mutations."
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "location": "docs/plans/2026-12-31-pr-ci-build-smoke.md:16, 141",
+      "summary": "The suggested controlled failure for the runtime Success-gate proof also fails the new fixture test, so it cannot isolate that Success is gated on build-and-smoke. Location: done criteria line 16 and verification line 141. Trigger: push the suggested temporary commit with an intentionally wrong expected body in scripts/smoke-web-build.sh, as directed at line 141. The same slice adds scripts/lib/smoke-web-build.test.ts with a success fixture that expects the real body; that test runs inside unit-test via pnpm test -- --filter=!web (verified ci.yml lines 53-55). Changing the script expectation to wrong text fails Unit Tests as well as Build and Smoke, so Success fails even if its needs/result check did not include build-and-smoke. Consequence: the recorded runtime proof would show Build and Smoke and Success failing but not demonstrate the gate wiring it is meant to prove, and could mask a Success wiring regression at runtime. Fix direction: use a throwaway failure visible only to Build and Smoke (for example temporarily break apps/web/server.js startup or make /privacy return wrong content that unit tests do not cover), or remove the fixture test in the same throwaway commit, so Unit Tests stays green and Success fails solely because Build and Smoke failed; then revert and confirm both pass on the final head.",
+      "evidence": "Plan line 141: push a temporary commit that fails the smoke assertion (for example an intentionally wrong expected body in scripts/smoke-web-build.sh), observe Build and Smoke fail and Success fail on that PR head, then revert. Plan line 24 and Slice scope line 131 add scripts/lib/smoke-web-build.test.ts. ci.yml lines 53-55 run pnpm test -- --filter=!web, which includes @pokedojo/scripts vitest tests (scripts/package.json test script is vitest run). The script's success fixture necessarily expects Privacy notice, so changing the script expected body fails that test."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The approved #631 plan decisions (secret-free PR CI; catalog drift on a scheduled workflow; branch protection context Success) carry into #622, so documenting set-catalog-check as scheduled-only satisfies the ticket's separate-catalog alternative.",
+      "impact": "low",
+      "validation": "Check docs/plans/2026-12-31-fork-safe-pr-ci.md and its review-1 amendment; plan approval can confirm the documentation wording."
+    },
+    {
+      "text": "Mirroring build-and-smoke in main.yml and adding it to deploy-web gating is a justified, reversible extension of the ticket problem (production build currently runs only in deploy-web) and acceptable as agent-recorded routine work.",
+      "impact": "low",
+      "validation": "Confirm at plan approval; if PR-only scope is preferred, remove main.yml from Scope and Done criteria."
+    },
+    {
+      "text": "The existing /tmp/p622-out output corresponds to the current worktree production build; independently serving it confirmed /privacy 200 with CSP default-src self and body Privacy notice, / 200, /robots.txt 200, and a missing route 404.",
+      "impact": "low",
+      "validation": "Rebuild from the updated worktree during implementation verification."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static and read-only verification read the full plan, live issue #622, round-1 challenge report, live branch protection, all five workflow files, Dockerfile, apps/web/server.js, apps/web/app/root.tsx, apps/web/app/routes/privacy.tsx, feature-flags.server.ts, scripts/lib/workflow-boundaries.test.ts, shell-script test patterns, release.md, image-cdn.md, infrastructure.md, and the #631 plan/amendment. Confirmed round-1 F1-F3 are addressed: fixture test and env overrides plus runtime PR/main verification added, main.yml citation fixed to 280-296, and required-check wording now matches the sole Success branch-protection context. Ran the targeted workflow-boundaries vitest (5/5 pass) and served the existing production output to verify endpoints. Two low findings remain: F1 missing wrong-CSP-value fixture case; F2 controlled runtime failure example also fails Unit Tests and does not isolate the Success gate. Full pnpm lint/typecheck/test and live CI runs were not executed in this challenge. Risks open: fixture port reuse race and cleanup bounded by tests/traps, CSP assertion coverage gap, and runtime gate proof attribution. No required audits are missing (challenge.audits_missing=0). What would raise confidence: fix F1 and F2 and request a fresh round-3 challenge check before plan approval.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No escalation is required by policy: confidence 87 is above the default 80 threshold, no audit is missing, no check is not_run, no finding is high or critical, there are no open questions, and this is round 2 rather than a third consecutive revise.",
+      "The producer should address low findings F1 and F2 (add a wrong-CSP-value fixture case and isolate the controlled Build and Smoke failure in the runtime proof) and request a fresh round-3 challenge check before plan approval."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 87,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

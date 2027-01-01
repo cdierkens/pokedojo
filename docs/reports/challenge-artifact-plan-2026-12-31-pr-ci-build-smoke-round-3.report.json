@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-pr-ci-build-smoke.md",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Live ticket cdierkens/pokedojo#622 is OPEN with labels bug and stage:plan. Plan lines 11-16 preserve the ticket problem and outcome: production Dockerfile build parity with standalone assembly and built-server smoke on PR CI, secret-free PR workflow, catalog drift documented separately, and the dead needs[job] loop noted as already removed by #631. Main.yml mirroring and deploy-web gating remain beyond the ticket PR wording but are recorded with rationale at lines 24, 48, 87, 101 and bounded to CI wiring with no deploy credentials, DNS changes, or new deployment steps."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Lines 61-76 choose one build-and-smoke job mirrored in ci.yml and main.yml plus shared scripts/smoke-web-build.sh. Grounded in verified repo state: Dockerfile lines 9-27 install, pass the four public VITE_FIREBASE_* args as env, run pnpm turbo build --filter=web, check apps/web/build/server/index.js, run pnpm --filter web deploy --prod, and copy apps/web/build and apps/web/server.js; apps/web/server.js imports ./build/server/index.js, serves build/client paths relative to cwd, listens on PORT ?? 3000; apps/web/app/routes/privacy.tsx has no loader/action and renders Privacy notice; apps/web/app/root.tsx headers() includes Content-Security-Policy with default-src 'self' and its loader calls getVisibleNavItems using the in-process OpenFeature InMemoryProvider in feature-flags.server.ts. Tradeoffs (duplicate build minutes, empty fork vars, single-route smoke, duplicated job definitions, main deploy coupling) are stated at lines 71-76."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Citations verified: ci.yml lines 1-5 triggers and lines 95-111 Success gate; main.yml lines 1-18 triggers, 24-121 checks, 203 deploy-web needs, 276 success needs, 280-296 result checks (296 total lines); Dockerfile lines 9-27 and 29-37; scheduled-checks.yml runs set-catalog-check only on cron 17 9 * * * with FIRESTORE_SERVICE_ACCOUNT_KEY_B64; docs/agents/release.md lines 19-22, docs/agents/image-cdn.md lines 113-117, docs/infrastructure.md lines 124 and 132; live gh api branch protection reports required_status_checks.contexts ['Success'], strict false, enforce_admins false. Targeted workflow-boundaries vitest passes 5/5 at HEAD equal to origin/main and remote main 75b26335fde5ab88b13c264e7f88e83fdf02f596. Independently started /tmp/p622-out with NODE_ENV=production and confirmed /privacy 200 with Content-Security-Policy containing default-src 'self' and body Privacy notice, / 200, /robots.txt 200, missing route 404. Two claims fail: R3-F1, line 141 says a throw in apps/web/server.js keeps Lint green while packages/config/eslint.config.js bans ThrowStatement and an eslint stdin probe on server.js returns 1 error; R3-F2, line 49 says manual dispatch with deploy_target none does not deploy while main.yml deploy conditions OR detect-changes outputs and live workflow_dispatch run 53041513769 log shows paths-filter detects changes from the last commit when before is missing."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Lines 80-92 separate human-settled #631 decisions (secret-free PR CI with scheduled catalog drift; branch protection context Success) from agent-recorded routine choices (main.yml mirror and deploy-web dependency, /privacy route, shared bash script, public Vite vars, unchanged Dockerfile, no glossary/ADR). Rejected alternatives at lines 96-103 cite concrete reasons: fork secret absence, missing runtime/standalone coverage, cwd-relative server paths, credential-free route, #631 inline-workflow boundary, independent ingest/infra deploys, and release already building the Docker image. Wording at lines 16, 31, 47, 83, and 141 consistently keeps Success the sole branch-protection required context. R3-F1 and R3-F2 are verification and behavior claims, not contradictions of settled decisions."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The two human-settled #631 decisions (secret-free PR CI with catalog drift on schedule; Success as branch-protection context) are cited at lines 80-84 and match docs/plans/2026-12-31-fork-safe-pr-ci.md lines 94-100 and 183. The main.yml mirror and deploy-web dependency remain explicitly recorded as agent routine and reversible at line 87 with rejected alternative at line 101 and risk at line 154; it adds no credentials, DNS, or new deploy step and is revertible in one commit. Plan approval remains the human gate for that scope extension."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "Lines 40-57 cover trigger behavior, success/failure paths, fork variable fallback, build/Vite failures, missing build/server/index.js, pnpm deploy/copy failure, server exit, readiness timeout, non-200/CSP/body assertion failure, server log output, EXIT trap cleanup, main Success failure skipping deploy-web, unchanged deploy-ingest/deploy-infra gating, and single-commit rollback. However line 49 misstates the workflow_dispatch deploy_target none path: main.yml deploy conditions at lines 155-160, 204-209, and 243-248 OR the deploy_target input with detect-changes outputs, and workflow_dispatch detect-changes uses dorny/paths-filter from the last commit (live run 53041513769 Detect Changes job log: before missing, changes detected from last commit), so none does not suppress deploys when last-commit paths match (R3-F2)."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Single Slice 1 (lines 128-145) is a vertical deliverable: new smoke script and fixture test, build-and-smoke jobs in both workflows, Success/deploy-web wiring, workflow-boundary test updates, and two docs updates. It has observable value, scoped files, acceptance criteria, verification commands, no dependency, and rollback/stop conditions in one coherent change. No horizontal-layer or impossible ordering issue."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Lines 133-142 add the fixture-based smoke test with env overrides and runtime PR and main verification. Round-2 F1 is fixed: lines 24, 133, and 138 now include a present CSP header with a wrong value lacking default-src 'self'. Round-2 F2 is not fixed: line 141 suggests a temporary throw in apps/web/server.js when NODE_ENV === \"production\" and claims Type Check, Lint, Unit Tests, and E2E stay green, but eslint stdin on that snippet returns no-restricted-syntax ThrowStatement (R3-F1), so Lint also fails and Success failure cannot be attributed to the Success gate wiring. Line 142 also relies on workflow_dispatch with deploy_target none and mixes it with confirming the first merged PR deploys cleanly, while detect-changes from the last commit can still trigger deploy jobs (R3-F2)."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Lines 71-76 and 149-155 record bounded risks: duplicate build minutes, absent fork Vite vars, single-route coverage, port collision/cleanup via bounded wait and trap plus job timeout, smoke route future loader drift, fixture port/cleanup flakiness, strict workflow guard updates, main deploy coupling, and stop points. Rollback is a single commit revert at lines 57 and 145; stop points at lines 145 and 155 cover secret-dependent build, Firestore-dependent /privacy, flaky/unbounded smoke, unexpected required-context/deploy-condition change, and weakening workflow guards. The risk section does not record the verification dispatch deploy risk produced by the line 49 deploy_target none assumption (R3-F2): a workflow_dispatch can still run matching deploy jobs from detect-changes last-commit output."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Lines 27, 143, 93 plan updates to docs/agents/release.md (PR/main production build and smoke, scheduled set-catalog-check outside PR branch protection) and docs/agents/image-cdn.md (scheduled workflow runs catalog check). Verified docs/agents/release.md lines 19-22 omit build/smoke and docs/agents/image-cdn.md lines 113-117 say CI (set-catalog-check) without naming the scheduled workflow; docs/infrastructure.md lines 124 and 132 already name scheduled-checks.yml; docs/INDEX.md line 92 and .agents/skills/checking-deploy-status/SKILL.md make no job-list claim that would contradict the new job. No glossary, ADR, or migration needed for reversible CI wiring."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "## Planning lenses exists at lines 120-124. Selected lens API names CI job/secret/required-check/deploy-gate and GET /privacy smoke contracts with reasons; UI and data lenses are excluded with reasons. Reused pieces cite existing workflow steps and Success gates, Dockerfile:21-27, apps/web/server.js, root headers and privacy route, scripts/cloud-run-images.sh style, scripts/lib/workflow-boundaries.test.ts, release.md and image-cdn.md; all cited paths exist and match described behavior. Missing shared pieces scripts/smoke-web-build.sh and scripts/lib/smoke-web-build.test.ts are mapped to Slice 1 and justified by shared behavior and rejected reusable workflow alternative at lines 101 and 124."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-5 has title, status draft matching the write-plan skill pre-approval convention (Set status: draft; active only after human approval), date 2026-12-31, filename docs/plans/2026-12-31-pr-ci-build-smoke.md, and ticket worktree branch fix/622-pr-ci-build-smoke. Worktree HEAD equals origin/main and remote main 75b26335fde5ab88b13c264e7f88e83fdf02f596; plan and prior reports are untracked new records; no earlier dated record was rewritten. Prior reports exist for rounds 1 and 2, so this is round 3. docs/reports realpath equals the worktree docs/reports path with no symlink redirect and the round-3 destination was absent before writing. Rounds 1 and 2 are both outcome partial/recommendation revise, so this third consecutive revise maps to outcome fail/recommendation escalate with reason challenge-round-cap."
+    }
+  ],
+  "findings": [
+    {
+      "id": "R3-F1",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-31-pr-ci-build-smoke.md:141",
+      "summary": "Location: Slice 1 verification line 141. Trigger: push the suggested temporary commit that adds `throw` to apps/web/server.js when NODE_ENV === \"production\". The plan claims Type Check, Lint, Unit Tests, and E2E stay green so Build and Smoke and Success failures prove the Success gate wiring, but apps/web/eslint.config.js re-exports packages/config/eslint.config.js, whose no-restricted-syntax rule bans every ThrowStatement, and an eslint stdin probe on server.js with that throw returns 1 error. Consequence: Lint also fails on that PR head, so Success fails even if it did not check build-and-smoke, repeating the round-2 F2 isolation defect and leaving the runtime gate proof invalid. Fix direction: use a lint-clean startup failure that only Build and Smoke observes, for example `process.exit(1)` guarded by NODE_ENV === \"production\" in server.js (verified eslint exits 0), then confirm Type Check, Lint, Unit Tests, and E2E stay green while only Build and Smoke fails.",
+      "evidence": "Plan line 141 suggests 'throw when NODE_ENV === \"production\" before listen' and says Type Check, Lint, Unit Tests, and E2E stay green. packages/config/eslint.config.js lines 59-75 define no-restricted-syntax ThrowStatement 'error' ('Use Effect.fail(...) instead of throw'); apps/web/eslint.config.js re-exports that config; apps/web/package.json lint runs `eslint .`; ci.yml lint job runs pnpm lint (line 39) and Success requires lint success (ci.yml lines 98-110). Probe: `cd apps/web && printf 'if (process.env.NODE_ENV === \"production\") {\\n  throw new Error(\"smoke failure\");\\n}\\n' | pnpm exec eslint --stdin --stdin-filename server.js` returned 1 error at server.js:2:3; the same probe with `process.exit(1)` returned exit 0. No unit test imports apps/web/server.js; only apps/web/app/lib/server-request-guard.test.ts imports server-request-guard.js."
+    },
+    {
+      "id": "R3-F2",
+      "severity": "medium",
+      "location": "docs/plans/2026-12-31-pr-ci-build-smoke.md:49, 142",
+      "summary": "Location: Behavior and systems model line 49 and Slice 1 verification line 142. Trigger: run `gh workflow run main.yml -f deploy_target=none` when the latest commit on main touched a path matched by main.yml detect-changes filters (apps/web/**, packages/**, Dockerfile, package.json, pnpm-lock.yaml, apps/ingest/**, or infra/**). Plan line 49 says manual dispatch with deploy_target none runs the build and smoke check without deploying, but main.yml deploy job conditions OR the deploy_target input with detect-changes outputs (lines 155-160, 204-209, 243-248), and on workflow_dispatch dorny/paths-filter reports before missing and detects changes from the last commit (live run 53041513769 Detect Changes log). Consequence: the verification dispatch can still run Deploy Web (and/or Deploy Ingest, Deploy Infra) against dev, so a no-deploy assumption is wrong and line 142 cannot use that dispatch to show the first merged PR still deploys cleanly. Fix direction: state that deploy_target none only removes forced deploys while detect-changes outputs from the last commit still trigger matching deploy jobs; use the post-merge push run for build/smoke, Success, and deploy confirmation, or add an explicit guard if none must suppress all deploys (outside current scope).",
+      "evidence": "Plan line 49: 'Manual dispatch with deploy_target: none runs the build and smoke check without deploying.' Plan line 142: 'After merge or via manual dispatch (`gh workflow run main.yml -f deploy_target=none`), inspect `gh run view <run-id>` and confirm Build and Smoke passes, Success passes, and the first merged PR still deploys cleanly per the ticket follow-up.' main.yml lines 124-128 run detect-changes on workflow_dispatch; filters at lines 137-149; deploy conditions at lines 155-160, 204-209, 243-248. Live workflow_dispatch run 53041513769 at head 6092215 (commit touched pnpm-lock.yaml) Detect Changes job 164241866099 log: \"'before' field is missing in event payload - changes will be detected from last commit\" followed by `git log --format= --no-renames --name-status -z -n 1`; that run executed Deploy Infra, Deploy Web, Deploy Ingest and Success (inputs unknown, but the condition structure proves none cannot suppress detect-changes matches). Live branch protection requires only context Success."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The approved #631 plan decisions (secret-free PR CI; catalog drift on a scheduled workflow; branch protection context Success) carry into #622, so documenting set-catalog-check as scheduled-only satisfies the ticket's separate-catalog alternative.",
+      "impact": "low",
+      "validation": "Check docs/plans/2026-12-31-fork-safe-pr-ci.md lines 94-100 and 183; plan approval can confirm the documentation wording."
+    },
+    {
+      "text": "Mirroring build-and-smoke in main.yml and adding it to deploy-web gating is a justified, reversible extension of the ticket problem (production build currently runs only in deploy-web) and acceptable as agent-recorded routine work.",
+      "impact": "low",
+      "validation": "Confirm at plan approval; if PR-only scope is preferred, remove main.yml from Scope and Done criteria."
+    },
+    {
+      "text": "The existing /tmp/p622-out output corresponds to the current worktree production build; independently serving it confirmed /privacy 200 with CSP default-src 'self' and body Privacy notice, / 200, /robots.txt 200, and a missing route 404. It was not rebuilt in this round.",
+      "impact": "low",
+      "validation": "Rebuild from the updated worktree during implementation verification."
+    },
+    {
+      "text": "The live workflow_dispatch run 53041513769 log shows dorny/paths-filter@v3 detecting changes from the last commit when the before field is missing; assumed that action behavior remains unchanged for future dispatches.",
+      "impact": "medium",
+      "validation": "Re-check Detect Changes output on the next workflow_dispatch run or inspect dorny/paths-filter@v3 behavior before relying on deploy_target none."
+    }
+  ],
+  "openQuestions": [
+    "Under the three-consecutive-revise cap, should the producer correct R3-F1 and R3-F2 and request a human-authorized post-cap re-check, or does the human accept the plan with corrected verification wording recorded as follow-up?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-3 check read the full plan (SHA-256 397a5cbcb66a34b750dd99248d455d0ee7aefa5fa39720e3f54b2465eea666dd), live issue #622, round-1 and round-2 challenge reports, live branch protection, live main.yml run 53041513769 and its Detect Changes log, all five workflow files, Dockerfile, apps/web/server.js, apps/web/app/root.tsx, apps/web/app/routes/privacy.tsx, feature-flags.server.ts, firebase.client.ts, packages/config/eslint.config.js, apps/web/eslint.config.js, apps/web/tsconfig.json, scripts/package.json, scripts/lib/workflow-boundaries.test.ts, shell test patterns, release.md, image-cdn.md, infrastructure.md, and the #631 plan/amendment. Repo HEAD equals origin/main and remote main 75b26335fde5ab88b13c264e7f88e83fdf02f596. Ran targeted workflow-boundaries vitest (5/5 pass), independently served /tmp/p622-out with NODE_ENV=production to confirm /privacy 200 with CSP default-src 'self' and body Privacy notice, / 200, /robots.txt 200, missing route 404, and ran eslint stdin probes confirming throw fails and process.exit passes. Round-2 F1 is fixed (wrong-CSP fixture case added at lines 24, 133, 138). Round-2 F2 is not fixed because the suggested throw in apps/web/server.js fails Lint (R3-F1). New finding R3-F2: the deploy_target none dispatch claim is contradicted by main.yml deploy conditions and live paths-filter last-commit detection. Risks left open: the runtime proof cannot attribute Success failure to build-and-smoke as written; a verification dispatch can deploy when last-commit paths match; full pnpm lint/typecheck/test and a fresh production build were not rerun in this challenge. No required audits are missing (challenge.audits_missing=0). What would raise confidence: replace the throw example with a lint-clean Build and Smoke-only failure, correct the deploy_target none wording and use the push run for deploy confirmation, then run a fresh check. This is the third consecutive revise round (rounds 1 and 2 were partial/revise), so the cap maps to outcome fail and recommendation escalate with reason challenge-round-cap; calibration remains uncalibrated because no calibration records exist for this skill version, model, and harness.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: third consecutive revise round (rounds 1 and 2 both returned partial/revise), mapped to outcome fail and recommendation escalate.",
+      "Round-2 F1 is fixed (wrong CSP value fixture added at lines 24, 133, 138), but round-2 F2 remains as R3-F1: the suggested throw in apps/web/server.js fails Lint via no-restricted-syntax ThrowStatement, so Build and Smoke failure cannot be isolated from Lint.",
+      "R3-F2: plan line 49 says manual dispatch with deploy_target none does not deploy, but main.yml deploy conditions OR detect-changes outputs and workflow_dispatch paths-filter reads the last commit, so a verification dispatch can still deploy.",
+      "Confidence 78 is below the default 80 threshold; human decision is needed under the cap on whether to correct R3-F1/R3-F2 and re-check or accept the plan with corrections as follow-ups."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 78,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

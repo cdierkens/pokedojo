@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2026-12-31-pr-ci-build-smoke.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #622 is open, claimed by cdierkens, labeled bug and stage:plan, and has ## Source artifact linking docs/audits/2026-12-29-pokedojo.md, docs/reports/audit-architecture-2026-12-29-pokedojo.report.json, and docs/reports/challenge-artifact-audit-2026-12-29-pokedojo-round-3.report.json (pass/proceed confidence 90, 0 missing audits). Audit frontmatter status is active, the audit report outcome is pass/proceed, and the linked audit contains the accepted performance.build gap. Ticket worktree fix/622-pr-ci-build-smoke is active at .worktrees/fix-622-pr-ci-build-smoke and no prior plan existed for this ticket."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, docs/agents/issue-tracker.md, tracker-notes, release contract, docs/agents/image-cdn.md, docs/infrastructure.md, .github/workflows/ci.yml, main.yml, scheduled-checks.yml, release.yml, deploy-infra.yml, Dockerfile, apps/web/server.js, apps/web/app/routes/privacy.tsx, apps/web/app/root.tsx, feature-flags.server.ts, package scripts, Playwright config, workflow-boundaries test, and shell-script test patterns. Live branch protection requires only Success. Local production build, deploy assembly, and server smoke returned /privacy 200 with CSP default-src 'self' and Privacy notice without credentials. Worktree synced to origin/main 75b26335fde5ab88b13c264e7f88e83fdf02f596 and workflow-boundaries baseline passes 5 tests."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "Human-settled #631 decisions carried into the plan: PR CI remains secret-free so set-catalog-check stays scheduled-only and is documented rather than restored; branch protection remains Success only, with build-and-smoke enforced through the Success gate. Agent-recorded routine decisions: mirror build-and-smoke in main.yml, add deploy-web dependency on it while leaving ingest/infra independent, use /privacy as the credential-free smoke route, use public Vite repository variables, prepare RUNNER_TEMP/web-out like the Docker runner, share scripts/smoke-web-build.sh with fixture tests, and update docs/agents/release.md and image-cdn.md. Rejected alternatives and rollback are recorded. Open questions: none."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-31-pr-ci-build-smoke.md has frontmatter title/status active/date, Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses, one vertical Slice, Risks and stop points, and Open questions. Challenge rounds 1-4 found F1-F3, R2-F1/F2, R3-F1/F2, and R4-F1/F2; all were fixed. Human-authorized round 5 returned pass/proceed confidence 90 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-plan-2026-12-31-pr-ci-build-smoke-round-5.report.json."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Plan chooses one build-and-smoke job mirrored in ci.yml and main.yml running Dockerfile-equivalent production build and standalone assembly, starting node server.js in production mode, and checking GET /privacy status 200, CSP containing default-src 'self', and body Privacy notice. It adds a fixture-tested bash smoke script, gates the job through Success, blocks Deploy Web on main, documents schedule-only catalog drift, and verifies runtime PR gate failure using a lint-clean process.exit(1) startup fault plus post-merge run checks. Tradeoffs, rejected alternatives, rollback, stop points, and exact verification commands are recorded."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or hard-to-reverse architecture decision arose; no glossary or ADR was written. The CI workflow change is reversible by a single commit revert, and docs/agents/release.md remains the release contract."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The approved #631 decisions (secret-free PR CI, catalog drift on schedule, branch protection context Success) carry into #622; plan approval confirms documenting set-catalog-check as scheduled-only rather than requiring it in PR CI.",
+      "impact": "low",
+      "validation": "Plan approval record and ticket Planning record; implementation updates docs/agents/release.md and docs/agents/image-cdn.md."
+    },
+    {
+      "text": "Mirroring build-and-smoke in main.yml and requiring it for deploy-web is a reversible extension of the PR-focused ticket and was included in the approved plan.",
+      "impact": "low",
+      "validation": "Plan approval on 2026-12-31; workflow-boundaries tests assert deploy-web needs and condition."
+    },
+    {
+      "text": "Public Vite repository variables may be empty for fork PRs; the build still produces a bundle and /privacy needs no Firebase or Firestore configuration, so the smoke remains credential-free.",
+      "impact": "low",
+      "validation": "Local no-env production build and smoke passed during planning; implementation will verify with empty vars and fixture tests."
+    },
+    {
+      "text": "This #622 merge run changes only workflow, script, test, and docs paths, so change detection skips deploy jobs; deploy confirmation moves to the next matching merged PR or intentional deploy_target dispatch per the ticket follow-up.",
+      "impact": "low",
+      "validation": "Post-merge verification inspects the #622 main run for Build and Smoke and Success, then confirms a later deploy run per follow-up."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh challenge-artifact plan round 5 passed at confidence 90 with all 12 plan checks, 0 findings, and 0 missing audits after resolving findings in rounds 1-4. Local planning verification confirmed production build, standalone assembly, /privacy 200 with CSP and body, and workflow-boundaries baseline 5 tests. Open implementation risks: full lint/typecheck/test and fresh production build were not rerun in the final challenge; fixture port allocation/cleanup and workflow-boundary assertions will be exercised in Slice 1; runtime controlled PR failure and post-merge deploy verification occur after implementation. Missing audits: none. What would raise confidence: implementation verification commands, fixture tests passing in CI, and observed PR/main runs.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approved by Chris on 2026-12-31 in direct conversation ('Approved!') after the round-5 decision overview. Human also directed fixing round-4 findings and rechecking after the round-3 cap escalation."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 1,
+    "plan.questions": 0,
+    "plan.rounds": 0,
+    "plan.confidence": 90,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}
