@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#622 Run production build and server smoke check on PR CI",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-31-pr-ci-build-smoke.md (status active; approved 2026-12-31) and spec docs/specs/2026-12-31-pr-ci-build-smoke.md (status active; approved 2026-12-31; sha256 55c59b2080bf1b0f913b38fadbd5fc886490c3d9264316f2c32f947fc540b8e1) are committed on branch fix/622-pr-ci-build-smoke in worktree .worktrees/fix-622-pr-ci-build-smoke at base origin/main 75b26335fde5ab88b13c264e7f88e83fdf02f596. Working tree was clean before implementation edits."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge round 5 pass/proceed confidence 90 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-plan-2026-12-31-pr-ci-build-smoke-round-5.report.json). Spec challenge round 2 pass/proceed confidence 88 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-spec-2026-12-31-pr-ci-build-smoke-round-2.report.json)."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Wrote scripts/lib/smoke-web-build.test.ts (10 fixture tests) and updated scripts/lib/workflow-boundaries.test.ts assertions before implementation. First run of `pnpm --filter @pokedojo/scripts exec vitest run lib/smoke-web-build.test.ts lib/workflow-boundaries.test.ts` failed 14 tests and passed 1 (the untouched scheduled drift test): 10 smoke tests failed with exit 127 because scripts/smoke-web-build.sh did not exist; workflow boundary tests failed on missing build-and-smoke in PR/main job lists and Success needs, missing build-and-smoke result checks, and deploy-web if missing build-and-smoke success. Implemented the script and workflow/docs changes only after showing those failures."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "After implementation, targeted `pnpm --filter @pokedojo/scripts exec vitest run lib/smoke-web-build.test.ts lib/workflow-boundaries.test.ts` passed 15/15 tests (10 smoke fixture tests, 5 workflow boundary tests). Full `pnpm test` passed 11 turbo tasks: types 120, logic 682, ui 97, db 372, email 12, ingest-framework 78, scripts 122 (including 10 new smoke tests), web 861, ingest 1226. Local `pnpm turbo build --filter=web`, `pnpm --filter web deploy --prod /tmp/p622-out`, copy of build and server.js, and `bash scripts/smoke-web-build.sh /tmp/p622-out` exited 0 with /privacy returning 200."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "`pnpm lint` exit 0 (9 tasks successful) after sorting the two perfectionist issues in the new test file; `pnpm typecheck` exit 0 (11 tasks successful); `pnpm test` exit 0 (11 tasks successful); `bash -n scripts/smoke-web-build.sh` exit 0; `git diff --check` clean. First lint run caught two auto-fixable import/object ordering errors in scripts/lib/smoke-web-build.test.ts; fixed and reran lint green."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Code head dd1d787dfbf2eda8a5db05e3ac0d0d9269da2310 on branch fix/622-pr-ci-build-smoke, commit `ci: run production build and smoke check in CI (#622)` above plan commit 94d59be9b05f0fd59b2b3a501e307ba31f9bbaeb and spec commit 44ef647e9f9b2c55439c52d8288b8260dcf1ab0a."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "7 files changed in code commit dd1d787: .github/workflows/ci.yml (build-and-smoke job, Success needs/result check), .github/workflows/main.yml (same job, Success needs/result check, deploy-web dependency and condition), scripts/smoke-web-build.sh (new executable smoke script), scripts/lib/smoke-web-build.test.ts (new 10-test fixture suite), scripts/lib/workflow-boundaries.test.ts (strict updated assertions), docs/agents/release.md, and docs/agents/image-cdn.md. No Dockerfile, release.yml, deploy-infra.yml, scheduled-checks.yml, branch protection, package manifest, lockfile, dependency, route, or secret change. No push, PR, or merge performed."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The fixture smoke tests exercise the production build contract without Firestore or Firebase credentials by serving a local Node stub and a no-env local production /privacy check passed.",
+      "impact": "low",
+      "validation": "10 fixture tests pass; local `bash scripts/smoke-web-build.sh /tmp/p622-out` passed against the real production build output."
+    },
+    {
+      "text": "The #622 merge run will skip deploy jobs because changed paths match none of detect-changes filters; deploy confirmation remains for the next matching merge or intentional deploy_target dispatch.",
+      "impact": "low",
+      "validation": "Spec post-merge verification and ticket follow-up; not executable before merge."
+    },
+    {
+      "text": "Runtime PR gate failure proof (temporary process.exit(1) startup fault making Build and Smoke and Success fail while other checks stay green, then revert) and post-merge main run verification have not been performed because no PR exists yet and nothing has been pushed.",
+      "impact": "medium",
+      "validation": "Release-change/manual QA after PR creation and merge; recorded as pending runtime verification."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Plan and spec are active with passing challenges at confidence 90 and 88, no missing audits. Spec tests were red before implementation (14 failed, 1 passed) and green after (15/15 targeted); full lint, typecheck, and test pass; local production build, standalone deploy assembly, and smoke passed. Residual risks: runtime PR gate proof and post-merge main verification remain unexecuted until release/review stages; fixture tests rely on local port selection and process cleanup already exercised in the suite. Missing audits: none. What would raise confidence: fresh review, PR CI run showing Build and Smoke and Success, controlled failing PR gate run, and merged main run check.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 14,
+    "implement.tests_passed": 3570,
+    "implement.files_changed": 7,
+    "implement.fix_round": 0,
+    "implement.confidence": 90,
+    "implement.audits_missing": 0
+  }
+}
