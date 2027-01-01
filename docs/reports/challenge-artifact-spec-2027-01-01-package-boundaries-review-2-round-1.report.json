@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Spec check for 2027-01-01-package-boundaries-review-2",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Compared docs/specs/2027-01-01-package-boundaries-review-2.md (SHA-256 c3dc6b706f92cbd9af0fd06f8e753fce571d543a7fcb5bed33cd1c1eebb12dd3) with approved active plan docs/plans/2027-01-01-package-boundaries.md (SHA-256 9c237043c3a6826b51500273b969b154cd6f7af2a2f310d22cdc004d1e556c3f), superseded review-1 spec docs/specs/2027-01-01-package-boundaries-review-1.md (SHA-256 f73b6eb424d6cb700ab348168368db487761193fd6dff4c3f987354beb90375f), ticket #624 (OPEN, stage:spec), and review reports docs/reports/review-change-624-round-1.report.json and round-2.report.json (partial/revise confidence 90, accepted fixes F1 TSImportEqualsDeclaration coverage and F2 module header JSDoc ordering). The spec retains every review-1 touchpoint and maps both review round 2 findings to concrete mechanical changes: section 5 lines 98-106 adds TSImportEqualsDeclaration with TSExternalModuleReference checking for all four checks, test case 17 lines 191-196 adds value and type-only import-equals cases against restricted logic, package deep-src, forbidden edge, cross-workspace relative src, and valid root imports, and section 7 lines 119-125 plus test case 18 lines 197-201 define header restoration in the four affected files. Ticket done criteria remain covered."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision. Both review round 2 findings are accepted fixes with explicit fix directions in docs/reports/review-change-624-round-2.report.json lines 62-75: F1 asks for the TSImportEqualsDeclaration visitor and RuleTester cases, F2 asks to move added package imports below existing module headers while keeping eslint-disable first in analyze-meta-for-katas.ts. The spec implements those directions without broadening behavior: section 5 line 105 uses the existing staticSource helper on node.moduleReference.expression and section 7 line 125 states only header and import placement changes with no behavior changes. Stop points at lines 261-265 remain unchanged and route unexpected resolution, lint, type, or deploy failures back to planning."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified against worktree HEAD 921d790d150fcb292f6464e2c0c800e1b64bafa7 (code head 5295b66777629463e4334fa5e736a81d567ac796). Current packages/config/eslint-rules/workspace-boundaries.js lines 152-168 visitors are ExportAllDeclaration, ExportNamedDeclaration, ImportDeclaration, ImportExpression, TSImportType only, with no TSImportEqualsDeclaration; staticSource lines 34-42 already accepts string Literal and expression-free TemplateLiteral, so node.moduleReference.expression from TSExternalModuleReference resolves correctly. Current packages/config/eslint-rules/workspace-boundaries.test.js has no import-equals fixtures (lines 21-241). Current headers match review round 2 F2 displacement: context-resolver.ts:1 imports TCG_GLOSSARY before the JSDoc at lines 2-11; analyze-meta-for-katas.ts:1-2 has eslint-disable then type import before the JSDoc at lines 4-14; scripts/commands/transcripts.ts:1 has RawItemRow before the JSDoc at lines 3-9; scripts/lib/meta-bq.ts:1 has Decklist before the JSDoc at lines 3-9. origin/main f942d41 has the multiline JSDoc as first content in all four files and eslint-disable first in analyze-meta-for-katas.ts, matching section 7. Existing exports, manifests, moved modules, lockfile, tsconfigs, ESLint config, and docs match the retained review-1 touchpoints. New spec targets these exact files and lines."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "No persisted data, schema, API route, or response shape changes. workspaceBoundaries options shape { repoRoot: string required; forbiddenEdges?: readonly {from,to}[]; restrictedImports?: readonly {pattern,message}[] } and report ids packageDeepSrc, crossWorkspaceSrc, forbiddenEdge, restrictedImport match existing rule meta lines 45-95 and schema lines 52-85. The new visitor reuses the existing check path with staticSource, so package deep-src, forbidden edge, cross-workspace relative src, and restricted pattern behavior is defined once and applies to value and type-only import x = require forms (lines 105, 139-140, 191-196). RESTRICTED_LOGIC_IMPORTS pattern ^@pokedojo/logic/(?!meta-analysis$) and its message remain explicit in workspace-boundaries-options.js lines 6-12 and spec lines 89, 140. No new compatibility ambiguity is introduced by the two fixes."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Cases 1-16, 17, and 19 are exact and cover the two review round 2 fixes: case 17 lines 191-196 covers value and type-only import-equals restricted logic imports, package deep-src, forbidden edge, cross-workspace relative src, and a valid apps/ingest root import; case 19 retains ancestor-path repoRoot cases. Fail on CA1: case 18 lines 198-200 expect header text on line 1 (or line 2 for analyze-meta-for-katas), but the existing headers restored by section 7 are multiline JSDoc whose text is not on the opening line. Current and origin/main files: context-resolver.ts line 1 is '/**' and line 2 is ' * Context Resolver ...'; analyze-meta-for-katas.ts line 2 is '/**' and line 3 is ' * Meta Analysis for Kata Authoring.'; transcripts.ts line 1 is '/**' and line 2 is ' * `pnpm ops transcripts backfill` ...'; meta-bq.ts line 1 is '/**' and line 2 is ' * BigQuery helpers for `pnpm ops meta`.' Verification line 237 correctly expects only a line starting '/**', so case 18 contradicts both the files and the verification block."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands use repository tooling and verified package names: pnpm@9.15.9, filters @pokedojo/config, @pokedojo/ingest-framework, @pokedojo/logic, @pokedojo/scripts, @pokedojo/ingest, @pokedojo/ui, web; root pnpm lint/typecheck/test; source greps lines 212-215 match current tree; web build CSS and --brand checks match current build contract; deploy --prod command and /tmp/p624-ingest-out checks match Dockerfile workflow; logic seam replay lines 238-245 matches the five expected restricted sources and message substring; import-equals replay line 236 targets the new visitor with expected packageDeepSrc and forbiddenEdge failures; module header checks line 237 are accurate (unlike test case 18); git diff --check present. Expected exit statuses/messages are stated for each block. Static read-only check did not execute pnpm commands."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "No new docs, generated files, migrations, or release notes are required for the review-2 delta: section 7 changes only header and import placement in four files. Existing docs updates remain present and accurate: agent-patterns/adding-ingest-source.md:25 uses the root framework import; agent-patterns/architecture.md Package Boundaries documents forbidden web edges, no cross-workspace src internals, package root or declared export helpers, and the raw-items shim; agent-patterns/ingest-architecture.md:230 records canonical packages/ingest-framework/src/raw-items.ts with app shim; AGENTS.md:250-251 and 264-265 record canonical path, shim, and allowlist. ADR 0011 stays unchanged and apps/ingest/src/bigquery/raw-items.ts remains a re-export shim. Ticket post-release follow-up remains tracked on #624."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays mechanical inside approved plan behavior and ticket #624 intent: edit workspace-boundaries.js visitor set, add RuleTester import-equals cases to workspace-boundaries.test.js, and move existing package imports below existing module headers in four files. No new packages, exports, dependencies, behavior, persisted data, routes, wildcard exports, deploy/tag/flag changes, or unrelated docs changes. Section 7 explicitly limits changes to header and import placement. Review-2 findings are low severity and accepted as fixes in review round 2 report; no scope smuggling beyond their fix directions."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None at spec line 267-269, matching approved plan Open questions None and settled decisions. Both accepted review round 2 findings are represented as concrete touchpoints, shapes, tests, and verification commands rather than hidden decisions. CA1 is a mechanical test assertion error fixable in the spec, not a product, behavior, or scope gap requiring return to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter title matches the approved plan title, status draft is correct for an unapproved review-2 revision, date 2027-01-01 matches filename docs/specs/2027-01-01-package-boundaries-review-2.md, and Supersedes points to review-1 spec docs/specs/2027-01-01-package-boundaries-review-1.md. Review-2 spec is the only untracked file at HEAD 921d790 (git status shows only ?? docs/specs/2027-01-01-package-boundaries-review-2.md); review-1 spec SHA-256 f73b6eb424d6cb700ab348168368db487761193fd6dff4c3f987354beb90375f is committed and unchanged, original spec and plan are unchanged. docs/reports contains no prior challenge report for artifact key 2027-01-01-package-boundaries-review-2 (existing reports belong to keys 2027-01-01-package-boundaries and review-1), so this is round 1 and no earlier report is overwritten. Verified docs/reports realpath resolves inside the worktree at exact docs/reports path, not a symlink; destination was absent and not a symlink. Report written through an exclusive no-follow temporary file in docs/reports before rename."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CA1",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-package-boundaries-review-2.md:197-200",
+      "summary": "Test case 18 asserts module header text on line 1 (or line 2 for analyze-meta-for-katas), but all four restored headers are multiline JSDoc comments whose opening line is only '/**' and whose text is on the following line. Trigger: implement test case 18 literally with head -n 1 or head -n 2 as stated. Consequence: the stated assertions fail against the exact origin/main headers that section 7 says to restore, and an implementer could collapse or rewrite the JSDoc to satisfy the test, contradicting section 7's restore-existing-header and no-behavior-change requirement; verification line 237 also contradicts case 18 by only expecting a line starting '/**'. Fix direction: change case 18 to assert line 1 is '/**' for context-resolver.ts, transcripts.ts, and meta-bq.ts, and line 2 is '/**' after the eslint-disable line for analyze-meta-for-katas.ts; assert header text on the following line (for example head -n 2, sed -n '2p', or grep) and keep the assertion that package imports appear after the closing header comment.",
+      "evidence": "git show f942d41:apps/ingest/src/context/context-resolver.ts line 1 '/**', line 2 ' * Context Resolver - Effect service that:'; f942d41:apps/ingest/src/scripts/analyze-meta-for-katas.ts line 1 '/* eslint-disable no-console */', line 2 '/**', line 3 ' * Meta Analysis for Kata Authoring.'; f942d41:scripts/commands/transcripts.ts line 1 '/**', line 2 ' * `pnpm ops transcripts backfill` - Fetch missing YouTube transcripts locally.'; f942d41:scripts/lib/meta-bq.ts line 1 '/**', line 2 ' * BigQuery helpers for `pnpm ops meta`.' (em dash rendered as hyphen in this evidence). Spec verification line 237 says head -n 1 prints a line starting '/**' and head -n 2 prints the eslint-disable then a line starting '/**', confirming the accurate check."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Artifact identity and sources: review-2 spec docs/specs/2027-01-01-package-boundaries-review-2.md SHA-256 c3dc6b706f92cbd9af0fd06f8e753fce571d543a7fcb5bed33cd1c1eebb12dd3 is an untracked new draft file in worktree .worktrees/refactor-624-package-boundaries at HEAD 921d790d150fcb292f6464e2c0c800e1b64bafa7 (code head 5295b66777629463e4334fa5e736a81d567ac796). Review-1 spec docs/specs/2027-01-01-package-boundaries-review-1.md SHA-256 f73b6eb424d6cb700ab348168368db487761193fd6dff4c3f987354beb90375f is active and unchanged; plan docs/plans/2027-01-01-package-boundaries.md SHA-256 9c237043c3a6826b51500273b969b154cd6f7af2a2f310d22cdc004d1e556c3f is active and approved; review round 2 report SHA-256 9d30c1a76ced41bb9f193a79d9ef20269b8a749089feb896763a0eb72668383e records partial/revise with F1 and F2 accepted fixes.",
+      "impact": "low",
+      "validation": "git rev-parse HEAD, git status --short --untracked-files=all, shasum -a 256, gh issue view 624, docs/reports listing, and realpath checks confirmed these facts; only the review-2 spec was untracked before writing this report."
+    },
+    {
+      "text": "This was a static read-only check: no pnpm install, lint, test, typecheck, build, deploy, or tsx commands were executed. The review-2 code fixes are not yet implemented at code head 5295b66; touchpoints, tests, and verification commands were checked against current files and the review reports, and implementation-time verification is still required.",
+      "impact": "medium",
+      "validation": "During review-2 implementation run the full verification block including new import-equals RuleTester cases, import-equals replay, module header checks, and repo-wide lint/typecheck/test/build/deploy checks."
+    },
+    {
+      "text": "The review-2 spec is a full revision that supersedes the active review-1 spec and retains its implemented touchpoints plus the two new fixes; no new design decision beyond accepted review round 2 findings F1 and F2 was introduced.",
+      "impact": "low",
+      "validation": "Review round 3 and human spec approval confirm the revised scope."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static round 1 evaluated all 10 spec checklist ids against the review-2 spec, approved plan, ticket #624, review round 1 and 2 reports, review-1 spec and prior challenge reports, current ESLint rule/options/tests/config, current and origin/main module headers, package manifests, and verification commands. Review round 2 findings F1 and F2 are mapped to concrete mechanical touchpoints and tests, with one low test-case defect open: CA1 case 18 false head -n 1/head -n 2 header text assertions contradicted by the multiline origin/main JSDoc headers and verification line 237. Missing audits: none (challenge.audits_missing=0). Residual risks: target commands were not executed under static read-only rules; review-2 fixes are not yet implemented at code head 5295b66. What would raise confidence: fix CA1 test case 18 assertions, rerun a fresh spec check round 2, then implement and execute all verification commands and review round 3. Calibration remains uncalibrated because no calibration records exist for this skill version, model, and harness."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Finding CA1 is a low severity mechanical spec-test defect; confidence 86 is above the default 80 threshold, no required audit is missing, no check is not_run, no high or critical finding exists, no open questions remain, uncertainty is low, and this is round 1 so the consecutive-revise cap does not apply. Revise test case 18 header assertions and run a fresh check round 2."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 86,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 1,
+    "challenge.audits_missing": 0
+  }
+}
