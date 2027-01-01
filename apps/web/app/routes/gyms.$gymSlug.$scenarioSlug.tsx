@@ -2,6 +2,7 @@ import type { BoardState } from '@pokedojo/types';
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
 import { ScenarioQueries, ScenarioQueriesLive } from '@pokedojo/db';
+import { toRecord } from '@pokedojo/logic';
 import { DecisionScenarioSchema, ProReplayScenarioSchema } from '@pokedojo/types';
 import { Effect, Either, Option, Schema } from 'effect';
 import { useEffect, useRef } from 'react';
@@ -158,7 +159,7 @@ export default function ScenarioRoute() {
 
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data) {
-      const result = toResultRecord(fetcher.data);
+      const result = toRecord(fetcher.data);
       if (result.ok) {
         lastSaveError.current = null;
         return;
@@ -213,10 +214,4 @@ export default function ScenarioRoute() {
       />
     </div>
   );
-}
-
-function toResultRecord(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-    ? Object.fromEntries(Object.entries(value))
-    : {};
 }

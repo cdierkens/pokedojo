@@ -40,19 +40,41 @@ describe("readCappedRequestBody", () => {
 
   it("drains streamed overflow, releases the lock, and does not cancel", async () => {
     let cancelled = false;
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array<ArrayBuffer>>(
+      {
+        cancel() {
+          cancelled = true;
+        },
+        pull(controller) {
+          pulls += 1;
+          if (pulls === 1) controller.enqueue(new TextEncoder().encode("x".repeat(10)));
+          else if (pulls === 2) controller.enqueue(new TextEncoder().encode("tail"));
+          else controller.close();
+        },
+      },
+      new CountQueuingStrategy({ highWaterMark: 0 }),
+    );
+    const result = await run({ body, headers: new Headers() }, 5);
+    expect(result).toMatchObject({ _tag: "Left", left: "too-large" });
+    expect(pulls).toBe(3);
+    expect(cancelled).toBe(false);
+    expect(body.locked).toBe(false);
+  });
+
+  it("cancels the stream and fails too-large when streamed-overflow drain times out", async () => {
+    let cancelled = false;
     const body = new ReadableStream<Uint8Array<ArrayBuffer>>({
       cancel() {
         cancelled = true;
       },
       start(controller) {
         controller.enqueue(new TextEncoder().encode("x".repeat(10)));
-        controller.close();
       },
     });
-    const result = await run({ body, headers: new Headers() }, 5);
+    const result = await run({ body, headers: new Headers() }, 5, 20);
     expect(result).toMatchObject({ _tag: "Left", left: "too-large" });
-    expect(cancelled).toBe(false);
-    expect(body.locked).toBe(false);
+    expect(cancelled).toBe(true);
   });
 
   it("cancels the stream and fails too-large when declared-overflow drain times out", async () => {

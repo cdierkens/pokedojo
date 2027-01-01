@@ -124,13 +124,27 @@ describe("request body caps", () => {
     expect(result).toMatchObject({ _tag: "Left", left: { reason: "unreadable" } });
   });
 
-  it("rejects non-finite Content-Length values and ignores invalid ones", async () => {
-    const infinite = source("tiny", { "content-length": "Infinity" });
+  it("rejects non-finite Content-Length values after draining and ignores invalid ones", async () => {
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array<ArrayBuffer>>(
+      {
+        pull(controller) {
+          pulls += 1;
+          if (pulls === 1) controller.enqueue(new TextEncoder().encode("ti"));
+          else if (pulls === 2) controller.enqueue(new TextEncoder().encode("ny"));
+          else controller.close();
+        },
+      },
+      new CountQueuingStrategy({ highWaterMark: 0 }),
+    );
     const rejected = await Effect.runPromise(
-      Effect.either(readCappedBytes(infinite, MAX_REQUEST_BODY_BYTES)),
+      Effect.either(
+        readCappedBytes({ body, headers: new Headers({ "content-length": "Infinity" }) }, MAX_REQUEST_BODY_BYTES),
+      ),
     );
     expect(rejected).toMatchObject({ _tag: "Left", left: { reason: "too-large" } });
-    expect(infinite.body?.locked).toBe(false);
+    expect(pulls).toBe(3);
+    expect(body.locked).toBe(false);
 
     const accepted = await Effect.runPromise(
       Effect.either(readCappedBytes(source("tiny", { "content-length": "abc" }), MAX_REQUEST_BODY_BYTES)),

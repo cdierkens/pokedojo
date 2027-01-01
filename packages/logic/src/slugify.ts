@@ -1,5 +1,11 @@
+/**
+ * How `slugify` treats straight and curly apostrophes. `"separate"` turns them
+ * into separators to preserve stored archetype profile and matchup baseline
+ * IDs; `"strip"` removes them to preserve stored glossary term IDs.
+ */
 export type SlugifyApostrophePolicy = "separate" | "strip";
 
+/** Options for `slugify`; `apostrophes` defaults to `"separate"`. */
 export interface SlugifyOptions {
   readonly apostrophes?: SlugifyApostrophePolicy;
 }

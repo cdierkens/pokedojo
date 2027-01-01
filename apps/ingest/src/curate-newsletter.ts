@@ -1,5 +1,6 @@
-import { FirestoreClientLive } from "@pokedojo/db";
-import { Data, Effect } from "effect";
+import { Firestore } from "@google-cloud/firestore";
+import { FirestoreClient } from "@pokedojo/db";
+import { Data, Effect, Layer } from "effect";
 /**
  * Curate job entrypoint: reads recent items from BigQuery, runs AI summarization,
  * and writes the resulting edition to Firestore.
@@ -190,12 +191,14 @@ const program = Effect.gen(function* () {
 });
 
 // --- Run ---
+export const CurateFirestoreLive = Layer.succeed(FirestoreClient, { db: new Firestore() });
+
 const runnable = program.pipe(
   Effect.provide(BigQueryReaderLive),
   Effect.provide(BigQueryClientLive),
   Effect.provide(CreatorHistoryLive),
   Effect.provide(EditionStoreLive),
-  Effect.provide(FirestoreClientLive),
+  Effect.provide(CurateFirestoreLive),
 );
 
 Effect.runPromise(runnable).catch((err) => {
