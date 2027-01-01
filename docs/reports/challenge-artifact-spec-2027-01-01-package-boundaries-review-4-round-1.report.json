@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Spec check for 2027-01-01-package-boundaries-review-4",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Compared docs/specs/2027-01-01-package-boundaries-review-4.md (SHA-256 1e6677f2454d6247855afedc50faa3a4bc3f20afd00263ff7d3c65ed378dcccf) with active approved plan docs/plans/2027-01-01-package-boundaries.md (SHA-256 9c237043c3a6826b51500273b969b154cd6f7af2a2f310d22cdc004d1e556c3f), review-3 spec docs/specs/2027-01-01-package-boundaries-review-3.md (SHA-256 32eaf2aa71628af94c0f8d9e1088ce17891c04c55b3e2f6068a878d1831146cb), review reports docs/reports/review-change-624-round-1.report.json (F1 through F7 accepted), round-2.report.json (F1 and F2 accepted), round-3.report.json (fail/escalate, low F1 scripts .mts bypass), and round-4.report.json (SHA-256 baa53a3479aa24b7d606769a42b718bb4d35f9befb40073a21bd9ff79335962a, partial/revise, low F1 apps/ingest/tsconfig.build.json emits test-only files into dist), plus ticket #624 via gh (OPEN, blocked, stage:review). Diff against review-3 shows only frontmatter status draft and Supersedes review-3, Source review paragraph, new section 10 broadening ingest build excludes, test case 20, renumbering case 20 to 21, verification line 262, and Open gaps. Every review-3 touchpoint and plan done criterion remains intact; round 4 F1 maps to section 10 and its test and verification checks."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, behavior, data, or scope decision. Section 10 lines 141-146 applies the first fix direction from docs/reports/review-change-624-round-4.report.json finding F1: broaden exclude in apps/ingest/tsconfig.build.json to cover src/**/__tests__/** (contains pipeline/__tests__/_helpers.ts plus tests), src/test-helpers/**, src/**/*.mock.ts (firestore-client.mock.ts), and src/scripts/test-*-e2e.ts (eight scripts), then verify build output. The choice is mechanical config matching the named test-only files; no runtime, persistence, API, export, or script behavior change and no gap requiring return to planning."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified in worktree HEAD c5236095d297fa484293e376d3e83b891fc192db (code head 24eb52f9b8be7daff618d772dfadad5783a83115). apps/ingest/tsconfig.build.json line 8 currently has exclude [node_modules, dist, src/**/*.test.ts] with include [src/**/*], outDir dist, rootDir src; apps/ingest/package.json build is tsc -p tsconfig.build.json. TypeScript glob semantics for src/**/*.test.ts already exclude top-level tests: 121 .test.ts files live under apps/ingest/src and comm of dist modules shows exactly those 121 absent from the prior build, so src/**/*.mock.ts matches top-level firestore-client.mock.ts. Static file scan found exactly 11 non-.test.ts test-only modules: firestore-client.mock.ts, pipeline/__tests__/_helpers.ts, test-helpers/gemini-stubs.ts, and eight src/scripts/test-*-e2e.ts files, matching the 33 emitted .js/.d.ts/.d.ts.map files in apps/ingest/dist and review round 4. All files inside __tests__ directories are .test.ts files plus _helpers.ts; no non-TS files exist under apps/ingest/src; no production source imports any excluded module (grep found only test imports and self-usage comments). apps/ingest/tsconfig.json and apps/ingest/vitest.config.ts stay unchanged so tests and helpers remain typechecked and dist excluded from tests. Dockerfile runs pnpm --filter @pokedojo/ingest deploy --prod /app/out and ./node_modules/.bin/tsx src/main.ts; .dockerignore excludes apps/*/dist. Inherited touchpoints from the passing review-3 spec remain implemented at this head."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Only shape change is the exact apps/ingest/tsconfig.build.json exclude array at spec line 144: [node_modules, dist, src/**/*.test.ts, src/**/__tests__/**, src/test-helpers/**, src/**/*.mock.ts, src/scripts/test-*-e2e.ts], keeping include, outDir, and rootDir. Compatible with inherited packages/config/base.tsconfig.json (declaration and declarationMap true) and TypeScript 5.9.3 exclusion rules; no persisted data, schema, API route, response shape, package exports, or lint rule option changes."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Test case 20 lines 220-224 gives exact before/after assertions for review-4 F1: clean build exits 0; find on apps/ingest/dist for *.test.js, _helpers.js, gemini-stubs.js, firestore-client.mock.js, and test-*-e2e.js prints no paths; tsc -p tsconfig.build.json --noEmit --listFilesOnly piped through grep -E '(__tests__|test-helpers|\\.mock\\.ts|test-.*-e2e\\.ts|\\.test\\.ts)' prints no paths; existing pnpm --filter @pokedojo/ingest test discovers 121 test files from src only and passes. Fails before implementation because current apps/ingest/dist contains 33 emitted files for the 11 excluded modules, so both find and listFilesOnly checks return matches today; 121 .test.ts files under apps/ingest/src verified and none outside src; vitest config excludes **/dist/**. Cases 1 to 19 and 21 are unchanged from the passing review-3 spec, including .mts replay case 19 and ancestor-path case 21."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification line 262 adds rm -rf apps/ingest/dist and pnpm --filter @pokedojo/ingest build exit 0, the exact find check, the tsc --noEmit --listFilesOnly grep check, and pnpm --filter @pokedojo/ingest test with 121 files, all matching test case 20 and existing package scripts (build script in apps/ingest/package.json). Retained verification lines 235-274 cover repo greps, pnpm install --frozen-lockfile, config/framework/logic/scripts/ingest/ui/web tests and typechecks, web build and CSS asset checks, pnpm lint/typecheck/test, Storybook and import-equals replays, logic seam replay, deploy --prod with tsx root-export check, and git diff --check. Commands and expected exit statuses are from the repo. Static check did not execute target pnpm build/test/lint/typecheck commands."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Review-4 delta is config-only tsconfig exclusion, so no docs, generated files, migrations, or release notes are required; Docs and generated updates lines 278-284 remain accurate for retained scope. Verified existing updates at this head: agent-patterns/adding-ingest-source.md line 25 uses @pokedojo/ingest-framework root import; agent-patterns/architecture.md lines 52 and 60 record forbidden web edges and workspace boundary rules; agent-patterns/ingest-architecture.md line 230 and AGENTS.md lines 250-251 record packages/ingest-framework/src/raw-items.ts with apps/ingest shim; ADR 0011 unchanged."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "New section 10 is config-only in one file, apps/ingest/tsconfig.build.json, which is absent on origin/main and was created in #624 commit a42d348, so it is ticket-introduced file scope. No source files move, no runtime or deploy behavior changes, no package export or lint ignore changes, no wildcard exports, and no unrelated script edits. Inherited stop points and rollback lines 286-290 stay in force. Spec Source line 14 records human authorization for the config-only review-4 build-exclusion cycle on 2027-01-01; ticket body does not yet record a separate review-4 authorization entry, tracked as an assumption for the human spec approval gate."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None at lines 292-294, matching approved plan Open questions None. Review round 4 F1 is represented as concrete touchpoint section 10 lines 141-146, test case 20 lines 220-224, and verification line 262 rather than hidden. Review round 4 fix direction also mentions adding a build-output check failing if those modules appear in dist; spec supplies exact build-output and listFilesOnly verification commands rather than a new committed test file, consistent with prior replay-based spec checks including review-3 case 19. No product, behavior, or unresolved scope gap requires return to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter title matches approved plan title; status draft is correct for an unapproved review-4 revision; date 2027-01-01 matches filename docs/specs/2027-01-01-package-boundaries-review-4.md; Supersedes points to docs/specs/2027-01-01-package-boundaries-review-3.md. git status shows only untracked review-4 spec; review-1 and review-2 remain superseded and unchanged; review-3 remains active and unchanged; HEAD c523609 contains only round 4 evidence report. docs/reports has no prior challenge report for key 2027-01-01-package-boundaries-review-4, so this is round 1. Verified realpath of docs/reports resolves inside worktree at exact docs/reports with no symlink; destination was absent and not a symlink. Report written through exclusive no-follow temporary file in docs/reports and renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Artifact and sources: review-4 spec docs/specs/2027-01-01-package-boundaries-review-4.md SHA-256 1e6677f2454d6247855afedc50faa3a4bc3f20afd00263ff7d3c65ed378dcccf is an untracked draft at HEAD c5236095d297fa484293e376d3e83b891fc192db (code head 24eb52f9b8be7daff618d772dfadad5783a83115); approved plan SHA-256 9c237043c3a6826b51500273b969b154cd6f7af2a2f310d22cdc004d1e556c3f is active; review round 4 report SHA-256 baa53a3479aa24b7d606769a42b718bb4d35f9befb40073a21bd9ff79335962a records partial/revise with accepted low finding F1.",
+      "impact": "low",
+      "validation": "git rev-parse, git status --porcelain, shasum -a 256, gh issue view 624, docs/reports listing, and realpath checks confirmed these facts."
+    },
+    {
+      "text": "Human authorization for the config-only review-4 build-exclusion fix cycle is recorded in spec Source line 14 and implied by this review-4 spec request; ticket #624 body still shows the round 4 escalation without a separate review-4 authorization entry. The delta is treated as authorized because it only closes low finding F1 in #624-introduced apps/ingest/tsconfig.build.json.",
+      "impact": "low",
+      "validation": "Human spec approval gate for review-4 confirms the authorized scope before implement-ticket."
+    },
+    {
+      "text": "This was a static read-only check: no pnpm build, test, lint, typecheck, install, deploy, or tsc commands were executed. Review round 4 judge already reproduced listFilesOnly, temp outDir emit, 33 outputs for 11 modules, and existing dist contents; implementation-time verification of test case 20 and the full verification block is still required.",
+      "impact": "medium",
+      "validation": "During review-4 implementation run the full verification block including clean ingest build, find and listFilesOnly checks, ingest tests, and repo-wide lint/typecheck/test."
+    },
+    {
+      "text": "The review round 4 fix direction phrase add a build-output check is satisfied by test case 20 and verification line 262 manual commands after a clean build, not a new committed automated test; existing dist evidence and listFilesOnly check prove the guarantee before and after implementation.",
+      "impact": "low",
+      "validation": "Implementation records command output; a follow-up can add an automated guard if the team wants persistent regression coverage."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static round 1 evaluated all 10 spec checklist ids against review-4 spec, approved plan, ticket #624, review rounds 1 to 4 reports, review-3 spec, apps/ingest tsconfig files and build/test configs, Dockerfile, .dockerignore, turbo.json, ingest source tree and dist outputs, and prior challenge reports. Section 10 maps review round 4 F1 to exact exclude patterns covering all 11 test-only modules, test case 20, and verification line 262. Missing audits: none (challenge.audits_missing=0). Residual risks: target commands were not executed under static read-only rules; human authorization is not yet recorded in ticket body; build-output check is manual verification rather than a committed automated test. What would raise confidence: implement the tsconfig exclude change, run the full verification block and clean-build checks, then route to fresh review round 5. Calibration remains uncalibrated because no calibration records exist for this skill version, model, and harness.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 1 passes with no findings; all 10 checklist checks pass against evidence; confidence 88 is at or above the default 80 threshold; no required audit is missing; no check is not_run; no high or critical finding exists; no open questions remain; uncertainty is low; and the consecutive-revise cap does not apply because this is round 1. The spec is clear for human approval before implement-ticket."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}
