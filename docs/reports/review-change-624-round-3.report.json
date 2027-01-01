@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#624 refactor/624-package-boundaries @ 39f7922cac494da7c8f6e2e35ebb59f1fdd4766e",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree .worktrees/refactor-624-package-boundaries on branch refactor/624-package-boundaries. Reviewed code head 39f7922cac494da7c8f6e2e35ebb59f1fdd4766e (fix(624): cover import-equals and restore module headers). Current HEAD 1d1280b888302860fe2230411c0cc5d424bc3b10 is one evidence-only commit above it containing only docs/reports/implement-ticket-624-review-2.report.json. origin/main f942d4171faa28bfab87e2cd58667950e789e52b is ancestor; working tree clean."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh lenses ran round 3 against diff f942d4171faa28bfab87e2cd58667950e789e52b..39f7922cac494da7c8f6e2e35ebb59f1fdd4766e, ticket #624, plan, active review-2 spec, prior review reports, and review-2 implement report: behavior (0 findings), architecture (0 findings), tests (0 findings), security (1 finding). Total raw findings: 1."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge read ticket, plan, review-2 spec, review rounds 1-2, review-2 implement report, scripts/eslint.config.js, scripts/tsconfig.json, scripts/*.mts, apps/web/scripts/*.mts, config/rule/tests, and fix diff 921d790..39f7922. Reproduced ignore/tsconfig exclusion with ESLint CLI and tsc probes; confirmed rule catches violations in .mts when linted; verified temp tsconfig/config including three .mts files typechecks and lints clean; config tests 4/4 and scripts typecheck pass. Accepted 1 finding, rejected 0, verdict fail/escalate at confidence 90 because round 3 is third consecutive failed review round under fix-loop cap."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No findings rejected. One corrected trigger detail: from scripts/ root the example ../../apps/ingest/... resolves outside repo and rule reports nothing; correct relative form is ../apps/ingest/src/..., and package/logic deep imports also reproduce; underlying ignored-file gap remains."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "pass",
+      "evidence": "Behavior lens found no defects; fix diff adds TSImportEqualsDeclaration visitor with RuleTester cases and restores module JSDoc headers first in four files; full diff meets acceptance criteria, manifests/exports, lint coverage, callers, docs, no stale imports or scope drift."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "pass",
+      "evidence": "Architecture lens found no defects; visitor coverage, RuleTester cases, config tests 4/4, manifests/exports/tsconfigs/Storybook/lockfile match active spec, no boundary bypass or maintainability regression."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "pass",
+      "evidence": "Tests lens found no defects on round-2 fixes; live probes confirm import-equals forms, restricted logic imports, exact-src relative imports, ancestor-path repoRoot anchoring, forbidden edges rejected; config tests 4/4. Accepted finding records missing config coverage for scripts .mts files."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "fail",
+      "evidence": "Accepted F1: active @pokedojo/scripts .mts entrypoints are ignored by scripts/eslint.config.js (**/*.mts line 7) and excluded from scripts/tsconfig.json (include **/*.ts only), bypassing workspace-boundaries and typecheck. Two active Firestore-mutating scripts (seed-glossary-firestore.mts --apply writes/deletes docs; verify-glossary-firestore.mts --restore-metadata writes metadata) consume scripts/lib files changed by #624; send-newsletter.mts is active wrapper. Stdin deep import in seed-glossary-firestore.mts exited 0 with ignored-file warning; --no-ignore failed project service. Correct deep imports are rejected by rule when .mts is linted; apps/web/scripts/*.mts already included/linted."
+    },
+    {
+      "id": "audits-missing",
+      "status": "pass",
+      "evidence": "No missing audits. Plan and review-2 spec active with pass challenge confidence 88. Review round 3 is third failed round, triggering fix-loop cap."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 90,
+      "impact": "low",
+      "location": "scripts/eslint.config.js:7; scripts/tsconfig.json:3; packages/config/eslint.config.js:112-119; packages/config/eslint-rules/workspace-boundaries.js:114-171; scripts/seed-glossary-firestore.mts; scripts/verify-glossary-firestore.mts; scripts/send-newsletter.mts",
+      "summary": "Disposition: fix. Active .mts scripts in @pokedojo/scripts are ignored by ESLint (**/*.mts ignore) and excluded from scripts typecheck (include only **/*.ts), so they bypass workspace-boundaries and typecheck. Adding a deep cross-workspace relative import from scripts/ root (../apps/ingest/src/bigquery/raw-items.js), package deep-src import (@pokedojo/ingest-framework/src/raw-items.js), or restricted logic import to seed-glossary-firestore.mts or verify-glossary-firestore.mts passes pnpm lint with exit 0 (ignored-file warning only) and is skipped by pnpm typecheck, while rule rejects same import in linted files. Both glossary scripts are active operational entrypoints documented in 2026-12-25 glossary plan and consume scripts/lib files changed by #624; send-newsletter.mts is active wrapper. Fix direction: add **/*.mts to scripts/tsconfig.json include with allowImportingTsExtensions true and noEmit true (three scripts verified clean with temp tsconfig), remove **/*.mts from scripts/eslint.config.js ignores, resolve any resulting errors, add replay/config test proving deep import in scripts .mts fails lint. Correction: use ../apps/ingest/... from scripts/ root; ../../ resolves outside repo.",
+      "evidence": "scripts/eslint.config.js:7 ignores **/*.js, **/*.mts, classify-cards.ts with stale legacy-one-off comment; same on origin/main. scripts/tsconfig.json:3 include [**/*.ts] excludes all three scripts/*.mts. Stdin deep import in seed-glossary-firestore.mts exited 0 with File ignored warning; --no-ignore exited 1 not found by project service. Scripts typecheck exits 0 without covering .mts. In-memory Linter with workspaceBoundaries/repoRoot /repo returned crossWorkspaceSrc/packageDeepSrc/restrictedImport for correct imports. Temp tsconfig including three .mts with allowImportingTsExtensions and noEmit passed tsc; temp ESLint config passed three .mts files. apps/web/scripts/*.mts already linted/typechecked. packages/config tests 4/4 pass."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "F1 is within #624 enforcement scope despite pre-existing ignore because ticket/plan require lint rejection of deep workspace src imports and forbidden edges repo-wide, scripts workspace is explicitly in scope, active .mts scripts consume scripts/lib changed by #624, and round 1 fixed a similar .storybook ignore.",
+      "impact": "low",
+      "validation": "Human cap decision needed: authorize review-3 spec/fix cycle adding scripts .mts lint/tsconfig coverage, or accept as separate follow-up ticket."
+    },
+    {
+      "text": "Including .mts in scripts lint/typecheck requires allowImportingTsExtensions and noEmit in scripts/tsconfig.json because glossary scripts import ./lib/*.ts; config-only no runtime/data behavior change.",
+      "impact": "low",
+      "validation": "Temp tsconfig/ESLint probes passed on current head; scripts has no emit build script."
+    },
+    {
+      "text": "Round 2 findings F1/F2 are resolved at reviewed code head 39f7922.",
+      "impact": "low",
+      "validation": "Fix diff 921d790..39f7922 inspected and config tests 4/4 pass."
+    }
+  ],
+  "openQuestions": [
+    "With 3-round fix loop reached, should human authorize a review-3 spec and config-only fix cycle adding scripts .mts to ESLint and tsconfig coverage, or accept residual enforcement gap as a separate follow-up ticket?",
+    "Should scripts **/*.js ignore also be narrowed, or kept for standalone one-offs? Only scripts/eslint.config.js exists as .js today."
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Judge read plan/spec/prior rounds/reports/configs/rule/tests/all .mts files, reproduced ignore/tsconfig exclusion with CLI/Linter/tsc probes, verified current .mts files lint/typecheck cleanly when included with temp config. Residual risks: full repo suites/deploy not rerun by judge; finding is enforcement coverage gap on currently clean code rather than active boundary violation; trigger relative path corrected. What would raise confidence: human cap decision, then if authorized review-3 spec adding scripts .mts lint/tsconfig coverage plus replay, implementation, full checks, fresh review.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "fix-loop-cap: round 3 is third consecutive failed review round (round 1 partial/revise, round 2 partial/revise, round 3 fail with accepted F1 low/fix); review-change cap maps this to fail/escalate and human review.",
+      "Accepted F1 requires extending active scripts .mts coverage in scripts/eslint.config.js and scripts/tsconfig.json, not stated in active review-2 spec; review-3 spec revision needed before implementation.",
+      "Ignored files include active data-mutating Firestore scripts that currently bypass the new boundary rule and typecheck."
+    ]
+  },
+  "metrics": {
+    "review.round": 3,
+    "review.lenses": 4,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}
