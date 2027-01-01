@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "f0458c05e55a9af107255a4cdbef014b967b097f",
+  "subject": "docs/specs/2027-01-01-example-results-review-1.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Read review-1 spec docs/specs/2027-01-01-example-results-review-1.md (SHA-256 af854ae3017c2b8834bdd6288ae3ddcf8a23637084e3c024e952d2915fd8ef51) in full against approved plan docs/plans/2027-01-01-example-results.md (SHA-256 c1f5aa619c48131cc010b9b89a88a80a64b6721f782a957e4c5362966169eccd, status active, approved 2027-01-01), original spec docs/specs/2027-01-01-example-results.md (SHA-256 b5f9607758106f165fb5d714ac6f90ab0c974f36f8977539d2ce4bbc760dbe89), ticket cdierkens/pokedojo#632 via gh issue view (open, label stage:spec, planning/spec/review records in body), and docs/reports/review-change-632-round-1.report.json (partial/revise, confidence 88, F1 low severity disposition fix). F1 is the sole accepted finding and is explicitly test-only: the revision adds set-code, regulation-mark, and zero-action-call assertions to the existing Deck Check initial render test (spec lines 16, 24-34, 44-48) with no production code, behavior, or data-shape change. Plan lines 16, 163, and 165 require Deck Check initial-preview/example test coverage, and original spec test case 5 lines 113-116 already required rows with set codes/marks and no action request on initial render. Spec line 20 preserves all original sections and test cases 1-4 and 6-11, so no planned scope is dropped or broadened."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No product, scope, or behavior decision is made. The review report F1 fix direction (summary lines 64 and evidence line 65) specifies exact assertions: TWM 128/H on Dreepy, MEG 114/I on Boss's Orders, SVE 5 with no mark on Basic Psychic Energy, and an action spy asserting zero calls on initial render. The revision translates that direction into concrete test-case bullets (spec lines 24, 29-34, 44-48) and adds the stop route back to planning if the fix appears to require production code, behavior, or scope change (line 74). No gap requires routing to write-plan; draft status correctly awaits the normal human spec-approval gate."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified at HEAD d42aae1 (code head 40c6e652bcb1a08f7eda4e7517f71e477861cb8d). apps/web/app/features/deck-check/deck-check-render.test.tsx exists with 3 tests (lines 44, 65, 96); its initial-state test lines 44-63 calls renderRoute() with the default action, asserts only the three names at lines 54-56, and has no set-code, regulation-mark, or action-spy assertions. DEFAULT_ACTION is defined at lines 24-28 and renderRoute's action parameter at lines 30-41 accepts (args: ActionFunctionArgs) => DeckCheckActionData | Promise<DeckCheckActionData>; vi.fn(DEFAULT_ACTION) is type-compatible because a zero-parameter function returning DeckCheckSuccess is assignable to that signature. Current imports at lines 3 and 7 omit within and vi, matching spec line 33. Rendered values match the spec: DeckCheckExample.tsx lines 18-54 defines Dreepy TWM 128 with regulationMark H, Boss's Orders MEG 114 with I, and Basic Psychic Energy SVE 5 with no regulationMark; DeckCheckResults.tsx CardRow lines 24-46 renders '{setCode} {collectorNumber}' and the optional mark inside one row div, so row-scoped within(row) queries are feasible and the Basic Psychic Energy row contains no uppercase H or I text. No other file is needed."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec line 38 states no data or interface changes; the test reuses existing DEFAULT_ACTION, SAMPLE_DECK, and rendered example rows. CardLegality and CardRow prop shapes are unchanged in apps/web/app/features/deck-check/DeckCheckResults.tsx:5-46, and the hidden Input assertion remains unchanged from the existing test lines 59-62. No schema, persistence, or compatibility change."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "All specific assertions trace to review F1 and original spec case 5: set-code lines TWM 128, MEG 114, SVE 5; H mark on Dreepy row and I mark on Boss's Orders row with neither on Basic Psychic Energy; row-scoped within(row) queries; vi.fn(DEFAULT_ACTION) passed to renderRoute; expect(action).not.toHaveBeenCalled(); vi and within imports. However, spec line 48 states 'Fails before this fix because the current test does not assert set codes/marks or action calls; the implementation values already render correctly.' This fail-before claim is false: the implementation at HEAD 40c6e65 already renders TWM 128/H, MEG 114/I, and unmarked SVE 5 via DeckCheckExample.tsx and CardRow, and initial render never calls the route action, so the strengthened assertions pass immediately against the current code. The old test's lack of assertions is a coverage gap, not a failing test. See finding F1."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands use existing repo tooling and paths: apps/web package name is web with vitest; root package.json has lint, typecheck, test, and git diff --check is valid. Static test count for apps/web/app/features/deck-check/deck-check-render.test.tsx is 3 it blocks (lines 44, 65, 96), matching '3 tests pass'. Static counts for the six listed files are card-search-render 8, card-search-layout 1, card-search-route 20, deck-check-route 4, deck-check-render 3, demo-artifacts 5, total 41, matching 'all 6 files / 41 tests pass' and the implement-ticket-632 and review-change-632 round 1 records. Content E2E deck-check command and conditional Main CI/manual QA fallback match original spec lines 156-158 and the implementation report's missing Playwright browser note; original Slice 1 content E2E and optional build commands remain inherited via spec line 20. Expected outcomes are accurate. Commands were not executed under read-only static challenge rules."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec line 69 states no glossary, ADR, route doc, schema, migration, generated file, or release-note changes and only ticket review/spec records update. Correct for a test-only assertion fix within the approved plan and original spec; no docs update is missing."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope is mechanically limited to apps/web/app/features/deck-check/deck-check-render.test.tsx (spec lines 28, 34); no production code, behavior, data shape, dependency, control, or other file changes. That stays within plan lines 16, 163, 165 and original spec case 5, and spec line 74 stops and routes back if production code or behavior changes appear necessary. No unrelated cleanup or follow-up is smuggled in."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 78 states Open gaps: None. F1 maps directly to accepted review finding F1 and original spec case 5, and no decision or scope gap is hidden. The stop point at line 74 routes any need for production code or behavior change back to write-plan/human."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "docs/specs/2027-01-01-example-results-review-1.md is a new untracked file (SHA-256 af854ae3017c2b8834bdd6288ae3ddcf8a23637084e3c024e952d2915fd8ef51) at HEAD d42aae1. Frontmatter title matches the original spec, status: draft is correct before approval, date 2027-01-01 matches the artifact key, and Supersedes: docs/specs/2027-01-01-example-results.md follows repo review-1 convention. Original spec b5f9607758106f165fb5d714ac6f90ab0c974f36f8977539d2ce4bbc760dbe89 remains active and was not rewritten. docs/reports resolves to the real repo docs/reports directory with no symlink component; destination challenge-artifact-spec-2027-01-01-example-results-review-1-round-1.report.json is absent and not a symlink; no prior round exists for key 2027-01-01-example-results-review-1, so round 1 is correct. The report was written through a newly created exclusive no-follow temp file in docs/reports and renamed into place. No other file, ticket, or artifact state changed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-example-results-review-1.md:48",
+      "summary": "Test case 5 states an incorrect fail-before condition for a test-only conformance fix. Trigger: following the review-fix TDD instruction to add the listed set-code, mark, and action-spy assertions to the current test. The strengthened test would pass immediately rather than fail before the fix, because DeckCheckExample.tsx already renders TWM 128/H, MEG 114/I, and unmarked SVE 5 and initial render does not invoke the route action; the current test only lacks the assertions. Consequence: an implementer may expect a red test, mistrust a green result, or think behavior is missing, though no production change is required. Fix direction: replace the sentence with a statement that the assertions pass against the unchanged implementation as regression coverage, or that they fail only if the rendered set codes/marks or zero-initial-action behavior regress.",
+      "evidence": "Spec line 48: 'Fails before this fix because the current test does not assert set codes/marks or action calls; the implementation values already render correctly.' Current deck-check-render.test.tsx lines 44-63 has no set-code/mark or action-call assertions and uses renderRoute() default action; DeckCheckExample.tsx lines 18-54 defines the three rows with exact set codes and marks; DeckCheckResults.tsx CardRow lines 24-46 renders them; createRoutesStub initial render runs no action. Review report F1 confirms this is a test-conformance gap only with implementation rendering correct values."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "This challenge was static read-only inspection of the artifact, sources, and repo files; it did not run vitest, lint, typecheck, or Playwright. The 3-test and 41-test expected counts were verified by static test-block counts and corroborated by the implementation and review reports.",
+      "impact": "low",
+      "validation": "After fixing F1 and implementing the test assertions, run the targeted vitest command, the six-file suite, pnpm lint, pnpm typecheck, pnpm test, and git diff --check."
+    },
+    {
+      "text": "Review-fix spec revisions stay draft and leave the original active spec in place until the revision passes its challenge and is approved, matching prior review-1 specs in this repo.",
+      "impact": "low",
+      "validation": "Normal spec approval flow updates the ticket stage and status records."
+    },
+    {
+      "text": "skillVersion uses the last commit touching the challenge-artifact skill directory (f0458c05e55a9af107255a4cdbef014b967b097f) because the skill carries no embedded version string, consistent with the mapping and spec round 2 reports.",
+      "impact": "low",
+      "validation": "Re-check the skill directory commit if the skill changes before a later round."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check read the review-fix spec (SHA-256 af854ae3017c2b8834bdd6288ae3ddcf8a23637084e3c024e952d2915fd8ef51), original spec, approved plan, plan/spec round 2 challenge reports, review-change-632 round 1 report, ticket #632 via gh issue view, current deck-check render test, DeckCheckExample, DeckCheckResults, and all six verification test files. One low-severity wording defect remains (F1: false fail-before claim in test case 5); everything else traces to the accepted finding, approved plan, and original spec, and verification counts and commands are accurate. Missing audits: none. Risks left open: the strengthened assertions and verification commands were not executed because this check was static read-only; original Slice 1 content E2E and optional build commands are inherited via line 20 but not restated in the revision's verification list; static preview values can drift after Standard rotation under the existing ticket follow-up. What would raise confidence: reword line 48 to describe the test as immediate regression coverage against the already-correct implementation, then run a fresh round 2 check; execute the targeted vitest command and root gate during implementation."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Only one low-severity clarity finding (F1) remains; no high or critical finding, no not_run check, no missing audit, no open question, low uncertainty, and confidence is above the default 80 threshold.",
+      "This is round 1 for the review-1 spec key, so the three-consecutive-revise cap does not apply.",
+      "Hand F1 to the producer for a small wording fix, then run a fresh round 2 challenge before the normal human spec approval gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

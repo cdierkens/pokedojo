@@ -1,6 +1,6 @@
 ---
 title: Show labeled example results on Card Search and Deck Check
-status: active
+status: superseded
 date: 2027-01-01
 ---
 
