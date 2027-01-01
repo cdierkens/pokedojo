@@ -378,21 +378,24 @@ export function createIngestInfra(args: {
         },
         clusterings: ["source", "category"],
         deletionProtection: false,
+        // Must match the live table exactly. BigQuery omits NULLABLE modes and
+        // descriptions and returns JSON keys alphabetically; any textual schema
+        // difference makes Pulumi plan a table replacement (data loss), so do
+        // not add descriptions, modes, or reorder fields here without a
+        // deliberate table migration.
         schema: JSON.stringify([
-            // row_id is run-stable ({source}:{source_item_id}), never run-scoped. The description below is stale but left
-            // as-is: the live table is all NULLABLE, so any schema update here would fail on NULLABLE -> REQUIRED.
-            { name: "row_id", type: "STRING", mode: "REQUIRED", description: "Unique observation ID: {source}:{source_item_id}:{run_id}" },
-            { name: "source_item_id", type: "STRING", mode: "REQUIRED", description: "Native ID from source platform" },
-            { name: "content_hash", type: "STRING", mode: "REQUIRED", description: "SHA-256 of semantic content fields" },
-            { name: "run_id", type: "STRING", mode: "REQUIRED", description: "Pipeline execution ID" },
-            { name: "source", type: "STRING", mode: "REQUIRED", description: "Adapter name (reddit, youtube, tcgdex, etc.)" },
-            { name: "category", type: "STRING", mode: "REQUIRED", description: "Content category (community, core, news, etc.)" },
-            { name: "title", type: "STRING", mode: "REQUIRED", description: "Human-readable title" },
-            { name: "published_at", type: "TIMESTAMP", mode: "NULLABLE", description: "Publication date (null if unknown)" },
-            { name: "ingested_at", type: "TIMESTAMP", mode: "REQUIRED", description: "When this row was written" },
-            { name: "tags", type: "STRING", mode: "REPEATED", description: "Content tags" },
-            { name: "content_type", type: "STRING", mode: "NULLABLE", description: "Semantic type: card, deck_list, tournament_result, article, transcript" },
-            { name: "metadata", type: "JSON", mode: "NULLABLE", description: "Source-specific data (URLs, engagement, card payload, etc.)" },
+            { name: "row_id", type: "STRING" },
+            { name: "source_item_id", type: "STRING" },
+            { name: "content_hash", type: "STRING" },
+            { name: "run_id", type: "STRING" },
+            { name: "source", type: "STRING" },
+            { name: "category", type: "STRING" },
+            { name: "title", type: "STRING" },
+            { name: "published_at", type: "TIMESTAMP" },
+            { name: "ingested_at", type: "TIMESTAMP" },
+            { mode: "REPEATED", name: "tags", type: "STRING" },
+            { name: "metadata", type: "JSON" },
+            { name: "content_type", type: "STRING" },
         ]),
     });
 
