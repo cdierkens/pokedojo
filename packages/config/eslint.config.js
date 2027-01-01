@@ -1,9 +1,13 @@
+import { resolve } from "node:path";
 import perfectionist from "eslint-plugin-perfectionist";
 import tseslint from "typescript-eslint";
 
 import { noRunIdInRowIdentity } from "./eslint-rules/no-run-id-in-row-identity.js";
 import { rawItemsAccess } from "./eslint-rules/raw-items-access.js";
 import { workspaceBoundaries } from "./eslint-rules/workspace-boundaries.js";
+import { FORBIDDEN_WORKSPACE_EDGES, RESTRICTED_LOGIC_IMPORTS } from "./eslint-rules/workspace-boundaries-options.js";
+
+const repoRoot = resolve(import.meta.dirname, "../..");
 
 export default tseslint.config(
   {
@@ -18,7 +22,6 @@ export default tseslint.config(
       "**/coverage",
       "**/eslint.config.js",
       "**/tailwind.config.ts",
-      "**/.storybook/**",
       "**/postcss.config.*",
       "**/public/**",
     ],
@@ -45,25 +48,8 @@ export default tseslint.config(
       // These enforce idiomatic Effect-TS patterns at lint time.
       "no-console": ["error"],
       // ─── Package seams ─────────────────────────────────────────────────
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: ["@pokedojo/logic/*", "!@pokedojo/logic/meta-analysis"],
-              message:
-                "Import from the @pokedojo/logic root or its declared ./meta-analysis subpath. Other internal file layouts are not a public interface; add missing symbols to packages/logic/src/index.ts or declare a package export.",
-            },
-          ],
-        },
-      ],
       "no-restricted-syntax": [
         "error",
-        {
-          message:
-            "Import from the @pokedojo/logic root or its declared ./meta-analysis subpath. Other internal file layouts are not a public interface; add missing symbols to packages/logic/src/index.ts or declare a package export.",
-          selector: "ImportExpression > Literal[value=/^@pokedojo\\u002Flogic\\u002F(?!meta-analysis$)/]",
-        },
         {
           message:
             "Use Effect.try({ try: ..., catch: (e) => new YourError(...) }) or Effect.tryPromise({ try, catch }) instead of try/catch.",
@@ -126,10 +112,9 @@ export default tseslint.config(
       "workspace/workspace-boundaries": [
         "error",
         {
-          forbiddenEdges: [
-            { from: "apps/web", to: "@pokedojo/ingest-framework" },
-            { from: "apps/web", to: "@pokedojo/ingest" },
-          ],
+          repoRoot,
+          forbiddenEdges: FORBIDDEN_WORKSPACE_EDGES,
+          restrictedImports: RESTRICTED_LOGIC_IMPORTS,
         },
       ],
     },

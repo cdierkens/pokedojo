@@ -1,15 +1,20 @@
 import type { Preview } from "@storybook/react";
+
 import { withThemeByClassName } from "@storybook/addon-themes";
+
 import "../src/globals.css";
 
 const preview: Preview = {
-  parameters: {
-    controls: {
-      matchers: {
-        color: /(background|color)$/i,
-        date: /Date$/i,
+  decorators: [
+    withThemeByClassName({
+      defaultTheme: "dark",
+      themes: {
+        dark: "dark",
+        light: "",
       },
-    },
+    }),
+  ],
+  parameters: {
     // Set dark background as default in the Storybook UI
     backgrounds: {
       default: "dark",
@@ -18,16 +23,13 @@ const preview: Preview = {
         { name: "dark", value: "#001228" }, // Our Rich Navy foundation
       ],
     },
-  },
-  decorators: [
-    withThemeByClassName({
-      themes: {
-        light: "",
-        dark: "dark",
+    controls: {
+      matchers: {
+        color: /(background|color)$/i,
+        date: /Date$/i,
       },
-      defaultTheme: "dark",
-    }),
-  ],
+    },
+  },
 };
 
 export default preview;

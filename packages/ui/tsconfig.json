@@ -1,6 +1,6 @@
 {
   "extends": "../config/base.tsconfig.json",
-  "include": ["src", "vite.config.ts", "test"],
+  "include": ["src", "vite.config.ts", "test", ".storybook/**/*.ts"],
   "compilerOptions": {
     "jsx": "react-jsx",
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"]
