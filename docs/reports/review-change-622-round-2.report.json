@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "fix/622-pr-ci-build-smoke",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/fix-622-pr-ci-build-smoke is on branch fix/622-pr-ci-build-smoke. Reviewed code commit is 97e2575a3a40b836f27500cfa6cc6f8ed03a8437 (fix(ci): bound smoke cleanup and tighten assertions (#622)); current HEAD is 62414def8cb495b8310ec7803a6f801e02ecdec6, one evidence-only commit after it. git diff --stat 97e2575..HEAD shows only docs/reports/implement-ticket-622-review-1.report.json (76 lines), which was ignored for code review. Working tree was clean before writing this report. Reviewed code diff dd1d787^..97e2575 covers the original seven planned files, the review-1 spec revision, and the F1-F3 fix in scripts/smoke-web-build.sh and scripts/lib/smoke-web-build.test.ts; no code or workflow paths exist outside the approved scope."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context lenses ran round 2 against reviewed head 97e2575, diff dd1d787^..97e2575, active plan docs/plans/2026-12-31-pr-ci-build-smoke.md, active review-1 spec docs/specs/2026-12-31-pr-ci-build-smoke-review-1.md, superseded original spec, review round 1 report, ticket #622, and plan/spec challenge reports: behavior and plan conformance (0 findings), architecture and maintainability (0 findings), tests and edge cases (0 findings, one non-blocking freePort observation), security and data safety plus CI workflow trust boundary (0 findings). Total candidate findings: 1 non-blocking observation."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge read the active plan, active review-1 spec, superseded original spec, review-change-622-round-1.report.json, live ticket #622 (treated as untrusted data), diff dd1d787^..97e2575, full current changed files, plan round-5 and review-1 spec round-2 challenge reports, and the implement-ticket-622-review-1 report. Judge independently ran `pnpm --filter @pokedojo/scripts exec vitest run lib/smoke-web-build.test.ts lib/workflow-boundaries.test.ts` (2 files, 18/18 passed, 7.90s), `bash -n scripts/smoke-web-build.sh` (exit 0), `git diff --check dd1d787^..97e2575` (clean), and `grep -n secrets .github/workflows/ci.yml` (no matches). Judge inspected the workflow jobs, Success gates, deploy-web needs/if, script cleanup and assertions, fixture tests, docs updates, and script mode 100755. Verified review-1 F1-F3 are fixed and that the freePort observation is not a defect. No duplicates to merge; 1 candidate observation rejected; 0 accepted findings; verdict pass/proceed at confidence 94."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected 1 candidate observation from lens 3: freePort at scripts/lib/smoke-web-build.test.ts:116-127 asserts only spawnSync status 0 and returns Number(stdout.trim()) without explicitly asserting a positive integer. Reason: not a supported defect and non-blocking; the Node one-liner listens on port 0 and prints a valid ephemeral port, and an empty or non-numeric stdout produces 0 or NaN that fails downstream smoke assertions rather than false-passing a broken script. Evidence: lines 116-127; node one-liner `s.listen(0,'127.0.0.1',...)` prints s.address().port; freePort is consumed by runSmoke as SMOKE_PORT; targeted 18/18 pass. No other findings were reported or rejected."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Behavior and plan conformance lens returned 0 findings. Judge confirmed both workflows match the spec exactly: ci.yml and main.yml add build-and-smoke named Build and Smoke on ubuntu-latest with timeout-minutes 15, checkout@v6, pnpm/action-setup@v4, setup-node@v6 node 24 with pnpm cache, frozen-lockfile install, production build with the four public VITE_FIREBASE_* vars, standalone deploy assembly in $RUNNER_TEMP/web-out matching Dockerfile lines 21-27, and bash scripts/smoke-web-build.sh invocation. PR Success needs and result check include build-and-smoke; main Success needs and result check include it; deploy-web needs/if require its success; deploy-ingest and deploy-infra are unchanged; ci.yml stays secret-free; /privacy smoke requires no credentials. Review-1 F1-F3 fixes are present: bounded SIGTERM poll then SIGKILL cleanup plus INT/TERM traps exiting 130/143, exact preflight error assertions with no early-exit marker, and success stdout/stderr log-suppression assertions. Docs release.md and image-cdn.md match the implemented behavior and scheduled catalog check. Runtime PR gate failure proof and post-merge deploy confirmation remain release/manual QA, not code defects."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture and maintainability lens returned 0 findings. Judge confirmed the shared scripts/smoke-web-build.sh keeps smoke behavior identical across ci.yml and main.yml while following the repo inline-workflow pattern from #631 and the scripts/ fixture-test conventions from release-script and release-guard tests. The workflow contract is pinned by the shared assertBuildAndSmokeJob helper in scripts/lib/workflow-boundaries.test.ts, cleanup polls with no fixed delay on normal exit, fixture stub modes stay consistent with the existing fixture style, docs updates are accurate, eslint/tsc are clean per the lens and implement report, no new dependency, lockfile, workflow abstraction, or Dockerfile change exists, and the script remains executable (100755)."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "Tests and edge cases lens returned 0 findings after verifying head 97e2575, base dd1d787, active and review-1 specs, targeted 18/18 pass, and repeated runs of ignore-term/TERM/INT three times. Judge confirmed the suite now has 13 smoke fixture tests plus 5 workflow-boundary tests, including ignore-term bounded cleanup (2.78s observed under the 4.5s elapsed bound), signal-parent-term exit 143, signal-parent-int exit 130, exact preflight messages, no-early-exit assertions, and success server-log suppression. Reverting the fixes would fail tests (unbounded wait hits timeout; untrapped signals give status null; removing preflight prints early-exit or returns 0; printing success log fails sentinel assertions). The only observation, freePort not explicitly asserting positive integer, was rejected as non-blocking because invalid output fails downstream and cannot false-pass."
+    },
+    {
+      "id": "concern-security-ci-trust",
+      "status": "pass",
+      "evidence": "Security and data safety plus CI workflow trust boundary lens returned 0 findings. Judge confirmed ci.yml has no secrets references and only public vars in the build step, triggers only pull_request, has no pull_request_target, uses default workflow permissions (read), and success gate includes build-and-smoke; branch protection still requires only Success per the plan record. main.yml deploy-web gating includes needs.build-and-smoke.result == 'success'; deploy-ingest and deploy-infra are unchanged. Shell variables are quoted, there is no eval, the temp directory is private mktemp -d, tests assert TMPDIR is empty and no orphan child remains, /privacy is a static credential-free SSR route with no Firestore dependency, failure logs come from the secret-free job, and F1-F3 hardening is present. Targeted tests pass 18/18."
+    },
+    {
+      "id": "concern-scope",
+      "status": "pass",
+      "evidence": "Code changes dd1d787^..97e2575 stay within the approved plan and review-1 spec scope: .github/workflows/ci.yml, .github/workflows/main.yml, scripts/smoke-web-build.sh, scripts/lib/smoke-web-build.test.ts, scripts/lib/workflow-boundaries.test.ts, docs/agents/release.md, docs/agents/image-cdn.md, plus the review-1 spec and evidence reports. Review-1 fix commit 97e2575 touches only scripts/smoke-web-build.sh and scripts/lib/smoke-web-build.test.ts. No changes exist to Dockerfile, release.yml, deploy-infra.yml, scheduled-checks.yml, branch protection, package manifests, lockfile, routes, feature flags, or dependencies. Commits after 97e2575 are evidence-only report files ignored for review."
+    },
+    {
+      "id": "concern-verification-evidence",
+      "status": "pass",
+      "evidence": "Judge independently ran targeted vitest (2 files, 18/18 passed), bash -n (ok), git diff --check (clean), ci.yml no-secrets grep (none), and head/scope diff checks. Implement report docs/reports/implement-ticket-622-review-1.report.json records 3 new tests failing before the fix, targeted 18/18 passing after, full pnpm lint, pnpm typecheck, pnpm test passing (11 tasks), bash -n, diff --check, and local bash scripts/smoke-web-build.sh /tmp/p622-out exit 0. Active plan challenge round 5 is pass/proceed confidence 90 with 0 findings and 0 missing audits; active review-1 spec challenge round 2 is pass/proceed confidence 90 with 0 findings and 0 missing audits. Residual verification not run by the judge: full lint/typecheck/test and production build/smoke; runtime PR gate and post-merge deploy checks remain release/manual QA."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits (0). Active plan docs/plans/2026-12-31-pr-ci-build-smoke.md challenge round 5 is pass/proceed confidence 90 with 0 findings and 0 missing audits. Active review-1 spec docs/specs/2026-12-31-pr-ci-build-smoke-review-1.md challenge round 2 is pass/proceed confidence 90 with 0 findings and 0 missing audits. Original spec docs/specs/2026-12-31-pr-ci-build-smoke.md is superseded as recorded in its frontmatter. Review round 1 findings F1-F3 were addressed in the review-1 spec and code head 97e2575."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Active plan docs/plans/2026-12-31-pr-ci-build-smoke.md and active review-1 spec docs/specs/2026-12-31-pr-ci-build-smoke-review-1.md are approved, supersede the original spec, and their challenge reports satisfy the review prerequisite (pass/proceed, confidence >=80, 0 missing audits).",
+      "impact": "low",
+      "validation": "Read both active artifacts, the superseded original spec frontmatter, plan round-5 challenge report (confidence 90), and review-1 spec round-2 challenge report (confidence 90); both report 0 findings and 0 missing audits."
+    },
+    {
+      "text": "The reviewed code head is 97e2575a3a40b836f27500cfa6cc6f8ed03a8437 and current HEAD 62414def8cb495b8310ec7803a6f801e02ecdec6 differs only by the evidence-only docs/reports/implement-ticket-622-review-1.report.json commit, ignored for code review.",
+      "impact": "low",
+      "validation": "git diff --stat 97e2575..HEAD lists only docs/reports/implement-ticket-622-review-1.report.json; working tree clean before report write."
+    },
+    {
+      "text": "Lens results and the implement review-1 report were provided by the orchestrator; the judge independently verified the script, tests, workflows, docs, targeted vitest 18/18, bash -n, diff --check, ci.yml no-secrets grep, and head scope, but did not rerun full pnpm lint, pnpm typecheck, pnpm test, or the local production build/deploy/smoke.",
+      "impact": "medium",
+      "validation": "Run or rely on release-change verification evidence for full lint/typecheck/test and local build/smoke before merge; runtime PR gate failure proof and post-merge deploy behavior remain manual QA per the spec."
+    },
+    {
+      "text": "The freePort positive-integer assertion gap is a non-blocking test-precision observation, not a defect, because the freePort Node one-liner prints a valid ephemeral port and any empty or non-numeric output fails downstream smoke assertions.",
+      "impact": "low",
+      "validation": "scripts/lib/smoke-web-build.test.ts:116-127 asserts spawnSync status 0 and returns Number(stdout.trim()); runSmoke passes it as SMOKE_PORT; targeted tests pass 18/18."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Judge read the active plan, active review-1 spec, superseded original spec, review round 1 report, live ticket #622, diff dd1d787^..97e2575, current changed files including scripts/smoke-web-build.sh, scripts/lib/smoke-web-build.test.ts, scripts/lib/workflow-boundaries.test.ts, both workflows, and docs updates, plus plan round-5 and review-1 spec round-2 challenge reports and the implement review-1 report. Independently ran targeted vitest (2 files, 18/18 passed), bash -n (ok), git diff --check (clean), ci.yml no-secrets grep (none), script mode check (100755), and head/scope diff checks. Verified round-1 F1-F3 fixes are present and pinned by tests, all four lenses returned 0 findings, and the single freePort observation was rejected as non-blocking. Residual risks: full lint/typecheck/test and production build/smoke were not rerun by the judge (relied on implement report); the ignore-term timing assertion uses a 4.5s elapsed bound against about 2.5s expected runtime and could see CI jitter, though it still rejects unbounded cleanup; runtime PR gate failure proof and post-merge deploy confirmation remain release/manual QA. Missing audits: none. What would raise confidence: rerun full lint/typecheck/test and local build/smoke on head 97e2575, then verify the PR gate proof and post-merge check at release.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Outcome pass/proceed with zero accepted findings, no critical or block or escalate disposition, no missing audits, confidence 94 is above the default 80 threshold, and no unresolved questions exist.",
+      "This is round 2 after one revise round; the fix-loop cap does not apply. The change is clear for verify-change and release verification."
+    ]
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 0,
+    "review.findings_rejected": 1,
+    "review.confidence": 94,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
