@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #632 review-1",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Review-fix spec docs/specs/2027-01-01-example-results-review-1.md is status active, supersedes docs/specs/2027-01-01-example-results.md (now superseded), and was committed with its report and challenge reports at 226a61a62c54e1af6f6193c2ecace61a606844e3. Plan docs/plans/2027-01-01-example-results.md remains active. Ticket #632 was at stage:implement for this test-only fix on branch feat/632-example-results."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge round 2 remains pass/proceed at confidence 90 with 0 findings and 0 missing audits. Review-1 spec challenge round 1 found only one wording contradiction; round 2 passed at confidence 92 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-spec-2027-01-01-example-results-review-1-round-2.report.json). Accepted review finding F1 stayed strictly within approved plan/spec behavior and scope."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "F1 is explicitly a regression-guard test update, not a behavior change: implementation already rendered the correct set codes/marks and did not call the action on load. Per the review-fix spec, the Deck Check initial render test was updated after the spec revision to spy on DEFAULT_ACTION, assert TWM 128/H, MEG 114/I, and SVE 5 with no mark on Basic Psychic Energy, and assert the action was not called; it passed immediately as expected."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "pnpm --filter web exec vitest run app/features/deck-check/deck-check-render.test.tsx passed 3/3. The six-file targeted suite passed 6 files / 41 tests (card-search render/layout/route, deck-check route/render, showcase artifacts). Full pnpm test passed all workspace tasks with 3608 tests, including web 105 files / 876 tests. Local content E2E remains unexecuted because the Playwright browser binary is missing, as documented in the original implementation report."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint exited 0 across 9 tasks; pnpm typecheck exited 0 across 12 tasks; git diff --check was clean. The change is test-only, so the previously passing web build remains valid and no production code changed."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Code head before the evidence-only review-1 implement report commit is be5ac3064895e52d567943f4b26bbb8f7f5c6967 (test(web): assert Deck Check example metadata and no initial action (#632)). Working tree was clean before writing this report."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Only apps/web/app/features/deck-check/deck-check-render.test.tsx changed in the fix commit: imports vi/within, uses vi.fn(DEFAULT_ACTION), and adds row-scoped set-code/regulation-mark assertions plus expect(action).not.toHaveBeenCalled(). No production code, behavior, schema, route, flag, docs, or unrelated files changed."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The review-1 fix is test-only and intentionally passes immediately against current implementation.",
+      "impact": "low",
+      "validation": "Review report F1 and review-fix spec identify this as a regression-guard assertion; implementation values already render correctly."
+    },
+    {
+      "text": "Local content E2E and manual browser QA remain deferred to Main CI and ticket manual QA because the Playwright browser binary is missing locally.",
+      "impact": "low",
+      "validation": "Targeted render/route tests and full root suite pass; previous implementation report records the environment limitation."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-1 spec passed fresh challenge round 2 at confidence 92 with 0 findings and 0 missing audits; test-only update passed targeted 3/3 and 6-file 41/41 suites, full 3608-test suite, lint, typecheck, and diff check. Residual risk is limited to the unexecuted local content E2E/manual browser QA and fresh review round 2 pending. What would raise confidence: independent review round 2 and post-merge Main CI content E2E.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 0,
+    "implement.tests_passed": 3608,
+    "implement.files_changed": 1,
+    "implement.fix_round": 1,
+    "implement.confidence": 96,
+    "implement.audits_missing": 0
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "f0458c05e55a9af107255a4cdbef014b967b097f",
+  "subject": "docs/specs/2027-01-01-example-results-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Read the revised spec docs/specs/2027-01-01-example-results-review-1.md (SHA-256 8c151eba82b7884ee84bd68438d368de3eb32c48dfa615f4abbc81f0df93e851) in full against approved plan docs/plans/2027-01-01-example-results.md (SHA-256 c1f5aa619c48131cc010b9b89a88a80a64b6721f782a957e4c5362966169eccd, status active, approved 2027-01-01; plan challenge round 2 pass/proceed confidence 90, 0 findings, 0 missing audits), original spec docs/specs/2027-01-01-example-results.md (SHA-256 b5f9607758106f165fb5d714ac6f90ab0c974f36f8977539d2ce4bbc760dbe89, status active, unchanged), ticket cdierkens/pokedojo#632 via gh issue view (open, label stage:spec, Review section records round 1 F1 as test-only fix), and docs/reports/review-change-632-round-1.report.json (partial/revise, confidence 88, accepted finding F1 low severity disposition fix). F1's fix direction asks for TWM 128/H on Dreepy, MEG 114/I on Boss's Orders, SVE 5 with no mark on Basic Psychic Energy, and a stub-action spy asserting zero calls on initial render. Revised spec lines 24, 29-34, 44-48 implement exactly that, and line 20 keeps every original section and test case 1-4 and 6-11 in force. Plan lines 16 and 163 already require Deck Check initial-preview test coverage, and original spec case 5 lines 113-116 asked for rows with set codes/marks and no initial action request. No planned scope is dropped or broadened."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No product, scope, or behavior decision is introduced. The revision translates review report F1's tested fix direction (summary line 64 and evidence line 65) into concrete test assertions at spec lines 24, 29-34, 44-48: row-scoped mark checks, set-code checks, vi.fn(DEFAULT_ACTION) spy, and expect(action).not.toHaveBeenCalled(). The test-only stop point at line 74 routes back to write-plan/human if production code or behavior changes appear necessary. No planning gap exists; draft status correctly awaits the normal human spec-approval gate."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified at HEAD d42aae1233400e8f23c1a25ebc7d859a75b8880c. apps/web/app/features/deck-check/deck-check-render.test.tsx has 3 it blocks (lines 44, 65, 96). Its initial-state test at line 44 is titled 'renders the labeled sample preview and hidden sample deck before a check' as cited, calls renderRoute() at line 45, asserts names only at lines 54-56, and has no set-code, mark, or action-spy assertions. DEFAULT_ACTION is lines 24-28 and renderRoute's action parameter at lines 30-41 accepts (args: ActionFunctionArgs) => DeckCheckActionData | Promise<DeckCheckActionData>. Current imports at lines 3 and 7 omit within and vi, matching spec line 33. Rendered values match spec lines 24 and 30-31: DeckCheckExample.tsx lines 18-54 defines Dreepy setCode TWM collectorNumber 128 regulationMark H, Boss's Orders MEG 114 I, and Basic Psychic Energy SVE 5 with no regulationMark; DeckCheckResults.tsx CardRow lines 24-46 renders the row container div with name span at 33-35, set-code span '{entry.ref.setCode} {entry.ref.collectorNumber}' at 36-38 (so exact text 'TWM 128', 'MEG 114', 'SVE 5' is present in single spans), and regulation mark span at 39-43. Row-scoped within(row) from the name span's parent div is feasible, and the Basic Psychic Energy row contains no exact 'H' or 'I' text. No production file is needed."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Spec line 38 states no data or interface change. The test reuses existing DEFAULT_ACTION, SAMPLE_DECK, and rendered example rows; CardLegality and CardRow shapes are unchanged at DeckCheckResults.tsx lines 5-46. vi.fn(DEFAULT_ACTION) is type-compatible with renderRoute's action parameter (zero-parameter function returning DeckCheckSuccess is assignable to (args: ActionFunctionArgs) => DeckCheckActionData | Promise<DeckCheckActionData>), and Vitest 4.1.7 from pnpm-workspace.yaml supplies the mock methods for expect(action).not.toHaveBeenCalled(). within is exported by @testing-library/react ^16.3.2 in apps/web/package.json. Hidden input assertion remains the existing lines 59-62. No schema, persistence, or compatibility change."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Round 1 finding F1 is fixed. Spec line 48 now reads: 'This is a regression-guard test, not a red-before-green behavior change: the implementation already renders the values, so adding these assertions alone would pass. It would fail if the static preview set codes/marks or no-initial-action behavior regressed.' That matches source: DeckCheckExample.tsx renders TWM 128/H, MEG 114/I, and unmarked SVE 5, and createRoutesStub initial render runs no action, so the assertions pass immediately against current code and guard regressions. All required assertions are exact and reachable: set codes TWM 128, MEG 114, SVE 5 as rendered by CardRow lines 36-38; row-scoped mark assertions H on Dreepy, I on Boss's Orders, neither on Basic Psychic Energy via row container within() queries; vi.fn(DEFAULT_ACTION) passed to renderRoute(action); expect(action).not.toHaveBeenCalled() after initial render; vi added to Vitest import and within to Testing Library import line 33. Test case 5 line 45 preserves all existing assertions. Success/pending and error paths in the other two tests are untouched per line 33, and inherited test cases 1-4 and 6-11 remain required via line 20."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands use existing repo tooling and paths: apps/web/package.json name is web with vitest catalog 4.1.7; root package.json defines lint, typecheck, and test turbo scripts; git diff --check is valid. Static counts match: apps/web/app/features/deck-check/deck-check-render.test.tsx has 3 it blocks (lines 44, 65, 96), matching '3 tests pass'. The six files total 41 tests: card-search-render 8, card-search-layout 1, card-search-route 20, deck-check-route 4, deck-check-render 3, demo-artifacts 5, matching 'all 6 files / 41 tests pass (same suite count as before; assertions strengthened)'. Content E2E command and conditional Main CI/manual QA fallback match original spec lines 156-158; original Slice 1 content E2E and optional build commands remain inherited via line 20. Expected outcomes are accurate. Commands were not executed under read-only static challenge rules."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec line 69 states no glossary term, ADR, route doc, schema, migration, generated file, or release-note change, and only ticket review/spec records update. Correct for a test-only assertion fix within the approved plan, original spec, and review finding F1; no docs or generated update is missing."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec lines 28, 34 limit implementation to apps/web/app/features/deck-check/deck-check-render.test.tsx and line 28 says modify only that file. No production code, behavior, data shape, dependency, control, or other test changes; existing tests stay unchanged per line 33. Stop point line 74 routes back to write-plan/human if production code or behavior changes seem required. No unrelated cleanup or follow-up is smuggled in."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec line 78 states Open gaps: None. Review finding F1 maps directly to the test-only revision and inherited original spec case 5; no decision, scope, or behavior gap is hidden. The line 74 stop point covers any need for production code or behavior change."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "docs/specs/2027-01-01-example-results-review-1.md is a new untracked file (SHA-256 8c151eba82b7884ee84bd68438d368de3eb32c48dfa615f4abbc81f0df93e851) at HEAD d42aae1233400e8f23c1a25ebc7d859a75b8880c. Frontmatter title matches the original spec, status: draft is correct before approval, date 2027-01-01 matches the artifact key, and Supersedes: docs/specs/2027-01-01-example-results.md follows the repo review-1 convention. Original spec b5f9607758106f165fb5d714ac6f90ab0c974f36f8977539d2ce4bbc760dbe89 stays active and was not rewritten. docs/reports resolves to the real repo docs/reports directory under the worktree root with no symlink component; destination challenge-artifact-spec-2027-01-01-example-results-review-1-round-2.report.json is absent and not a symlink. Highest prior round for key 2027-01-01-example-results-review-1 is round 1, so round 2 is correct. The report is written through a newly created exclusive no-follow temp file in docs/reports and renamed into place; no other file, ticket, or artifact state changed."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "This challenge was static read-only inspection of the artifact, sources, and repo files; it did not run vitest, lint, typecheck, or Playwright. The 3-test and 41-test counts were verified by static it-block counts and corroborated by the implementation and review round 1 records.",
+      "impact": "low",
+      "validation": "After implementing the assertions, run the targeted vitest command, the six-file suite, pnpm lint, pnpm typecheck, pnpm test, and git diff --check."
+    },
+    {
+      "text": "Review-fix spec revisions stay draft and leave the original active spec in place until the revision passes its challenge and is approved, matching prior review-1 specs in this repo.",
+      "impact": "low",
+      "validation": "Normal spec approval flow updates ticket stage and status records."
+    },
+    {
+      "text": "skillVersion is the last commit touching the challenge-artifact skill directory (f0458c05e55a9af107255a4cdbef014b967b097f), verified in the skills repo because the skill carries no embedded version string.",
+      "impact": "low",
+      "validation": "Re-check the skill directory commit if the skill changes before a later round."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static round 2 check read the revised review-fix spec (SHA-256 8c151eba82b7884ee84bd68438d368de3eb32c48dfa615f4abbc81f0df93e851), original active spec, approved plan, plan challenge round 2 report, review-change-632 round 1 report, round 1 spec challenge report, ticket #632 via gh issue view, deck-check-render.test.tsx, DeckCheckExample.tsx, DeckCheckResults.tsx, and static counts of all six verification test files. Round 1 finding F1 is fixed at spec line 48 and no new finding remains; all 10 spec checklist checks pass. Missing audits: none. Risks left open: the strengthened assertions and verification commands were not executed because this check was static read-only; original Slice 1 content E2E and optional build commands are inherited via line 20 but not restated in the revision's verification list; static preview values can drift after Standard rotation under the existing ticket follow-up. What would raise confidence: execute the targeted vitest command, the six-file suite, and the root gate during implementation, then run the fresh review round 2 as planned.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No policy trigger for human review: round 2, all checklist checks pass, zero findings, zero missing audits, no not_run checks, no open questions, low uncertainty, and confidence 92 is at or above the default 80 threshold.",
+      "The spec remains subject to the normal human spec-approval gate before implementation of the test assertions."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 92,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

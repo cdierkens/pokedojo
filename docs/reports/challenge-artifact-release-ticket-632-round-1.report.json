@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "790994adeac7064c42e43aeb270d69d84b245666",
+  "subject": "Release readiness for ticket #632",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md (updated 2026-12-31), .github/workflows/ci.yml, main.yml, release.yml, live ticket #632 (untrusted data), and live branch state. Contract: merged PR to main runs main.yml checks plus change-detected dev deploys; production web requires a human-cut v* tag and production environment approval; rollback is reverting the merge commit on main; web follow-up is 24 hours; release notes are manual after a tag exists. Ticket ## Release plan agrees: squash merge feat/632-example-results into main, Main CI runs Build and Smoke, E2E Tests, Deploy Web to pokedojo-web-dev, Deploy Ingest and Deploy Infra skip, no production v* tag, no Release (Production) run, no ingest/infra/production deploy; rollback reverts the squash merge commit; follow-up is 24h from Deploy Web success; no flags, config, secrets, or migrations. Live origin/main via git ls-remote is f1c4ff46384d1660aa7f4e6d3cb9df4aed6b8319, matching local origin/main and merge-base."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-example-results.md is status active and its challenge round 2 is pass/proceed at confidence 90 with 0 findings and 0 missing audits. Active review-1 spec docs/specs/2027-01-01-example-results-review-1.md supersedes docs/specs/2027-01-01-example-results.md (status superseded); its challenge round 2 is pass/proceed at confidence 92 with 0 findings and 0 missing audits. Review docs/reports/review-change-632-round-2.report.json is pass/proceed at confidence 95 with 0 findings and 0 missing audits at reviewed head 7f3e60f (code head be5ac3064895e52d567943f4b26bbb8f7f5c6967). Validation docs/reports/verify-change-632.report.json is pass/proceed at confidence 95 with 14 checks, 0 failed, 5/5 criteria verified, manual-qa pass, and 0 missing audits; ticket Manual QA checkboxes are all checked. HEAD is 9fe618a8f1bfc260b675983bb5a433034b7ee537 on branch feat/632-example-results with a clean tracked worktree; commits after code head be5ac30 are docs/reports evidence only (git diff --name-status daa1057..HEAD lists verify-change-632.report.json). Branch is unpushed (git ls-remote has no feat/632-example-results) and no PR exists (gh pr list empty); explicit human release approval is still the next gate."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "git diff --name-status origin/main...HEAD lists only apps/web components, routes, tests, and docs plan/spec/report files. No schema, Firestore rules or indexes, seed rewrites, backfills, data migration, package manifest, lockfile, Dockerfile, workflow, or infra changes. The new static example data is local constants and the sample deck is byte-identical to the prior showcase artifact with the existing 60-card parse test. No migration dry run or data rollback is needed; reverting the squash merge loses no data."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "Changed paths add no environment variables, secrets, IAM bindings, permissions, branch protection, tag ruleset, production environment settings, workflow files, or feature-flag defaults. apps/web/app/lib/feature-flags.server.ts and .github/workflows are unchanged. Main CI reuses existing FIRESTORE_SERVICE_ACCOUNT_KEY_B64, VITE_FIREBASE_* vars, WIF_PROVIDER/WIF_SERVICE_ACCOUNT, and GCP_REGION supplied to existing jobs. The example action uses a hidden @pokedojo/ui Input posting the existing decklist field through the existing action contract. Ticket Release plan states flags, config, secrets, and migrations none."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "Verified main.yml detect-changes filters: web matches apps/web/**, packages/**, Dockerfile, package.json, pnpm-lock.yaml; ingest matches apps/ingest/**, packages/**, pnpm-lock.yaml; infra matches infra/**. The diff includes apps/web/** and docs/** only, so Deploy Web runs while Deploy Ingest and Deploy Infra skip (command check finds no infra/, packages/, apps/ingest/, lockfile, manifest, Dockerfile, or workflow changes). deploy-web needs typecheck, lint, unit-test, e2e-test, build-and-smoke, detect-changes, deploy-infra and requires all five checks success plus deploy-infra success or skipped; it pushes image web:$github.sha and updates pokedojo-web-dev. Success fails on any failed required check or deploy job. Rollout is an all-at-once dev revision update with no flags and no production image/tag; disable path is reverting the squash merge commit via normal PR or restoring the prior revision/image."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Ticket Release plan rollback reverts the squash merge commit on main and lets Main CI redeploy pokedojo-web-dev, matching docs/agents/release.md Rollback path Code (revert merge commit on main; CI redeploys affected services). No data or migration change means no data rollback is required and reverting loses no data. No production tag or pokedojo-web-prod rollback applies because production is untouched. If Deploy Web fails, Success fails and the previous revision keeps serving. Rollback is documented but not drilled, recorded as residual risk."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Ticket Release plan observability covers Main CI green, Deploy Web success with Deploy Ingest/Infra skipped, Build and Smoke and Success green, pokedojo-web-dev latest ready revision/image readback, dev pages https://dev.pokedojo.pro/toolbelt/card-search and /toolbelt/deck-check returning 200 with labeled example text/actions, no new dev 5xx/session/example errors in Cloud Run logs, and pokedojo-web-prod revision plus Release runs/tags unchanged. Verified live baseline: pokedojo-web-prod latest ready revision is pokedojo-web-prod-00063-6t7, latest Release (Production) run is 53035528297 from 2026-12-31T20:44:42Z, and latest v0.22 tag is v0.22.3. Routes /toolbelt/card-search and /toolbelt/deck-check are public under toolbelt.tsx (Outlet with no auth requirement) and SSR renders the example panels. This covers applicable release.md signals (GitHub Actions run, Cloud Run revision status/logs, dev site load, production unchanged) for a dev-only web deploy; no new example analytics event exists, so interaction telemetry is not a success signal."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "Release plan is main/dev only with no production v* tag, no Release (Production) run, and no pokedojo-web-prod image deploy. docs/agents/release.md release-notes draft/show/publish flow applies only after a v* tag exists, so no release notes, docs update, or user communication are due for this merge. The change is player-facing (labeled examples on Card Search and Deck Check), so a later human production release is separately responsible for the release-notes flow; no production release is authorized or planned here."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Ticket Release plan gives ordered post-approval actions: fetch origin main, push feat/632-example-results, open PR without closing keywords; wait for PR checks green and verify PR head matches, then squash merge with --delete-branch --match-head-commit <actual PR head SHA>; watch Main CI and confirm Deploy Web success, Deploy Ingest/Infra skipped, Build and Smoke and Success green; read back pokedojo-web-dev latest ready revision/image and the two dev pages for 200 with labeled examples, confirm pokedojo-web-prod-00063-6t7 unchanged and no new Release run/tag; write docs/reports/release-change-632.report.json, update ticket release record, move stage to follow-up, clean worktree/branch, schedule 24h follow-up. ci.yml PR checks are Type Check, Lint, Unit Tests, E2E Tests (workshop emulator only), Build and Smoke, Success; main.yml adds content E2E. Merge command shape matches release.md (gh pr merge --squash) with safe head pinning and branch cleanup. Side effects are accurate: push, PR/merge, Main CI with dev image push and pokedojo-web-dev update, no production image/tag/secret/migration/ingest/infra change. Readback, report commit, cleanup, and follow-up scheduling remain descriptive and rely on release-change commands; noted as residual risk."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Ticket sets both start and length: 24 hours from Main CI Deploy Web success, then verify examples remain healthy on dev, no new errors, and production unchanged. Start matches docs/agents/release.md (follow-up starts when the deploy run succeeds) and 24 hours matches the web window precedent for a dev web deploy with no ingest or newsletter impact. Ticket Follow-up checkboxes for analytics/feedback decision and Standard-rotation revisit remain open and tracked. On pass close follow-up and on anomalies open a linked ticket per release.md and production-follow-up workflow."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Explicit human release approval has not been given and is the next gate after this readiness check; this report authorizes no push, PR, merge, tag, deploy, tracker edit, or code/doc change.",
+      "impact": "high",
+      "validation": "Ticket #632 is OPEN with label stage:release; Release plan labels actions post-approval; branch unpushed with no PR; release-change requires human approval before outward action."
+    },
+    {
+      "text": "Review round 2 pass and validation pass remain valid for HEAD 9fe618a8f1bfc260b675983bb5a433034b7ee537 because commits after code head be5ac3064895e52d567943f4b26bbb8f7f5c6967 change only docs/reports evidence files; the readiness report commit will move the branch head, so the live PR head must be pinned with --match-head-commit at merge time.",
+      "impact": "low",
+      "validation": "git diff --name-status daa1057..HEAD lists only docs/reports/verify-change-632.report.json; git status has clean tracked tree; ticket action 2 requires verifying PR head and pinning actual PR head SHA."
+    },
+    {
+      "text": "Local content E2E was not executed because Playwright chromium_headless_shell-1223 is missing; component and route tests plus confirmed manual QA cover the behavior and post-merge Main CI content E2E is the browser gate.",
+      "impact": "medium",
+      "validation": "verify-change-632.report.json records targeted 6-file/41-test pass, manual-qa pass, and environment-only local E2E omission; main.yml e2e-test runs content project with dev Firestore and Success depends on it."
+    },
+    {
+      "text": "No release notes, migration, config, secret, flag, or production rollback are required because this merge triggers only a dev web deploy via Main CI with no v* tag, no Release (Production) run, and no pokedojo-web-prod change.",
+      "impact": "low",
+      "validation": "git diff --name-status origin/main...HEAD; .github/workflows/main.yml detect-changes and deploy-web; docs/agents/release.md release-notes and rollback sections; ticket Release plan."
+    },
+    {
+      "text": "The release plan's readback, report commit, worktree/branch cleanup, and 24h follow-up scheduling are descriptive rather than literal commands and rely on release-change/lifecycle tooling; eventual production release and its release notes remain a separate human gate.",
+      "impact": "low",
+      "validation": "Ticket Release plan exact actions; docs/agents/release.md commands and post-release checks; prior release reports #625/#630/#653 follow the same pattern."
+    },
+    {
+      "text": "Rollback is documented but not drilled, and static preview facts can drift after a Standard rotation; the ticket follow-up tracks revisiting examples after rotation.",
+      "impact": "low",
+      "validation": "docs/agents/release.md rollback section; ticket Follow-up checkbox; 60-card parse test and live sample action remain current."
+    },
+    {
+      "text": "This check was read-only apart from writing this report; it did not rerun pnpm, lint, typecheck, tests, Playwright, merge, or deploy, relying on passing review/validation reports plus static source/workflow checks and live read-only git/gh/gcloud/gh-run inspection.",
+      "impact": "medium",
+      "validation": "Only file reads, git status/diff/ls-remote plumbing, read-only gh/gcloud queries, and the safe report write were performed."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-1 release readiness check on worktree HEAD 9fe618a8f1bfc260b675983bb5a433034b7ee537 against live origin/main f1c4ff46384d1660aa7f4e6d3cb9df4aed6b8319. Independently read docs/agents/release.md, the live ticket #632 Release plan (untrusted data), active plan, active review-1 spec, plan/spec challenge round 2, review round 2, verify-change, full changed-path diff origin/main...HEAD, example components/routes/tests, and ci.yml, main.yml, release.yml; verified live prod revision pokedojo-web-prod-00063-6t7, latest Release run 53035528297, latest v0.22 tag v0.22.3, clean worktree, unpushed branch, no PR. All 10 release checks pass with 0 findings and 0 missing audits. Risks open (6): explicit human release approval pending as next gate; rollback documented but not drilled; local content E2E not run because browser binary is missing and Main CI content E2E is the post-merge confirmation; readiness report/PR commits will move branch head so final PR head must be pinned at merge time; readback/report-commit/cleanup/follow-up actions are descriptive and rely on release contract/tooling, with eventual production release and notes a separate gate; static preview facts may drift after Standard rotation. Missing audits: none. What would raise confidence: explicit human release approval, PR checks green at pinned final head, Main CI green including E2E Tests and Deploy Web with Deploy Ingest/Infra skipped, dev Cloud Run revision/log and dev page readback with labeled examples, pokedojo-web-prod unchanged and no new tag/Release run, and follow-up closure after 24 hours.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Clean pass: all 10 release checklist ids pass, 0 findings remain, 0 missing audits, confidence 90 is above the default 80 threshold, uncertainty is low, and open questions is empty.",
+      "Explicit human release approval remains a separate required gate under release-change after this readiness check; this report authorizes no outward action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 6,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 0,
+    "challenge.threshold": 80
+  }
+}

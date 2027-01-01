@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "feat/632-example-results @ 7f3e60f161cc9c22d5f7b0237e8c5f1249ed640c",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree .worktrees/feat-632-example-results, branch feat/632-example-results, reviewed HEAD 7f3e60f161cc9c22d5f7b0237e8c5f1249ed640c; code head be5ac3064895e52d567943f4b26bbb8f7f5c6967 plus evidence-only review-1 implement report commit 7f3e60f. Tracked tree clean; base origin/main f1c4ff46384d1660aa7f4e6d3cb9df4aed6b8319 is an ancestor."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh default lenses ran round 2 against diff f1c4ff4..7f3e60f, ticket #632, plan, active review-fix spec, round 1 review report, both implement reports, and challenge reports: behavior and plan conformance (0 findings), architecture and maintainability (0 findings), tests and edge cases (0 findings), security and data safety (0 findings). Total raw findings: 0."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh independent judge confirmed round 1 finding F1 resolved by test-only commit be5ac30: spies on DEFAULT_ACTION, asserts zero initial action calls, and row-scoped set code/mark assertions for TWM 128/H, MEG 114/I, and SVE 5/no mark. All four lenses pass; verdict pass/proceed at confidence 95 with 0 accepted findings, 0 rejected findings, 0 missing audits, and no block or escalate dispositions."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No findings were reported in round 2, so there were no judge rejections (0 rejected). Previous round 1 rejected architecture/tests observations remain out of scope and unchanged."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Behavior lens verified F1 fix and complete plan/spec conformance: Card Search labeled static example and exact gust link, hide-on-query/filter, no paid/backend loader call; Deck Check labeled preview, set codes/marks, hidden Input, pending/error/success states, shared sample deck extraction, and no contract or scope drift."
+    },
+    {
+      "id": "concern-architecture-maintainability",
+      "status": "pass",
+      "evidence": "Architecture lens found no new defects from the test-only F1 commit and confirmed existing extraction boundaries, shared SAMPLE_DECK reuse, primitive composition, and preserved markup remain sound. Prior optional refactors remain rejected as spec-prescribed."
+    },
+    {
+      "id": "concern-tests-edge-cases",
+      "status": "pass",
+      "evidence": "Tests lens verified F1 assertions in deck-check-render.test.tsx are row-scoped and action-spied, spec test cases 1-11 remain covered, and targeted 6-file suite passed 41 tests at reviewed head. Failure/edge paths for pending, error, hidden field, and sample submission are covered; local content E2E remains browser-binary-limited with documented fallback."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens found no trust-boundary, secret, persistence, or cost issue: static initial renders, facet-only Card Search URL avoids parser/embed/quota, hidden Input posts only on click through existing action, sample deck is byte-identical, and no unsafe HTML or assertions were introduced."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits. Plan challenge round 2 pass at confidence 90, original spec round 2 pass at confidence 90, review-1 spec round 2 pass at confidence 92; all have 0 findings and 0 missing audits. Both implement reports are pass with 0 missing audits."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Local content E2E was not executed because the Playwright chromium_headless_shell-1223 binary is missing; component/route tests cover the interaction paths and the spec fallback is Main CI content E2E plus ticket manual QA.",
+      "impact": "low",
+      "validation": "Targeted six-file suite passed 41 tests and full root suite passed 3608 tests; ticket Manual QA remains for browser verification."
+    },
+    {
+      "text": "Manual keyboard, focus, screen-reader, and mobile QA remains unverified in this environment.",
+      "impact": "low",
+      "validation": "Examples use Button, ButtonLink, Input primitives, section aria-labelledby, and visible labels; ticket Manual QA covers browser checks."
+    },
+    {
+      "text": "Static preview facts can drift after a Standard rotation.",
+      "impact": "low",
+      "validation": "Examples are labeled sample data, the 60-card parse test and live sample action remain current, and ticket Follow-up tracks rotation revisit."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All four fresh lenses and the independent judge passed round 2 at confidence 95 with 0 findings and 0 missing audits after F1 was fixed by a test-only commit. Residual risks are unexecuted local content E2E/manual browser QA and Standard-rotation drift of static preview constants. What would raise confidence: post-merge Main CI content E2E and ticket manual QA.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 0,
+    "review.findings_accepted": 0,
+    "review.findings_rejected": 0,
+    "review.confidence": 95,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #632",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Validated worktree .worktrees/feat-632-example-results on branch feat/632-example-results at HEAD daa1057d7f845d2f75a2d6bd6fb6ad342092c17c. The tracked tree was clean before the validation report write; origin/main f1c4ff46384d1660aa7f4e6d3cb9df4aed6b8319 is an ancestor. Review round 2 report passed at confidence 95 with 0 findings and 0 missing audits."
+    },
+    {
+      "id": "command-targeted-render",
+      "status": "pass",
+      "evidence": "pnpm --filter web exec vitest run app/features/deck-check/deck-check-render.test.tsx exited 0: 1 file, 3 tests passed, including F1 set-code/mark and zero-initial-action assertions."
+    },
+    {
+      "id": "command-targeted-suite",
+      "status": "pass",
+      "evidence": "pnpm --filter web exec vitest run app/features/card-search/card-search-render.test.tsx app/features/card-search/card-search-layout.test.tsx app/features/card-search/card-search-route.test.ts app/features/deck-check/deck-check-route.test.ts app/features/deck-check/deck-check-render.test.tsx app/features/showcase/demo-artifacts.test.ts exited 0: 6 files, 41 tests passed."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "pnpm lint exited 0 across 9 packages/tasks (cache hits for unchanged packages; web lint passed on the implemented diff)."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "pnpm typecheck exited 0 across 12 tasks (web typecheck cache hit from the reviewed implementation)."
+    },
+    {
+      "id": "command-test",
+      "status": "pass",
+      "evidence": "pnpm test exited 0 across all 12 workspace tasks; earlier full run at the same code reported 3608 tests passing including web 105 files / 876 tests, db 372, ingest 1184, logic 723, scripts 125, ui 97, types 120, email 12, ingest-framework 95, config 4."
+    },
+    {
+      "id": "command-build",
+      "status": "pass",
+      "evidence": "pnpm --filter web build exited 0, building client and SSR server bundles with the new example components and shared sample-deck module."
+    },
+    {
+      "id": "command-diff-check",
+      "status": "pass",
+      "evidence": "git diff --check exited 0 with no whitespace/conflict markers."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Both pages show labeled example output before input: Card Search renders Example result / Example / Sample data, not a live result / Boss's Orders preview and the exact See gust cards in Standard link; Deck Check renders Example result / Sample data, not a live result / 60 cards, 60 legal, Standard-legal summary and three representative rows. Verified by render tests and source inspection; examples hide once real results/errors exist."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "Keyboard navigation, visible focus, screen-reader announcement, and mobile layout were walked through on the local dev server and confirmed by Chris on 2027-01-01 in direct conversation (\"it's all there.\"). Components use Button, ButtonLink, Input primitives and section aria-labelledby labels, and render tests assert accessible roles/names."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "Component and route tests cover the initial example states and example interactions: Card Search initial example, hide-on-query, hide-on-filter, and blank loader no-search; Deck Check initial preview/metadata/hidden field/zero initial action, pending deferred action, success result replacement, error callout replacement, and action sample-deck compatibility. Targeted 6-file suite passed 41 tests."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "No Gemini, Vertex, Firestore, or paid backend work occurs on initial page load: Card Search example is static component data and its action URL is facet-only fn=gust&ruleset=standard with no q; CardFunctionSearchLive skips parser/embed/quota when text and freeText are empty. Deck Check initial state is static and posts only on explicit button click through the existing action. Blank-loader route test still proves no search call."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "Shared Dragapult Dusknoir SAMPLE_DECK is byte-identical to the prior showcase artifact and parses to 60 cards across Pok\u00e9mon, Trainer, and Energy. Deck Check action test accepts SAMPLE_DECK.body and reports 60 cards / 60 legal / deckSizeValid true with 22 card rows and 19 getCard calls (three basic Energies short-circuit)."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "Chris confirmed the Manual QA checklist on 2027-01-01 in direct conversation (\"it's all there.\") after walking through: fresh Card Search example and deterministic link, fresh Deck Check sample preview and sample submission, keyboard/focus/mobile checks, and DevTools Network checks showing no Gemini or Vertex requests. Local content E2E remains an environment-only omission covered by post-merge Main CI and this manual QA."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Chris confirmed the ticket Manual QA checklist on 2027-01-01 (\"it's all there.\") after walking through all steps on the local dev server, including visual labels, actions, keyboard/focus/mobile behavior, and no Gemini/Vertex network requests.",
+      "impact": "low",
+      "validation": "Recorded in direct conversation; ticket Manual QA checklist checked; verify manual-qa check is pass."
+    },
+    {
+      "text": "Local content-project Playwright could not run because the Playwright browser binary chromium_headless_shell-1223 is missing; this conditional environment check is not a required local gate per spec, and Main CI content E2E plus manual QA cover the browser path.",
+      "impact": "low",
+      "validation": "Targeted component/route tests and root suite pass; manual QA confirmed; Main CI will run content E2E post-merge."
+    },
+    {
+      "text": "Static preview facts are snapshots from verified live data and can drift after a Standard rotation.",
+      "impact": "low",
+      "validation": "Examples are labeled sample data; ticket Follow-up tracks revisit after Standard rotation."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All required automated commands passed: targeted render 3/3, six-file suite 41/41, lint 9 tasks, typecheck 12 tasks, root test 3608 tests, web build, and diff check; review round 2 passed confidence 95 with 0 missing audits; Chris confirmed all Manual QA checklist items on 2027-01-01 (\"it's all there.\"). Local content E2E was environment-blocked (missing Playwright browser binary) and is covered by post-merge Main CI and manual QA. Missing audits: none. Residual risk is limited to Standard-rotation drift of static preview constants. What would raise confidence: post-merge Main CI content E2E.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "verify.checks_run": 14,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 5,
+    "verify.criteria_verified": 5,
+    "verify.manual_qa_required": 4,
+    "verify.confidence": 95,
+    "verify.audits_missing": 0
+  }
+}

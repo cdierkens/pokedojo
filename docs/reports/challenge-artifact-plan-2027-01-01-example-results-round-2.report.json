@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "f0458c05e55a9af107255a4cdbef014b967b097f",
+  "subject": "docs/plans/2027-01-01-example-results.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Ticket cdierkens/pokedojo#632 (OPEN, stage:plan, title feat(web): show rendered example results on Card Search and Deck Check, no comments) asks for clearly labeled example output before input on /toolbelt/card-search and /toolbelt/deck-check, a one-click real query or sample deck or a static labeled example matching the live result shape, no Gemini/Vertex or paid work on page load, Standard validity across rotations, ui-engineering primitive rules, accessible keyboard and screen-reader actions, and component or route tests for initial state and interaction. Plan lines 9-16, 18-35, 39-65, 99-113, and 138-169 cover every problem, outcome, done criterion, manual QA item, and follow-up checkbox without dropping, contradicting, or broadening them. Static previews are labeled sample data, the sample deck parse test stays pinned, the rotation revisit stays in the ticket follow-up, and both shared-deck extraction and E2E/component coverage serve the ticket outcome."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Plan lines 69-95 choose a labeled static preview in each results area plus a one-click deterministic action: a ButtonLink to /toolbelt/card-search?fn=gust&ruleset=standard and a second Form POST of the shared sample deck through the existing Deck Check action. The mechanism is grounded in repo code: card-search loader returns the empty branch at toolbelt.card-search.tsx:38-48; CardFunctionSearchLive calls cachedParse only when text !== '' && !materialized at card-function-search-live.ts:223-229 and cachedEmbed only when freeText !== '' at :258-260, with quota charge only inside cachedParse/cachedEmbed at :187-220, and card-function-search-live.test.ts:213 already proves a facet-only query makes zero parser and embedder calls. Deck Check action at toolbelt.deck-check.tsx:77-165 reads decklist FormData, parses it, and resolves unique cards through CardRepository; the showcase sample deck at demo-artifacts.ts:210-240 parses to 60 cards and live POST returns deckSizeValid true with standardLegal 60. Tradeoffs at lines 79-84 cover static drift, full navigation via ButtonLink matching homepage _index.tsx:180-187, action lookup cost only on click, compact preview rows, and no load-time backend work. Rejected alternatives at lines 86-95 record live-on-load, button-only, free-text query with paid parser/embedding, duplicated deck, full 22-row preview, new packages/ui primitive, analytics event, and prefill-only. No approach defect remains."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "Verified at HEAD f1c4ff46384d1660aa7f4e6d3cb9df4aed6b8319, equal to origin/main; plan content SHA-256 f370e69914c0cf23327a0e99c223510f619f37c548b50cf5eeb247075c279fe7. Citations resolve: toolbelt.card-search.tsx loader empty branch :38-48, placeholder :265, result count and empty-state gating :366-388, result ul :389-429 is present but empty on initial load because loader returns results []; card-function-search-live.ts :223 materialized, :228-230 parse guard, :258-260 embed guard, :187-217 cached helpers with chargeOnce; card-search-route.test.ts blank test :161-175 and facet test :177-205 cover the cited paths (plan range :160-200 spans both test blocks; facet block ends at :205, not material); card-search-render.test.tsx :108-118 no status or empty state before query; E2E toolbelt-card-search.spec.ts visits ?fn=gust&ruleset=standard and expects Boss's Orders; toolbelt.deck-check.tsx action :77-165, placeholder :200, live result :248-299, empty placeholder :301-305; demo-artifacts.ts :210-244 with deck body :212-240 and demo-artifacts.test.ts :27-34 parse to 60 cards with Pokemon/Trainer/Energy sections; raw hidden input at toolbelt.card-search.tsx:256 now cited correctly; Input component packages/ui/src/components/Input.tsx accepts type via InputHTMLAttributes and TrackerConnectPage.tsx:69 uses Input type=hidden; UI primitives Panel, Badge, Button/ButtonLink, CardFace, Callout, EmptyState, Input exist and are exported from packages/ui/src/index.ts; homepage uses ButtonLink at _index.tsx:180-187. Independently re-checked live on 2027-01-01: GET https://pokedojo.pro/toolbelt/card-search?fn=gust&ruleset=standard returned 200 with Boss's Orders me01-114 and serialized playRate 0.9135818697157096 (rounds to ~91%); POST of the exact demo-artifacts sample deck to https://pokedojo.pro/toolbelt/deck-check returned 200 with deckSizeValid true, standardLegal 60, card rows, and the rendered text This deck is Standard-legal!. Static count of cited baseline tests is 4 files and 30 tests (render 6, route 20, layout 1, deck-check route 3); commands were not executed by this challenge. Source discovery report docs/reports/discover-2026-12-30-post-public-next-work.report.json exists with outcome pass/recommendation proceed, and docs/reports/challenge-artifact-discovery-2026-12-30-post-public-next-work-round-3.report.json is pass/proceed, confidence 88, audits_missing 0."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Plan lines 97-113 separates four human decisions settled with Chris on 2027-01-01 (static preview plus one-click deterministic action and no backend on load; Standard gust facet with Boss's Orders preview and See gust cards in Standard label; shared Dragapult Dusknoir sample deck with verified summary, representative rows, and Check this sample deck action; placement in results areas with Example badge and Sample data, not a live result copy) from agent decisions (static constants and row selection, shared sample-deck module at apps/web/app/features/toolbelt/sample-deck.ts with demo-artifacts.test.ts as single 60-card parse test, reuse of existing visual primitives, accessibility wiring, no analytics event, no docs or domain-term changes). No decision contradicts the ticket, ui-guidelines, existing card-search/deck-check contracts, docs/adr, glossary, or the discovery selected candidate. The hidden decklist field now explicitly uses the Input primitive and the raw card-search input at :256 is treated as pre-existing non-pattern. Routine choices are recorded with reasons."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "The discovery's open branches for candidate 4 (static versus live sample, which query/card/deck, placement, Academy/Articles links, avoiding confusion with real results) are all resolved in the recorded human decisions at lines 99-104: static preview plus deterministic action, gust facet and Boss's Orders, shared Dragapult deck, below-form / right-hand-results placement, Example badge plus disclaimer, and non-goal line 35 excluding Academy/Articles links. These are recorded as settled with Chris on 2027-01-01 rather than silently assumed. Artifact review cannot open the raw conversation, so it is carried as an assumption; the choices are specific, consistent with the ticket and discovery, and reversible."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Behavior and failure paths are specified at lines 39-65 and per slice at 142-169. Card Search: initial hasQuery false with no active filters shows the labeled static preview; searching shows existing skeleton; clicking the facet link performs a normal navigation to ?fn=gust&ruleset=standard and the existing loader returns real results with result count, Gust active filter, and result rows; the preview hides once hasQuery is true; later queries keep existing result, empty, loading, and 429 paths. No q, parser, embed, or quota call occurs on the facet-only action because loader enters the search branch with text '' and freeText '', and CardFunctionSearchLive guards parse/embed/charge accordingly. Deck Check: initial !result && !error shows input form plus labeled preview and sample form action; submitting sets navigation.state submitting so Button isLoading disables and spins; success replaces preview with live summary and section rows; action error replaces preview with critical Callout; malformed manual submission keeps existing error; Firestore unavailable goes through runAction to the route error boundary as before. Stale snapshots after rotation keep the live action working and stay labeled sample data; a parse test pins the 60-card shape. Both previews do not change URL state until the visitor acts."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Two vertical slices at lines 140-169 each deliver observable page value: Slice 1 Card Search preview and deterministic gust link with feature module, route render, render/route tests, and E2E; Slice 2 shared sample-deck extraction, Deck Check preview and sample form action, feature module, render/route/sample-deck coverage, and E2E. Both include Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback or stop. They touch separate route and feature areas, depend on none, and can land independently. Slice 2 carries the sample-deck extraction and both consumers (showcase demo-artifacts and Deck Check) in the same slice so there is no ordering hazard. Acceptance criteria are concrete and independently checkable. R1-F3 mismatch is fixed: Slice 2 keeps demo-artifacts.test.ts as the single 60-card parse test and no longer offers an optional sample-deck.test.ts path."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "R1-F3 is fixed. Slice 2 scope line 163 keeps the existing 60-card parse test in apps/web/app/features/showcase/demo-artifacts.test.ts with no duplicate sample-deck test file, and verification line 166 runs app/features/deck-check/deck-check-route.test.ts, app/features/deck-check/deck-check-render.test.tsx, and app/features/showcase/demo-artifacts.test.ts, with no reference to the nonexistent sample-deck.test.ts. Both slices name targeted vitest commands using package name web (verified apps/web/package.json name web and vitest run script) plus root pnpm lint, pnpm typecheck, pnpm test. Coverage includes initial preview, example hidden on query/filter, action href with no q, blank loader no search call, facet-only live result, Deck Check initial preview and example submission, pending/error paths, route acceptance of the shared 60-card sample deck summary, showcase parse test still passing, and E2E click-through; packages/db card-function-search-live.test.ts:213 adds the no-parser/no-embedder guard under root test. Live pre-verification was re-confirmed for both production paths. Verification commands were not executed by this static challenge; that is recorded as an assumption."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and stop points at lines 171-178 cover static snapshot drift with stop on Firestore reads at initial load, paid Card Search work with stop on parser/embed invocation and existing blank-search/facet guards, showcase sample-deck extraction with stop on copy/test/duplicate-source changes, Deck Check E2E dependence on real dev Firestore/network with component and route tests as required gate and manual QA fallback, label confusion with visible Example and Sample data copy plus accessible naming, and route/quota/flag/release escalation. Each slice has a commit-revert rollback and concrete stop conditions; no data migration, schema, flag, or config makes rollback hard. Residual risks remain explicit: static preview legality and play rate can drift after Standard rotation until follow-up refresh; there is no automated registry-legality assertion for preview constants; keyboard and screen-reader behavior relies on ticket manual QA."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Non-goal line 34 and decisions line 113 plus slice Docs updates lines 151 and 167 state no docs, glossary term, ADR, migration, or generated-file change and update only the ticket QA checklist through normal flow. No docs/adr or glossary term governs these reversible toolbelt empty states; card-search specs do not fix an empty initial results area; showcase rendered copy stays equivalent after extraction per Slice 2 stop condition; ticket manual QA already covers keyboard, focus, mobile, and confirming no Gemini or Vertex request. No doc update is missing for this reversible UI change."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "## Planning lenses exists at lines 128-136 with UI and API lenses, triggers and reasons, cited reused pieces, and missing shared pieces mapped to slices. R1-F1 is fixed: line 124, line 132, and Slice 2 line 161 specify the hidden decklist field as Input from @pokedojo/ui with type=hidden, citing packages/ui/src/components/Input.tsx and the TrackerConnectPage.tsx:69 precedent; Input is listed in reused pieces; line 124 now cites the pre-existing raw hidden input at toolbelt.card-search.tsx:256 (corrected from :257) as pre-existing code and explicitly not the pattern for new work. Verified Input.tsx accepts type=hidden via React.InputHTMLAttributes and packages/ui/src/index.ts exports it. R1-F2 is fixed: line 132 no longer claims an existing non-live label pattern; it states the Example badge and Sample data, not a live result copy are new text from the recorded human decision composed with existing Badge/Panel styling and semantic tokens, and says there is no existing non-live label pattern to reuse. Reused pieces resolve: Panel.tsx, Badge.tsx, Button.tsx (Button isLoading and ButtonLink), CardFace.tsx, Callout.tsx, Input.tsx, result-list/summary markup in both routes, facet-params searchUrl/parseFacetParams and facet-only URL contract, and Deck Check decklist FormData/parseDecklist/CardRepository/summary contract. Missing shared pieces (two feature components/static modules plus apps/web/app/features/toolbelt/sample-deck.ts) land in their respective slices; the shared sample-deck module is justified by single maintained copy for showcase and Deck Check with inventory citation demo-artifacts.ts:210-240 and rejected duplicate alternative. No new packages/ui primitive is proposed."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-5 has title matching filename, status: draft, date 2027-01-01; write-plan requires draft until human approval. File is a new untracked plan for key 2027-01-01-example-results with no earlier dated plan rewritten; branch feat/632-example-results has HEAD f1c4ff46384d1660aa7f4e6d3cb9df4aed6b8319 equal to origin/main. Only round 1 exists for this artifact key, so round 2 is correct; plan content SHA-256 f370e69914c0cf23327a0e99c223510f619f37c548b50cf5eeb247075c279fe7. docs/reports resolves to the exact real docs/reports directory inside the repo with no symlink component, destination did not exist or redirect, and the report was written through a newly created exclusive no-follow temp file in docs/reports then renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The four human decisions recorded as settled with Chris on 2027-01-01 come from the plan record; the raw planning conversation is not in the repo.",
+      "impact": "low",
+      "validation": "Confirm the recorded decisions at the plan approval gate; they match the discovery's open questions for candidate 4 and the ticket contract."
+    },
+    {
+      "text": "Live production snapshots checked on 2027-01-01 (card-search fn=gust 200 with Boss's Orders me01-114 playRate 0.91358; deck-check POST of the sample deck 200 with deckSizeValid true, standardLegal 60, and Standard-legal text) reflect that point in time and can change after a Standard rotation, indexer run, or deploy.",
+      "impact": "low",
+      "validation": "Re-check live card and deck facts before implementation and again before release."
+    },
+    {
+      "text": "This challenge was static file inspection plus a read-only production GET and one stateless production deck-check POST; it did not run pnpm install, test, lint, or typecheck. The 4-file 30-test baseline was confirmed by static count of test blocks (6+20+1+3), not execution.",
+      "impact": "low",
+      "validation": "Run the slice-targeted vitest commands plus root pnpm lint, pnpm typecheck, and pnpm test during implementation."
+    },
+    {
+      "text": "skillVersion uses the last commit touching the challenge-artifact skill directory because the skill carries no embedded version string; it matches the round-1 report.",
+      "impact": "low",
+      "validation": "Re-check the skill directory commit if the skill is updated before a later round."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round-2 check read the revised plan in full (SHA-256 f370e69914c0cf23327a0e99c223510f619f37c548b50cf5eeb247075c279fe7), ticket #632 via gh issue view, discovery and round-3 challenge report, round-1 report, and every cited route, feature, test, UI primitive, guideline, and config file at HEAD f1c4ff46 equal to origin/main. Verified all round-1 findings are fixed: R1-F1 uses Input type=hidden with Input.tsx and TrackerConnectPage.tsx:69 precedents and corrects the raw input line; R1-F2 removes the false non-live label pattern claim and records new copy; R1-F3 aligns Slice 2 scope and verification on demo-artifacts.test.ts with no missing sample-deck.test.ts. Re-ran live checks on 2027-01-01 against production card-search fn=gust and deck-check POST of the sample deck; both match the plan claims. All 12 plan checklist checks pass with no supported finding and no required plan audit missing (challenge.audits_missing=0). Residual risks left open: static preview legality and 91% play rate can drift after Standard rotation until follow-up refresh; there is no automated registry-legality or rotation check for preview constants; Deck Check E2E depends on real dev Firestore and may need the manual QA fallback; keyboard/focus/screen-reader behavior relies on ticket manual QA rather than an automated assertion; live snapshots and the static 30-test baseline were not re-executed as commands during this challenge. What would raise confidence: run the slice-targeted vitest and root checks during implementation, optionally add an automated registry-legality check and an accessible-name/focus assertion for the example regions and actions, and re-check live card/deck facts before implementation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No policy trigger for human review: round 2, all checklist checks pass, zero findings, zero missing audits, no not_run checks, no open questions, medium uncertainty, and confidence 90 is at or above the default 80 threshold.",
+      "The plan remains subject to the normal human plan-approval gate before write-spec."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

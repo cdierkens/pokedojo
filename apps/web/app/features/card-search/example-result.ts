@@ -1,0 +1,57 @@
+import type { CardFunctionResult } from "@pokedojo/logic";
+
+export const CARD_SEARCH_EXAMPLE_HREF = "/toolbelt/card-search?fn=gust&ruleset=standard";
+
+export const CARD_SEARCH_EXAMPLE_RESULT: CardFunctionResult = {
+  card: {
+    abilities: null,
+    attacks: null,
+    effect: "Switch in 1 of your opponent's Benched Pokémon to the Active Spot.",
+    energyType: null,
+    evolveFrom: null,
+    hp: null,
+    image: "https://storage.googleapis.com/cdn.pokedojo.pro/me01/114.jpg",
+    localId: "114",
+    name: "Boss's Orders",
+    rarity: "Uncommon",
+    regulationMark: "I",
+    resistances: null,
+    retreat: null,
+    setId: "me01",
+    setName: "Mega Evolution",
+    stage: null,
+    subtypes: null,
+    suffix: null,
+    trainerType: "Supporter",
+    types: null,
+    weaknesses: null,
+  },
+  cardId: "me01-114",
+  category: "Trainer",
+  matchedArchetypes: [],
+  matchedEntries: [
+    {
+      confidence: 1,
+      function: "gust",
+      primary: true,
+      scope: "bench-to-active",
+      source: "supporter",
+      strength: 0.95,
+      target: "opponent-pokemon",
+    },
+  ],
+  name: "Boss's Orders",
+  playRate: 0.91358,
+  printing: {
+    addable: true,
+    collectorNumber: "114",
+    liveCode: "MEG",
+    ref: { collectorNumber: "114", setCode: "MEG" },
+    setReleaseDate: "2025-09-26",
+  },
+  regulationMark: "I",
+  score: 0,
+  setName: "Mega Evolution",
+  stage: null,
+  types: null,
+};

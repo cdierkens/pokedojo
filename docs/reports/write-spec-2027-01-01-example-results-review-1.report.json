@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-example-results-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-example-results.md is status active and approved by Chris on 2027-01-01; original spec docs/specs/2027-01-01-example-results.md is superseded by this review-1 revision. Review report docs/reports/review-change-632-round-1.report.json returned partial/revise at confidence 88 with accepted fix finding F1. Ticket #632 is at stage:spec during the revision; branch feat/632-example-results at .worktrees/feat-632-example-results."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan challenge round 2 passed all plan checks at confidence 90 with 0 findings and 0 missing audits. The F1 review finding stays within approved plan and spec behavior (existing test-assertion gap only), so no plan change or new human approval is required; no missing audits remain."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Verified against HEAD d42aae1: deck-check-render.test.tsx has the initial-state test at lines 44-63, DEFAULT_ACTION at lines 24-28, renderRoute at lines 30-41, and lacks vi and within imports; DeckCheckExample.tsx renders Dreepy TWM 128 with H, Boss's Orders MEG 114 with I, and Basic Psychic Energy SVE 5 with no mark; CardRow renders each row in one container with set code and regulation mark spans so row-scoped within() assertions work; initial render invokes no action. Targeted suite count remains 3 in the render file and 41 across the 6 listed files."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Revision touches only apps/web/app/features/deck-check/deck-check-render.test.tsx: add vi and within imports, spy on DEFAULT_ACTION with vi.fn, assert TWM 128/MEG 114/SVE 5, assert H and I on the appropriate rows and neither mark on Basic Psychic Energy, and assert the action spy was not called on initial render. No production code changes; inherited touchpoints remain referenced from the original spec."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Revision keeps inherited test cases 1-4 and 6-11 and updates test case 5 with exact set-code/mark assertions and zero-initial-action spy. It correctly states the added assertions are a regression guard that would pass against current implementation rather than a false red-before-green test. Other tests and sample-deck/component assertions remain unchanged."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Revision lists the targeted render test command expecting 3 tests pass, the 6-file targeted suite expecting 41 tests pass, root pnpm lint/typecheck/test, git diff --check, and conditional content E2E command with Main CI/manual QA fallback. Review-1 spec challenge round 1 found one wording issue and round 2 passed all checks at confidence 92 with 0 findings and 0 missing audits."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "No product, behavior, data shape, or scope decision is introduced. The revision only strengthens assertions for the already-approved Deck Check static preview and no-initial-action behavior. Open gaps: none."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The F1 fix is test-only and production code already renders the correct set codes, regulation marks, and no-initial-action behavior.",
+      "impact": "low",
+      "validation": "Behavior lens and review report confirm implementation values; implementation stage will add the spy/assertions and run the targeted and root suites."
+    },
+    {
+      "text": "Local content E2E remains conditional because the Playwright browser binary is absent in this environment.",
+      "impact": "low",
+      "validation": "Inherited spec fallback keeps Main CI content E2E and ticket manual QA as coverage."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-1 spec challenge round 2 passed all 10 checks at confidence 92 with 0 findings and 0 missing audits after fixing the round 1 wording issue. No implementation commands have run for this test-only revision yet. Residual risks: test may reveal row-scoped query fragility or browser E2E/manual QA still unexecuted. What would raise confidence: implement F1 test assertions, run targeted and root checks, then run fresh review round 2.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "spec.test_cases": 11,
+    "spec.touchpoints": 1,
+    "spec.confidence": 92,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}
