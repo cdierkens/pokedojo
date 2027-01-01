@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #625",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Validated code head 269569e98d9bd760b3a5efa433d0877ffcbadfcb (fix(625): address review round 1 findings). Current HEAD 4cd08758eb4e34d543df83382eb1cc757d8b50cc is evidence-only report commits above it; origin/main 7e5d47ad0538b9bb1df622c670bbaa44cc56226c ancestor; git status --porcelain clean before report."
+    },
+    {
+      "id": "command-grep-slugify",
+      "status": "pass",
+      "evidence": "grep -rnE \"function slugify|const slugify\" apps packages scripts --include='*.ts' --include='*.tsx' | grep -v \"packages/logic/src/slugify.ts\" returned no output, exit 1."
+    },
+    {
+      "id": "command-grep-torecord",
+      "status": "pass",
+      "evidence": "grep -rnE \"function toRecord|const toRecord\" apps packages scripts --include='*.ts' --include='*.tsx' | grep -v \"packages/logic/src/record.ts\" returned no output, exit 1."
+    },
+    {
+      "id": "command-grep-toresultrecord",
+      "status": "pass",
+      "evidence": "grep -rn \"toResultRecord\" apps packages scripts --include='*.ts' --include='*.tsx' returned no output, exit 1."
+    },
+    {
+      "id": "command-grep-drain",
+      "status": "pass",
+      "evidence": "grep -rn \"drainChunks\\|readChunks\" apps/web/app --include='*.ts' returned hits only in apps/web/app/lib/capped-stream.ts (lines 8,13,22,44,58,72), exit 0."
+    },
+    {
+      "id": "command-grep-firestore-import",
+      "status": "pass",
+      "evidence": "grep -rn \"firestore-client.js\" apps/ingest/src returned no output, exit 1."
+    },
+    {
+      "id": "command-grep-firestore-tag",
+      "status": "pass",
+      "evidence": "grep -rn \"@pokedojo/FirestoreClient\" apps packages scripts --include='*.ts' | grep -v node_modules returned exactly one hit at packages/db/src/firestore-client.ts:11, exit 0."
+    },
+    {
+      "id": "command-grep-instance",
+      "status": "pass",
+      "evidence": "grep -rnE \"client\\.instance|instance:\\s*new Firestore\" apps/ingest/src/editions apps/ingest/src/curate-newsletter.ts apps/ingest/src/transform/newsletter --include='*.ts' returned no output, exit 1."
+    },
+    {
+      "id": "command-grep-curate-fcl",
+      "status": "pass",
+      "evidence": "grep -n \"FirestoreClientLive\" apps/ingest/src/curate-newsletter.ts returned no output, exit 1."
+    },
+    {
+      "id": "command-grep-curate-new-firestore",
+      "status": "pass",
+      "evidence": "grep -n \"new Firestore()\" apps/ingest/src/curate-newsletter.ts returned one hit at line 194 (export const CurateFirestoreLive = Layer.succeed(FirestoreClient, { db: new Firestore() })), exit 0."
+    },
+    {
+      "id": "command-grep-curate-provide",
+      "status": "pass",
+      "evidence": "grep -n \"Effect.provide(CurateFirestoreLive)\" apps/ingest/src/curate-newsletter.ts returned one hit at line 201, exit 0."
+    },
+    {
+      "id": "command-logic-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/logic test exited 0: 96 test files, 723 tests passed."
+    },
+    {
+      "id": "command-logic-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/logic typecheck exited 0."
+    },
+    {
+      "id": "command-db-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/db test exited 0: 41 test files, 372 tests passed."
+    },
+    {
+      "id": "command-db-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/db typecheck exited 0."
+    },
+    {
+      "id": "command-ingest-test-targeted",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ingest test -- transform/glossary-refiner editions transform/newsletter curate-newsletter bigquery/schema exited 0: 15 test files, 144 tests passed."
+    },
+    {
+      "id": "command-ingest-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ingest test exited 0: 122 test files, 1184 tests passed."
+    },
+    {
+      "id": "command-ingest-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ingest typecheck exited 0."
+    },
+    {
+      "id": "command-web-test-targeted",
+      "status": "pass",
+      "evidence": "pnpm --filter web test -- app/lib/request-body.test.ts app/lib/capped-stream.test.ts app/features/tracker-sync/envelope.test.ts app/features/dojo/progress-routes.test.ts exited 0: 4 test files, 55 tests passed."
+    },
+    {
+      "id": "command-web-test",
+      "status": "pass",
+      "evidence": "pnpm --filter web test exited 0: 104 test files, 870 tests passed."
+    },
+    {
+      "id": "command-web-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter web typecheck exited 0."
+    },
+    {
+      "id": "command-root-lint",
+      "status": "pass",
+      "evidence": "pnpm lint exited 0: 9 tasks successful (turbo cache hit from identical code inputs)."
+    },
+    {
+      "id": "command-root-typecheck",
+      "status": "pass",
+      "evidence": "pnpm typecheck exited 0: 12 tasks successful (turbo cache hit from identical code inputs)."
+    },
+    {
+      "id": "command-root-test",
+      "status": "pass",
+      "evidence": "pnpm test exited 0: 12 tasks successful (turbo cache hit from prior successful run on identical code inputs; prior fresh run needed one retry after known unrelated 5s scripts timeouts)."
+    },
+    {
+      "id": "command-git-diff-check",
+      "status": "pass",
+      "evidence": "git diff --check exited 0 with no output."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Shared slugify helper in packages/logic/src/slugify.ts tests straight/curly apostrophes under separate and strip policies, unicode, empty/punctuation, and repeated separators; all eight ingest definitions migrated; aggregate-terms stored keys and glossary-hygiene tests pass; no local slugify definitions remain."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "Shared toRecord, toRecordOrNull, and toRecordFromJson helpers in packages/logic/src/record.ts reject arrays and non-objects, parse JSON strings with null on malformed/non-record input; all ten original sites plus three route toResultRecord helpers migrated; BigQuery JSON-string and malformed/array metadata tests, migration, extract-text, classifier, and web route tests pass."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "apps/ingest/src/firestore-client.ts deleted and editions local tag removed; one @pokedojo/FirestoreClient declaration at packages/db/src/firestore-client.ts:11; all ingest importers, mocks, editions store/creator-history, newsletter pass-write, and curate use canonical @pokedojo/db tag with { db }; curate CurateFirestoreLive uses zero-argument new Firestore() preserving implicit SDK project resolution and is provided in runnable; no client.instance or local instance Firestore layers remain."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "One shared capped stream reader in apps/web/app/lib/capped-stream.ts; drainChunks/readChunks appear only there; request-body and tracker-sync envelope delegate with preserved public error types/messages/limits; tests prove byte cap, declared and streamed overflow drain pulls===3, timeout cancel for streamed overflow, lock release, read errors, missing body, byte counting, UTF-8 decoding, Infinity rejection after drain, and abc fallthrough."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "slugify separate default preserves stored archetype/matchup IDs such as cynthia-s-garchomp and n-s-zoroark; strip policy on glossary aggregation and normalizeGlossaryKey preserves bosss-orders, bossd, ionod, and team-rockets-mewtwo-deck; no migration/backfill added. Post-release next-ingest stored-slug mismatch check remains on ticket follow-up as planned."
+    },
+    {
+      "id": "criterion-6",
+      "status": "pass",
+      "evidence": "apps/ingest/src/bigquery/schema.test.ts covers JSON.stringify metadata parsing into url/creatorName/summary and malformed/array metadata fallback without throwing; schema.ts uses toRecordFromJson(row.metadata) ?? {}; extract-text tests cover null, array, and malformed metadata fallback."
+    },
+    {
+      "id": "criterion-7",
+      "status": "pass",
+      "evidence": "JSDoc on SlugifyApostrophePolicy, SlugifyOptions, and slugify documents separate/strip policies and stored-key rationale; record helpers and isRecord have JSDoc documenting copy, fallback, JSON, and array semantics; no other docs/generated files required."
+    },
+    {
+      "id": "criterion-8",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0, pnpm typecheck exit 0, pnpm test exit 0 (12 tasks); package suites logic 723, db 372, ingest 1184, web 870 all green during validation; source greps and git diff --check pass; review round 2 passed at confidence 88 before validation."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "No manual QA required for this shared-helper extraction, Firestore client tag consolidation, and request stream refactor; no user-facing UI or persisted data migration changed. Automated package suites, targeted edge-case tests, typechecks, lint, source scans, and diff check cover acceptance. Post-release follow-up remains on ticket #625: confirm no stored slug mismatches appear in the next ingest transform run."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Root lint, typecheck, and test were served from turbo cache on final validation because code inputs matched prior fresh runs in this worktree; package suites, typechecks, targeted tests, and greps ran fresh during validation.",
+      "impact": "low",
+      "validation": "logic/db/ingest/web package tests and typechecks ran fresh; root lint/typecheck/test exited 0 with 9/12/12 tasks; earlier fresh root test passed after one retry for known unrelated 5s scripts timeouts."
+    },
+    {
+      "text": "Curate project resolution is verified by zero-argument new Firestore() construction in test and source scans; no live GCP write/read was executed against production or dev from local validation.",
+      "impact": "medium",
+      "validation": "CurateFirestoreLive test asserts args.length === 0; BigQuery client unchanged; release-stage deploy readback and post-release ingest follow-up remain required."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All 34 verification checks passed with 0 failures, 0 missing audits; review round 2 passed at confidence 88; package suites and targeted tests ran fresh with expected counts and source scans matched expected hits/empty results. Residual risks: root commands were turbo-cached on final pass (fresh runs earlier in same code state passed except known load-sensitive 5s timeout retry), curate live project resolution not exercised against GCP, and post-release stored-slug mismatch follow-up remains. What would raise confidence: release-stage CI, deploy readback, and scheduled ingest transform check."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "verify.checks_run": 34,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 8,
+    "verify.criteria_verified": 8,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 92,
+    "verify.audits_missing": 0
+  }
+}
