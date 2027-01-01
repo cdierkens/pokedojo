@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-dependency-toolchain-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-dependency-toolchain.md is status active, approved by Chris on 2027-01-01 with 'Approved', committed at 0f27f021dd4522379c31aa6dfcc6005882b707fe. Plan challenge round 1 passes at confidence 90 with 0 findings and 0 missing audits. Original spec docs/specs/2027-01-01-dependency-toolchain.md is superseded by this review-1 revision. Review-change round 1 at docs/reports/review-change-623-round-1.report.json returned partial/revise confidence 90 with accepted low finding F1; the finding stays within approved plan behavior and scope and adds no new human approval requirement."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan checker round 1 passes at confidence 90 with 0 findings and 0 missing audits. Review-1 spec challenge round 1 returned partial/revise at confidence 82 with R1-F1 (new Vitest config needed lint/typecheck coverage without build output changes) and R1-F2 (stale touchpoint reference); both were fixed. Fresh review-1 spec challenge round 2 passed at confidence 90 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2027-01-01-dependency-toolchain-review-1-round-2.report.json."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Read current packages/types/package.json, packages/types/tsconfig.json, packages/db/tsconfig.json, packages/db/vitest.config.ts, packages/config/base.tsconfig.json, packages/config/eslint.config.js, review-change-623-round-1.report.json, and statically verified installed TypeScript ESLint project-service resolution and Vitest 4.1.7 defaults. packages/types currently has 14 src test files and 14 compiled dist test files; tsconfig.json has rootDir ./src and outDir ./dist, while other config-owning packages include their root config files in tsconfig. Worktree is at cce6f06 with code head 2fc265f."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Revision adds packages/types/vitest.config.ts excluding **/dist/** via configDefaults.exclude following packages/db/vitest.config.ts; changes packages/types/tsconfig.json to include src and vitest.config.ts without emit settings for lint/typecheck; adds packages/types/tsconfig.build.json with rootDir ./src and outDir ./dist for build/dev; updates packages/types/package.json build and dev scripts to use tsconfig.build.json; keeps typecheck as tsc --noEmit on tsconfig.json. The other seven touchpoints remain the approved manifest, Dockerfile, lockfile, and version-baseline changes. Build output layout stays dist/index.js and declarations with no dist/src or emitted config."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec lists 11 test cases with updated case 4: verifies types Vitest 4.1.7, runs build to create dist, asserts dist/index.js exists and dist/src/index.js does not, asserts vitest list --filesOnly shows only 14 src test files and no dist tests, asserts types tests pass 14 files/120 tests with dist present, and asserts types typecheck/lint exit 0 with the new config covered. Before the fix the dist-present run reports 28 files/240 tests and fails. Other test cases retain manifest, source scan, lockfile, web tests/build, ingest deploy, Dockerfile, Docker runtime, container health, docs, and workspace green checks."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Commands include pnpm --filter @pokedojo/types build; test -f packages/types/dist/index.js; test ! -f packages/types/dist/src/index.js; pnpm --filter @pokedojo/types exec vitest list --filesOnly; pnpm --filter @pokedojo/types test; pnpm --filter @pokedojo/types typecheck; pnpm --filter @pokedojo/types lint; web test and turbo build; ingest deploy output/version; Docker linux/amd64 build, version, no-global check, container /health and Manual QA recording; docs grep assertions; pnpm lint/typecheck/test; git diff --check. Expected outcomes cover the new config and preserved build layout."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Revision addresses accepted review finding F1 mechanically: add Vitest config excluding dist, include it in lint/typecheck project, preserve build emit settings in tsconfig.build.json, update package build/dev scripts, and assert build layout plus 14/120 tests with dist present. No product, API, data, deploy, or scope decision changes. Rollback lists the new config and tsconfig files and previous package scripts. Open gaps: none."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Review-1 spec changes stay within approved plan behavior and scope, so no new human approval is required by review-fix mode.",
+      "impact": "low",
+      "validation": "Review finding F1 is limited to Vitest discovery and lint/typecheck coverage for the new config; spec challenge round 2 passes at confidence 90."
+    },
+    {
+      "text": "TypeScript projectService and Vitest CLI/config behavior were verified statically; the exact tsconfig split and build layout have not yet been executed.",
+      "impact": "medium",
+      "validation": "Implementation will run types build, dist layout assertions, vitest list/test with dist present, typecheck, lint, and workspace checks."
+    },
+    {
+      "text": "Original spec body remains unchanged except frontmatter status changed to superseded; review-1 spec becomes the active current revision.",
+      "impact": "low",
+      "validation": "Only docs/specs/2027-01-01-dependency-toolchain.md frontmatter status changes; review-1 spec has Supersedes pointing to it."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-1 spec challenge round 2 passed all 10 spec checks at confidence 90 with 0 findings and 0 missing audits after fixing R1-F1 and R1-F2. Static grounding covered current tsconfig, eslint, Vitest, and dependency behavior. Residual risk: the new Vitest config and tsconfig split have not yet been implemented or executed; typecheck, lint, build layout, and 14/120 dist-present tests need implementation verification. Missing audits: none. What would raise confidence: run the specified types build/list/test/typecheck/lint and workspace checks after implementing the fix, then fresh review round 2.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Review-fix revision within approved plan behavior and scope; spec challenge round 2 passed at confidence 90 with 0 findings and no missing audits; no new human approval is required."
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 11,
+    "spec.touchpoints": 10,
+    "spec.confidence": 90,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

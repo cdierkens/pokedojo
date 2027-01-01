@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-dependency-toolchain.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-dependency-toolchain.md is status active, approved by Chris on 2027-01-01 with 'Approved', and committed at 0f27f021dd4522379c31aa6dfcc6005882b707fe. Plan challenge round 1 at docs/reports/challenge-artifact-plan-2027-01-01-dependency-toolchain-round-1.report.json is pass/proceed confidence 90 with 0 findings and 0 missing audits. Plan Open questions is None. Ticket #623 is open, assigned to cdierkens, labeled bug and stage:spec, and its Planning section records the approved plan and plan challenge report."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan checker round 1 exists and passes at confidence 90 with 0 findings and 0 missing audits. Spec challenge round 1 returned partial/revise at confidence 82 with CA-S1 through CA-S3; all three were fixed. Fresh spec challenge round 2 returned pass/proceed at confidence 90 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2027-01-01-dependency-toolchain-round-2.report.json."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Read current packages/types/package.json, packages/db/package.json, apps/web/package.json, apps/ingest/package.json, apps/ingest/Dockerfile, pnpm-workspace.yaml, pnpm-lock.yaml importers and snapshots, docs/agents/version-baseline.md, apps/ingest/src/main.ts, apps/ingest/src/server.ts, packages/db/src/firestore.ts, package scripts, and turbo.json. Baseline: packages/types passes 14 files/120 tests under Vitest 2.1.9; ingest passes 124 files/1226 tests; root tsx is v4.22.3; current pnpm deploy --prod output lacks node_modules/.bin/tsx. Worktree is fix/623-dependency-toolchain at origin/main c6b0cde plus plan commit 0f27f02."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lists seven exact touchpoints: packages/types/package.json vitest catalog, packages/db/package.json vitest catalog, apps/web/package.json four dependency removals, apps/ingest/package.json tsx move to dependencies, apps/ingest/Dockerfile global install removal plus local version build check and local CMD, pnpm-lock.yaml expected importer and snapshot changes, and docs/agents/version-baseline.md row/section updates. It explicitly makes no application source changes, new tests, CI workflow changes, or unrelated dependency updates."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec defines 11 numbered test cases with exact assertions: catalog manifest check, unused web dependency check plus source scan excluding manifests, frozen lockfile and lockfile absence checks, types version/test check, web tests and production build regression, ingest deploy output local tsx check, Dockerfile static assertions, Docker local runtime and no-global check, container /health and log check, version-baseline doc assertions including retained entries, and workspace lint/typecheck/test/diff checks. Each distinguishes fail-before checks from before-and-after regression checks and covers failure paths."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec provides exact commands and expected outcomes for Node manifest assertions, source scan with --glob '!**/package.json', pnpm install with pnpm 9.15.9, frozen install, Vitest version checks, lockfile grep checks, types/web/ingest tests, web build, deploy --prod output binary version, Docker build/run/version/no-global checks, container health poll/log/stop, Manual QA recording in ticket #623, docs grep assertions including retained rows, pnpm lint/typecheck/test, and git diff --check."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Spec makes no product, scope, or behavior changes beyond the approved plan: it records the plan's catalog choice, web removal, lockfile refresh, and lockfile-backed ingest tsx runtime mechanically. Mechanical details (alphabetical manifest placement, exact Dockerfile lines, expected lockfile importer/snapshot changes, retained docs entries, stop conditions) follow repo facts and plan stop points. Rollback and bounded Docker build network/infrastructure fallback are recorded. Open gaps: none."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The packages/types 120-test and ingest 1226-test counts remain unchanged because the spec edits no source or test files, only manifests, lockfile, Dockerfile, and docs.",
+      "impact": "low",
+      "validation": "Run the specified package test commands during implementation; any count change indicates unexpected file changes."
+    },
+    {
+      "text": "pnpm 9.15.9 regenerates the lockfile with only the expected importer edits and prunes vitest@2.1.9 and vite@5.4.21 while leaving unrelated resolutions unchanged.",
+      "impact": "medium",
+      "validation": "Inspect git diff -- pnpm-lock.yaml and stop if unrelated versions change."
+    },
+    {
+      "text": "Moving tsx to apps/ingest production dependencies makes pnpm deploy --prod emit node_modules/.bin/tsx with its transitive runtime, so the Docker image can build and answer /health.",
+      "impact": "medium",
+      "validation": "Run deploy output checks, Docker build, image tsx v4.22.3 check, no-global check, and /health poll during implementation."
+    },
+    {
+      "text": "Spec challenge was static and did not execute implementation commands; Docker build may depend on network access for base image, apt packages, and pinned Chrome.",
+      "impact": "low",
+      "validation": "Implementation runs the recorded commands; if Docker build is network/infrastructure blocked, record the limitation, still verify deploy output and local binary, and keep the Dockerfile pin intact."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh spec challenge round 2 passed all spec checks at confidence 90 with 0 findings and 0 missing audits after fixing CA-S1 through CA-S3 from round 1. Static verification covered manifest/lockfile/docs/Docker touchpoints and commands. Residual risks are implementation-time: exact pnpm lockfile output, runtime test counts under Vitest 4, deploy output with tsx, Docker build, and container health have not been executed yet. Missing audits: none. What would raise confidence: implementing the specified changes and recording real lockfile diff, test outputs, deploy output, Docker image tsx version, and /health evidence.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Spec approved by Chris on 2027-01-01 in direct conversation ('Approved') after the round-2 decision overview."
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 11,
+    "spec.touchpoints": 7,
+    "spec.confidence": 90,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

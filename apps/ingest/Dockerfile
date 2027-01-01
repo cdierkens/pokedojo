@@ -29,10 +29,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && google-chrome --version | grep -F "${CHROME_VERSION}" \
   && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g tsx
 COPY --from=builder /app/out ./
+RUN ./node_modules/.bin/tsx --version
 
 EXPOSE 8080
 ENV PORT=8080
 
-CMD ["tsx", "src/main.ts"]
+CMD ["./node_modules/.bin/tsx", "src/main.ts"]
