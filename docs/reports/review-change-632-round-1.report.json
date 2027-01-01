@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "feat/632-example-results @ 8de3af1eba4dca48d0bcc72987c2b2864c00565a",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree .worktrees/feat-632-example-results, branch feat/632-example-results, reviewed HEAD 8de3af1eba4dca48d0bcc72987c2b2864c00565a; code head 40c6e652bcb1a08f7eda4e7517f71e477861cb8d plus evidence-only implement report commit 8de3af1. Tracked tree clean; base origin/main f1c4ff46384d1660aa7f4e6d3cb9df4aed6b8319 is an ancestor."
+    },
+    {
+      "id": "plan-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-example-results.md and spec docs/specs/2027-01-01-example-results.md are active and approved 2027-01-01. Plan challenge round 2 passed at confidence 90 with 0 findings and 0 missing audits; spec challenge round 2 passed at confidence 90 with 0 findings and 0 missing audits. Implementation report is pass/proceed at confidence 94."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh default lenses ran against diff f1c4ff4..8de3af1, ticket #632, plan, active spec, checker reports, and implementation report: behavior and plan conformance (1 finding: BPC-1); architecture and maintainability (4 findings: A1-A4); tests and edge cases (2 findings: F1/F2); security and data safety (0 findings). Total raw findings: 7."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh independent judge merged BPC-1 and T1's initial-preview assertion part into accepted finding F1, rejected the remaining 6 observations as spec-prescribed or optional refactors, and returned verdict revise / outcome partial / recommendation revise at confidence 88. No block or escalate dispositions, no missing audits."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected 6 findings: T1 SectionResults/live-fixture part (spec lines 119-120 prescribe cards:[] and sections:[], and live section rendering is content E2E case 10); T2 (searching branch renders only skeleton and spec case 2 only requires absence on active query/filter); A1 (spec lines 55-58 and 69 prescribe CardLegality/DeckCheckSummary in DeckCheckResults.tsx and the route uses type-only import); A2 (plan rejected a new UI primitive and spec prescribes both example components; duplicated heading/badge/copy is minor optional refactor); A3 (plan and spec accept static verified snapshots with rotation follow-up; deriving from parseDecklist is optional); A4 (spec explicitly specifies the exact href constant and the render test pins it). Rejected count: 6."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Behavior lens verified plan and spec runtime behavior: Card Search labeled static example with exact phrase/labels/href and hide-on-query/filter; blank loader makes no paid or Firestore call; Deck Check labeled preview, hidden form field, action submission, pending/error replacement; sample deck byte-identical to prior showcase body; 41 targeted tests pass. Only the test-assertion gap was merged into F1."
+    },
+    {
+      "id": "concern-architecture-maintainability",
+      "status": "pass",
+      "evidence": "Architecture lens raised four observations (type placement, duplicated example panel markup, static preview vs deck coupling, hardcoded example URL). The judge rejected all four because the approved spec prescribes those exact structures and no runtime defect was shown; optional refactors stay out of scope."
+    },
+    {
+      "id": "concern-tests-edge-cases",
+      "status": "fail",
+      "evidence": "Tests lens confirmed the initial Deck Check preview test asserts only the three card names and does not assert set codes/marks or zero initial action calls, contrary to spec test case 5. Judge merged this with BPC-1 into accepted finding F1 (low severity, disposition fix). The success test's empty fixture and pending-search example check were rejected as spec-prescribed or optional."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens found 0 defects: no new route/action/schema/flag/analytics/secret; Card Search example is facet-only fn=gust with no parser/embed/quota call; initial renders are static; hidden input posts only on explicit click through existing action; no unsafe HTML; 60-card sample deck extraction is byte-identical."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits. Plan and active spec challenge rounds are pass with 0 missing audits; local content E2E could not run because the Playwright browser binary is missing and is documented as Main CI/manual QA fallback."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Disposition: fix. The Deck Check initial render test asserts only the three card names and omits the spec-required set codes/regulation marks and zero-initial-action check. Fix direction: assert TWM 128/H, MEG 114/I, and SVE 5 with no mark on the three rows, and spy on the stub action or DEFAULT_ACTION to assert zero calls on initial render.",
+      "evidence": "Spec test case 5 (docs/specs/2027-01-01-example-results.md) requires rows with set codes/marks and no action request on initial render. deck-check-render.test.tsx asserts only names and does not spy on the action; implementation renders the correct values via DeckCheckExample/DeckCheckResults, so this is a test-conformance gap only.",
+      "location": "apps/web/app/features/deck-check/deck-check-render.test.tsx:44-63"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The accepted F1 finding is a test-assertion gap only; implementation behavior and static preview values already satisfy the spec.",
+      "impact": "low",
+      "validation": "Behavior lens confirmed the rendered set codes/marks and zero initial backend calls in source; fix is limited to adding assertions/spy in the render test."
+    },
+    {
+      "text": "Local content E2E and manual keyboard/screen-reader/mobile QA have not run in this environment.",
+      "impact": "low",
+      "validation": "Implementation report records missing Playwright browser binary; spec fallback is Main CI content E2E and ticket manual QA."
+    },
+    {
+      "text": "Static preview facts can drift after a Standard rotation.",
+      "impact": "low",
+      "validation": "Ticket Follow-up includes revisit examples after Standard rotation; review rejected deriving preview rows as out-of-scope optional hardening."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four lenses and a fresh judge evaluated the full diff against the approved plan and active spec. All runtime behavior and security checks were clean; one low-severity test-assertion gap remains (F1), so the review cannot pass until F1 is fixed and re-reviewed. No missing audits. Residual risks are unexecuted local content E2E/manual QA and Standard-rotation drift. What would raise confidence: add the F1 assertions, run the targeted tests and root checks, then run a fresh multi-lens review round."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 7,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 6,
+    "review.confidence": 88,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
