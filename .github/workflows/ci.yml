@@ -91,11 +91,39 @@ jobs:
         env:
           POKEDOJO_ENV: dev
 
+  build-and-smoke:
+    name: Build and Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build production web bundle
+        run: pnpm turbo build --filter=web
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+      - name: Prepare standalone deploy output
+        run: |
+          OUT="$RUNNER_TEMP/web-out"
+          test -f apps/web/build/server/index.js
+          pnpm --filter web deploy --prod "$OUT"
+          cp -r apps/web/build "$OUT/build"
+          cp apps/web/server.js "$OUT/server.js"
+      - name: Smoke test built server
+        run: bash scripts/smoke-web-build.sh "$RUNNER_TEMP/web-out"
 
   # ─── Success Gate (branch protection target) ──────────────────────────
   success:
     name: Success
-    needs: [typecheck, lint, unit-test, e2e-test]
+    needs: [typecheck, lint, unit-test, e2e-test, build-and-smoke]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -104,7 +132,8 @@ jobs:
           if [[ "${{ needs.typecheck.result }}" != "success" ]] || \
              [[ "${{ needs.lint.result }}" != "success" ]] || \
              [[ "${{ needs.unit-test.result }}" != "success" ]] || \
-             [[ "${{ needs.e2e-test.result }}" != "success" ]]; then
+             [[ "${{ needs.e2e-test.result }}" != "success" ]] || \
+             [[ "${{ needs.build-and-smoke.result }}" != "success" ]]; then
             echo "❌ Required checks failed"
             exit 1
           fi
