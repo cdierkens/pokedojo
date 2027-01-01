@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Spec check for 2027-01-01-package-boundaries-review-3",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Compared docs/specs/2027-01-01-package-boundaries-review-3.md (SHA-256 0a17cf973f32953c171713993b5f38316e5b977744a01e2578ddeddd8be57787) with approved active plan docs/plans/2027-01-01-package-boundaries.md (SHA-256 9c237043c3a6826b51500273b969b154cd6f7af2a2f310d22cdc004d1e556c3f), review-2 spec docs/specs/2027-01-01-package-boundaries-review-2.md, ticket #624 (OPEN, stage:spec), and review reports docs/reports/review-change-624-round-1.report.json (SHA-256 7d31bbd5968f357817756e247d047a4d41b1adfe95ca72f9e0754172da3dd99e), round-2.report.json (SHA-256 9d30c1a76ced41bb9f193a79d9ef20269b8a749089feb896763a0eb72668383e), and round-3.report.json (SHA-256 53dbce014dcf07e38602f4d41db8756c9ae735de06e85230fb746fc4c3367e8f, fail/escalate, accepted low F1 scripts .mts bypass). The revision retains every review-2 touchpoint and maps round 3 F1 to config-only changes in scripts/tsconfig.json and scripts/eslint.config.js plus test case 19 and verification replay lines 249. Ticket #624 done criteria (lint rejects deep workspace src imports and forbidden edges repo-wide; pnpm lint/typecheck/test pass) remain covered; review-3 fix cycle was authorized for scripts .mts lint/tsconfig coverage per spec Source line 14."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, behavior, or data decision. The only new scope is the review round 3 F1 fix direction from docs/reports/review-change-624-round-3.report.json line 63: add **/*.mts to scripts/tsconfig.json include with allowImportingTsExtensions true and noEmit true, remove **/*.mts from scripts/eslint.config.js ignores, resolve resulting errors, and prove deep imports in scripts .mts fail lint. Spec section 9 lines 134-139 implements that direction directly and keeps stop-and-report handling for unrelated pre-existing .mts lint/type errors; no runtime, persistence, export, or API behavior changes."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified against worktree HEAD b68af3102f5a45663d8604c463f22d1823c9d120 (code head 39f7922cac494da7c8f6e2e35ebb59f1fdd4766e). Current scripts/tsconfig.json line 3 has include [\"**/*.ts\"], exclude [\"node_modules\"], compilerOptions jsx only; spec line 136 changes include to [\"**/*.ts\", \"**/*.mts\"] and adds allowImportingTsExtensions true and noEmit true. Current scripts/eslint.config.js line 7 ignores [\"**/*.js\", \"**/*.mts\", \"classify-cards.ts\"] with legacy comment mentioning .mts/.js one-offs; spec line 137 removes **/*.mts and updates the comment. find scripts -name '*.mts' returns exactly scripts/seed-glossary-firestore.mts, scripts/send-newsletter.mts, scripts/verify-glossary-firestore.mts, matching spec line 136. seed-glossary-firestore.mts and verify-glossary-firestore.mts import ./lib/*.ts with .ts extensions, so allowImportingTsExtensions is required; send-newsletter.mts imports ./lib/newsletter-send.js and still resolves. scripts/package.json provides lint (eslint .) and typecheck (tsc --noEmit). Retained touchpoints in sections 1-8 match files already implemented at code head."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "No persisted data, schema, API route, or response shape changes. The only shape is TS and ESLint config: scripts/tsconfig.json include list plus allowImportingTsExtensions and noEmit boolean options, and scripts/eslint.config.js local ignores array removing **/*.mts; both are concrete and compatible with the inherited packages/config/base.tsconfig.json and shared @pokedojo/config/eslint config. Existing scripts/package.json typecheck command tsc --noEmit aligns with noEmit true, and inclusion of .mts in tsconfig satisfies the shared projectService for ESLint. Retained workspace-boundaries options and package export shapes are unchanged."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Test case 19 lines 209-212 gives exact assertions that fail before implementation: scripts/tsconfig.json includes **/*.mts and sets allowImportingTsExtensions true and noEmit true; pnpm --filter @pokedojo/scripts typecheck exits 0; scripts/eslint.config.js no longer ignores **/*.mts; pnpm --filter @pokedojo/scripts lint exits 0 on existing scripts; and three stdin replays named seed-glossary-firestore.mts using ../apps/ingest/src/bigquery/raw-items.js, @pokedojo/ingest-framework/src/raw-items.js, and @pokedojo/logic/deck-audit/types.js exit 1 with crossWorkspaceSrc, packageDeepSrc, and restrictedImport respectively. Before implementation the replays exit 0 with an ignored-file warning, so they distinguish fixed from unfixed. Spec line 139 explicitly states no new test file is required and relies on these replay checks, matching review round 3 fix direction which allows replay/config test. Cases 1-18 and 20 remain exact and unchanged."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification block line 249 adds pnpm --filter @pokedojo/scripts lint and typecheck exit 0 and the three corrected ../apps/ingest relative replay checks matching test case 19 and review round 3 correction that ../../ from scripts/ root resolves outside the repo. Existing lines 223-261 cover repo greps, pnpm install --frozen-lockfile, all package tests/typechecks, web build CSS checks, root pnpm lint/typecheck/test, Storybook and import-equals replays, logic seam replay, deploy --prod with tsx root-export check, and git diff --check. Commands use existing repository scripts and filters; expected exit statuses and message identifiers are stated. Static read-only check did not execute pnpm commands."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "No docs, generated files, migrations, or release notes are required for the scripts .mts config delta; Docs and generated updates lines 265-271 remain accurate for the retained scope. Existing docs updates verified present: agent-patterns/adding-ingest-source.md root framework import, agent-patterns/architecture.md Package Boundaries rules, agent-patterns/ingest-architecture.md canonical raw-items path and app shim, and AGENTS.md raw-items canonical path and shim note. ADR 0011 unchanged and apps/ingest/src/bigquery/raw-items.ts re-export shim intact."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays mechanical config-only in scripts/tsconfig.json and scripts/eslint.config.js plus test case 19 and verification line 249, directly resolving review round 3 F1. No new packages, exports, dependencies, wildcard exports, lint ignores, behavior, persisted data, routes, deploy/tag/flag changes, or unrelated script edits; section 9 line 138 keeps unrelated pre-existing .mts errors as a stop-and-report condition rather than editing script behavior. Rollback and stop points lines 273-277 remain in force. Scope matches ticket #624 repo-wide boundary enforcement intent and the human-authorized review-3 fix cycle."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None at spec lines 279-281, matching approved plan Open questions None. Review round 3 finding F1 is represented as concrete touchpoints, test case 19, and verification commands rather than hidden. Spec line 138 routes any pre-existing .mts lint/type errors outside the boundary rule back to reporting instead of silent fixes. No product, behavior, or unresolved scope gap requires return to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter title matches approved plan title, status draft is correct for an unapproved review-3 revision, date 2027-01-01 matches filename docs/specs/2027-01-01-package-boundaries-review-3.md, and Supersedes points to review-2 spec docs/specs/2027-01-01-package-boundaries-review-2.md. Worktree HEAD b68af31 contains only untracked docs/specs/2027-01-01-package-boundaries-review-3.md; review-1 and original specs are superseded and unchanged, review-2 spec is active and unchanged. docs/reports contains no prior challenge report for artifact key 2027-01-01-package-boundaries-review-3, so this is round 1. Verified docs and docs/reports realpath resolve inside the worktree at exact docs/reports with no symlink; destination was absent and not a symlink. Report written through a newly created exclusive no-follow temporary file in docs/reports and renamed into place."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Artifact and sources: review-3 spec docs/specs/2027-01-01-package-boundaries-review-3.md SHA-256 0a17cf973f32953c171713993b5f38316e5b977744a01e2578ddeddd8be57787 is an untracked draft at HEAD b68af3102f5a45663d8604c463f22d1823c9d120 (code head 39f7922cac494da7c8f6e2e35ebb59f1fdd4766e); plan SHA-256 9c237043c3a6826b51500273b969b154cd6f7af2a2f310d22cdc004d1e556c3f is approved and active; review round 3 report SHA-256 53dbce014dcf07e38602f4d41db8756c9ae735de06e85230fb746fc4c3367e8f records fail/escalate with accepted low finding F1.",
+      "impact": "low",
+      "validation": "git rev-parse HEAD, git status --porcelain, shasum -a 256, gh issue view 624, docs/reports listing, and realpath checks confirmed these facts."
+    },
+    {
+      "text": "This was a static read-only check: no pnpm install, lint, test, typecheck, build, deploy, or tsx commands were executed. Review round 3 judge already probed the three scripts .mts files with a temporary tsconfig including allowImportingTsExtensions and noEmit and a temporary ESLint config, reporting tsc and lint clean, so the config-only fix is expected to pass; implementation-time verification is still required.",
+      "impact": "medium",
+      "validation": "During review-3 implementation run the full verification block including scripts lint/typecheck, the three .mts stdin replays, and repo-wide lint/typecheck/test."
+    },
+    {
+      "text": "The human authorization for the config-only review-3 fix cycle is recorded in the spec Source line 14 and implied by the current review-3 request; ticket #624 body still shows the round 3 escalation without a separate authorization entry. The delta is treated as authorized since it only closes the round 3 F1 enforcement gap inside the approved plan's repo-wide boundary intent.",
+      "impact": "low",
+      "validation": "Human spec approval gate for review-3 confirms the authorized scope before implement-ticket."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static round 1 evaluated all 10 spec checklist ids against review-3 spec, approved plan, ticket #624, review rounds 1-3, review-2 spec, current scripts tsconfig and ESLint config, all three scripts .mts files, scripts package manifest, shared config, and prior challenge reports. Review round 3 F1 is mapped to concrete config changes, exact test case 19 assertions, and corrected replay paths. Missing audits: none (challenge.audits_missing=0). Residual risks: target commands were not executed under static read-only rules, and including .mts files could expose a pre-existing lint or type error not seen in judge temp probes, though spec line 138 stops rather than editing unrelated script behavior. What would raise confidence: implement the config changes, run the full verification block and replays, then route to review round 4. Calibration remains uncalibrated because no calibration records exist for this skill version, model, and harness.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 1 passes with no findings; all 10 checklist checks pass against evidence; confidence 87 is at or above the default 80 threshold; no required audit is missing; no check is not_run; no high or critical finding exists; no open questions remain; uncertainty is low; and the consecutive-revise cap does not apply because this is round 1. The spec is clear for human approval before implement-ticket."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 87,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

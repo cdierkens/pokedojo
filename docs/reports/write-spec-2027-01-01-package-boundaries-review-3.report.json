@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-package-boundaries-review-3.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Approved plan active; review round 3 report records fix-loop cap escalation with F1 scripts .mts coverage gap; human authorized config-only review-3 fix cycle on 2027-01-01."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Review-3 spec challenge round 1 passed at confidence 87 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2027-01-01-package-boundaries-review-3-round-1.report.json."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Spec grounded in current scripts/tsconfig.json (include **/*.ts, jsx only), scripts/eslint.config.js (ignores **/*.mts), scripts/package.json scripts, three active .mts files, shared ESLint config, and review round 3 judge probes."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Exact touchpoints: scripts/tsconfig.json include **/*.ts and **/*.mts plus allowImportingTsExtensions and noEmit; scripts/eslint.config.js remove **/*.mts ignore and update legacy comment; resolve exposed errors or stop."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Test case 19 requires scripts typecheck/lint pass and three stdin replay deep imports through seed-glossary-firestore.mts producing crossWorkspaceSrc, packageDeepSrc, and restrictedImport errors; test case 20 preserves ancestor path coverage."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Verification adds scripts lint/typecheck and three stdin replay commands with expected exit/error ids alongside all prior repo-wide checks."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Config-only mechanical change to include existing active .mts scripts in lint/typecheck; no runtime, data, or script behavior changes."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Including .mts in scripts typecheck requires allowImportingTsExtensions and noEmit because glossary scripts import ./lib/*.ts; scripts has no emit build script.",
+      "impact": "low",
+      "validation": "Implementation runs scripts typecheck/lint and stdin replays; stops if unrelated pre-existing .mts errors appear."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-3 spec challenge round 1 passed at confidence 87 with 0 findings and 0 missing audits. Implementation and full checks remain. What would raise confidence: apply config change, run scripts replay and repo-wide checks, then fresh review round 4."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Human authorized config-only review-3 fix cycle on 2027-01-01 after fix-loop cap escalation; this is the review-fix spec within that authorization."
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 20,
+    "spec.touchpoints": 9,
+    "spec.confidence": 87,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}
