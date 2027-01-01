@@ -1,3 +1,5 @@
+import type { Decklist } from "@pokedojo/logic/meta-analysis";
+
 /**
  * BigQuery helpers for `pnpm ops meta`.
  *
@@ -6,10 +8,7 @@
  * so the ops CLI can apply prestige weighting.
  */
 import { BigQuery } from "@google-cloud/bigquery";
-
-import type { Decklist } from "../../apps/ingest/src/scripts/meta-analysis.js";
-
-import { latestRawItems, rawItemsTableFromEnv } from "../../apps/ingest/src/bigquery/raw-items.js";
+import { latestRawItems, rawItemsTableFromEnv } from "@pokedojo/ingest-framework";
 
 export interface FetchDecklistOpts {
   archetype?: string;

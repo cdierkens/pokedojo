@@ -1,11 +1,10 @@
 import type { GlossaryDoc } from "@pokedojo/types";
 
+import { isRetiredGlossaryTerm, normalizeGlossaryKey } from "@pokedojo/logic";
 import { Effect } from "effect";
 
 import type { AggregatedTerm } from "./aggregate-terms.js";
 import type { DefinitionResult } from "./pass-definition.js";
-
-import { isRetiredGlossaryTerm, normalizeGlossaryKey } from "../../context/glossary-hygiene.js";
 
 // ---------------------------------------------------------------------------
 // Minimal interface for the queries we need (avoids coupling to full service)

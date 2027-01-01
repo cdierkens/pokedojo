@@ -22,7 +22,7 @@ Cloud Scheduler → POST /dispatch {source}
 A source implements the `Source` interface from `@pokedojo/ingest-framework`:
 
 ```typescript
-import type { Source, DiscoverContext, WorkContext, WatermarkContext } from "@pokedojo/ingest-framework/src/source.js";
+import type { Source, DiscoverContext, WorkContext, WatermarkContext } from "@pokedojo/ingest-framework";
 
 export const makeMySource = (deps: {
   bqIngest: BigQueryIngest;

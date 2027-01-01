@@ -1,6 +1,6 @@
 import type { Preview } from "@storybook/react";
 import { withThemeByClassName } from "@storybook/addon-themes";
-import "../../../packages/ui/src/globals.css";
+import "@pokedojo/ui/globals.css";
 
 const preview: Preview = {
   parameters: {

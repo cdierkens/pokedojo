@@ -13,8 +13,6 @@
  * (regional/international/worlds/special). Online tournaments are never fetched.
  */
 import { Args, Command, Options } from "@effect/cli";
-import { Effect } from "effect";
-
 import {
   type ArchetypeSummary,
   computeCardInclusion,
@@ -27,7 +25,9 @@ import {
   rankArchetypesWeighted,
   summarizeVariants,
   type WeightedArchetypeSummary,
-} from "../../apps/ingest/src/scripts/meta-analysis.js";
+} from "@pokedojo/logic/meta-analysis";
+import { Effect } from "effect";
+
 import { type FetchDecklistResult, fetchDecklists } from "../lib/meta-bq.js";
 
 // --- Shared options ---

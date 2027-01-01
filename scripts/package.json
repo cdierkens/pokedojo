@@ -16,6 +16,7 @@
     "@google-cloud/firestore": "^8.6.0",
     "@pokedojo/db": "workspace:*",
     "@pokedojo/email": "workspace:*",
+    "@pokedojo/ingest": "workspace:*",
     "@pokedojo/ingest-framework": "workspace:*",
     "@pokedojo/logic": "workspace:*",
     "@pokedojo/types": "workspace:*",

@@ -1,11 +1,11 @@
 import type { GlossaryDoc } from "@pokedojo/types";
 
+import { TCG_GLOSSARY } from "@pokedojo/logic";
 import fs from "fs";
 import os from "os";
 import path from "path";
 import { describe, expect, it } from "vitest";
 
-import { TCG_GLOSSARY } from "../../apps/ingest/src/context/tcg-glossary.js";
 import { buildSeedDocs, planGlossarySync, WEB_GLOSSARY_DIR } from "./glossary-seed.js";
 
 function makeDoc(overrides: Partial<GlossaryDoc> & Pick<GlossaryDoc, "id" | "name">): GlossaryDoc {

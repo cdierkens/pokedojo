@@ -1,4 +1,4 @@
-export { BatchLoader } from "./batch-loader.js";
+export { BatchLoader, BatchLoaderLive } from "./batch-loader.js";
 export {
   DiscoverError,
   EnqueueError,
@@ -35,6 +35,15 @@ export type {
   PipelineWorkError,
   PipelineWorkResult,
 } from "./pipeline.js";
+export {
+  compactRawItemsStatement,
+  latestRawItems,
+  RAW_ITEM_IDENTITY,
+  rawItemsDuplicateReportQuery,
+  rawItemsTableFromEnv,
+  tableRef,
+} from "./raw-items.js";
+export type { RawItemsRelation, RawItemsSlice, RawItemsTable } from "./raw-items.js";
 export { RunCompletion, RunCompletionLive } from "./run-completion.js";
 export { RunStore, RunStoreLive } from "./run-store.js";
 export {

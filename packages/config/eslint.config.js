@@ -3,6 +3,7 @@ import tseslint from "typescript-eslint";
 
 import { noRunIdInRowIdentity } from "./eslint-rules/no-run-id-in-row-identity.js";
 import { rawItemsAccess } from "./eslint-rules/raw-items-access.js";
+import { workspaceBoundaries } from "./eslint-rules/workspace-boundaries.js";
 
 export default tseslint.config(
   {
@@ -49,9 +50,9 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ["@pokedojo/logic/*"],
+              group: ["@pokedojo/logic/*", "!@pokedojo/logic/meta-analysis"],
               message:
-                "Import from the @pokedojo/logic root. Its internal file layout is not a public interface; add missing symbols to packages/logic/src/index.ts.",
+                "Import from the @pokedojo/logic root or its declared ./meta-analysis subpath. Other internal file layouts are not a public interface; add missing symbols to packages/logic/src/index.ts or declare a package export.",
             },
           ],
         },
@@ -60,8 +61,8 @@ export default tseslint.config(
         "error",
         {
           message:
-            "Import from the @pokedojo/logic root. Its internal file layout is not a public interface; add missing symbols to packages/logic/src/index.ts.",
-          selector: "ImportExpression > Literal[value=/^@pokedojo\\u002Flogic\\u002F/]",
+            "Import from the @pokedojo/logic root or its declared ./meta-analysis subpath. Other internal file layouts are not a public interface; add missing symbols to packages/logic/src/index.ts or declare a package export.",
+          selector: "ImportExpression > Literal[value=/^@pokedojo\\u002Flogic\\u002F(?!meta-analysis$)/]",
         },
         {
           message:
@@ -113,10 +114,24 @@ export default tseslint.config(
           "raw-items-access": rawItemsAccess,
         },
       },
+      workspace: {
+        rules: {
+          "workspace-boundaries": workspaceBoundaries,
+        },
+      },
     },
     rules: {
       "ingest/no-run-id-in-row-identity": "error",
       "ingest/raw-items-access": "error",
+      "workspace/workspace-boundaries": [
+        "error",
+        {
+          forbiddenEdges: [
+            { from: "apps/web", to: "@pokedojo/ingest-framework" },
+            { from: "apps/web", to: "@pokedojo/ingest" },
+          ],
+        },
+      ],
     },
   },
   // The only modules allowed to name the table: the read builder and the writer.
@@ -124,7 +139,7 @@ export default tseslint.config(
   {
     basePath: "../../",
     files: [
-      "apps/ingest/src/bigquery/raw-items.ts",
+      "packages/ingest-framework/src/raw-items.ts",
       "apps/ingest/src/bigquery/ingest.ts",
       "**/*.test.ts",
     ],

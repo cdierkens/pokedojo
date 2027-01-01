@@ -8,7 +8,7 @@
  *              overrides the list for scoped backfills.
  * Work:        writes one row per archetype with its opponent matchup table.
  */
-import type { DiscoverContext, Source, WatermarkContext, WorkContext } from "@pokedojo/ingest-framework/src/source.js";
+import type { DiscoverContext, Source, WatermarkContext, WorkContext } from "@pokedojo/ingest-framework";
 
 import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framework";
 import * as cheerio from "cheerio";

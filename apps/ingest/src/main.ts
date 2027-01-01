@@ -2,12 +2,12 @@
  * Ingest server entrypoint.
  */
 import { getDb } from "@pokedojo/db";
-import { BatchLoaderLive } from "@pokedojo/ingest-framework/src/batch-loader.js";
-import { RunCompletionLive } from "@pokedojo/ingest-framework/src/run-completion.js";
-import { RunStoreLive } from "@pokedojo/ingest-framework/src/run-store.js";
-import { SourceMutexLive } from "@pokedojo/ingest-framework/src/source-mutex.js";
-import { StaleUnitSweeperLive } from "@pokedojo/ingest-framework/src/stale-unit-sweeper.js";
-import { UnitTrackerLive } from "@pokedojo/ingest-framework/src/unit-tracker.js";
+import { BatchLoaderLive } from "@pokedojo/ingest-framework";
+import { RunCompletionLive } from "@pokedojo/ingest-framework";
+import { RunStoreLive } from "@pokedojo/ingest-framework";
+import { SourceMutexLive } from "@pokedojo/ingest-framework";
+import { StaleUnitSweeperLive } from "@pokedojo/ingest-framework";
+import { UnitTrackerLive } from "@pokedojo/ingest-framework";
 import { Effect, Layer, Logger, LogLevel } from "effect";
 
 import { BigQueryClient, BigQueryClientLive } from "./bigquery/client.js";

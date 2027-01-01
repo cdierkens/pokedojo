@@ -7,8 +7,8 @@
  * Discovery:   BrowserScraper loads listing → cheerio parse article metadata
  * Work:        Write discovered metadata directly to BigQuery (no secondary scrape needed)
  */
-import type { WorkContext } from "@pokedojo/ingest-framework/src/source.js";
-import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
+import type { WorkContext } from "@pokedojo/ingest-framework";
+import type { WorkUnit } from "@pokedojo/ingest-framework";
 
 import {
   createWatermarkedSource,

@@ -1,3 +1,5 @@
+import type { RawItemRow } from "@pokedojo/ingest/bigquery/schema";
+
 /**
  * `pnpm ops transcripts backfill` — Fetch missing YouTube transcripts locally.
  *
@@ -6,19 +8,16 @@
  * the Cloud Run pipeline but lack transcript text.
  */
 import { Command, Options } from "@effect/cli";
-import { Duration, Effect, Layer } from "effect";
-import { randomUUID } from "node:crypto";
-
-import type { RawItemRow } from "../../apps/ingest/src/bigquery/schema.js";
-
-import { BigQueryClientLive } from "../../apps/ingest/src/bigquery/client.js";
-import { BigQueryIngest, BigQueryIngestLive } from "../../apps/ingest/src/bigquery/ingest.js";
-import { makeTranscriptService } from "../../apps/ingest/src/youtube/index.js";
+import { BigQueryClientLive } from "@pokedojo/ingest/bigquery/client";
+import { BigQueryIngest, BigQueryIngestLive } from "@pokedojo/ingest/bigquery/ingest";
+import { makeTranscriptService } from "@pokedojo/ingest/youtube";
 import {
   type BackfillSummary,
   discoverMissingTranscripts,
   withTranscript,
-} from "../../apps/ingest/src/youtube/transcript-backfill.js";
+} from "@pokedojo/ingest/youtube/transcript-backfill";
+import { Duration, Effect, Layer } from "effect";
+import { randomUUID } from "node:crypto";
 
 const BigQueryLayer = BigQueryIngestLive.pipe(Layer.provideMerge(BigQueryClientLive));
 

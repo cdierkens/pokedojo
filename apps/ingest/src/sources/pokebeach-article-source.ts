@@ -8,8 +8,8 @@
  *              (PokeBeach's WAF blocks plain HTTP fetch — discovery must go through the browser)
  * Work:        BrowserScraper.scrapeWithContext("pokebeach", url) → extract body text
  */
-import type { WorkContext } from "@pokedojo/ingest-framework/src/source.js";
-import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
+import type { WorkContext } from "@pokedojo/ingest-framework";
+import type { WorkUnit } from "@pokedojo/ingest-framework";
 
 import {
   createWatermarkedSource,

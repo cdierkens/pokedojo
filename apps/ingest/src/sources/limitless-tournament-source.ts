@@ -3,7 +3,7 @@ import type {
   Source,
   WatermarkContext,
   WorkContext,
-} from "@pokedojo/ingest-framework/src/source.js";
+} from "@pokedojo/ingest-framework";
 
 import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framework";
 import * as cheerio from "cheerio";

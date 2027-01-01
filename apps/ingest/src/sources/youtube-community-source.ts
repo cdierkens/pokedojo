@@ -13,8 +13,8 @@ import type {
   WatermarkContext,
   WorkContext,
   WorkResult,
-} from "@pokedojo/ingest-framework/src/source.js";
-import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
+} from "@pokedojo/ingest-framework";
+import type { WorkUnit } from "@pokedojo/ingest-framework";
 
 import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framework";
 import { Effect } from "effect";

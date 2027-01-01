@@ -8,8 +8,8 @@
  * Discovery:   Plain HTTP fetch of /feed/ → cheerio (xmlMode) parse
  * Work:        Extract body text from RSS-provided HTML → BQ
  */
-import type { WorkContext } from "@pokedojo/ingest-framework/src/source.js";
-import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
+import type { WorkContext } from "@pokedojo/ingest-framework";
+import type { WorkUnit } from "@pokedojo/ingest-framework";
 
 import {
   createWatermarkedSource,

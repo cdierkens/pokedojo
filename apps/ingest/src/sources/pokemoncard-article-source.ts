@@ -6,8 +6,8 @@
  * Discovery:   BrowserScraper fetches /articles listing → cheerio parse
  * Work:        BrowserScraper fetches individual article → extract body text → BQ
  */
-import type { WorkContext } from "@pokedojo/ingest-framework/src/source.js";
-import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
+import type { WorkContext } from "@pokedojo/ingest-framework";
+import type { WorkUnit } from "@pokedojo/ingest-framework";
 
 import {
   createWatermarkedSource,

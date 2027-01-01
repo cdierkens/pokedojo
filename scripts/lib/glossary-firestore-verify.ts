@@ -1,10 +1,9 @@
 import type { GlossaryDocumentSummary, GlossaryMetadataPatch } from "@pokedojo/db";
 import type { GlossaryDoc } from "@pokedojo/types";
 
+import { isRetiredGlossaryTerm } from "@pokedojo/logic";
 import { GlossarySourceRefSchema } from "@pokedojo/types";
 import { Data, Schema } from "effect";
-
-import { isRetiredGlossaryTerm } from "../../apps/ingest/src/context/glossary-hygiene.js";
 
 const SharedCuratedMetadataSchema = Schema.Struct({
   createdAt: Schema.String,
