@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#623 fix/623-dependency-toolchain @ 2fc265f3f4178577e8de4f03e32f544a0c53bc0f",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/fix-623-dependency-toolchain is on branch fix/623-dependency-toolchain. Reviewed code head is 2fc265f3f4178577e8de4f03e32f544a0c53bc0f (commit chore(deps): align test toolchain and ingest runtime (#623)); current worktree HEAD is 6696903fbea5060f46f70a25fa9297e72475ccfe, one evidence-only commit after it, and git diff --stat 2fc265f..HEAD shows only docs/reports/implement-ticket-623.report.json (86 lines). Review diff 6272ce9ba3768b9826312efd624e2d7bf5402d5f..2fc265f3f4178577e8de4f03e32f544a0c53bc0f touches the 7 approved files: apps/ingest/Dockerfile, apps/ingest/package.json, apps/web/package.json, docs/agents/version-baseline.md, packages/db/package.json, packages/types/package.json, pnpm-lock.yaml. Working tree was clean before writing this report."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh default lenses ran round 1 against the reviewed diff, ticket #623, active plan docs/plans/2027-01-01-dependency-toolchain.md, active spec docs/specs/2027-01-01-dependency-toolchain.md, and plan/spec challenge reports: behavior and plan conformance (1 finding), architecture and maintainability (1 finding), tests and edge cases (1 finding), security and data safety (0 findings). Total raw findings: 3. All three findings describe the same Vitest 4 dist test discovery defect."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh independent judge read ticket #623, plan, spec, both challenge reports, implement report, full diff, all 7 changed files, packages/types/package.json, packages/types/tsconfig.json, packages/db/vitest.config.ts, turbo.json, and installed Vitest 2.1.9 and 4.1.7 defaults. Judge independently confirmed packages/types has 14 src test files and 14 compiled dist test files, packages/types/node_modules/vitest is 4.1.7, Vitest 4.1.7 defaultExclude is [\"**/node_modules/**\", \"**/.git/**\"] while Vitest 2.1.9 defaultExclude includes \"**/dist/**\", turbo.json test dependsOn ^build so root pnpm test can build types dist while running types tests, and pnpm --filter @pokedojo/types test reports 28 files / 240 tests at reviewed head. Judge merged 3 duplicate lens findings into 1 accepted low-severity fix finding F1, rejected 0, and set outcome partial/revise at overall confidence 90."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No unsupported lens findings were rejected. The behavior, architecture, and tests lens reports all reported the same Vitest 4 dist discovery defect with matching cause, trigger, consequence, and fix direction; the judge merged those two duplicate reports into F1. Security lens reported no findings."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "fail",
+      "evidence": "Accepted F1: changing packages/types/package.json:21 from vitest ^2.1.8 to catalog moves the package to Vitest 4.1.7, whose defaultExclude dropped \"**/dist/**\". packages/types/tsconfig.json compiles src tests into dist and has no Vitest config or exclude, so with built dist present Vitest discovers both src and dist tests and reports 28 files / 240 tests instead of the spec expected 14 files / 120 tests. All other ticket and plan requirements match: catalog vitest in types and db, four unused web packages removed with zero source references, version-baseline rows and stale sections updated, tsx moved to ingest dependencies with lockfile-backed Docker version check and CMD, no unexpected lockfile resolutions, and security lens confirmed tsx 4.22.3 and no credential or runtime behavior regression."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "fail",
+      "evidence": "Accepted F1: packages/types runs compiled dist test artifacts because it has no Vitest config while packages/db already uses packages/db/vitest.config.ts with configDefaults.exclude. This duplicates test execution and creates stale compiled test risk, and root pnpm test's turbo ^build graph can build packages/types dist while running packages/types tests. Fix direction: add packages/types/vitest.config.ts restricting include/exclude following packages/db/vitest.config.ts, for example include src test globs or exclude dist via configDefaults.exclude, with a spec touchpoint update because config is outside the approved spec file list. No other architecture defects."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "fail",
+      "evidence": "Accepted F1: tests lens confirmed and judge reproduced the duplicate run at reviewed head: pnpm --filter @pokedojo/types test exits 0 with Test Files 28 passed (28) and Tests 240 passed (240) while packages/types/dist contains 14 *.test.js files. The suite passes today, so severity is low, but stale compiled tests can fail after source edits and the root pnpm test graph can race types build against types test. Fix direction: restrict Vitest discovery to src or exclude dist in packages/types/vitest.config.ts and verify 14 files / 120 tests even when dist is present. No other test defects."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "pass",
+      "evidence": "Security and data safety lens returned no findings. Verified no static or dynamic references to removed web packages, lockfile adds no unexpected resolutions or integrity changes and removes vitest@2.1.9 and vite@5.4.21, tsx 4.22.3 is locked for ingest production deploy and invoked through ./node_modules/.bin/tsx, no credential, permission, or runtime behavior regression, and version-baseline claims match the implementation."
+    },
+    {
+      "id": "audits-missing",
+      "status": "pass",
+      "evidence": "No missing audits. Plan challenge round 1 passed at confidence 90 with 0 findings and 0 missing audits; spec challenge round 2 passed at confidence 90 with 0 findings and 0 missing audits. Review round 1 has one accepted low-severity fix finding and is within the 3-round fix cap."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Disposition: fix. Vitest 4.1.7 now discovers compiled dist test files in packages/types because its defaultExclude only covers node_modules and .git, while packages/types has no Vitest config and tsconfig compiles tests into dist. With dist present, pnpm --filter @pokedojo/types test runs each test twice (28 files / 240 tests instead of the spec expected 14 files / 120), stale compiled tests can fail after source changes, and root pnpm test can race types build against types test via turbo ^build. Add packages/types/vitest.config.ts following the packages/db/vitest.config.ts pattern to include src or exclude dist via configDefaults.exclude, update the spec to add that file touchpoint and a verification case with dist present, and verify 14 files / 120 tests.",
+      "evidence": "packages/types/package.json:21 is vitest catalog: resolving packages/types/node_modules/vitest 4.1.7; node_modules/.pnpm/vitest@4.1.7_.../vitest/dist/chunks/defaults.9aQKnqFk.js:6 has defaultExclude [\"**/node_modules/**\", \"**/.git/**\"]; vitest 2.1.9 config.js:18-24 included \"**/dist/**\"; packages/types/tsconfig.json sets outDir ./dist and include [\"src\"]; find packages/types/dist -name '*.test.js' returns 14 and find packages/types/src -name '*.test.ts' returns 14; packages/types has no vitest.config.ts; turbo.json test dependsOn ^build; observed pnpm --filter @pokedojo/types test output: Test Files 28 passed (28), Tests 240 passed (240); implement report already notes 14/120 without dist and 28/240 with dist.",
+      "location": "packages/types/package.json:21; packages/types/tsconfig.json; packages/types/vitest.config.ts (missing); turbo.json test dependsOn ^build"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Review was read-only against code head 2fc265f3f4178577e8de4f03e32f544a0c53bc0f with a clean worktree; the only commit above it is the evidence-only implement report commit 6696903fbea5060f46f70a25fa9297e72475ccfe. Running the types test suite did not change tracked files.",
+      "impact": "low",
+      "validation": "git status --porcelain --untracked-files=all was clean after the test run; git diff --stat 2fc265f..HEAD lists only docs/reports/implement-ticket-623.report.json."
+    },
+    {
+      "text": "F1 is a fix within approved plan intent rather than a product, scope, or architecture change, so it routes to write-spec to add the packages/types/vitest.config.ts touchpoint and verification case, then implement-ticket and a fresh review round. No human plan decision is required.",
+      "impact": "low",
+      "validation": "Plan goal is one catalog Vitest toolchain for packages/types; adding Vitest config to exclude generated dist restores the plan's expected runner behavior without changing app behavior or dependencies."
+    },
+    {
+      "text": "The judge did not rerun the full workspace lint, typecheck, test, web build, or Docker verification at reviewed head; those remain from the implement report and downstream verify-change/release checks.",
+      "impact": "low",
+      "validation": "Judge independently reproduced the packages/types reproduction and inspected lockfile grep, Vitest defaults, turbo graph, and the full changed files; implement report records full workspace and linux/amd64 Docker checks."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh review adjudicated ticket #623, active plan and spec, passing plan/spec challenge reports, implement report, full 7-file diff, and all 3 raw lens findings. Judge directly verified the defect mechanism and trigger: packages/types has 14 src and 14 compiled dist test files, installed Vitest 4.1.7 defaultExclude omits dist while Vitest 2.1.9 included it, packages/types has no vitest config, turbo test dependsOn ^build, and pnpm --filter @pokedojo/types test reported 28 files / 240 tests with dist present. Residual risks: the full workspace test, lint, typecheck, web build, and Docker checks were not rerun by the judge; dist duplication does not currently fail tests but can surface stale compiled tests after source changes. Missing audits: none. What would raise confidence: add and verify the Vitest config with dist present at 14 files / 120 tests, rerun full workspace checks, and run fresh review round 2.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Outcome partial/revise with one accepted low-severity fix finding (F1); no critical, block, or escalate disposition, no missing audits, confidence 90 is above the default 80 threshold, and no unresolved questions exist.",
+      "Revise routes to write-spec to add the config touchpoint and test case, then implement-ticket and a fresh review round; no human escalation is required."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 3,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
