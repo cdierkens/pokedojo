@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#625 refactor/625-shared-helpers @ 2a7c1a44edaa23a615b71f70e5eb9dd0ce68957c",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree .worktrees/refactor-625-shared-helpers, branch refactor/625-shared-helpers, reviewed code head 2a7c1a44edaa23a615b71f70e5eb9dd0ce68957c (chore(625): apply lint import ordering). Current HEAD 1b3d3ad8d4cb269fc4c8fcc5ea68e44a90e81b33 is one evidence-only commit above it containing only docs/reports/implement-ticket-625.report.json. origin/main 7e5d47ad0538b9bb1df622c670bbaa44cc56226c is an ancestor; tracked tree clean."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh default lenses ran round 1 against diff 7e5d47ad0538b9bb1df622c670bbaa44cc56226c..2a7c1a44edaa23a615b71f70e5eb9dd0ce68957c, ticket #625, active plan docs/plans/2027-01-01-shared-helpers.md, active spec docs/specs/2027-01-01-shared-helpers.md, plan and spec checker reports, and implement report: behavior and plan conformance (1 finding), architecture and maintainability (1 finding), tests and edge cases (3 findings), security and data safety (1 finding). Total raw findings: 6. No risk-specific lens required beyond security for stream limits, Firestore wiring, and stored slug keys."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh independent judge read ticket #625, plan, active spec, implement report, full reviewed diff, and surrounding source/tests; verified each finding against code via grep, diff, schema/ingest metadata path, capped-stream test streams, curate old/new Firestore layer, packages/db/src/firestore.ts, bigquery/client.ts, slugify.ts, and record.ts. Judge merged test findings 2 and 3 into one overflow-drain finding, rejected none, and accepted 5 findings all with disposition fix and no block or escalate finding. Verdict partial/revise at overall confidence 78. Judge did not rerun full repo suites; suite greenness taken from implement report for now."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No lens finding was rejected as unsupported. Tests lens findings 2 and 3 were merged into F3 because both concern drain/read assertions that pass without observing body consumption."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "fail",
+      "evidence": "Behavior and plan conformance lens verified all eight slugify migrations, all ten toRecord migrations, single Firestore tag, capped stream error mapping, and spec-mandated Content-Length policy, but returned F5: packages/logic/src/slugify.ts lacks JSDoc on exported SlugifyApostrophePolicy and SlugifyOptions despite the spec Docs and generated updates requirement."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "fail",
+      "evidence": "Architecture lens verified package boundaries, shared helper placement, and no new dependency edges, but returned F1: three byte-identical toResultRecord helpers remain in apps/web/app/routes route files and accept arrays unlike shared toRecord, leaving the ticket done criterion 'all duplicate definitions are deleted or delegate to shared helpers' unmet."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "fail",
+      "evidence": "Tests lens returned F2 (apps/ingest/src/bigquery/schema.test.ts never exercises JSON-string metadata despite production rows storing JSON strings, so toRecordFromJson regression is uncaught), F3 (capped-stream streamed-overflow drain and non-finite Content-Length drain tests do not observe reads/draining; skipping drain still passes), plus confirmed slugify/record/extract-text/store cases are meaningful."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "fail",
+      "evidence": "Security lens verified stream limit enforcement, error messages, Firestore tag identity, slug data integrity, and record coercion, but returned F4: curate-newsletter switching from new Firestore() to FirestoreClientLive pins projectId to pokemon-496719 when GOOGLE_CLOUD_PROJECT is unset, while BigQuery still resolves from ADC/GCLOUD_PROJECT and aligns with the spec stop point on curate target configuration."
+    },
+    {
+      "id": "audits-missing",
+      "status": "pass",
+      "evidence": "No missing audits. Plan and spec are active and human-approved; plan challenge round 3 escalation was resolved by human approval after one low-severity grep finding, and spec challenge round 3 passed at confidence 90 with 0 findings and 0 missing audits. Review round 1 is within the 3-round fix cap."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 95,
+      "impact": "low",
+      "location": "apps/web/app/routes/gyms.$gymSlug.$scenarioSlug.tsx:218; apps/web/app/routes/dojo.$beltSlug.$kataSlug.tsx:208; apps/web/app/routes/dojo.$beltSlug.gym-leader.tsx:145",
+      "summary": "Disposition: fix. Fix direction: import toRecord from @pokedojo/logic in each route file and delete the local toResultRecord helper. Ticket done criterion requires all duplicate definitions deleted or delegated to shared helpers. The three byte-identical toResultRecord copies coerce any non-null object, including arrays, while shared toRecord rejects arrays; no current route caller passes an array, so switching is behavior-preserving for today's action result shapes.",
+      "evidence": "Grep found no local toRecord definitions outside packages/logic/src/record.ts but found three identical toResultRecord implementations returning Object.fromEntries(Object.entries(value)) for non-null objects and {} otherwise. Each call site is toResultRecord(fetcher.data)."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "disposition": "fix",
+      "confidence": 90,
+      "impact": "medium",
+      "location": "apps/ingest/src/bigquery/schema.test.ts; apps/ingest/src/bigquery/schema.ts:125",
+      "summary": "Disposition: fix. Fix direction: add schema.test.ts cases with metadata JSON.stringify({ canonicalUrl, channel_name, ... }) proving parsed fields reach toNewsletterItem, plus metadata \"{bad\" and \"[1,2]\" proving non-throwing empty-record fallback. Production raw rows store metadata as JSON strings, but schema tests only pass objects or null, so changing toRecordFromJson to toRecord or unguarded JSON.parse would keep tests green while silently dropping metadata or throwing on malformed rows.",
+      "evidence": "apps/ingest/src/bigquery/ingest.ts:53,94 serializes metadata with JSON.stringify; RawItemRowSchema metadata is Unknown; schema.test.ts current toNewsletterItem tests pass objects or null only; spec plan line 69 claims malformed JSON is covered for schema.ts."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 85,
+      "impact": "low",
+      "location": "apps/web/app/lib/capped-stream.test.ts:41-56; apps/web/app/lib/request-body.test.ts:127-133; apps/web/app/features/tracker-sync/envelope.test.ts:202-208",
+      "summary": "Disposition: fix. Fix direction: use a multi-chunk or pull-counting stream in capped-stream.test.ts asserting extra chunk reads past the overflowing chunk before failure, add a streamed-overflow timeout/cancel case, and use read-counting streams in the non-finite Content-Length tests to assert remaining chunks are consumed before too-large. Current streamed-overflow test enqueues one 10-byte chunk then closes, so replacing drainOrFail with releaseLock plus fail still passes; non-finite Content-Length tests assert only locked === false, which is also true when the body is never read.",
+      "evidence": "capped-stream.test.ts:41-56 enqueues one chunk then closes and asserts Left too-large, cancelled false, locked false; request-body.test.ts:127-133 and envelope.test.ts:202-208 check only Left too-large and body?.locked === false. Existing drain timeout and drain read-error coverage only exercises declared Content-Length overflow, not streamed overflow."
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "disposition": "fix",
+      "confidence": 72,
+      "impact": "medium",
+      "location": "apps/ingest/src/curate-newsletter.ts:1,198; packages/db/src/firestore.ts:15-26",
+      "summary": "Disposition: fix. Fix direction: preserve curate's previous SDK project resolution by providing the canonical FirestoreClient tag with { db: new Firestore() } in curate, or align BigQuery and Firestore project resolvers and document the deployment assumption. Old curate used new Firestore() with implicit SDK resolution from ADC/env including GCLOUD_PROJECT and GOOGLE_CLOUD_PROJECT; new FirestoreClientLive uses getDb(), which pins projectId to pokemon-496719 when GOOGLE_CLOUD_PROJECT is unset while BigQueryClientLive still resolves implicitly. That can read project X and write project pokemon-496719, contradicting the plan no-change-to-live-initialization constraint and the spec stop point on curate target configuration.",
+      "evidence": "Base curate-newsletter.ts:193-195 used new Firestore(); packages/db/src/firestore.ts:16,26 defaults projectId via process.env.GOOGLE_CLOUD_PROJECT ?? 'pokemon-496719'; bigquery/client.ts:24-27 constructs BigQuery without explicit project; google-auth-library resolves GCLOUD_PROJECT too."
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 95,
+      "impact": "low",
+      "location": "packages/logic/src/slugify.ts:1,3",
+      "summary": "Disposition: fix. Fix direction: add brief JSDoc above exported SlugifyApostrophePolicy and SlugifyOptions describing separate vs strip policy and the stored-key rationale. Spec Docs and generated updates requires JSDoc on slugify, SlugifyOptions, SlugifyApostrophePolicy, isRecord, toRecord, toRecordOrNull, and toRecordFromJson; only slugify currently has JSDoc. Docs-only impact.",
+      "evidence": "packages/logic/src/slugify.ts opens with bare export type SlugifyApostrophePolicy and export interface SlugifyOptions; JSDoc exists only on slugify function."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "F1 extends the record-helper migration to three toResultRecord copies in web routes; this matches the ticket done criterion that all duplicate definitions are deleted or delegate to shared helpers and the plan intended outcome of one shared unknown-to-record helper set, and will be recorded explicitly in the review-1 spec revision.",
+      "impact": "low",
+      "validation": "Spec revision will list the three route files and state that shared toRecord rejects arrays; review round 2 will verify no local helpers remain."
+    },
+    {
+      "text": "F4 preserves existing curate Firestore project resolution with the canonical @pokedojo/db FirestoreClient tag and { db: new Firestore() } layer so no new project-default behavior changes in the script.",
+      "impact": "medium",
+      "validation": "Spec revision and added test will pin the canonical tag shape for curate; review round 2 will compare old/new target configuration."
+    },
+    {
+      "text": "The judge did not rerun repo-wide lint, typecheck, and test suites; implement report evidence remains the source for those checks until the fix round reruns them.",
+      "impact": "low",
+      "validation": "Revise implementation will rerun all spec verification commands and repo checks."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Four fresh lenses and a fresh judge verified five supported fix findings with code inspection, grep, diff review, and targeted file reads; no block or escalate finding and no missing audits, but overall confidence 78 is below the repo pass threshold due to test-coverage gaps, the curate configuration change, duplicate route helpers, and missing JSDoc. Residual risks: judge did not rerun full repo checks; F4 deployment project behavior depends on runner environment and should be pinned by test; F1 array acceptance change is unreachable in current route callers. What would raise confidence: implement F1 through F5 under the revised spec, rerun all checks, then run review round 2."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 6,
+    "review.findings_accepted": 5,
+    "review.findings_rejected": 0,
+    "review.confidence": 78,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
