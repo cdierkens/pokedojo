@@ -124,6 +124,21 @@ describe("request body caps", () => {
     expect(result).toMatchObject({ _tag: "Left", left: { reason: "unreadable" } });
   });
 
+  it("rejects non-finite Content-Length values and ignores invalid ones", async () => {
+    const infinite = source("tiny", { "content-length": "Infinity" });
+    const rejected = await Effect.runPromise(
+      Effect.either(readCappedBytes(infinite, MAX_REQUEST_BODY_BYTES)),
+    );
+    expect(rejected).toMatchObject({ _tag: "Left", left: { reason: "too-large" } });
+    expect(infinite.body?.locked).toBe(false);
+
+    const accepted = await Effect.runPromise(
+      Effect.either(readCappedBytes(source("tiny", { "content-length": "abc" }), MAX_REQUEST_BODY_BYTES)),
+    );
+    expect(accepted).toMatchObject({ _tag: "Right" });
+    if (accepted._tag === "Right") expect(new TextDecoder().decode(accepted.right)).toBe("tiny");
+  });
+
   it("keeps the expected limits", () => {
     expect(MAX_BODY_DRAIN_MS).toBe(5_000);
     expect(MAX_FORM_BODY_BYTES).toBe(262_144);

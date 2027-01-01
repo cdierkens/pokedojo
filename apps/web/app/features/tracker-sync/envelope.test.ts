@@ -199,6 +199,20 @@ describe("readCappedBody", () => {
     expect(result).toMatchObject({ _tag: "Left", left: { _tag: "EnvelopeError", reason: "not-json" } });
   });
 
+  it("rejects non-finite Content-Length values and ignores invalid ones", async () => {
+    const infinite = source("tiny", { "content-length": "Infinity" });
+    const rejected = await Effect.runPromise(
+      Effect.either(readCappedBody(infinite, MAX_BODY_BYTES)),
+    );
+    expect(rejected).toMatchObject({ _tag: "Left", left: { _tag: "PayloadTooLargeError", limit: MAX_BODY_BYTES } });
+    expect(infinite.body?.locked).toBe(false);
+
+    const accepted = await Effect.runPromise(
+      Effect.either(readCappedBody(source("tiny", { "content-length": "abc" }), MAX_BODY_BYTES)),
+    );
+    expect(accepted).toMatchObject({ _tag: "Right", right: "tiny" });
+  });
+
   it("reads the body when Content-Length claims more bytes than the stream sends", async () => {
     const text = await Effect.runPromise(readCappedBody(source("tiny", { "content-length": "100" }), 100));
     expect(text).toBe("tiny");
