@@ -1,6 +1,6 @@
 ---
 title: Run production web build and built-server smoke check in PR CI
-status: active
+status: superseded
 date: 2026-12-31
 ---
 
