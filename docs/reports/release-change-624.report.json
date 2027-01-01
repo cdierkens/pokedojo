@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #624",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md: merging a PR to main triggers Main CI (main.yml) checks and change-detected deploy jobs. This change includes apps/web/**, apps/ingest/**, packages/**, scripts/**, and pnpm-lock.yaml, matching both web and ingest filters; Deploy Web updates pokedojo-web-dev, Deploy Ingest builds/pushes and updates pokedojo-ingest, and Deploy Infra skips because infra/** was untouched. Production web requires a separate human-cut v* tag and Release (Production) with production environment approval; no tag or production release was approved or created. Rollback is reverting the squash merge commit through a normal PR, with ingest able to return to the prior commit-SHA image tag; no data migration or data rollback."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "Active plan and review-4 spec; review round 5 pass/proceed confidence 90 with 0 missing audits (docs/reports/review-change-624-round-5.report.json, one low advisory stale vitest comment); validation pass/proceed confidence 93 with 39 checks, 8/8 criteria, 0 failed, manual QA not required, 0 missing audits (docs/reports/verify-change-624.report.json). Release readiness round 1 pass/proceed at confidence 89 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-release-ticket-624-round-1.report.json)."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Release readiness round 1 passed all 10 release checks at docs/reports/challenge-artifact-release-ticket-624-round-1.report.json: release contract, prerequisites, migrations none, config none, rollout, rollback, observability, release notes none, exact actions, and follow-up window. Readiness noted live main was three infra-only commits ahead of fork base; merge used current main 7c84fca."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Explicit human release approval recorded in direct conversation on 2027-01-01: after the decision overview asked 'Approve release of #624? Reply Approve, Revise <named part>, or Stop.', Chris replied 'Approve', authorizing push of refactor/624-package-boundaries, PR creation, PR checks, squash merge with head pinning, Main CI/readback, dev web and ingest deployments via Main CI, release report, worktree cleanup, and follow-up. No v* tag or production image release authorized."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Pushed refactor/624-package-boundaries at 40bb2799ba8990e258daa9293263182c672ca440; opened PR #662 (https://github.com/cdierkens/pokedojo/pull/662). PR run 53175715681 on 40bb279 all green: Type Check, Lint, Unit Tests, E2E Tests, Build and Smoke, Success. Merged with `gh pr merge 662 --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit 40bb2799ba8990e258daa9293263182c672ca440` at 2027-01-01T17:51:45Z as 7e5d47ad0538b9bb1df622c670bbaa44cc56226c; PR #662 MERGED, origin/main moved 7c84fcaf0a51daf1f36ebb631ea7096cd8cbebab -> 7e5d47ad0538b9bb1df622c670bbaa44cc56226c. No v* tag or Release run created."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Post-merge Main CI run 53176155307 (https://github.com/cdierkens/pokedojo/actions/runs/53176155307) on 7e5d47ad0538b9bb1df622c670bbaa44cc56226c completed success at 2027-01-01T17:59:41Z: Lint, Type Check, Unit Tests, Detect Changes, E2E Tests, Build and Smoke, Deploy Ingest (job 164670297377, 2m23s, build log `tsx v4.22.3`), Deploy Web (job 164670495926, 4m3s), and Success succeeded; Deploy Infra skipped. Images built and pushed for merge commit 7e5d47a. Cloud Run readback: pokedojo-web-dev latest ready revision pokedojo-web-dev-00274-bf4 active created 2027-01-01T17:58:14Z, image web@sha256:a2daeb63a76f0ba6fbb08af49266536e38c48933117fa21cd9328c206710c2c5, Ready true, https://dev.pokedojo.pro/ HTTP 200; pokedojo-ingest latest ready revision pokedojo-ingest-00323-6q2 active created 2027-01-01T17:56:58Z, image ingest@sha256:57f57347b787c75941b34759a7941ff4f5c512c050f33aa7de6530129540d8a7, Ready true, startup logs show Firestore initialization and `🚀 Ingest server starting on :8080 (cloud mode)` with startup TCP probe succeeded, authenticated `/health` returned 200 `ok` (anonymous request returned expected 403); pokedojo-web-prod remains pokedojo-web-prod-00063-6t7 active Ready true, https://pokedojo.pro/ HTTP 200. Baseline Release run list unchanged, latest remains 53035528297 v0.22.3 from 2026-12-31T20:44:42Z; v0.22 tags unchanged. Follow-up: deploy and runtime readback passed; follow-up window runs to next scheduled source run and weekly newsletter edition up to 7 days from deploy success, plus ticket post-release pnpm ops and web build check."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Changed paths matched both main.yml deploy filters, so merging deployed both dev web and ingest; production and infrastructure were untouched and no release tag was cut.",
+      "impact": "low",
+      "validation": "Main CI run 53176155307 jobs show Deploy Web and Deploy Ingest success and Deploy Infra skipped; prod revision unchanged; no new Release run or v* tag."
+    },
+    {
+      "text": "The branch was based on f942d41 and merged onto live main 7c84fca, which included three infra-only commits (9f8784c, 585ccea, 7c84fca); none touched #624 paths, and PR/Main CI exercised the merged commit.",
+      "impact": "low",
+      "validation": "PR #662 base 7c84fca; merged commit 7e5d47a includes both; PR run 53175715681 and Main CI run 53176155307 green."
+    },
+    {
+      "text": "The ingest service rejects anonymous /health requests with 403 by design; authenticated /health returned 200 ok and runtime startup/probe logs confirmed the new revision is serving.",
+      "impact": "low",
+      "validation": "gcloud logging read for pokedojo-ingest-00323-6q2 showed startup TCP probe succeeded; gcloud auth print-identity-token curl returned 200 ok."
+    },
+    {
+      "text": "No local Docker build was run in this ticket; CI built and deployed both images, and the Deploy Ingest build log reported tsx v4.22.3 for the new merge image.",
+      "impact": "low",
+      "validation": "Deploy Ingest build job 164670297377 built ingest:7e5d47a and logged tsx v4.22.3; Cloud Run revision image digest recorded above."
+    },
+    {
+      "text": "Follow-up for ingest/web-dev changes extends until the next scheduled source run and weekly newsletter edition, up to 7 days from deploy success, per docs/agents/release.md; ticket follow-up also requires post-release pnpm ops and web build.",
+      "impact": "medium",
+      "validation": "Scheduled follow-up checks will inspect Main CI stability, ingest source runs/watermarks, weekly newsletter completion, and pnpm ops/web build before closing #624."
+    },
+    {
+      "text": "Review round 5 left one low advisory stale comment in apps/ingest/vitest.config.ts; it has no runtime/build impact and is not part of release behavior.",
+      "impact": "low",
+      "validation": "Recorded in review-change-624-round-5.report.json; optional follow-up."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Readiness passed at confidence 89 with 0 findings and 0 missing audits; explicit human approval; PR #662 and Main CI run 53176155307 green including E2E, Build and Smoke, Deploy Web, and Deploy Ingest; Deploy Ingest log confirmed tsx v4.22.3; dev web and ingest revisions healthy; production unchanged; Release runs and v0.22 tags unchanged. Missing audits: none. Residual risks: scheduled source-run and weekly newsletter follow-up remain to be observed; post-release pnpm ops and web build check remain; no production release occurred; rollback not drilled.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit release approval by Chris on 2027-01-01 ('Approve') for #624 push, PR, squash merge, Main CI readback, dev web and ingest deployments, release report, cleanup, and follow-up; no production tag or release authorized."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 92,
+    "release.audits_missing": 0,
+    "release.actions": 4,
+    "release.flags_enabled": 0,
+    "release.success": 1
+  }
+}
