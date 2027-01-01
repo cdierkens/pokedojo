@@ -26,6 +26,9 @@ console.error("stub-server-log");
 if (mode === "exit") {
   process.exit(1);
 }
+if (mode === "ignore-term") {
+  process.on("SIGTERM", () => {});
+}
 if (mode === "hang") {
   setInterval(() => {}, 1000);
 } else {
@@ -66,7 +69,13 @@ if (mode === "hang") {
     res.setHeader("Content-Security-Policy", "default-src 'self'; frame-src 'none'");
     res.end("Privacy notice");
   });
-  server.listen(Number(process.env.PORT), "127.0.0.1");
+  server.listen(Number(process.env.PORT), "127.0.0.1", () => {
+    if (mode === "signal-parent-term") {
+      process.kill(process.ppid, "SIGTERM");
+    } else if (mode === "signal-parent-int") {
+      process.kill(process.ppid, "SIGINT");
+    }
+  });
 }
 `;
 
@@ -86,6 +95,7 @@ interface FixtureOptions {
 interface RunOptions {
   args?: string[];
   env?: Record<string, string>;
+  timeoutMs?: number;
 }
 
 const tempDirs: string[] = [];
@@ -93,7 +103,13 @@ const tempDirs: string[] = [];
 afterEach(() => {
   while (tempDirs.length > 0) {
     const dir = tempDirs.pop();
-    if (dir !== undefined) rmSync(dir, { force: true, recursive: true });
+    if (dir !== undefined) {
+      const pidFile = join(dir, "pid");
+      if (existsSync(pidFile)) {
+        spawnSync("kill", ["-9", readFileSync(pidFile, "utf8").trim()]);
+      }
+      rmSync(dir, { force: true, recursive: true });
+    }
   }
 });
 
@@ -146,7 +162,7 @@ const runSmoke = (fixture: Fixture, options: RunOptions = {}) => {
       TMPDIR: fixture.tmpDir,
       ...options.env,
     },
-    timeout: 10_000,
+    timeout: options.timeoutMs ?? 10_000,
   });
   return { port, result };
 };
@@ -170,6 +186,8 @@ describe("smoke-web-build.sh", () => {
     const { result } = runSmoke(fixture);
 
     expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).not.toContain("stub-server-log");
+    expect(result.stderr).not.toContain("stub-server-log");
     const facts: unknown = JSON.parse(readFileSync(fixture.factsFile, "utf8"));
     expect(facts).toEqual({
       cwd: realpathSync(fixture.outDir),
@@ -230,7 +248,8 @@ describe("smoke-web-build.sh", () => {
     const { result } = runSmoke(fixture);
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("server.js");
+    expect(result.stderr).toContain("Missing server file");
+    expect(result.stderr).not.toContain("exited before becoming ready");
     expect(existsSync(fixture.pidFile)).toBe(false);
     await expectCleanup(fixture);
   });
@@ -241,7 +260,8 @@ describe("smoke-web-build.sh", () => {
     const { result } = runSmoke(fixture);
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("build/server/index.js");
+    expect(result.stderr).toContain("Missing build server entry");
+    expect(result.stderr).not.toContain("exited before becoming ready");
     expect(existsSync(fixture.pidFile)).toBe(false);
     await expectCleanup(fixture);
   });
@@ -283,6 +303,38 @@ describe("smoke-web-build.sh", () => {
       expect(result.status).toBe(2);
       expect(result.stderr).toContain("Usage: scripts/smoke-web-build.sh <web-out-dir>");
     }
+    await expectCleanup(fixture);
+  });
+
+  it("bounds cleanup and terminates a SIGTERM-ignoring server", async () => {
+    const fixture = createFixture();
+    const startedAt = Date.now();
+
+    const { result } = runSmoke(fixture, {
+      env: { STUB_MODE: "ignore-term" },
+      timeoutMs: 5_000,
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(Date.now() - startedAt).toBeLessThan(4_500);
+    await expectCleanup(fixture);
+  });
+
+  it("exits 143 and cleans up when sent SIGTERM", async () => {
+    const fixture = createFixture();
+
+    const { result } = runSmoke(fixture, { env: { STUB_MODE: "signal-parent-term" } });
+
+    expect(result.status).toBe(143);
+    await expectCleanup(fixture);
+  });
+
+  it("exits 130 and cleans up when sent SIGINT", async () => {
+    const fixture = createFixture();
+
+    const { result } = runSmoke(fixture, { env: { STUB_MODE: "signal-parent-int" } });
+
+    expect(result.status).toBe(130);
     await expectCleanup(fixture);
   });
 });
