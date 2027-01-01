@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Spec check round 2 for 2027-01-01-package-boundaries",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Compared revised docs/specs/2027-01-01-package-boundaries.md (SHA-256 2c58d0771811761cf2fdf3834b6431b374774ccc7a80bf4b0f8bd9be78026004) with approved active plan docs/plans/2027-01-01-package-boundaries.md (SHA-256 9c237043c3a6826b51500273b969b154cd6f7af2a2f310d22cdc004d1e556c3f; approved by Chris on 2027-01-01 per ticket #624) and ticket #624 (open, stage:spec). The spec covers every approved plan scope item and decision: BatchLoaderLive plus raw-items root exports and the framework '.' export; replacement of the 42 @pokedojo/ingest-framework/src deep import lines across 25 files (41 non-test lines across 24 files plus apps/ingest/src/sources/registry.test.ts:1, verified by repo-wide grep); meta-analysis move plus declared ./meta-analysis subpath; pure tcg-glossary and glossary-hygiene helpers in logic root; raw-items move with app re-export shim; @pokedojo/ui/globals.css with root UI export preserved; five named @pokedojo/ingest transcript subpaths, scripts workspace dependency, transcripts import rewrite; scoped logic seam lint amendment; tested workspace-boundaries rule with forbidden web edges; and four agent-patterns/AGENTS doc updates. Tests and verification map to plan slice acceptance criteria. Prior round 1 CA-S1 through CA-S4 are resolved in the revised spec (lines 129-141, 148-174). The plan's post-release pnpm ops plus web build follow-up remains on ticket #624 outside code-spec scope."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The spec makes no new product, scope, behavior, or architecture decision beyond the approved plan. It preserves plan choices: meta-analysis behind ./meta-analysis to avoid ArchetypeProfile/Decklist root collisions, glossary helpers in logic root, raw-items in ingest-framework with app shim, five transcript subpaths, UI CSS asset export with '.' and './globals.css', scoped logic seam allowance, and tested boundary rule. New rule message ids/messages, rule option shape, test fixtures, and glossary-hygiene assertions are mechanical implementation contracts inside approved plan behavior, not hidden decisions. Unexpected outcomes route to Rollback and stop points at spec lines 186-190."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited code touchpoints match HEAD e84f04c9b63e51a53c25d00aeb07c0f632f6c04e. packages/ingest-framework/src/index.ts:1 exports BatchLoader only; batch-loader.ts:37 defines BatchLoaderLive; package.json has main/types and no exports. apps/ingest/src/bigquery/raw-items.ts is 167 lines exporting exactly RAW_ITEM_IDENTITY, RawItemsRelation, RawItemsSlice, RawItemsTable, rawItemsTableFromEnv, tableRef, compactRawItemsStatement, latestRawItems, rawItemsDuplicateReportQuery with no imports; raw-items.test.ts imports vitest and ./raw-items.js. meta-analysis.ts is 482 lines with no imports and test imports vitest and ./meta-analysis.js. Consumer lines match spec: analyze-meta-for-katas.ts:18-26, scripts/lib/meta-bq.ts:10,12, scripts/commands/meta.ts:30, context-resolver.ts:17, format-context.ts:10,13, publish.ts:8, format-context.test.ts:4, glossary-firestore-verify.ts:7, glossary-seed.ts:9-10, glossary-seed.test.ts:8. tcg-glossary.ts and glossary-hygiene.ts have no imports and export the listed symbols; packages/logic/package.json has only '.' and no root name collisions for the new exports. packages/ui/src/globals.css exists, ui has no exports map, and root.tsx:3 and apps/web/.storybook/preview.tsx:3 match the old CSS imports while packages/ui/.storybook/preview.ts:3 is internal. apps/ingest/package.json has no exports; all five target files and symbols exist (BigQueryClientLive client.ts:20, BigQueryIngest ingest.ts:29 and BigQueryIngestLive ingest.ts:323, RawItemRow schema.ts:86, makeTranscriptService youtube/index.ts:5, BackfillSummary/discoverMissingTranscripts/withTranscript transcript-backfill.ts:18,26,39). scripts/package.json lacks @pokedojo/ingest and apps/web/package.json declares @pokedojo/ingest-framework. packages/config/eslint.config.js lines 47-65 and 105-132 match cited logic ban and raw-items allowlist. Rule and doc lines match: agent-patterns/adding-ingest-source.md:25, agent-patterns/architecture.md:48-58, agent-patterns/ingest-architecture.md:230, AGENTS.md:250. Relative scripts cross-root imports match the spec inventory; frontmatter exception remains outside the /src/ rule."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes are complete and compatible. No persisted data, schema, API route, or response changes. Export shapes are explicit: @pokedojo/ingest-framework adds BatchLoaderLive and the exact six raw-items values plus three types, with exports only '.'; @pokedojo/logic keeps '.' and adds './meta-analysis' without root re-export; @pokedojo/ui adds '.' -> ./src/index.ts and './globals.css' -> ./src/globals.css preserving existing root imports; @pokedojo/ingest declares exactly the five named transcript subpaths with no '.' or wildcard; scripts gains @pokedojo/ingest workspace:* and web drops @pokedojo/ingest-framework with lockfile importer changes limited to those two entries. workspaceBoundaries accepts { forbiddenEdges?: readonly { from: string; to: string }[] } default [] with schema-validated required string from/to and message ids packageDeepSrc, crossWorkspaceSrc, forbiddenEdge. Logic static group and dynamic selector retain the same ban except exact @pokedojo/logic/meta-analysis. No backward-compatibility break remains."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Test cases 1-14 have concrete assertions and pre-failure paths traced to plan acceptance. Case 1 asserts the four exported functions and rawItemsTableFromEnv string dataset/table (implementation lines 46-50 returns strings). Moved raw-items/meta-analysis/tcg-glossary tests have only local/vitest imports; glossary-hygiene case 5 matches implementation (normalizeGlossaryKey(\"Boss's Orders\") -> bosss-orders, Boss’d -> bossd, retired ids/aliases yield true for bosss-orders and Boss's Orders and false for gusting). Rule cases 6-10 match rule contract line 97: valid root/subpath/relative/internal/CSS cases; invalid packageDeepSrc for static/type-only/re-export/dynamic; crossWorkspaceSrc fixture corrected to ../../apps/ingest/src/bigquery/raw-items.js from scripts/lib/meta-bq.ts plus ../../../packages/ui/src/globals.css from apps/web/app/root.tsx; forbiddenEdge for web edges including dynamic; case 10 covers ExportNamedDeclaration source, TSImportType deep and root, and literal/template dynamic imports. Cases 11-14 give exact logic seam replay files/commands/messages, manifest/lockfile checks, CSS import/build checks including --brand grep, and ingest deploy packaging with framework index.ts and tsx export output. Prior round 1 CA-S2 (path depth), CA-S3 (missing AST forms), and CA-S4 (replay/CSS specificity) are resolved."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands at lines 148-174 use real repo tooling and package names: repo-wide grep scans (ingest-framework/src, ui/src under web, scripts relative apps/ingest/src, exact globals.css import grep printing both files), pnpm install --frozen-lockfile with packageManager pnpm@9.15.9, filtered tests/typechecks for @pokedojo/config, @pokedojo/ingest-framework, @pokedojo/logic, @pokedojo/scripts, @pokedojo/ingest, @pokedojo/ui, web, root pnpm lint/typecheck/test, exact logic-seam replay (valid meta-analysis exit 0, invalid deep static+dynamic exit 1 with two seam reports), web build plus CSS file existence and --brand grep, ingest deploy --prod /tmp/p624-ingest-out with framework src/index.ts existence and tsx export check, and git diff --check. Prior CA-S1 false slugify/toRecord grep (which still has 14 pre-existing matches across 10 untouched files) was removed; CA-S4 missing replay and CSS/output checks were added. Static check confirmed esbuild CSS minification preserves custom-property spacing (--brand: 48 100% 51% unchanged) so the build grep is phrased correctly. Target commands were not executed under static read-only rules."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs updates match approved plan scope: agent-patterns/adding-ingest-source.md line 25 root framework import; agent-patterns/architecture.md Package Boundaries table hard rules for forbidden web ingest edges, no cross-workspace src imports, package-root or declared export helper placement, and raw-items shim; agent-patterns/ingest-architecture.md key-files row line 230 canonical package path and shim note; AGENTS.md line 250 canonical raw-items path with shim note. ADR 0011 stays unchanged and its cited apps/ingest/src/bigquery/raw-items.ts path still resolves through the shim. Repo search of current-state docs found no other doc teaching old deep imports or moved module paths outside historical plans/specs/audits/reports; the only remaining old import in agent docs is adding-ingest-source.md:25 which the spec updates. No generated files, migrations, or release notes; ticket post-release follow-up remains tracked."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "The spec stays within approved plan files and mechanical changes: framework index/package/raw-items move/test, 42 ingest import rewrites, logic meta-analysis/glossary moves/exports/tests, consumer import updates, scripts manifest/imports, web dependency removal and lockfile refresh, UI exports/CSS imports, ESLint config/new rule/tests, and four doc updates. No unrelated dependency upgrades, no wildcard exports, no app shim for a helper that belongs in a package, no frontmatter extraction, no deploy/tag/feature-flag change, no data or behavior changes. Rollback and stop points at lines 186-190 keep slices independently revertable and route unexpected cycles/resolution failures back to planning."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None at spec line 194, matching approved plan Open questions None and all settled decisions. No hidden product, scope, behavior, or architecture gap requires routing to write-plan; round 1 defects CA-S1 through CA-S4 were mechanical verification/test defects inside approved plan behavior and are now fixed."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter title 'Route ingest and web imports through package boundaries' matches the approved plan title, status draft is correct for an unapproved spec, and date 2027-01-01 matches filename docs/specs/2027-01-01-package-boundaries.md. The spec is an untracked new file at HEAD e84f04c9b63e51a53c25d00aeb07c0f632f6c04e on branch refactor/624-package-boundaries (plan commit), not a rewrite of an earlier dated record. Only spec round 1 exists for key 2027-01-01-package-boundaries (partial/revise), so this round is 2 and does not overwrite it. docs/reports realpath resolves to the worktree docs/reports directory with no symlink redirect, the round 2 destination was absent and not a symlink, and the report was written through an exclusive no-follow temporary file in that directory before rename."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Artifact identity and sources: spec docs/specs/2027-01-01-package-boundaries.md SHA-256 2c58d0771811761cf2fdf3834b6431b374774ccc7a80bf4b0f8bd9be78026004 is an untracked new file in worktree .worktrees/refactor-624-package-boundaries at HEAD e84f04c9b63e51a53c25d00aeb07c0f632f6c04e on branch refactor/624-package-boundaries; plan docs/plans/2027-01-01-package-boundaries.md SHA-256 9c237043c3a6826b51500273b969b154cd6f7af2a2f310d22cdc004d1e556c3f is status active and approved by Chris on 2027-01-01 per ticket #624. Plan challenge rounds 1-2 were partial/revise and round 3 fail/escalate at confidence 70 due the three-round cap after CA-9/CA-10; those two items were fixed in the approved plan text, and this check treats the active human-approved plan as source of truth.",
+      "impact": "low",
+      "validation": "git rev-parse HEAD, git status --short, shasum -a 256 of spec and plan, gh issue view 624, and docs/reports listing confirmed these facts; only round 1 spec report existed before this check."
+    },
+    {
+      "text": "This was a static read-only check: no target tests, lint, typecheck, build, install, deploy, or tsx commands were executed. Counts, citations, and rule-fixture behavior come from reading repository files and git metadata; implementation-time verification is still required.",
+      "impact": "medium",
+      "validation": "During implementation run the spec verification block; the four prior findings were resolved and re-checked statically, not by running pnpm."
+    },
+    {
+      "text": "The plan's post-release follow-up (run pnpm ops and a web build after release) remains tracked on ticket #624 and outside this code-change spec's touchpoints; the spec does not restate it.",
+      "impact": "low",
+      "validation": "Ticket #624 Follow-up and plan line 178; release/follow-up workflow captures it."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static round 2 evaluated all 10 spec checklist ids against the revised spec, approved active plan, ticket #624, plan challenge reports, package manifests, lockfile importers, source imports, custom ESLint rules/config, UI CSS imports, Dockerfile, and agent-patterns/AGENTS docs. Prior findings are resolved: CA-S1 bogus slugify/toRecord grep removed; CA-S2 cross-workspace fixture path corrected to ../../apps/ingest from scripts/lib/meta-bq.ts; CA-S3 RuleTester cases added for ExportNamedDeclaration source, TSImportType, and template-literal dynamic imports; CA-S4 exact logic-seam replay files/commands/messages and exact CSS import plus build-output grep assertions added. Repo counts verified 42 deep framework import lines across 25 files, exact raw-items exports/types, consumer lists, UI old CSS paths, logic export non-collisions, five transcript subpath targets/symbols, manifest and lockfile state, ESLint selectors, docs lines, and esbuild preservation of custom-property spacing for the --brand build grep. Risks open (2): implementation-time pnpm lint/typecheck/test/build/deploy/tsx verification has not been executed under static read-only rules, and the test 11 replay logic fixture imports an unused Decklist name from deck-audit/types.js which may add an unrelated no-unused-vars report while still producing exit 1 and the two expected logic-seam reports (low residual, no assertion depends on only two total diagnostics). Missing audits: none (challenge.audits_missing=0). What would raise confidence: execute the planned pnpm lint/typecheck/test/build/deploy verification during implementation; optionally drop the unused Decklist import from the temporary replay fixture.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 2 passes with no findings; all 10 checklist checks pass against evidence, confidence 88 is at or above the default 80 threshold, no required audit is missing, no check is not_run, no high or critical finding exists, no open questions remain, uncertainty is low, and the consecutive-revise cap does not apply because round 1 was the only prior revise. The spec is clear for human approval before implement-ticket."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 88,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}
