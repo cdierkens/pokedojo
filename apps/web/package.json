@@ -52,12 +52,8 @@
     "react": "catalog:",
     "react-aria-components": "^1.17.0",
     "react-dom": "catalog:",
-    "react-markdown": "^10.1.0",
     "react-router": "^8.0.0",
-    "remark-gfm": "^4.0.1",
-    "xstate": "^5.31.1",
-    "zod": "^4.4.3",
-    "zodix": "^0.4.4"
+    "xstate": "^5.31.1"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.0",

@@ -31,7 +31,7 @@ This document is the single source of truth for dependency versions in this repo
 | `esbuild` | **0.28.0** | Stable | Pinned |
 | `eslint` | **10.4.0** | Stable | Pinned |
 | `prettier` | **3.8.3** | Stable | Root devDep |
-| `tsx` | **4.22.3+** | Stable | Used in `apps/ingest` |
+| `tsx` | **4.22.3** | Pinned | Ingest production runtime from the frozen lockfile via `pnpm --filter @pokedojo/ingest deploy --prod`; image runs `./node_modules/.bin/tsx` |
 
 ## Styling
 
@@ -50,9 +50,7 @@ This document is the single source of truth for dependency versions in this repo
 
 | Package | Version | Status | Notes |
 |---------|---------|--------|-------|
-| `@effect/schema` | *(bundled with effect 3.21.2)* | Stable | Primary validation library. Replaces Zod per AGENTS.md |
-| `zod` | **4.4.3+** | Legacy | Present but being migrated to `@effect/schema`. Do NOT add new Zod usage |
-| `zodix` | **0.4.4+** | Legacy | Being migrated. Do NOT add new Zod usage |
+| `@effect/schema` | *(bundled with effect 3.21.2)* | Stable | Primary validation library; no direct Zod or zodix dependency (Zod may appear transitively in root dev tooling). |
 | `@google-cloud/firestore` | **8.6.0+** | Stable | Used in `apps/web` and `packages/db` |
 | `@grpc/grpc-js` | **1.14.4** | Stable | Used in `apps/web` |
 | `google-gax` | **5.0.6+** | Stable | Used in `apps/web` |
@@ -64,8 +62,6 @@ This document is the single source of truth for dependency versions in this repo
 |---------|---------|--------|-------|
 | `gray-matter` | **4.0.3+** | Stable | Used in `apps/web` |
 | `markdown-to-jsx` | **9.8.0+** | Stable | Used in `apps/web` |
-| `react-markdown` | **10.1.0+** | Stable | Used in `apps/web` |
-| `remark-gfm` | **4.0.1+** | Stable | Used in `apps/web` |
 | `cheerio` | **1.2.0+** | Stable | Used in `apps/ingest` |
 | `isbot` | **5.1.40+** | Stable | Used in `apps/web` |
 
@@ -112,27 +108,17 @@ This document is the single source of truth for dependency versions in this repo
 - v8 is ESM-only, requires Node 22.22+/React 19.2.7+/Vite 7+, and has middleware enabled by default.
 - `meta` functions use `loaderData` (not `data`); `react-router-dom` is removed (use `react-router/dom` for DOM APIs).
 
-### 2. Zod vs @effect/schema
-- AGENTS.md mandates `@effect/schema` replaces Zod
-- `zod` 4.4.3 and `zodix` 0.4.4 still present in `apps/web`
-- **Impact:** Agents should prefer `@effect/schema` for new code. Existing Zod usage should be migrated.
-
-### 3. Tailwind v3 (not v4)
+### 2. Tailwind v3 (not v4)
 - `tailwindcss`: **3.4.19**
 - **Impact:** Public Tailwind docs default to v4. Agents must NOT use v4 syntax (e.g., `@theme`, CSS-first config). v3 uses `tailwind.config.ts` and `@apply`.
 
-### 4. Effect v3 (not v4)
+### 3. Effect v3 (not v4)
 - `effect`: **3.21.2**
 - **Impact:** Public Effect docs and blog posts increasingly reference v4. Agents must NOT use v4 APIs. Key differences: `@effect/schema` is bundled in v3, not a separate import in some cases.
 
-### 5. ESLint 10
+### 4. ESLint 10
 - `eslint`: **10.4.0** with `typescript-eslint` **8.59.4** (root devDeps)
 - **Impact:** Follow the repo's flat config; public docs for older `.eslintrc` formats do not apply.
-
-### 6. Vitest version split
-- `vitest`: **4.1.7** catalog-managed across apps and packages
-- `packages/types` still specifies `^2.1.8` (lock resolves **2.1.9**)
-- **Impact:** Tests in `packages/types` run on Vitest 2. Keep shared test helpers compatible with either version until that package is migrated.
 
 ## Catalog Management
 
