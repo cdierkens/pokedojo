@@ -1,10 +1,10 @@
 import type { ActionFunctionArgs } from "react-router";
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Deferred, Effect } from "effect";
 import { createRoutesStub } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { SAMPLE_DECK } from "~/features/toolbelt/sample-deck";
 import DeckCheck from "~/routes/toolbelt.deck-check";
@@ -41,8 +41,9 @@ function renderRoute(
 }
 
 describe("Deck Check render", () => {
-  it("renders the labeled sample preview and hidden sample deck before a check", async () => {
-    renderRoute();
+  it("renders the labeled sample preview, metadata, and hidden sample deck without calling the action", async () => {
+    const action = vi.fn(DEFAULT_ACTION);
+    renderRoute(action);
 
     expect(await screen.findByRole("heading", { level: 1, name: /Deck Legality Check/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Example result" })).toBeInTheDocument();
@@ -51,15 +52,29 @@ describe("Deck Check render", () => {
     expect(screen.getByText("60 cards")).toBeInTheDocument();
     expect(screen.getByText("60 legal")).toBeInTheDocument();
     expect(screen.getByText(/This deck is Standard-legal!/)).toBeInTheDocument();
-    expect(screen.getByText("Dreepy")).toBeInTheDocument();
-    expect(screen.getByText("Boss's Orders")).toBeInTheDocument();
-    expect(screen.getByText("Basic Psychic Energy")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Check this sample deck" })).toBeInTheDocument();
+
+    const dreepyRow = screen.getByText("Dreepy").parentElement;
+    const bossRow = screen.getByText("Boss's Orders").parentElement;
+    const energyRow = screen.getByText("Basic Psychic Energy").parentElement;
+    if (dreepyRow === null || bossRow === null || energyRow === null) {
+      expect.fail("missing example card row");
+    }
+    expect(within(dreepyRow).getByText("TWM 128")).toBeInTheDocument();
+    expect(within(dreepyRow).getByText("H")).toBeInTheDocument();
+    expect(within(dreepyRow).queryByText("I")).not.toBeInTheDocument();
+    expect(within(bossRow).getByText("MEG 114")).toBeInTheDocument();
+    expect(within(bossRow).getByText("I")).toBeInTheDocument();
+    expect(within(bossRow).queryByText("H")).not.toBeInTheDocument();
+    expect(within(energyRow).getByText("SVE 5")).toBeInTheDocument();
+    expect(within(energyRow).queryByText("H")).not.toBeInTheDocument();
+    expect(within(energyRow).queryByText("I")).not.toBeInTheDocument();
 
     const hidden = document.querySelector<HTMLInputElement>('input[type="hidden"][name="decklist"]');
     if (hidden === null) expect.fail("missing hidden decklist input");
     expect(hidden).toHaveAttribute("type", "hidden");
     expect(hidden).toHaveValue(SAMPLE_DECK.body);
+    expect(action).not.toHaveBeenCalled();
   });
 
   it("submits the sample deck, shows pending state, and replaces the preview with the live result", async () => {
