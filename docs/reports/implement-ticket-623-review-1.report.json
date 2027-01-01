@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#623 Align dependency toolchain and make the ingest runtime reproducible review-1 fix",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-dependency-toolchain.md is status active, approved by Chris on 2027-01-01, committed at 0f27f021dd4522379c31aa6dfcc6005882b707fe. Current active spec is docs/specs/2027-01-01-dependency-toolchain-review-1.md, status active, committed at 10a86d194e373132039a1fd0279185cc58016425, sha256 fb738040e5f7f21f9a512b32cf567a42ddfc5f3ceda05a75c148f74b208f7b36; original spec docs/specs/2027-01-01-dependency-toolchain.md is superseded. Review-change round 1 accepted low finding F1, which stays within approved plan behavior and scope; no new human approval is required."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge round 1 passed at confidence 90 with 0 findings and 0 missing audits. Original spec challenge round 2 passed at confidence 90. Review-change round 1 returned partial/revise at confidence 90 with accepted low finding F1 (Vitest 4 discovers compiled dist tests). Review-1 spec challenge round 1 returned partial/revise at confidence 82 with R1-F1 and R1-F2; both were fixed. Review-1 spec challenge round 2 passed at confidence 90 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2027-01-01-dependency-toolchain-review-1-round-2.report.json."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Before adding the fix, packages/types/dist contained 14 compiled *.test.js files and `pnpm --filter @pokedojo/types exec vitest list --filesOnly` listed 28 files (14 dist/*.test.js plus 14 src/*.test.ts), failing the review-1 spec expectation of only 14 src test files. The earlier implementation run with dist present also observed 28 files/240 tests instead of 14/120. The missing packages/types/vitest.config.ts and dist-present 14/120 assertion established the failing checks before edits."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "After adding packages/types/vitest.config.ts, splitting build config into tsconfig.build.json, updating tsconfig.json and package scripts: clean `pnpm --filter @pokedojo/types build` emits dist/index.js and no dist/src/index.js with existing build layout; `pnpm --filter @pokedojo/types exec vitest list --filesOnly` lists only 14 src/*.test.ts files with dist present; `pnpm --filter @pokedojo/types test` passes 14 files/120 tests with dist present; types typecheck and lint pass. Full workspace `pnpm exec turbo test --concurrency=1` passed all 11 tasks (types 14/120, logic 682, ui 97, db 372, ingest-framework 78, email 12, web 861, ingest 1226, scripts 125; 3573 tests), and final `pnpm test` exits 0 with 11 cached tasks. `pnpm lint` passes 9/9 tasks, `pnpm typecheck` passes 11/11 tasks, and `git diff --check` is clean."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0 (9 tasks); pnpm typecheck exit 0 (11 tasks); pnpm test exit 0 (11 cached tasks after full serialized pass); git diff --check exit 0. Host load average was 44-94 during this work, causing unrelated default-concurrency and one serialized test timeout in scripts/logic packages; each affected package passed in isolation and the subsequent serialized full run passed all 11 tasks. Docker runtime checks from the initial implementation remain unchanged by this review-1 fix, which only affects packages/types build/test config and scripts."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Review-1 code head 47caf86d1f31f96f19196e08f351ce0e1195cd6d on branch fix/623-dependency-toolchain, commit fix(types): exclude compiled dist tests from Vitest (#623), above review-1 spec commit 10a86d194e373132039a1fd0279185cc58016425 and initial code head 2fc265f3f4178577e8de4f03e32f544a0c53bc0f. Working tree was clean after the code commit."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "4 files changed in the review-1 code commit: packages/types/vitest.config.ts (new config excluding **/dist/** via configDefaults.exclude), packages/types/tsconfig.json (now includes src and vitest.config.ts for lint/typecheck with no emit settings), packages/types/tsconfig.build.json (new build config preserving rootDir ./src and outDir ./dist), and packages/types/package.json (build and dev scripts use tsconfig.build.json). No dependency, lockfile, application source, test source, Dockerfile, CI workflow, or documentation changes. No push, PR, merge, or tracker state beyond stage/report updates."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The review-1 fix is limited to Vitest test discovery and TypeScript lint/typecheck coverage for the new config; approved plan behavior and application runtime are unchanged.",
+      "impact": "low",
+      "validation": "Spec challenge round 2 passed at confidence 90; types build/list/test/typecheck/lint and workspace checks passed."
+    },
+    {
+      "text": "Package test timeouts observed during full runs under host load average 44-94 were unrelated 5-second timeouts in scripts and logic suites; isolated reruns and the subsequent serialized full run passed.",
+      "impact": "low",
+      "validation": "Isolated package tests pass; serialized turbo test --concurrency=1 passed 11/11 tasks; final pnpm test exited 0."
+    },
+    {
+      "text": "Docker image verification from the initial implementation still applies because the review-1 fix does not touch apps/ingest or lockfile runtime content.",
+      "impact": "low",
+      "validation": "Review-1 diff is limited to packages/types config, tsconfig, and package scripts; initial linux/amd64 Docker build and /health checks remain recorded in ticket Manual QA."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-1 spec challenge round 2 passed at confidence 90 with 0 findings and 0 missing audits. The new dist-present discovery check failed before the fix (28 files) and passes after (14 src files/120 tests), build output layout is preserved, types lint/typecheck pass, and full workspace serialized tests pass all 11 tasks. Residual risk: host load caused intermittent unrelated test timeouts in default runs, mitigated by isolated and serialized reruns; fresh review round 2 remains. Missing audits: none. What would raise confidence: fresh multi-lens review round 2 on code head 47caf86 and then verify-change."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 3,
+    "implement.tests_passed": 3573,
+    "implement.files_changed": 4,
+    "implement.fix_round": 1,
+    "implement.confidence": 93,
+    "implement.audits_missing": 0
+  }
+}
