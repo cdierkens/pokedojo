@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-shared-helpers.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-shared-helpers.md is status active, approved by Chris on 2027-01-01 with 'Approved', and committed at 6eba1812a74e9f616df9cce3a18a10b03370a82d. Ticket #625 is open, assigned to cdierkens, labeled stage:spec, and its Planning section records the plan, report, commit, challenge history, and approval. Plan Open questions is None."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan challenge rounds 1 and 2 returned partial/revise for F1 through F4 and a grep portability issue, all addressed in plan revisions. Round 3 mapped to fail/escalate at confidence 85 only because it was the third consecutive revise under the cap after one low-severity grep finding missed a multi-line editions tag; the verification command was corrected and Chris approved the plan on 2027-01-01 after the escalation brief, overriding a fourth automatic check. No missing audits."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Spec cites all eight slugify definitions/call sites, all ten toRecord definitions/consumers, production stored-key evidence for archetype_profiles (including cynthia-s-garchomp, n-s-zoroark), matchup_baselines (n-s-zoroark left-side keys), and glossary (team-rockets-mewtwo-deck), all three FirestoreClient declarations including apps/ingest/src/editions/store.ts:100-106 and their consumers, request-body/envelope stream code and tests, package manifests, and the #624 post-move layout for glossary helpers. Worktree refactor/625-shared-helpers is at plan commit 6eba1812a74e9f616df9cce3a18a10b03370a82d over origin/main f942d41."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lists four concrete touchpoint groups: slugify helper/options/tests and eight call-site migrations plus glossary-hygiene delegation; record helper internals/exports and ten call-site migrations; deletion of apps/ingest/src/firestore-client.ts, removal of the editions tag, canonical db imports across 9 non-mock importers plus mock, editions/creator-history/curate/pass-write/test updates, and new edition store test; capped-stream helper and request-body/envelope wrappers plus tests. Exact symbols, file paths, error factories, and imports are given."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec defines 15 numbered test cases with exact assertions: both slugify policies for straight/curly apostrophes and stored-key examples, unicode/empty/punctuation cases, glossary aggregate stored key, toRecord copies and non-record arrays/null/undefined/primitives, toRecordOrNull, toRecordFromJson valid/invalid JSON/arrays/primitives/nullish, extract-text metadata failure paths, existing call-site suites, duplicate-helper source scan, edition store layer shape test, Firestore source greps, shared capped reader byte/error/overflow/timeout/read-error tests, and exact Content-Length Infinity/abc policy tests using MAX_REQUEST_BODY_BYTES in request-body and MAX_BODY_BYTES in envelope."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec gives exact commands and expected outputs for duplicate slugify/toRecord/drainChunks-readChunks greps, firestore-client import grep, single FirestoreClient tag grep, client.instance/instance new Firestore grep, logic/db/ingest/web package tests and typechecks, targeted web and ingest tests, repo-wide pnpm lint/typecheck/test, and git diff --check. Prior round 1 and round 2 findings were resolved with exact constants, header values, paths, and #624 ordering citation."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Spec mechanically implements the approved plan: explicit slugify policies preserving stored keys, three-function record helper set with internal predicate, canonical db FirestoreClient across all three declarations, and shared capped reader preserving public errors/limits. It records the explicit non-finite Content-Length policy and test required by the shared helper, documents #624 ordering from the approved #624 plan, and has no open gaps."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The explicit separate and strip slug policies reproduce existing stored keys for archetype profiles, matchup baselines, and glossary terms without migration.",
+      "impact": "medium",
+      "validation": "Spec tests assert the documented stored-key examples and completes a post-release next-ingest stored-key follow-up check."
+    },
+    {
+      "text": "Migrating editions and curate to @pokedojo/db FirestoreClient with { db } and FirestoreClientLive preserves target project/database behavior.",
+      "impact": "medium",
+      "validation": "Spec requires editions store layer test, updated creator-history test, curate/newsletter tests, and typechecks."
+    },
+    {
+      "text": "The shared capped reader can preserve both wrapper error shapes while rejecting Infinity Content-Length in both consumers and falling through NaN to streamed reads.",
+      "impact": "medium",
+      "validation": "Spec adds direct helper tests plus exact Infinity/abc cases in request-body.test.ts and envelope.test.ts; wrapper suites cover timeout, cancel, lock release, byte counts, and UTF-8 decoding."
+    },
+    {
+      "text": "Ticket #624 lands before #625 so the post-#624 logic paths for glossary helpers exist.",
+      "impact": "medium",
+      "validation": "Spec Source and Open gaps require rebasing after #624 and re-checking paths before implementation; stop blocked if #624 has not landed or moved paths differently."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Spec check round 3 passed all ten checklist checks at confidence 90 with 0 findings and 0 missing audits after fixing round 1 and round 2 findings. No implementation commands have run yet, and #624 is still unlanded so the post-#624 glossary helper path is verified against the approved #624 plan/spec. Residual risks are exact stored-key checks in production, Firestore layer behavior in tests, capped stream timing tests, and the explicit non-finite Content-Length rejection change. What would raise confidence: land #624, rebase #625, and execute all listed tests, typechecks, lint, and greps.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Spec approved by Chris on 2027-01-01 in direct conversation ('Approved') after the round-3 decision overview, following explicit plan approval after the round-cap escalation."
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 15,
+    "spec.touchpoints": 4,
+    "spec.confidence": 90,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}
