@@ -1,5 +1,3 @@
-import type { Decklist } from "@pokedojo/logic/meta-analysis";
-
 /**
  * BigQuery helpers for `pnpm ops meta`.
  *
@@ -7,6 +5,9 @@ import type { Decklist } from "@pokedojo/logic/meta-analysis";
  * the ingest source) and joins them to tournament rows to hydrate `event_type`,
  * so the ops CLI can apply prestige weighting.
  */
+
+import type { Decklist } from "@pokedojo/logic/meta-analysis";
+
 import { BigQuery } from "@google-cloud/bigquery";
 import { latestRawItems, rawItemsTableFromEnv } from "@pokedojo/ingest-framework";
 

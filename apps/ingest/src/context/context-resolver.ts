@@ -1,4 +1,3 @@
-import { TCG_GLOSSARY } from "@pokedojo/logic";
 /**
  * Context Resolver — Effect service that:
  * 1. Fetches decklists from BigQuery (by tournament_id + player names)
@@ -9,6 +8,8 @@ import { TCG_GLOSSARY } from "@pokedojo/logic";
  *
  * Called once per pipeline run, after Pass 0 (extraction) produces match metadata.
  */
+
+import { TCG_GLOSSARY } from "@pokedojo/logic";
 import { Context, Data, Effect, Layer } from "effect";
 
 import type { GeminiServiceApi } from "../summarize/gemini.js";

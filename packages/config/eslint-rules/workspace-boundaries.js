@@ -162,6 +162,11 @@ export const workspaceBoundaries = {
       ImportExpression(node) {
         check(node, staticSource(node.source));
       },
+      TSImportEqualsDeclaration(node) {
+        if (node.moduleReference.type === "TSExternalModuleReference") {
+          check(node, staticSource(node.moduleReference.expression));
+        }
+      },
       TSImportType(node) {
         check(node, staticSource(node.source));
       },

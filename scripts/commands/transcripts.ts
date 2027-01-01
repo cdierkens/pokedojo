@@ -1,5 +1,3 @@
-import type { RawItemRow } from "@pokedojo/ingest/bigquery/schema";
-
 /**
  * `pnpm ops transcripts backfill` — Fetch missing YouTube transcripts locally.
  *
@@ -7,6 +5,9 @@ import type { RawItemRow } from "@pokedojo/ingest/bigquery/schema";
  * a residential IP to fetch transcripts for VODs that were ingested by
  * the Cloud Run pipeline but lack transcript text.
  */
+
+import type { RawItemRow } from "@pokedojo/ingest/bigquery/schema";
+
 import { Command, Options } from "@effect/cli";
 import { BigQueryClientLive } from "@pokedojo/ingest/bigquery/client";
 import { BigQueryIngest, BigQueryIngestLive } from "@pokedojo/ingest/bigquery/ingest";

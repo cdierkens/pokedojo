@@ -74,6 +74,11 @@ test("workspace-boundaries", () => {
         filename: "/tmp/scripts/mono/apps/ingest/src/x.ts",
         options: ancestorOptions("/tmp/scripts/mono"),
       },
+      {
+        code: `import x = require("@pokedojo/ingest-framework");`,
+        filename: "/repo/apps/ingest/src/x.ts",
+        options,
+      },
     ],
     invalid: [
       {
@@ -237,6 +242,36 @@ test("workspace-boundaries", () => {
         filename: "/repo/scripts/lib/x.ts",
         options,
         errors: [{ messageId: "restrictedImport" }],
+      },
+      {
+        code: `import x = require("@pokedojo/logic/deck-audit/types.js");`,
+        filename: "/repo/scripts/lib/x.ts",
+        options,
+        errors: [{ messageId: "restrictedImport" }],
+      },
+      {
+        code: `import type x = require("@pokedojo/logic/deck-audit/types.js");`,
+        filename: "/repo/scripts/lib/x.ts",
+        options,
+        errors: [{ messageId: "restrictedImport" }],
+      },
+      {
+        code: `import x = require("@pokedojo/ingest-framework/src/source.js");`,
+        filename: "/repo/apps/ingest/src/x.ts",
+        options,
+        errors: [{ messageId: "packageDeepSrc" }],
+      },
+      {
+        code: `import x = require("@pokedojo/ingest-framework");`,
+        filename: "/repo/apps/web/app/root.tsx",
+        options,
+        errors: [{ messageId: "forbiddenEdge" }],
+      },
+      {
+        code: `import x = require("../../../packages/ui/src/globals.css");`,
+        filename: "/repo/apps/web/app/root.tsx",
+        options,
+        errors: [{ messageId: "crossWorkspaceSrc" }],
       },
     ],
   });

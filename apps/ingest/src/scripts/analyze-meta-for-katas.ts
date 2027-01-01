@@ -1,6 +1,4 @@
 /* eslint-disable no-console */
-import type { ArchetypeProfile, DeckCard, Decklist } from "@pokedojo/logic/meta-analysis";
-
 /**
  * Meta Analysis for Kata Authoring.
  *
@@ -12,6 +10,9 @@ import type { ArchetypeProfile, DeckCard, Decklist } from "@pokedojo/logic/meta-
  *   pnpm --filter @pokedojo/ingest analyze-meta-for-katas
  *   pnpm --filter @pokedojo/ingest analyze-meta-for-katas --since=60 --out=docs/analysis/foo.md
  */
+
+import type { ArchetypeProfile, DeckCard, Decklist } from "@pokedojo/logic/meta-analysis";
+
 import { BigQuery } from "@google-cloud/bigquery";
 import { Firestore } from "@google-cloud/firestore";
 import {
