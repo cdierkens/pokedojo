@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#623 Align dependency toolchain and make the ingest runtime reproducible",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-dependency-toolchain.md is status active, approved by Chris on 2027-01-01 with 'Approved', and committed at 0f27f021dd4522379c31aa6dfcc6005882b707fe. Spec docs/specs/2027-01-01-dependency-toolchain.md is status active, approved by Chris on 2027-01-01 with 'Approved', committed at 6272ce9ba3768b9826312efd624e2d7bf5402d5f, sha256 fc5045b8e507615b642c11fb76f66d0116bf5108bbbfc72aeefa9d7738e98b27. Worktree is .worktrees/fix-623-dependency-toolchain on branch fix/623-dependency-toolchain at base origin/main c6b0cde6cf35053c78a133235d415d39ece9e93c with a clean tree before implementation edits."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge round 1 passed at confidence 90 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-plan-2027-01-01-dependency-toolchain-round-1.report.json). Spec challenge round 1 returned partial/revise at confidence 82 with CA-S1 through CA-S3; all were fixed. Spec challenge round 2 passed at confidence 90 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-spec-2027-01-01-dependency-toolchain-round-2.report.json)."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "No new unit test files were planned or written per the approved spec; the spec's manifest, command, source, docs, deploy-output, and Docker checks were run against the unchanged tree before edits and 7 failed as expected: catalog manifest check failed on packages/types ^2.1.8; web dependency check failed on present react-markdown; lockfile grep found specifier ^2.1.8 and vitest@2.1.9/vite@5.4.21 snapshots; packages/types vitest --version reported 2.1.9; ingest manifest check showed dependencies.tsx undefined and devDependencies.tsx ^4.22.3; Dockerfile checks showed RUN npm install -g tsx at line 32 and missing local version/CMD; existing /tmp/p623-ingest-out deploy output had no node_modules/.bin/tsx (only patchright-core)."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "After implementation: manifest checks pass; source scan across apps/packages/scripts/infra with package manifests excluded returns 0 hits; pnpm install --frozen-lockfile exits 0; lockfile contains no vitest@2.1.9, vite@5.4.21, or specifier ^2.1.8; packages/types, web, and packages/db all report vitest/4.1.7. Packages/types passes 14 files/120 tests with ignored dist removed (28 files/240 tests also pass when compiled dist is present), ingest 124 files/1226 tests, web 103 files/861 tests, email 5/12, scripts 14/125, ui 28/97; full serialized run pnpm exec turbo test --concurrency=1 passed all 11 tasks, and standard pnpm test then exited 0 (11 cached tasks). pnpm turbo build --filter=web exits 0. Fresh deploy output includes node_modules/.bin/tsx and reports tsx v4.22.3, with out package.json dependencies.tsx=^4.22.3 and devDependencies.tsx undefined. Full linux/amd64 Docker image build succeeded with build log tsx v4.22.3; image local tsx --version reports tsx v4.22.3 (node v24.24.0); command -v tsx inside image exits 127 with no output; container /health returned ok and logs showed Ingest server starting on :8080 (local mode); image sha256:be33214f9ba960426c54da8cf8d8ed6e3173ee466fd87a66e4873e1cdf84c06f amd64/linux. Manual QA evidence recorded in ticket #623."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0 (9 tasks successful); pnpm typecheck exit 0 (11 tasks successful); pnpm test exit 0 (11 tasks successful); git diff --check clean; pnpm install --frozen-lockfile exit 0. Earlier default-concurrency pnpm test runs hit 5s test timeouts in unrelated release-script and UI tests while host load average was 86; each affected package passed in isolation, the full serialized turbo test --concurrency=1 run passed all 11 tasks, and the final standard pnpm test invocation exited 0. The arm64 default docker build fails in the unchanged amd64 Chrome apt block; production platform linux/amd64 built and ran cleanly."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Code head 2fc265f3f4178577e8de4f03e32f544a0c53bc0f on branch fix/623-dependency-toolchain, commit chore(deps): align test toolchain and ingest runtime (#623), above plan commit 0f27f021dd4522379c31aa6dfcc6005882b707fe and spec commit 6272ce9ba3768b9826312efd624e2d7bf5402d5f. Working tree was clean after the code commit."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "7 files changed in the code commit: packages/types/package.json and packages/db/package.json vitest catalog specifiers; apps/web/package.json removal of react-markdown, remark-gfm, zod, zodix and trailing comma fix; apps/ingest/package.json move tsx to dependencies; apps/ingest/Dockerfile removal of global tsx install plus local version check and local CMD; pnpm-lock.yaml expected importer changes and pruning of removed snapshots; docs/agents/version-baseline.md tsx row, validation/content rows, and stale tension section removal with renumbering. No application source, test file, CI workflow, production deploy, tag, or unrelated dependency changes. No push, PR, merge, or issue closure performed."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Vitest 4 discovers compiled test files under packages/types/dist when ignored build output exists, yielding 28 files/240 tests; with ignored dist removed the expected 14 files/120 tests pass. No source change was made because excluding generated artifacts is outside the spec.",
+      "impact": "low",
+      "validation": "rm -rf packages/types/dist then pnpm --filter @pokedojo/types test passed 14 files/120 tests; with dist present 28 files/240 tests passed."
+    },
+    {
+      "text": "Default-concurrency pnpm test invocation is sensitive to local host load; the failures observed were isolated 5000ms test timeouts in unrelated scripts and UI tests, not assertion failures, and both suites passed in isolation and in the serialized full run.",
+      "impact": "low",
+      "validation": "pnpm --filter @pokedojo/scripts test and pnpm --filter @pokedojo/ui test passed in isolation; pnpm exec turbo test --concurrency=1 passed all 11 tasks; final pnpm test exit 0."
+    },
+    {
+      "text": "Local Docker on Apple Silicon defaults to arm64 and cannot install the amd64 Chrome deb, while production builds are linux/amd64. The exact production platform build was verified with docker build --platform linux/amd64.",
+      "impact": "low",
+      "validation": "Full linux/amd64 build exit 0 with tsx v4.22.3 build log; image version, no-global-tsx, and /health checks passed."
+    },
+    {
+      "text": "Merging changes under apps/ingest may trigger the normal dev ingest deployment during release; production deployment remains out of scope without a separate tag and approval.",
+      "impact": "medium",
+      "validation": "Release-change will verify change detection and deployed revision/runtime; ticket Follow-up requires confirming the next deploy uses the aligned lockfile and image runtime."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Plan and spec are active with passing challenges at confidence 90 and 90 and no missing audits. All spec checks passed after implementation, including lockfile refresh inspection, source scan, Vitest 4 checks, existing test suites, web production build, deploy output local tsx, full linux/amd64 Docker build, image tsx version, no global tsx, and container /health. Remaining risks: local default-concurrency test timeouts under host load 86 resolved in isolated and serialized runs; arm64 Docker build failure in the unchanged Chrome block is platform-specific and production linux/amd64 passed. Missing audits: none. What would raise confidence: fresh review-change, PR CI runs, and release-stage deploy readback for the ingest follow-up.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 7,
+    "implement.tests_passed": 3693,
+    "implement.files_changed": 7,
+    "implement.fix_round": 0,
+    "implement.confidence": 92,
+    "implement.audits_missing": 0
+  }
+}
