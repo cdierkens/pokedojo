@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #632",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md: merging a PR to main triggers Main CI (main.yml) checks and change-detected deploy jobs. This change includes apps/web/** and docs reports, matching the web filter; Deploy Web updates pokedojo-web-dev, while Deploy Ingest and Deploy Infra skip. Production web requires a separate human-cut v* tag and Release (Production) with production environment approval; no tag or production release was approved or created. Rollback is reverting the squash merge commit through a normal PR, with Main CI redeploying pokedojo-web-dev; no data migration or data rollback exists."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-example-results.md and active review-1 spec docs/specs/2027-01-01-example-results-review-1.md are active and approved. Plan challenge round 2 passed at confidence 90; review-1 spec challenge round 2 passed at confidence 92; both have 0 findings and 0 missing audits. Review round 2 passed at confidence 95 with 0 findings and 0 missing audits (docs/reports/review-change-632-round-2.report.json). Validation passed at confidence 95 with 5/5 criteria, all four manual QA steps confirmed by Chris on 2027-01-01, and 0 missing audits (docs/reports/verify-change-632.report.json)."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Release readiness challenge round 1 passed all 10 release checks at confidence 90 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-release-ticket-632-round-1.report.json, committed locally at e685d74bc14219c4d73fe82a863ab1a6c6a0e6db). It verified the dev-only release plan against the release contract, no migrations/config/secrets/flags, rollback path, observability, no release notes due for dev-only merge, exact actions, and the 24-hour follow-up window."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Explicit human release approval recorded in direct conversation on 2027-01-01: after the release decision overview asked 'Approve the #632 dev release? Reply Approve, Hold, or Revise <named part>.', Chris replied 'Approved', authorizing push of feat/632-example-results, PR creation, PR checks, squash merge with head pinning, Main CI readback, Deploy Web to pokedojo-web-dev, release report, cleanup, and 24-hour follow-up. No v* tag or production image release authorized."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Pushed feat/632-example-results at e685d74bc14219c4d73fe82a863ab1a6c6a0e6db and opened PR #665 (https://github.com/cdierkens/pokedojo/pull/665). PR check run 53201167476 on e685d74 passed Build and Smoke, E2E Tests, Lint, Type Check, Unit Tests, and Success. Merged with gh pr merge 665 --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit e685d74bc14219c4d73fe82a863ab1a6c6a0e6db at 2027-01-01T21:22:08Z as a540de27fc5dde2309b27dc4ac7069d965096983; origin/main moved f1c4ff4 -> a540de2. Main CI run 53201603969 (https://github.com/cdierkens/pokedojo/actions/runs/53201603969) completed success at 2027-01-01T21:28:54Z: Detect Changes, Type Check, Build and Smoke, Unit Tests, Lint, E2E Tests, Deploy Web (2m40s), and Success succeeded; Deploy Infra and Deploy Ingest skipped as expected. Ticket worktree .worktrees/feat-632-example-results and local/remote branch feat/632-example-results removed. Follow-up automation aut_2d3289111001QWU7qyDxa7xEPn scheduled for 2027-01-02T21:35:00Z."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Post-merge readback: origin/main is a540de27fc5dde2309b27dc4ac7069d965096983; PR #665 MERGED. Cloud Run pokedojo-web-dev latest ready revision pokedojo-web-dev-00276-nl2 created 2027-01-01T21:27:48Z serves 100% traffic Ready on image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web@sha256:dc99b0418e614389415112112d244e39ae467a76f79db6275add879b886fa39f. Dev readback: https://dev.pokedojo.pro/ HTTP 200 (31529 bytes); /toolbelt/card-search HTTP 200 (21556 bytes) contains Example result, Sample data, not a live result., Boss's Orders, See gust cards in Standard, and fn=gust&ruleset=standard; /toolbelt/deck-check HTTP 200 (21374 bytes) contains Example result, Sample data, not a live result., Check this sample deck, and TWM 128 / MEG 114 / SVE 5 rows. Cloud Run pokedojo-web-dev ERROR logs last 30m were empty. pokedojo-web-prod remains pokedojo-web-prod-00063-6t7 Ready 100% on image web@sha256:40396dc71799c6006cc40170a8c77c8fadf3ddcc5cc0deb16eff8eae90d0d193 and https://pokedojo.pro/ returned 200; pokedojo-ingest remains pokedojo-ingest-00324-68m. Latest Release run remains 53035528297 v0.22.3; tags remain v0.22.0 through v0.22.3; no production tag or release fired."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Only apps/web/** and docs reports were released to dev web; Deploy Ingest and Deploy Infra skipped and production remained unchanged.",
+      "impact": "low",
+      "validation": "Main CI run 53201603969 jobs show Deploy Web success and Deploy Infra/Ingest skipped; prod revision and tags/Release runs unchanged."
+    },
+    {
+      "text": "Main CI E2E Tests job passed, covering both workshop emulator E2E and content E2E against real dev Firestore; local Playwright had been unavailable before merge.",
+      "impact": "low",
+      "validation": "Main CI run 53201603969 E2E Tests job completed success at 2027-01-01T21:25:35Z."
+    },
+    {
+      "text": "Release report is committed locally on docs/release-632 and has not been pushed or merged; docs branch approval is separate.",
+      "impact": "low",
+      "validation": "Report exists at docs/reports/release-change-632.report.json on local branch docs/release-632; no push performed."
+    },
+    {
+      "text": "Follow-up window is 24 hours from Main CI Deploy Web success 2027-01-01T21:28:54Z and will be observed by scheduled automation aut_2d3289111001QWU7qyDxa7xEPn.",
+      "impact": "medium",
+      "validation": "Automation is active for 2027-01-02T21:35:00Z with checks for Main CI stability, dev revision/page health, logs, prod unchanged, and no new tag/Release run."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Readiness passed at confidence 90 with 0 findings and 0 missing audits; explicit human approval; PR #665 checks green; Main CI run 53201603969 succeeded including Build and Smoke, E2E Tests, and Deploy Web; dev revision pokedojo-web-dev-00276-nl2 healthy and dev pages contain the labeled examples; dev error logs empty; production revision and tags/Release runs unchanged. Missing audits: none. Residual risks: 24-hour dev follow-up remains open; docs release report is local pending docs push approval; rollback not drilled; static preview facts can drift after Standard rotation. What would raise confidence: follow-up readback through 2027-01-02T21:28:54Z and landing the docs release report."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit human approval by Chris on 2027-01-01 ('Approved') authorized pushing feat/632-example-results, opening PR #665, squash merging with head pinning, Main CI readback, deploying pokedojo-web-dev, writing the release report, cleanup, and 24-hour follow-up. No production tag or production release was authorized."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 95,
+    "release.audits_missing": 0,
+    "release.actions": 5,
+    "release.flags_enabled": 0,
+    "release.success": 1
+  }
+}
