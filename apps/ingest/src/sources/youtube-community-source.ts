@@ -17,6 +17,7 @@ import type {
 import type { WorkUnit } from "@pokedojo/ingest-framework";
 
 import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framework";
+import { slugify } from "@pokedojo/logic";
 import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
@@ -102,14 +103,6 @@ function readCommunityWatermark(
     : [];
   const syncedAt = typeof raw.syncedAt === "string" ? raw.syncedAt : "";
   return { discoveredVideos, syncedAt };
-}
-
-/** Slugify a string for tags */
-function slugify(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 }
 
 // --- Factory ---

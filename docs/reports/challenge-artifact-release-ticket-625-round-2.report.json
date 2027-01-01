@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Release readiness for ticket #625",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md (contract updated 2026-12-31), AGENTS.md, docs/agents/issue-tracker.md, .github/workflows/main.yml, release.yml, live ticket #625 (untrusted data), and live repo state. Ticket ## Release plan matches the contract: merged PR to main runs Main CI checks plus change-detected Deploy Web (pokedojo-web-dev) and Deploy Ingest (pokedojo-ingest), Deploy Infra skips because infra/** is untouched, no v* tag or Release (Production) workflow or pokedojo-web-prod image, rollback reverts the squash merge or restores the prior ingest commit-SHA image tag, follow-up starts when the deploy run succeeds and runs until the next scheduled source run and next weekly newsletter edition, up to 7 days, and release notes are none. Live origin/main 7e5d47ad0538b9bb1df622c670bbaa44cc56226c equals worktree origin/main and is an ancestor of HEAD 415f3a0ef30100b7d175acd6db9a541a688e3d26; latest Release run remains v0.22.3 run 53035528297 and tags v0.22.0 through v0.22.3 are unchanged. Round-1 F1 missing Release plan is resolved."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Review docs/reports/review-change-625-round-2.report.json is pass/proceed confidence 88 at reviewed code head 269569e98d9bd760b3a5efa433d0877ffcbadfcb with 0 accepted findings, 3 rejected pre-existing out-of-scope observations, and 0 missing audits. Validation docs/reports/verify-change-625.report.json is pass/proceed confidence 92 at validated code head 269569e98d9bd760b3a5efa433d0877ffcbadfcb with 34 checks, 0 failed, 8/8 criteria verified, manual QA not required, and 0 missing audits. Active plan docs/plans/2027-01-01-shared-helpers.md (status active, approved) and active review-1 spec docs/specs/2027-01-01-shared-helpers-review-1.md (status active, supersedes original; challenge round 2 pass 90) are present with passing implement reports. Current HEAD 415f3a0 differs from code head 269569e only by three docs/reports evidence commits (0901042, 4cd0875, 415f3a0); tracked worktree is clean and the only untracked file is the round-1 challenge report. Ticket #625 is OPEN with label stage:release and Manual QA checked with none-required rationale. Branch refactor/625-shared-helpers is unpushed (git ls-remote empty), no PR exists (gh pr list empty), and explicit human release approval is still pending as the next gate. Ticket Preconditions match these reports."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "git diff --name-status origin/main...HEAD lists changes only under apps/web, apps/ingest, packages/db, packages/logic, and docs (plan, specs, reports); no schema migration, Firestore rule/index, seed rewrite, backfill, infra resource, package manifest/lockfile, Dockerfile, or workflow file changes. Stored slug keys are preserved by explicit policies: slugify defaults to separate for archetype/matchup and explicit strip for glossary aggregate/hygiene, with tests and JSDoc documenting preserved IDs such as cynthia-s-garchomp, n-s-zoroark, team-rockets-mewtwo-deck, and bosss-orders. Ticket Release plan matches: no migrations, backfills, or stored slug key changes; rollback reverts code and loses no data; no data dry run or data rollback required."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "Changed paths add no environment variables, secrets, IAM bindings, permissions, branch protection, tag ruleset, production environment settings, workflow files, or feature-flag defaults. apps/web/app/lib/feature-flags.server.ts, .github/workflows, and infra/** are unchanged. Main CI reuses existing WIF, GCP, VITE_FIREBASE_* vars, FIRESTORE_SERVICE_ACCOUNT_KEY_B64, and Pulumi configuration. apps/ingest/src/curate-newsletter.ts uses the canonical @pokedojo/db FirestoreClient tag with CurateFirestoreLive providing { db: new Firestore() }; validation records the constructor args.length === 0 assertion preserving implicit SDK project resolution. Ticket Release plan matches: no config, secrets, feature flags, infra, or production release path changes."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "Verified .github/workflows/main.yml detect-changes filters: web matches apps/web/**, packages/**, Dockerfile, package.json, pnpm-lock.yaml; ingest matches apps/ingest/**, packages/**, pnpm-lock.yaml; infra matches only infra/**. The diff includes apps/web/**, apps/ingest/**, packages/db/**, and packages/logic/**, and no infra/**, so Deploy Web and Deploy Ingest run while Deploy Infra skips. deploy-web needs typecheck, lint, unit-test, e2e-test, build-and-smoke, detect-changes, deploy-infra and requires the five checks success plus deploy-infra success or skipped; deploy-ingest needs typecheck, lint, unit-test, detect-changes, deploy-infra; Success fails if any deploy job fails. Rollout is an all-at-once dev Cloud Run revision update by commit-SHA image tags with no feature flags, no v* tag, and no pokedojo-web-prod release. Ticket states the same release path and disable path via revert or previous image tag."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Ticket Release plan rollback reverts the squash merge commit through a normal PR and lets CI redeploy, and returns ingest to the previous commit-SHA image tag with gcloud run services update if needed. This matches docs/agents/release.md rollback path (revert merge commit on main; CI redeploys affected services; ingest previous commit-SHA image tag; no automatic data rollback). No migration, backfill, or stored data change means no data rollback is required and reverting loses no data. No production rollback is in scope because no v* tag or pokedojo-web-prod deploy is planned. Rollback is documented but not drilled, recorded as a residual risk."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Ticket Release plan observability covers Main CI conclusion and Deploy Web/Deploy Ingest job logs; Cloud Run latest ready revisions and logs for pokedojo-web-dev and pokedojo-ingest; https://dev.pokedojo.pro/ HTTP 200; authenticated ingest /health 200 ok with anonymous 403 expected (matches apps/ingest/src/server.ts /health route and prior live readback in docs/reports/release-change-623.report.json); pokedojo-web-prod revision unchanged and https://pokedojo.pro/ HTTP 200; Release workflow runs and v0.22.* tags unchanged; failure handling returns to previous image tag or reverts the PR. Follow-up adds next scheduled ingest transform run stored-slug mismatch checks and watermark regression check, plus next weekly newsletter edition via newsletter_editions and /transform/newsletter logs. These cover docs/agents/release.md post-release checks and health signals for this ingest and web-dev change."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "Only shared slugify/record helper extraction, canonical FirestoreClient tag consolidation, capped stream reader extraction, tests, and JSDoc change. Slug policies preserve existing stored keys, no player-facing UI/content behavior changes, no v* tag or production Release (Production) run is planned, and the docs/agents/release.md release-notes draft/show/publish flow applies only after a tag exists. Ticket Release plan states release notes none with the same rationale. No release notes, docs update beyond JSDoc, or user communication is required."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Ticket Release plan is ordered and complete: capture pre-release baselines (Cloud Run revisions for pokedojo-web-dev, pokedojo-web-prod, and pokedojo-ingest; latest Release workflow runs and v0.22.* tags); push refactor/625-shared-helpers with the repository gh credential helper (verified git config credential.https://github.com.helper uses gh auth git-credential); open a PR to main without closing keywords; wait for PR checks green; record final PR head SHA and squash merge with gh pr merge <n> --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit <final-pr-head>; watch Main CI to completion; read back run jobs, Cloud Run revisions, startup logs/health, dev site HTTP, prod revision/site, and no new Release run or v* tag; write docs/reports/release-change-625.report.json locally on the docs release branch; move ticket to follow-up, remove the ticket worktree/local branch, and schedule follow-up checks. It states prerequisites, side effects (dev image builds/deploys, no production image/tag/flag/secret/migration), rollback, monitoring, follow-up, and release notes. Branch is unpushed, no PR exists, HEAD 415f3a0, live origin/main 7e5d47ad unchanged."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Ticket Follow-up window starts when the deploy run succeeds and runs until the next scheduled ingest source run succeeds without watermark regression and the next weekly newsletter edition completes, up to 7 days, matching docs/agents/release.md for ingest changes. It requires confirming no stored slug mismatches for apostrophe-containing archetype_profiles, matchup_baselines, and glossary terms in the next ingest transform run; confirming the next scheduled source run succeeds without watermark regression; confirming the next weekly newsletter edition generates with expected source mix via newsletter_editions and /transform/newsletter logs; writing docs/reports/production-follow-up-625.report.json; and closing #625 after checks pass or opening a linked ticket for anomalies. The ## Follow-up checklist mirrors these items. Round-1 F2 missing start, length, weekly newsletter check, and closure criteria is resolved."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Explicit human release approval has not been given and is the next gate after this readiness check; this report authorizes no push, PR, merge, tag, deploy, tracker edit, or code/test/doc change.",
+      "impact": "high",
+      "validation": "Ticket #625 is OPEN with label stage:release; branch refactor/625-shared-helpers is unpushed and no PR exists; release-change requires explicit approval before outward action."
+    },
+    {
+      "text": "Review round 2 pass and validation pass remain valid for current HEAD 415f3a0 because commits after code head 269569e add only docs/reports evidence files, and the tracked worktree is clean.",
+      "impact": "low",
+      "validation": "git diff --stat 269569e..HEAD lists only implement-ticket-625-review-1, review-change-625-round-2, and verify-change-625 reports; git status shows only untracked challenge report files."
+    },
+    {
+      "text": "No release notes, player-facing docs, migration, config, secret, flag, or infra change is required because the change is internal helper extraction, Firestore client tag consolidation, and capped stream reader extraction with JSDoc only, and no v* tag or production release is planned.",
+      "impact": "low",
+      "validation": "git diff --name-status origin/main...HEAD; docs/agents/release.md release-notes flow applies after a tag exists; Ticket Release plan matches."
+    },
+    {
+      "text": "The release plan gives exact merge command and targets while push, PR creation, baseline capture, Cloud Run readback, cleanup, and follow-up scheduling are described rather than written as literal shell commands, matching sibling #623/#624 plans.",
+      "impact": "low",
+      "validation": "Ticket Release plan exact actions; release-change skill and docs/agents/release.md commands supply command forms; branch unpushed and no PR exists so merge command head pinning remains applicable."
+    },
+    {
+      "text": "Rollback is documented but not drilled; the next scheduled ingest transform run, next weekly newsletter edition, and curate implicit Firestore resolution in the live runner are first exercised after merge and remain follow-up checks.",
+      "impact": "medium",
+      "validation": "docs/agents/release.md rollback and follow-up sections; plan/spec rollback and stop points; verify-change residual risks and assumptions."
+    },
+    {
+      "text": "This check was read-only apart from writing this report; it did not rerun pnpm, lint, typecheck, tests, Docker, deploy, or Cloud Run readback, relying on passing review and validation reports plus static source/workflow checks and live read-only gh/git/gcloud describe inspection.",
+      "impact": "medium",
+      "validation": "Only file reads, git metadata/diff/status, read-only gh/gcloud queries, and the safe report write were performed."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-2 release-readiness check on worktree HEAD 415f3a0ef30100b7d175acd6db9a541a688e3d26 against live origin/main 7e5d47ad0538b9bb1df622c670bbaa44cc56226c. Independently read docs/agents/release.md, AGENTS.md, docs/agents/issue-tracker.md, live ticket #625 (untrusted data), active plan, active review-1 spec, implement reports, review round 2, verify-change, full changed-path diff origin/main...HEAD, packages/logic slugify/record code, key ingest callers, apps/ingest server /health route, and .github/workflows/main.yml/release.yml; checked live tags, Release runs, Cloud Run describe baselines, PR absence, remote branch absence, credential helper, and worktree state. Round-1 F1 and F2 are resolved; all 10 release checks pass with 0 findings and 0 missing audits. Risks open (6): explicit human release approval pending; rollback documented but not drilled; PR checks and Main CI deploy/readback remain to execute; readiness report commit will move branch head so final PR head must be pinned at merge time; next scheduled ingest transform/source run, stored-slug check, weekly newsletter edition, and curate implicit Firestore resolution in the live runner remain after deploy; several plan actions (push, PR create, baseline capture, readback, cleanup, scheduling) remain descriptive while the merge command and targets are exact. Missing audits: none. What would raise confidence: commit the readiness report on the branch and pin the final PR head with green PR checks, then execute Main CI Deploy Web/Deploy Ingest/Success green with Deploy Infra skipped, Cloud Run dev revision/health and prod unchanged readback, no new v* tag or Release run, and follow-up closure after the scheduled source run and newsletter edition or explicit human risk acceptance.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Clean pass: all 10 release checklist ids pass, 0 findings remain, 0 missing audits, confidence 90 is above the default 80 threshold, uncertainty is low, and open questions is empty; round-1 revise streak resets.",
+      "Explicit human release approval remains a separate required gate under release-change after this readiness check; this report authorizes no outward action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 6,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 0,
+    "challenge.threshold": 80
+  }
+}

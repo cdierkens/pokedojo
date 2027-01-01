@@ -1,6 +1,7 @@
 import { makeScopedDb } from '@pokedojo/db/scoped-db';
 import { registry } from '@pokedojo/db/seed';
 import { assertAllIds } from '@pokedojo/db/seed/types';
+import { toRecord } from '@pokedojo/logic';
 import { Data, Effect } from 'effect';
 
 const force = process.argv.includes('--force');
@@ -25,13 +26,6 @@ function seedEntry(scopedDb: ReturnType<typeof makeScopedDb>, entry: { collectio
       return 'created' as const;
     },
   });
-}
-
-function toRecord(value: unknown): Record<string, unknown> {
-  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-    return Object.fromEntries(Object.entries(value));
-  }
-  return {};
 }
 
 const program = Effect.gen(function* () {

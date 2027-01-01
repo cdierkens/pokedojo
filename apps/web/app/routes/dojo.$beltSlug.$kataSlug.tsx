@@ -1,7 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
 import { DojoQueries, DojoQueriesLive } from '@pokedojo/db';
-import { computeProgressUpdate } from '@pokedojo/logic';
+import { computeProgressUpdate, toRecord } from '@pokedojo/logic';
 import { QuizKataContentSchema, SequencingKataContentSchema, TrueFalseKataContentSchema } from '@pokedojo/types';
 import { Effect, Option, Schema } from 'effect';
 import { useEffect } from 'react';
@@ -71,7 +71,7 @@ export default function KataPlayerRoute() {
 
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data) {
-      const result = toResultRecord(fetcher.data);
+      const result = toRecord(fetcher.data);
       if (typeof result.error === 'object' && result.error !== null && 'message' in result.error) {
         notify(String(result.error.message), { type: 'error' });
       } else if (result.ok) {
@@ -203,10 +203,4 @@ function KataPlayer({
     default:
       return <p className="text-content-subtle">Unsupported kata format: {kata.format}</p>;
   }
-}
-
-function toResultRecord(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-    ? Object.fromEntries(Object.entries(value))
-    : {};
 }

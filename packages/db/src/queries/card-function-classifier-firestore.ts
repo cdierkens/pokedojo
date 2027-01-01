@@ -4,7 +4,7 @@
  * Lazy + cached: read `card_functions`, on miss classify via the shared Vertex
  * client, set the primary flag on the highest-strength entry, and write back.
  */
-import { isSourceAllowedForVerb, isTargetAllowedForVerb, renderTaxonomyPrompt } from "@pokedojo/logic";
+import { isSourceAllowedForVerb, isTargetAllowedForVerb, renderTaxonomyPrompt, toRecord } from "@pokedojo/logic";
 import {
   CARD_FUNCTION_VERBS,
   type CardFunctionEntry,
@@ -277,11 +277,6 @@ function normalizeNullableText(value: unknown): null | string {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed.length === 0 || trimmed.toLowerCase() === "null" ? null : trimmed;
-}
-
-function toRecord(value: object): Record<string, unknown> {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- boundary narrowing from unknown object
-  return value as Record<string, unknown>;
 }
 
 export const CardFunctionClassifierLive = Layer.effect(

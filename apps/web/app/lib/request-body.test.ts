@@ -124,6 +124,35 @@ describe("request body caps", () => {
     expect(result).toMatchObject({ _tag: "Left", left: { reason: "unreadable" } });
   });
 
+  it("rejects non-finite Content-Length values after draining and ignores invalid ones", async () => {
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array<ArrayBuffer>>(
+      {
+        pull(controller) {
+          pulls += 1;
+          if (pulls === 1) controller.enqueue(new TextEncoder().encode("ti"));
+          else if (pulls === 2) controller.enqueue(new TextEncoder().encode("ny"));
+          else controller.close();
+        },
+      },
+      new CountQueuingStrategy({ highWaterMark: 0 }),
+    );
+    const rejected = await Effect.runPromise(
+      Effect.either(
+        readCappedBytes({ body, headers: new Headers({ "content-length": "Infinity" }) }, MAX_REQUEST_BODY_BYTES),
+      ),
+    );
+    expect(rejected).toMatchObject({ _tag: "Left", left: { reason: "too-large" } });
+    expect(pulls).toBe(3);
+    expect(body.locked).toBe(false);
+
+    const accepted = await Effect.runPromise(
+      Effect.either(readCappedBytes(source("tiny", { "content-length": "abc" }), MAX_REQUEST_BODY_BYTES)),
+    );
+    expect(accepted).toMatchObject({ _tag: "Right" });
+    if (accepted._tag === "Right") expect(new TextDecoder().decode(accepted.right)).toBe("tiny");
+  });
+
   it("keeps the expected limits", () => {
     expect(MAX_BODY_DRAIN_MS).toBe(5_000);
     expect(MAX_FORM_BODY_BYTES).toBe(262_144);

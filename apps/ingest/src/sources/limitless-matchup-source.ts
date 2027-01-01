@@ -11,6 +11,7 @@
 import type { DiscoverContext, Source, WatermarkContext, WorkContext } from "@pokedojo/ingest-framework";
 
 import { dedupeUnits, DiscoverError, WorkError } from "@pokedojo/ingest-framework";
+import { slugify } from "@pokedojo/logic";
 import * as cheerio from "cheerio";
 import { Effect } from "effect";
 
@@ -261,8 +262,4 @@ export function parseArchetypeIndex(html: string): readonly string[] {
 function readUnitArchetype(metadata: unknown): null | string {
   if (metadata === null || typeof metadata !== "object" || !("archetype" in metadata)) return null;
   return typeof metadata.archetype === "string" ? metadata.archetype : null;
-}
-
-function slugify(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/gu, "-").replace(/^-|-$/gu, "");
 }

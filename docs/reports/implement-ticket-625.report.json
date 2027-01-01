@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#625 Extract shared helpers and remove duplicate Firestore client and capped reader",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-shared-helpers.md is status active, approved by Chris on 2027-01-01 with 'Approved', committed at 6eba1812a74e9f616df9cce3a18a10b03370a82d (rebased branch commit fffd622). Spec docs/specs/2027-01-01-shared-helpers.md is status active, approved by Chris on 2027-01-01 with 'Approved', committed at b1dd46ccc61e08e8e1ba2a70211ef0d2c9333c5d (rebased branch commit e463654), sha256 d2e62e158a31fc5c71a09dea72da89895e9a29df2bb7bba384497c654957daa3. Ticket #625 is open, labeled stage:implement, and records the plan and spec approvals. Worktree is .worktrees/refactor-625-shared-helpers on branch refactor/625-shared-helpers, rebased onto origin/main 7e5d47ad0538b9bb1df622c670bbaa44cc56226c with a clean tree before implementation edits. Post-#624 layout recheck passed: packages/logic/src/glossary-hygiene.ts and tcg-glossary.ts are present at the expected paths and the plan/spec references resolve."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge rounds 1 and 2 returned partial/revise for F1 through F4 and a grep portability issue; all addressed. Round 3 mapped to fail/escalate at confidence 85 only because of the three-round cap after one low-severity grep verification finding; Chris approved after the escalation brief. Spec challenge round 3 passed at confidence 90 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2027-01-01-shared-helpers-round-3.report.json."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Wrote spec tests before matching implementation and observed failures: packages/logic/src/slugify.test.ts failed with missing ./slugify.js; apps/ingest/src/editions/__tests__/store.test.ts failed reading undefined client.instance.collection; apps/web/app/lib/capped-stream.test.ts failed with missing ./capped-stream; request-body.test.ts Infinity Content-Length case failed by returning Right. After implementation: slugify 3 tests, record 4 tests, edition store 1 test, capped stream 6 tests, glossary extract-text metadata failure 1 test, request-body non-finite Content-Length 1 test, envelope non-finite Content-Length 1 test all pass, and aggregate-terms stored-key assertions pass."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "After implementation: packages/logic 96 files/723 tests; packages/db 41 files/372 tests; ingest 122 files/1180 tests; web 104 files/869 tests; scripts 14 files/125 tests; ui 28 files/97 tests; root pnpm test passed all 12 turbo tasks (11 cached after retry; 3595 package/config tests estimated from prior 3578 plus 17 added). Targeted spec suites passed: ingest transform/glossary-refiner editions transform/newsletter curate-newsletter bigquery/schema 15 files/140 tests; web request-body/capped-stream/envelope 3 files/39 tests; logic record/migration and slugify/glossary-hygiene passed. Source greps pass: no local slugify or toRecord definitions outside shared modules, drainChunks/readChunks only in apps/web/app/lib/capped-stream.ts, no firestore-client.js imports, exactly one @pokedojo/FirestoreClient declaration at packages/db/src/firestore-client.ts:11, and no client.instance or local instance Firestore layers in editions/curate/newsletter."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0 (9 tasks successful); pnpm typecheck exit 0 (12 tasks successful); pnpm test exit 0 (12 tasks successful); git diff --check clean. Root pnpm test needed two retries under concurrent host load due pre-existing 5s timeouts in unrelated @pokedojo/ui combobox and @pokedojo/scripts release-script tests; isolated pnpm --filter @pokedojo/ingest test, pnpm --filter web test, and final root pnpm test passed. No unrelated cleanup or out-of-scope changes."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Code head 2a7c1a44edaa23a615b71f70e5eb9dd0ce68957c on branch refactor/625-shared-helpers, commits refactor(logic): add shared slugify with explicit apostrophe policy (caa6c9f), refactor(logic): add shared unknown-to-record helpers (93d7d4c), refactor(ingest): use shared FirestoreClient from db package (fe0adef), refactor(web): share capped stream reader (c5934a4), chore(625): apply lint import ordering (2a7c1a4), above plan/spec commits fffd622/e463654. Working tree was clean after the code head and report is an evidence-only docs commit after it."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Changed 46 code/test files (plus plan and spec docs): added packages/logic/src/slugify.ts and record.ts with tests and exports; migrated all eight ingest slugify definitions and normalizeGlossaryKey; migrated all ten local toRecord definitions to toRecord/toRecordOrNull/toRecordFromJson; deleted apps/ingest/src/firestore-client.ts, removed the editions local tag, migrated all importers/mocks/curate/editions/newsletter to @pokedojo/db FirestoreClient with { db }, and added store.test.ts; added apps/web/app/lib/capped-stream.ts and delegated request-body and tracker-sync envelope with non-finite Content-Length coverage. No stored-key migration, no request limit/error behavior change beyond the specified non-finite Content-Length policy, no push/PR/merge/tag/deploy, and no unrelated tracker edits."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The explicit separate and strip slug policies reproduce existing stored keys for archetype profiles, matchup baselines, and glossary terms without migration.",
+      "impact": "medium",
+      "validation": "Unit tests assert cynthia-s-garchomp, n-s-zoroark-style separate behavior and bosss-orders, bossd, ionod, team-rockets-mewtwo-deck strip behavior; post-release next ingest transform run still needs to confirm no stored slug mismatches as recorded in the ticket follow-up."
+    },
+    {
+      "text": "Shared capped-stream Content-Length handling now rejects non-finite values like Infinity in both consumers and ignores invalid non-numeric values by falling through to streamed reading.",
+      "impact": "low",
+      "validation": "request-body.test.ts and envelope.test.ts cover Infinity rejection after drain and abc acceptance; all existing stream overflow, timeout, cancel, lock-release, and decoding tests pass unchanged."
+    },
+    {
+      "text": "pnpm dev sdlc is not defined in this repository's package scripts, so stage labels and ticket Implementation records are maintained through the documented gh issue operations.",
+      "impact": "low",
+      "validation": "package.json scripts inspected; ticket #625 remains stage:implement with the Implementation section recording this report and code head."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Plan and spec are active with human approval; spec challenge round 3 passed at confidence 90 with 0 findings and 0 missing audits. All spec verification commands passed after retrying root test once for unrelated pre-existing 5s timeout flakes. Missing audits: none. What would raise confidence: fresh review-change, PR CI, and release-stage deploy readback."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 4,
+    "implement.tests_passed": 3595,
+    "implement.files_changed": 46,
+    "implement.fix_round": 0,
+    "implement.confidence": 90,
+    "implement.audits_missing": 0
+  }
+}

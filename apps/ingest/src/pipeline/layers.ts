@@ -3,6 +3,7 @@
  *
  * Provides all dependencies needed by pipeline dispatch/work handlers.
  */
+import { FirestoreClient, FirestoreClientLive } from "@pokedojo/db";
 import {
   PipelineRunTracker,
   RunCompletionLive,
@@ -15,7 +16,6 @@ import { Effect, Layer } from "effect";
 import { BigQueryClientLive } from "../bigquery/client.js";
 import { ContextResolverLive } from "../context/context-resolver.js";
 import { DecklistFirestoreClientLive, DecklistSourceLive } from "../context/decklist-source-firestore.js";
-import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { GeminiService, GeminiServiceLive } from "../summarize/gemini.js";
 import { TransformerBQReaderLive } from "../transform/bq-reader-live.js";
 import { TransformerLLM } from "../transform/transformer-runner.js";

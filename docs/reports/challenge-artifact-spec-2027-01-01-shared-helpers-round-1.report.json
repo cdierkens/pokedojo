@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Spec check for 2027-01-01-shared-helpers",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Read docs/specs/2027-01-01-shared-helpers.md (SHA-256 bd7937a31e853d183b8bfb00b90a059f8005ff753efce044e4841d8984eeeeac) in full and compared it with the approved plan docs/plans/2027-01-01-shared-helpers.md (SHA-256 a5bcc17f6e655358e7e8804a410eb6c627a934fc3d475b5cf30180ad9d27595d). All four plan slices are traced: Slice 1 slugify helper with separate/strip policies, exports, eight ingest definitions and aggregate-terms test (spec lines 22-41, 119-134); Slice 2 record helper set with all ten call sites and test cases 5-10 (spec lines 43-65, 135-141); Slice 3 deletion of all three FirestoreClient declarations, 9 non-mock importers plus mock, editions store/creator-history/curate/pass-write/creator-history.test and store.test (spec lines 67-89, 142-143); Slice 4 capped stream reader extraction with wrappers and new helper test (spec lines 91-103, 144-147). Plan non-goals (no stored-key changes, no migration, no request limit/error changes, no new package) and post-release next-transform slug check are carried into spec lines 14-18, 105-115, 175-185. The external #624 prerequisite is not in the plan and is reported under F1, spec-design-decisions and spec-gaps; no plan scope item is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "fail",
+      "evidence": "F1. Spec line 14 makes landing #624 a precondition and line 40 targets the post-#624 path packages/logic/src/glossary-hygiene.ts:56-62, while approved plan line 32 mentions #624 only as a non-goal and plan Slice 1-4 each say Depends on: none (lines 119, 130, 141, 152). Spec line 189 then states the prerequisite is recorded in the plan, which the plan does not do. gh issue view 624 --repo cdierkens/pokedojo shows OPEN with label stage:spec; the sibling #624 worktree has a draft spec only (docs/specs/2027-01-01-package-boundaries.md:42 moves glossary-hygiene.ts unchanged to packages/logic/src/glossary-hygiene.ts). The dependency is documented in the spec Source and Verification with a stop-and-rebase instruction, so it is not hidden scope, but the spec makes an ordering/feasibility decision that was not in the approved plan instead of routing it to write-plan."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified at HEAD 6eba1812a74e9f616df9cce3a18a10b03370a82d. Eight local slugify definitions resolve at rules-parser.ts:162, limitless-matchup-source.ts:266, youtube-vod-source.ts:160, youtube-creators-source.ts:59, youtube-community-source.ts:108, archetype-profiler/sink.ts:76, aggregate-terms.ts:95, matchup-baseline/sink.ts:40, and local behavior matches spec default/strip policies. Ten local toRecord definitions resolve at GymLeaderPlayer.tsx:219, getDecklistFenceText.ts:23, creator-history.ts:229, seed.ts:30, schema.ts:296, youtube.ts:123, extract-text.ts:47, pass-normalize.ts:295, migration.ts:77, classifier-firestore.ts:282; schema.ts has one call in toNewsletterItem and safeJsonParse has no other caller; extract-text.ts has JSON.parse parseMetadata; migration.ts returns null for non-records; pass-normalize upstream guards already reject arrays. Three FirestoreClient declarations resolve at packages/db/src/firestore-client.ts:11, apps/ingest/src/firestore-client.ts:17, editions/store.ts:100-106; 9 non-mock importers plus firestore-client.mock.ts match the spec list; editions consumers resolve at creator-history.ts:11,243, curate-newsletter.ts:27,193-195,202, pass-write.ts:16,99, creator-history.test.ts:15,185; packages/db/src/index.ts:15-16 exports the canonical service and live layer. Request-body.ts:17-83 and envelope.ts:87-156 contain the duplicate cascade; request-body.test.ts and envelope.test.ts exist; aggregate-terms.test.ts, extract-text.test.ts, schema.test.ts, migration.test.ts, card-function-classifier-firestore.test.ts, creator-history.test.ts, curate-newsletter.test.ts, getDecklistFenceText.test.ts exist. Logic/db/web/ingest package names and test scripts match verification filters. Post-#624 path packages/logic/src/glossary-hygiene.ts:56-62 is absent at current HEAD but matches #624 draft spec and current apps/ingest/src/context/glossary-hygiene.ts:56-62 (assumption 1, F1)."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Most shapes are clear and resolve against code: slugify examples match the specified regex for both policies; record helper signatures and array/JSON/null behavior match plan lines 49, 61, 77 and code in schema.ts/extract-text.ts/migration.ts; Firestore { db: Firestore } shape matches packages/db/src/firestore-client.ts:7-13; CappedStreamErrors and generic readCappedRequestBody signatures are implementable against existing Uint8Array<ArrayBuffer> return type and wrapper error classes. F4 remains: spec line 97 specifies Number.isFinite(declared) && declared > limit for the shared declared-length check; request-body.ts:72 has that guard, but envelope.ts:147 currently uses if (declared > limit), so a non-finite numeric Content-Length such as Infinity or 1e400 changes envelope behavior while spec line 114 and plan line 31 promise no request/error behavior changes."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Test cases 1-9, 12, and 14 are concrete and mostly exact and fail before implementation for new modules or changed paths; case 4 explicitly notes it is a stored-key preservation assertion rather than a new-behavior red test. F2 remains: plan Slice 4 acceptance line 149 requires readChunks/drainChunks to exist only in the shared module and says any added helper tests cover streamed overflow, timeout, cancel, and error mapping, while spec lines 144-147 add capped-stream.test.ts cases only for reading chunks under limit, null body unreadable, and declared Content-Length overflow with a null body. Streamed overflow, timeout cancellation, lock release, and stream/drain read errors are exercised only indirectly through unchanged request-body.test.ts and envelope.test.ts wrapper suites; no direct helper assertions cover them."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Most commands are valid repo commands and match current state: pnpm --filter @pokedojo/logic test, @pokedojo/db test, @pokedojo/ingest test with vitest filters, web test filters, typechecks, pnpm lint/typecheck/test root scripts, and git diff --check; grep patterns exist in repo; at current HEAD grep @pokedojo/FirestoreClient returns 3 declarations and the spec expects 1 after migration; grep firestore-client.js returns the 10 files the spec migrates; client.instance and instance: new Firestore hits all fall in the targeted paths. F2 remains: no verification command checks that the duplicate capped-stream helpers (drainChunks, drainOrFail, drainBodyOrFail, readChunks) were removed from request-body.ts and envelope.ts and exist only in capped-stream.ts, so plan Slice 4 acceptance line 149 is not mechanically verified and an implementer could leave dead local helpers while all listed checks pass."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 175-179 list JSDoc for slugify, SlugifyOptions, SlugifyApostrophePolicy, record helpers, no generated files/migrations/backfills, and require the release/follow-up report to record the next ingest transform run check for apostrophe-containing archetype_profiles, matchup_baselines, and glossary stored slugs, matching plan risk line 162 and ticket follow-up. Historical audit and old plan documents that mention apps/ingest/src/firestore-client.ts are dated records and are not current-state docs this ticket must rewrite; no current-state doc cites that file as live architecture."
+    },
+    {
+      "id": "spec-scope",
+      "status": "fail",
+      "evidence": "F3: spec lines 46, 52, and 112 export isRecord from packages/logic/src/record.ts and the logic root barrel, making a fourth public record helper. Approved plan line 77 decides a three-function record helper set (toRecord, toRecordOrNull, toRecordFromJson), line 23 lists only those three in scope, and line 71 says only pure methods used by multiple workspaces are exported; no spec call site or test imports isRecord. The mandatory normalizeGlossaryKey delegation in spec line 40 is within plan line 22 scope and plan line 114 optional allowance, so it is not a scope expansion. Aside from isRecord, mechanical scope is clear."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "fail",
+      "evidence": "F1: spec line 189 says Open gaps is None and that the #624 prerequisite is recorded in the plan and spec. Plan grep for 624 finds only line 32 (no package-boundary lint work from #624 as a non-goal); plan lines 119, 130, 141, and 152 say every slice depends on nothing; ticket #625 body does not mention #624. #624 is OPEN at stage:spec with only a draft spec, so packages/logic/src/glossary-hygiene.ts:56-62 and its #624 test do not exist in the current tree. The dependency is documented in spec Source line 14, touchpoint line 40, and Verification line 151 with a stop-and-rebase instruction, so it is a documented dependency rather than hidden scope, but the spec does not route the ordering change back to planning and misstates that the plan records it."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter is title matching ticket #625 and plan, status: draft (correct for an initial spec before approval per write-spec), date: 2027-01-01; no Supersedes field and no dated active spec was rewritten. Ticket #625 is OPEN with label stage:spec; branch refactor/625-shared-helpers is checked out at HEAD 6eba1812a74e9f616df9cce3a18a10b03370a82d. Approved plan has status: active and write-plan report outcome pass; plan challenge round 3 was a cap escalation after low grep findings, with fixes present in the approved plan and ticket record."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "location": "docs/specs/2027-01-01-shared-helpers.md:14,40,134,151,189; docs/plans/2027-01-01-shared-helpers.md:32,119,130,141,152",
+      "summary": "The spec adds an external prerequisite on #624 landing and targets the post-#624 path packages/logic/src/glossary-hygiene.ts:56-62, but the approved plan does not record that prerequisite and says every slice has Depends on: none. Trigger: spec line 189 claims the prerequisite is recorded in the plan, while plan line 32 mentions #624 only as a non-goal and plan lines 119, 130, 141, and 152 say Depends on: none; #624 is OPEN at stage:spec with only a draft spec, so the target file and its from-#624 test do not exist in the current worktree. Consequence: an implementer following the approved plan can start #625 before #624 lands and edit the old apps/ingest/src/context/glossary-hygiene.ts, conflicting with #624's move, or follow the spec and be blocked on an ordering decision that was never planned; Open gaps line 189 is factually wrong. Fix direction: route the #624 ordering dependency to write-plan so the plan records it and updates slice Depends-on lines, or explicitly keep it as a spec precondition after human agreement and correct line 189 to say the plan does not yet record it; re-verify packages/logic/src/glossary-hygiene.ts:56-62 after #624 lands before implementation.",
+      "evidence": "gh issue view 624 --repo cdierkens/pokedojo --json number,title,state,labels returns state OPEN and label stage:spec; docs/specs/2027-01-01-package-boundaries.md:42 in the refactor-624-package-boundaries worktree moves apps/ingest/src/context/glossary-hygiene.ts to packages/logic/src/glossary-hygiene.ts unchanged; ls packages/logic/src has no glossary-hygiene.ts at HEAD 6eba1812a74e9f616df9cce3a18a10b03370a82d; current apps/ingest/src/context/glossary-hygiene.ts:56-62 is normalizeGlossaryKey; grep -n 624 docs/plans/2027-01-01-shared-helpers.md returns only line 32; spec line 14 instructs stop and rebase if #624 has not landed and spec line 189 says prerequisite is recorded in the plan and spec."
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-shared-helpers.md:91-103,144-147,149-173",
+      "summary": "Plan Slice 4 acceptance requires readChunks/drainChunks to exist only in the shared module and says added helper tests cover streamed overflow, timeout, cancel, and error mapping, but neither the spec's added capped-stream tests nor its verification commands fully check that acceptance. Trigger: spec lines 144-147 add capped-stream.test.ts cases only for reading chunks under limit, null body unreadable, and declared Content-Length overflow with null body; spec lines 149-173 contain greps for slugify, toRecord, firestore-client.js, the Firestore tag, and .instance, but no check that drainChunks, drainOrFail, drainBodyOrFail, or readChunks definitions were removed from request-body.ts and envelope.ts. Consequence: an implementer could leave duplicate local helper definitions or omit direct edge-case coverage for the shared helper while every listed verification command passes, so plan Slice 4 acceptance line 149 is not proven. Fix direction: add a verification grep for function drainChunks|drainOrFail|drainBodyOrFail|readChunks under apps/web/app/lib and apps/web/app/features/tracker-sync expecting hits only in capped-stream.ts, and add direct capped-stream.test.ts cases for streamed overflow, timeout cancel, lock release, and stream/drain read-error mapping, or explicitly state that unchanged wrapper suites are accepted as that coverage.",
+      "evidence": "Plan line 147 says keep existing tests and add direct shared helper tests if coverage gaps remain; plan line 149 requires readChunks/drainChunks only in the shared module and any added helper tests cover streamed overflow, timeout, cancel, and error mapping. Spec lines 144-147 list only three capped-stream.test.ts scenarios; spec lines 149-173 list 5 grep commands and none names drainChunks/drainOrFail/drainBodyOrFail/readChunks. Current definitions exist at request-body.ts:17-63 and envelope.ts:87-137; existing wrapper tests request-body.test.ts and envelope.test.ts cover overflow/timeout/read error behavior."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-shared-helpers.md:46,52,112; docs/plans/2027-01-01-shared-helpers.md:23,71,77",
+      "summary": "The spec exports a fourth public record helper isRecord from packages/logic/src/record.ts and the logic root barrel, beyond the approved plan's three-function helper set and its export constraint. Trigger: spec line 46 declares export function isRecord, line 52 adds export * from ./record.js, and line 112 lists isRecord among public interface shapes, while plan line 77 decides a three-function set (toRecord, toRecordOrNull, toRecordFromJson), plan line 23 scopes only those three, and plan line 71 says only pure methods used by multiple workspaces are exported; no spec test or migrated call site imports isRecord. Consequence: the public @pokedojo/logic API grows with an unused compatibility surface and diverges from the approved plan. Fix direction: keep isRecord internal to record.ts or do not re-export it from packages/logic/src/index.ts; if a public isRecord is desired, route that addition to the plan before exporting it.",
+      "evidence": "Spec lines 46, 52, 112; plan lines 23, 71, 77, 125; spec touchpoints lines 54-64 list no consumer importing isRecord and spec test cases 5-8 test only toRecord, toRecordOrNull, and toRecordFromJson. grep for isRecord exports in packages/logic/src before implementation finds no existing public isRecord symbol."
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-shared-helpers.md:97,114; apps/web/app/lib/request-body.ts:72; apps/web/app/features/tracker-sync/envelope.ts:147",
+      "summary": "The shared declared Content-Length guard changes envelope.ts behavior for non-finite numeric header values. Trigger: spec line 97 specifies Number.isFinite(declared) && declared > limit, matching request-body.ts:72, while envelope.ts:147 currently checks declared > limit without the finite guard. For an envelope request whose Content-Length parses to Infinity (for example Infinity or 1e400), the current envelope rejects with PayloadTooLargeError, whereas the shared helper skips the declared check and returns decoded body text, or EnvelopeError reason not-json when body is null; no spec test pins this case. Consequence: tracker-sync error behavior changes for malformed declared headers despite plan line 31 and spec line 114 saying request limits and error payload behavior remain unchanged. Fix direction: choose and document one declared-length policy that preserves both consumers, for example make the declared-overflow check explicit in the helper contract or normalize non-finite Content-Length to reject in both wrappers, and add a test for non-finite or huge numeric Content-Length values.",
+      "evidence": "request-body.ts:71-74 has const declared = Number(...); if (Number.isFinite(declared) && declared > limit); envelope.ts:146-148 has const declared = Number(...); if (declared > limit); spec line 97 uses the finite guard; spec line 114 says no public request/response shape or limit changes; plan line 31 says no change to request body limits, drain deadlines, 413/400 route responses, or tracker-sync error payloads; existing envelope.test.ts and request-body.test.ts do not test Infinity or 1e400 headers."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The post-#624 path packages/logic/src/glossary-hygiene.ts:56-62 and packages/logic/src/glossary-hygiene.test.ts will exist as described by the draft #624 spec (move unchanged). They do not exist at HEAD 6eba1812a74e9f616df9cce3a18a10b03370a82d because #624 is OPEN at stage:spec.",
+      "impact": "medium",
+      "validation": "After #624 lands, re-check the moved file path and line numbers and the #624 glossary-hygiene test before implementing #625; update the spec if #624 changes the target."
+    },
+    {
+      "text": "Production Firestore stored-key counts and IDs cited in the plan (119 archetype_profiles with -s- IDs, 1074 matchup_baselines, 66 glossary docs including team-rockets-mewtwo-deck) were not independently queried because this check is static and read-only.",
+      "impact": "medium",
+      "validation": "Run the planned read-only inspection or the required next ingest transform stored-slug comparison during release follow-up; recheck the default policy if stored keys differ."
+    },
+    {
+      "text": "Runtime behavior of the capped stream reader (timeout, cancel, lock release, drain errors) and Effect Layer tag identity after migration were not executed; verification rests on static source inspection and existing test sources.",
+      "impact": "low",
+      "validation": "Run the targeted web request-body, capped-stream, and envelope suites in isolation and the ingest editions/newsletter/curate suites after implementation."
+    }
+  ],
+  "openQuestions": [
+    "Should the #624 prerequisite and post-#624 glossary-hygiene path be recorded in the approved plan via write-plan, or may it remain a spec-level precondition with Open gaps line 189 corrected?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check read the spec and approved plan in full, ticket #625 via gh (treated as data), plan challenge rounds 1-3 and write-plan report, #624 ticket and draft spec in the sibling worktree, all 8 slugify definitions and call sites, all 10 toRecord definitions and call sites, all 3 FirestoreClient declarations and their consumers including editions store, creator-history, curate-newsletter, newsletter pass-write, mock and tests, request-body.ts and envelope.ts plus their tests, logic/db/web/ingest package manifests and scripts, packages/db exports, glossary-hygiene.ts, and report path safety. Risks left open: #624 is unlanded so the post-#624 glossary-hygiene path and test cannot be verified in the current tree; production Firestore slug counts were not queried; runtime stream timing and Layer behavior were not executed; F4 non-finite Content-Length behavior is unpinned by tests. Missing audits: none. What would raise confidence: route or correct the #624 prerequisite wording, add the capped-stream helper grep and direct edge tests to verification and test cases, keep isRecord out of the public root export or plan it, and preserve or explicitly decide the non-finite Content-Length policy; then re-check in a fresh round.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "One medium finding (F1) changes ordering and feasibility because #624 is unlanded and the approved plan says every slice depends on nothing while spec line 189 says the plan records the prerequisite",
+      "Three low findings remain for revise: capped reader acceptance verification/tests (F2), public isRecord export beyond the plan's three-function set (F3), and non-finite Content-Length behavior drift in envelope (F4)",
+      "Unresolved question: whether to route the #624 prerequisite into write-plan or keep it as a spec precondition with corrected Open gaps wording"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

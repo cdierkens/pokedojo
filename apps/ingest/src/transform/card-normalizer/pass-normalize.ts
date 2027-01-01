@@ -1,4 +1,4 @@
-import { cardDocId, DEFAULT_PADDING_WIDTH, DuplicateLiveCodeError, isRetiredSetId, liveAddressableSets, SET_CATALOG, tokenize } from "@pokedojo/logic";
+import { cardDocId, DEFAULT_PADDING_WIDTH, DuplicateLiveCodeError, isRetiredSetId, liveAddressableSets, SET_CATALOG, tokenize, toRecord } from "@pokedojo/logic";
 /**
  * Card Normalizer Pass — transforms raw BQ card/set rows into normalized
  * Firestore-ready documents.
@@ -290,14 +290,6 @@ function tokenizeNameForSearch(name: string): string[] {
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((token) => token.length > 0 && !NAME_STOP_WORDS.has(token));
-}
-
-function toRecord(value: object): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(value)) {
-    out[k] = v;
-  }
-  return out;
 }
 
 // ---------------------------------------------------------------------------

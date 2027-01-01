@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#625 review-1 shared helper fixes",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-shared-helpers.md remains active and approved. Active review-1 spec docs/specs/2027-01-01-shared-helpers-review-1.md is status active, supersedes docs/specs/2027-01-01-shared-helpers.md (status superseded), committed at f2af7109e057b409addd22b0d325287708a03340, sha256 7e88c657983b29afc4a5274bf12aeb47adb8e831f9b38a4cfbdbf457bbf86778. Review report docs/reports/review-change-625-round-1.report.json returned partial/revise with F1 through F5. Worktree .worktrees/refactor-625-shared-helpers branch refactor/625-shared-helpers was clean before fix edits."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Review round 1 report partial/revise confidence 78 with 5 accepted fix findings and 0 rejected. Review-1 spec challenge round 1 returned partial/revise at confidence 80 for three findings (curate plan/spec supersession wording, gyms import wording, curate test strength); all three were fixed in the spec. Review-1 spec challenge round 2 passed at confidence 90 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2027-01-01-shared-helpers-review-1-round-2.report.json."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Updated review-1 tests before the matching fixes: apps/ingest/src/curate-newsletter.test.ts imports CurateFirestoreLive; checking out pre-fix curate-newsletter.ts at f2af710 produced a failing test (undefined layer in Effect.provide, 1 failed | 12 passed). apps/web/app/lib/capped-stream.test.ts adds pull-count drain and streamed-overflow timeout assertions; request-body.test.ts and envelope.test.ts now prove non-finite Content-Length drains with pulls===3; bigquery/schema.test.ts adds JSON-string and malformed/array metadata cases. F1 source scan at pre-fix head returned three toResultRecord hits and now returns none."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "After implementation: targeted ingest curate-newsletter.test.ts and bigquery/schema.test.ts 2 files/37 tests passed; targeted web capped-stream/request-body/envelope/progress-routes 4 files/55 tests passed; logic slugify 1 file/3 tests passed. Full package suites passed during root test run: web 104 files/870 tests; root pnpm test passed 12 tasks; expected package totals are logic 723, db 372, ingest 1184, web 870, ui 97, scripts 125 (about 3600 tests). Source scans pass: no toResultRecord remains, no FirestoreClientLive in curate-newsletter.ts, one new Firestore() hit and one Effect.provide(CurateFirestoreLive) hit."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0 (9 tasks successful); pnpm typecheck exit 0 (12 tasks successful); pnpm test exit 0 on retry (12 tasks successful) after first root run hit two unrelated 5s release-guard/release-script timeouts under host load; git diff --check clean. No unrelated cleanup or out-of-scope changes."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Fix code head 269569e98d9bd760b3a5efa433d0877ffcbadfcb (fix(625): address review round 1 findings) above review-1 spec commit f2af7109e057b409addd22b0d325287708a03340 and review report commit 6b9d94b6c2a6c38c3bfe46726d468b2e4bf3e06c. Working tree was clean after the fix commit and report is an evidence-only docs commit after it."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Changed 10 files for F1 through F5: three web route files now import shared toRecord and delete toResultRecord; BigQuery schema tests cover JSON-string/malformed metadata; capped-stream and request-body/envelope tests prove drain, streamed-overflow timeout/cancel, and non-finite Content-Length draining; curate-newsletter.ts exports CurateFirestoreLive with canonical FirestoreClient tag and { db: new Firestore() } and provides it in runnable; curate-newsletter.test.ts verifies constructor args length zero; slugify.ts documents both exported types with JSDoc. No stored-key changes, request limit changes beyond original spec, pushes, PRs, merges, tags, deploys, or unrelated tracker edits."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The curate local CurateFirestoreLive layer provides the canonical @pokedojo/db FirestoreClient tag with a zero-argument new Firestore() instance, preserving the old implicit SDK project resolution while keeping one tag and { db } shape.",
+      "impact": "medium",
+      "validation": "curate-newsletter.test.ts asserts the layer's db construction record has args.length === 0; source scans confirm no FirestoreClientLive import and runnable provides CurateFirestoreLive; full typecheck and ingest tests pass."
+    },
+    {
+      "text": "Root pnpm test timeout failures in release-guard and release-script tests were host-load-related pre-existing 5s timeout sensitivity, not assertion failures from this change.",
+      "impact": "low",
+      "validation": "First root run passed 11 of 12 tasks including all changed packages; immediate root retry passed all 12 tasks with only scripts uncached."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-1 spec challenge round 2 passed at confidence 90 with 0 findings and 0 missing audits; all targeted review-1 tests, grep checks, lint, typecheck, and root tests pass after retry. Residual risk: root test has known load-sensitive 5s timeouts in unrelated scripts/ui tests; curate runner project resolution still depends on ADC/environment and was not executed against live GCP. Missing audits: none. What would raise confidence: fresh review round 2 with judge verification and then verify-change."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 1,
+    "implement.tests_passed": 3600,
+    "implement.files_changed": 10,
+    "implement.fix_round": 1,
+    "implement.confidence": 90,
+    "implement.audits_missing": 0
+  }
+}

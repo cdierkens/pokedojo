@@ -1,12 +1,30 @@
+import { FirestoreClient } from "@pokedojo/db";
 import { Cause, Effect, Option } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   countCreatorAppearances,
+  CurateFirestoreLive,
   parseDateFlag,
   parseDaysFlag,
   resolveQueryWindow,
 } from "./curate-newsletter.js";
+
+const firestoreConstructions = vi.hoisted(() => {
+  const records: { readonly args: readonly unknown[]; readonly instance: unknown }[] = [];
+  return records;
+});
+
+vi.mock("@google-cloud/firestore", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@google-cloud/firestore")>();
+  class RecordingFirestore extends actual.Firestore {
+    constructor(...args: ConstructorParameters<typeof actual.Firestore>) {
+      super(...args);
+      firestoreConstructions.push({ args, instance: this });
+    }
+  }
+  return { ...actual, Firestore: RecordingFirestore };
+});
 
 describe("parseDateFlag", () => {
   it("parses --date as a UTC date", async () => {
@@ -100,6 +118,20 @@ describe("resolveQueryWindow", () => {
 
     expect(window.since.toISOString()).toBe("2026-05-19T12:00:00.000Z");
     expect(window.until).toBeUndefined();
+  });
+});
+
+describe("CurateFirestoreLive", () => {
+  it("provides implicit SDK Firestore project resolution", async () => {
+    const client = await Effect.runPromise(
+      Effect.gen(function* () {
+        return yield* FirestoreClient;
+      }).pipe(Effect.provide(CurateFirestoreLive)),
+    );
+
+    const construction = firestoreConstructions.find((entry) => entry.instance === client.db);
+    expect(construction).toBeDefined();
+    expect(construction?.args).toHaveLength(0);
   });
 });
 

@@ -6,9 +6,8 @@
  */
 import type { Firestore } from "@google-cloud/firestore";
 
+import { FirestoreClient } from "@pokedojo/db";
 import { Layer } from "effect";
-
-import { FirestoreClient } from "./firestore-client.js";
 
 export interface MockDoc {
   readonly collection: string;

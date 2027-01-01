@@ -8,6 +8,7 @@
  * This module handles HTML parsing only (no network calls).
  * The BrowserScraper service handles fetching the page with WAF bypass.
  */
+import { slugify } from "@pokedojo/logic";
 import * as cheerio from "cheerio";
 
 // --- Types ---
@@ -156,12 +157,4 @@ function extractResourceSlug(url: string, title: string): string {
   // For HTML pages, use the last path segment
   const segments = u.pathname.split("/").filter(Boolean);
   return segments[segments.length - 1] ?? slugify(title);
-}
-
-/** Simple slugify for titles */
-function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 }

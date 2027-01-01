@@ -1,6 +1,7 @@
 /**
  * CLI script to run the decision-trainer pipeline end-to-end (single process).
  */
+import { FirestoreClient, FirestoreClientLive } from "@pokedojo/db";
 import {
   PipelineRunTracker,
   type PipelineTaskPayload,
@@ -14,7 +15,6 @@ import { Effect, Layer, Logger, LogLevel } from "effect";
 import { BigQueryClientLive } from "../bigquery/client.js";
 import { ContextResolverLive } from "../context/context-resolver.js";
 import { DecklistFirestoreClientLive, DecklistSourceLive } from "../context/decklist-source-firestore.js";
-import { FirestoreClient, FirestoreClientLive } from "../firestore-client.js";
 import { PipelineIntermediatesLive } from "../pipeline/intermediates.js";
 import { dispatchPipeline, PipelineTaskDispatcher } from "../pipeline/pipeline-dispatcher.js";
 import { PipelineRunTrackerLive } from "../pipeline/pipeline-tracker-live.js";

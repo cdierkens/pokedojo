@@ -1,7 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from 'react-router';
 
 import { DojoQueries, DojoQueriesLive } from '@pokedojo/db';
-import { computeGymLeaderProgressUpdate } from '@pokedojo/logic';
+import { computeGymLeaderProgressUpdate, toRecord } from '@pokedojo/logic';
 import { GymLeaderContentSchema } from '@pokedojo/types';
 import { Effect, Option, Schema } from 'effect';
 import { useEffect } from 'react';
@@ -61,7 +61,7 @@ export default function GymLeaderRoute() {
 
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data) {
-      const result = toResultRecord(fetcher.data);
+      const result = toRecord(fetcher.data);
       if (typeof result.error === 'object' && result.error !== null && 'message' in result.error) {
         notify(String(result.error.message), { type: 'error' });
       } else if (result.ok) {
@@ -140,10 +140,4 @@ export function meta({ params }: { params: { beltSlug?: string } }) {
     title: `Gym Leader — ${title} Belt`,
     url: `${SITE_URL}/dojo/${belt}/gym-leader`,
   });
-}
-
-function toResultRecord(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-    ? Object.fromEntries(Object.entries(value))
-    : {};
 }

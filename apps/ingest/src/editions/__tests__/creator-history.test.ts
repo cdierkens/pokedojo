@@ -1,5 +1,6 @@
 import type { Firestore } from "@google-cloud/firestore";
 
+import { FirestoreClient } from "@pokedojo/db";
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -12,7 +13,6 @@ import {
   type CreatorHistoryQuerySnapshot,
   makeCreatorHistoryService,
 } from "../creator-history.js";
-import { FirestoreClient } from "../store.js";
 
 function makeDb(initialRows: readonly CreatorAppearance[] = []): {
   readonly added: unknown[];
@@ -182,7 +182,7 @@ describe("CreatorHistory service", () => {
     };
     const layer = CreatorHistoryLive.pipe(
       // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Minimal Firestore mock for unit tests
-      Layer.provide(Layer.succeed(FirestoreClient, { instance: mockDb as unknown as Firestore })),
+      Layer.provide(Layer.succeed(FirestoreClient, { db: mockDb as unknown as Firestore })),
     );
 
     await Effect.runPromise(

@@ -10,6 +10,7 @@
  * - Fields: name, division, placing, tournamentId, decklist
  * - decklist: { pokemon: [{name, set, number, count}], trainer: [...], energy: [...] }
  */
+import { FirestoreClient } from "@pokedojo/db";
 import { cardDocIdFromLiveRef } from "@pokedojo/logic";
 import { Context, Effect, Layer } from "effect";
 
@@ -179,8 +180,6 @@ export const DecklistSourceLive: Layer.Layer<DecklistSource, never, DecklistFire
 // ---------------------------------------------------------------------------
 // DecklistFirestoreClient Live — uses @pokedojo/db Firestore instance
 // ---------------------------------------------------------------------------
-
-import { FirestoreClient } from "../firestore-client.js";
 
 export const DecklistFirestoreClientLive: Layer.Layer<DecklistFirestoreClient, never, FirestoreClient> =
   Layer.effect(

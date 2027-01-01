@@ -1,3 +1,4 @@
+import { slugify } from "@pokedojo/logic";
 import { Effect } from "effect";
 
 import type { PipelineSink, SinkContext, SinkResult } from "../types.js";
@@ -35,8 +36,4 @@ export function createMatchupBaselineSink(db: FirebaseFirestore.Firestore): Pipe
 function isMatchupBaselineDoc(value: unknown): value is MatchupBaselineDoc {
   if (value === null || typeof value !== "object") return false;
   return "archetype" in value && "opponentArchetype" in value && "winPct" in value && "matchCount" in value;
-}
-
-function slugify(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/gu, "-").replace(/^-|-$/gu, "");
 }

@@ -20,6 +20,7 @@ import {
   DiscoverError,
   WorkError,
 } from "@pokedojo/ingest-framework";
+import { slugify } from "@pokedojo/logic";
 import { Effect } from "effect";
 
 import type { BigQueryIngest } from "../bigquery/ingest.js";
@@ -53,14 +54,6 @@ function parseDuration(iso: string): number {
   const minutes = parseInt(match[2] ?? "0", 10);
   const seconds = parseInt(match[3] ?? "0", 10);
   return hours * 3600 + minutes * 60 + seconds;
-}
-
-/** Slugify a string for tags */
-function slugify(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 }
 
 // --- Factory ---

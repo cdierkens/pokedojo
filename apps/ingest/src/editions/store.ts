@@ -1,5 +1,4 @@
-import type { Firestore } from "@google-cloud/firestore";
-
+import { FirestoreClient } from "@pokedojo/db";
 /**
  * EditionStore — Firestore persistence for newsletter editions.
  *
@@ -95,16 +94,6 @@ export const EditionStore = Context.GenericTag<EditionStore>(
   "@pokedojo/EditionStore",
 );
 
-// --- Firestore client tag ---
-
-export interface FirestoreClient {
-  readonly instance: Firestore;
-}
-
-export const FirestoreClient = Context.GenericTag<FirestoreClient>(
-  "@pokedojo/FirestoreClient",
-);
-
 // --- Live implementation ---
 
 const COLLECTION = "newsletter_editions";
@@ -112,7 +101,7 @@ const COLLECTION = "newsletter_editions";
 export const EditionStoreLive = Layer.effect(
   EditionStore,
   Effect.map(FirestoreClient, (client) => {
-    const col = client.instance.collection(COLLECTION);
+    const col = client.db.collection(COLLECTION);
 
     return {
       getEdition: (

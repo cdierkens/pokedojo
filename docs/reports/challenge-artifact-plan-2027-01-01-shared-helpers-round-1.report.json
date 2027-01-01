@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Plan check for 2027-01-01-shared-helpers",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "fail",
+      "evidence": "Compared ticket #625 (read via gh issue view 625 --repo cdierkens/pokedojo --json number,title,state,labels,body; treated as data) with docs/plans/2027-01-01-shared-helpers.md. The plan tracks the four ticket areas (slugify, toRecord, duplicate Firestore client, capped stream reader), the apostrophe behavior decision, test coverage asks, and pnpm lint/typecheck/test done criteria. However the ticket intended outcome 'one FirestoreClient service imported from @pokedojo/db' is not delivered by the plan scope because apps/ingest/src/editions/store.ts:100-106 keeps a third Context.GenericTag with the same @pokedojo/FirestoreClient key and a different { instance: Firestore } shape, and the ticket follow-up 'Confirm no stored slug mismatches appear in the next ingest transform run' is not carried into the plan. See F1 and F4."
+    },
+    {
+      "id": "plan-approach",
+      "status": "fail",
+      "evidence": "Approach is grounded for slugify placement in @pokedojo/logic (packages/logic/package.json depends on effect and @pokedojo/types; apps/web, apps/ingest, and packages/db declare @pokedojo/logic), record helper placement (logic has no dependency on db), and the web-only capped reader. Verified the two slug policies against the eight source definitions: seven use [^a-z0-9]+ (- for apostrophes), aggregate-terms.ts:95-100 strips ['’] first; stored-key examples cynthia-s-garchomp, n-s-zoroark__..., team-rockets-mewtwo-deck follow. But the Firestore claim at lines 62 and 98 that ingest's only difference is an extra comment and FirestoreClient.of on the same tag, and that deleting the duplicate is behavior-preserving and removes same-key tag risk, is false: apps/ingest/src/editions/store.ts:100-106 defines a same-key tag with { instance }, and pass-write.ts:99 plus creator-history.test.ts:185 provide { instance }. See F1."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "All eight slugify line citations resolve (rules-parser.ts:162, limitless-matchup-source.ts:266, youtube-vod-source.ts:160, youtube-creators-source.ts:59, youtube-community-source.ts:108, archetype-profiler/sink.ts:76, aggregate-terms.ts:95, matchup-baseline/sink.ts:40); two use the u flag. All ten toRecord citations resolve (GymLeaderPlayer.tsx:219, getDecklistFenceText.ts:23, creator-history.ts:229, seed.ts:30, bigquery/schema.ts:296, youtube.ts:123, extract-text.ts:47, pass-normalize.ts:295, migration.ts:77, classifier-firestore.ts:282). aggregate-terms.test.ts:73-80 expects bossd/ionod; request-body.test.ts and envelope.test.ts cover header overflow, stream overflow, timeout cancel, lock release/error, null body, and text decode. packages/db/src/index.ts:15 exports both FirestoreClient and FirestoreClientLive. However line 98's claim of only two same-tag FirestoreClient declarations omits apps/ingest/src/editions/store.ts:100-106 (F1), and line 91 cites glossary-hygiene.ts:39 for the apostrophe normalizer while normalizeGlossaryKey is at lines 56-62 and line 39 is the \"boss\" alias string (F3). Production Firestore counts (119/1074/66 docs, 13 other -s- IDs) were not queried by this static check."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Decisions lines 72-76 record five choices with agent attribution and reasons: explicit apostrophes option defaulting to separate, helpers in @pokedojo/logic, three-function record set, capped reader in apps/web/app/lib, and deleting the ingest Firestore client per ticket. The apostrophe policy preserves both stored key sets without migration and matches the seven non-glossary definitions plus the glossary strip definition. No decision contradicts docs/adr (listed 0004-0015 and older files; none governs shared helper placement or FirestoreClient tags) or write-plan rules. The store.ts tag gap is an omitted discovery tracked under F1, not a hidden contradiction of a settled answer."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Ticket #625 explicitly tells the implementer to 'Decide and document apostrophe slug behavior; avoid changing stored keys unless a migration or backfill is planned', and the plan records the two-mode policy with rejected global unification alternatives (lines 74, 78-84), keeps stored keys unchanged, and uses routine reversible code choices. No product, scope, behavior, or hard-to-reverse tradeoff is decided silently; the Firestore deletion is required by the ticket. The missing editions/store.ts tag scope is a factual/scope omission under F1, not an unapproved product decision."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "Slugify failure paths (empty/punctuation return empty string, straight and curly apostrophes under both policies, unicode parity), record coercion paths (null/undefined/primitives/arrays to {} or null, malformed JSON to null, JSON strings and objects), and capped reader paths (declared overflow, streamed overflow, drain deadline/timeout cancel, lock release, missing body unreadable, domain error mapping for RequestBodyError, EnvelopeError, PayloadTooLargeError) are explicit and match the source in request-body.ts and envelope.ts. But the system model at line 42 and line 68 claims all ingest layers and mocks use the db package export and the risk of two same-key Context.GenericTag instances is removed; apps/ingest/src/editions/store.ts:100-106 plus curate-newsletter.ts:194, creator-history.ts:243, pass-write.ts:99, and creator-history.test.ts:185 show a third same-key tag with { instance }. See F1."
+    },
+    {
+      "id": "plan-slices",
+      "status": "fail",
+      "evidence": "Slices 1-4 are vertical, each states Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback or stop; Slice 1/2/3/4 do not depend on each other except the noted shared packages/logic/src/index.ts landing order for Slices 1 and 2. Slice 3 is incomplete: its scope and acceptance (lines 135-137) delete apps/ingest/src/firestore-client.ts and grep for firestore-client.js only, leaving apps/ingest/src/editions/store.ts:100-106 as a third same-key FirestoreClient tag with a different service shape and its consumers/tests untouched (F1). Slice verification also omits a root workspace check (F4)."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Each slice names concrete commands: logic/ingest tests and typechecks plus targeted glossary-refiner tests in Slice 1; logic/db/ingest/web tests and typechecks in Slice 2; firestore-client.js grep plus ingest/db tests and typechecks in Slice 3; targeted request-body/envelope tests, full web tests, web typecheck and lint in Slice 4. Existing request-body.test.ts and envelope.test.ts were inspected and do pin timeout, cancel, lock release, header overflow, stream overflow, null body, and UTF-8 decode. However no slice runs the root pnpm lint, pnpm typecheck, and pnpm test commands required by the plan done criteria (line 19) and ticket constraints, and the ticket follow-up next-transform stored-key check is not planned. See F4."
+    },
+    {
+      "id": "plan-risk",
+      "status": "fail",
+      "evidence": "Risks and stop points (lines 155-161) cover stored slug keys, array/malformed JSON call-site behavior, timing-sensitive stream tests, Firestore tag identity, and normalizeGlossaryKey behavior, and each slice has a rollback or stop line. The Firestore tag risk is understated: deleting apps/ingest/src/firestore-client.ts leaves apps/ingest/src/editions/store.ts:100-106 declaring the same @pokedojo/FirestoreClient key with { instance: Firestore }, so the stated same-key collision risk is not removed and can surface when db FirestoreClientLive ({ db }) is provided to edition consumers. See F1. Production slug counts and next-run behavior remain unverified by this check."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Slices 1 and 2 schedule JSDoc updates on the new slugify and record helpers documenting policies, return behavior, and array rejection. Non-goals rule out migration, new glossary terms, dependency upgrades, and #624 lint work. No ADR is required for a reversible helper extraction, and docs/adr contains no decision that these helpers contradict; GLOSSARY/current-state docs are not changed by removing duplicates."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "fail",
+      "evidence": "The plan includes ## Planning lenses with an API lens and triggers (lines 103-107), reused pieces, and missing shared pieces mapped to slices with acceptance/verification/docs. Most cited reuse resolves: packages/logic/src/index.ts exports the module barrels; packages/db/src/index.ts:15 exports FirestoreClient and FirestoreClientLive; scripts/lib/browser-context-scan.ts:57 has Schema.decodeUnknownOption(Schema.parseJson(Schema.Unknown)) and apps/ingest/src/youtube/transcript-backfill.ts:36 also has decodeUnknownOption; request-body.ts and envelope.ts hold the cited error classes and tests. But packages/logic/src/deck-builder/normalize.ts is cited for the Schema decodeUnknownOption pattern (line 105) and contains no Effect Schema usage, only NFKD string normalization. See F2. No new shared primitive is proposed without inventory or justification; missing pieces slugify, record helpers, and capped-stream helper are mapped to Slices 1, 2, and 4."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Frontmatter has title, status draft, date 2027-01-01, matching filename docs/plans/2027-01-01-shared-helpers.md; write-plan SKILL.md requires status draft before human approval. git ls-files docs/plans/2027-01-01-shared-helpers.md is empty and HEAD ls-tree lists only 2027-01-01-dependency-toolchain.md, so this is a new draft and rewrites no earlier dated record. Artifact SHA-256 cd0fe7bcb2e8b0f8122a9f9d96a293f869c12efdd02c57ae3e98fe31c1523b40. Worktree HEAD f942d4171faa28bfab87e2cd58667950e789e52b on refactor/625-shared-helpers. No prior challenge report exists for key 2027-01-01-shared-helpers. docs/reports resolves to a real in-repo directory with no symlink components, destination challenge-artifact-plan-2027-01-01-shared-helpers-round-1.report.json did not exist and is not a symlink, and the report is written atomically through a new exclusive temp file linked into place inside docs/reports."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "location": "docs/plans/2027-01-01-shared-helpers.md:14-15, 22-24, 42, 62, 68, 98, 132-141; apps/ingest/src/editions/store.ts:100-106",
+      "summary": "The plan treats FirestoreClient as declared twice and claims deleting apps/ingest/src/firestore-client.ts leaves one service tag and that all ingest layers and mocks use the db package export. Location: ticket-scope/outcome lines 14-15 and 24, behavior lines 42 and 68, approach line 62, repo facts line 98, Slice 3 lines 135-138. Trigger: apps/ingest/src/editions/store.ts:100-106 declares a third Context.GenericTag named FirestoreClient with the same string key @pokedojo/FirestoreClient but an incompatible { instance: Firestore } shape; its consumers and providers are curate-newsletter.ts:27/194, editions/creator-history.ts:11/243, transform/newsletter/pass-write.ts:16/99, and editions/__tests__/creator-history.test.ts:15/185. Consequence: accepting the plan leaves two distinct GenericTag instances sharing the same key and different service shapes, so the intended outcome of one FirestoreClient service imported from @pokedojo/db is not achieved, the stated tag-collision risk is not removed, and providing the db FirestoreClientLive ({ db }) to edition consumers expecting { instance } fails at runtime. The Slice 3 import count also says 10 ingest imports plus firestore-client.mock.ts, while the repo has 9 non-mock importers plus the mock (10 files total). Fix direction: inventory all three declarations and extend Slice 3 to migrate editions/store.ts and its consumers/tests onto the db { db } FirestoreClient, or record an explicit decision to keep the edition service separate with a distinct tag key so no same-key collision remains; correct the import count and update the Slice 3 grep acceptance to include editions/store.ts.",
+      "evidence": "grep -rn '@pokedojo/FirestoreClient' apps packages shows apps/ingest/src/editions/store.ts:104-105 (interface FirestoreClient { readonly instance: Firestore } at :100-102), packages/db/src/firestore-client.ts:11 ({ readonly db: Firestore }, Layer.sync :13), and apps/ingest/src/firestore-client.ts:17 ({ readonly db: Firestore }, Layer.sync :22-24). apps/ingest/src/transform/newsletter/pass-write.ts:99 provides Layer.succeed(FirestoreClient, { instance: db }); apps/ingest/src/editions/__tests__/creator-history.test.ts:185 provides { instance: mockDb }; apps/ingest/src/curate-newsletter.ts:194 constructs new Firestore() and passes it as instance. grep -rn 'firestore-client.js' apps/ingest/src lists 10 files: context/decklist-source-firestore.ts, firestore-client.mock.ts, handlers/transform.ts, index.ts, pipeline/intermediates.ts, pipeline/layers.ts, scripts/run-decision-trainer.ts, scripts/run-glossary-define.ts, scripts/run-glossary-refiner.ts, youtube.ts."
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "location": "docs/plans/2027-01-01-shared-helpers.md:105",
+      "summary": "Planning lenses cites packages/logic/src/deck-builder/normalize.ts as a Schema decodeUnknownOption pattern, but that file contains no Effect Schema code. Location: Planning lenses Reused pieces line 105. Trigger: reading packages/logic/src/deck-builder/normalize.ts shows only normalizeCardQueryTokens and normalizeCardSearchText string normalization (NFKD, apostrophe and punctuation regex); grep for decodeUnknownOption finds no hit under packages/logic, while the cited pattern exists at scripts/lib/browser-context-scan.ts:57 and apps/ingest/src/youtube/transcript-backfill.ts:36. Consequence: reuse evidence does not resolve to the described repo piece, failing the plan-reuse rule and misdirecting implementers to the wrong pattern reference; the approach remains feasible because the pattern exists elsewhere. Fix direction: drop packages/logic/src/deck-builder/normalize.ts from the decodeUnknownOption reuse list or replace it with scripts/lib/browser-context-scan.ts:57 and apps/ingest/src/youtube/transcript-backfill.ts:36; cite normalize.ts only for pure-module layout if needed.",
+      "evidence": "packages/logic/src/deck-builder/normalize.ts lines 1-23 define normalizeCardQueryTokens and normalizeCardSearchText only; grep -rn 'decodeUnknownOption' packages/logic scripts apps/ingest returns scripts/lib/browser-context-scan.ts:57 and apps/ingest/src/youtube/transcript-backfill.ts:36 only. normalize.ts line 15 uses NFKD normalization, not Schema."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "location": "docs/plans/2027-01-01-shared-helpers.md:91",
+      "summary": "The plan cites apps/ingest/src/context/glossary-hygiene.ts:39 for the apostrophe-stripping glossary key normalizer, but line 39 is the \"boss\" entry in RETIRED_GLOSSARY_ALIASES. Location: Repo facts line 91. Trigger: nl -ba apps/ingest/src/context/glossary-hygiene.ts shows line 39 is \"boss\" and normalizeGlossaryKey is at lines 56-62 with .replace(/['’]/g, \"\"). Consequence: the citation does not resolve to the described fact, though the fact itself is true and the behavior is otherwise verified. Fix direction: change the citation to apps/ingest/src/context/glossary-hygiene.ts:56-62.",
+      "evidence": "nl -ba apps/ingest/src/context/glossary-hygiene.ts: line 39 '\"boss\",'; lines 56-62 'export function normalizeGlossaryKey(value: string): string { ... .replace(/[\\'’]/g, \"\") ... }'. Plan line 91: 'apps/ingest/src/context/glossary-hygiene.ts:39 has the same apostrophe-stripping key normalizer'."
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "location": "docs/plans/2027-01-01-shared-helpers.md:19, 110-154, 155-161, 165",
+      "summary": "No slice verification runs the root pnpm lint, pnpm typecheck, and pnpm test commands that the plan and ticket done criteria require, and the ticket follow-up to confirm no stored slug mismatches in the next ingest transform run is not carried into the plan. Location: done criteria line 19, Slice 1-4 Verification lines 118, 127, 138, 148, Risks lines 155-161, Open questions line 165. Trigger: slice Verification commands are package-filtered tests plus logic/ingest/web typechecks and web lint; ticket #625 constraints require pnpm lint, pnpm typecheck, and pnpm test pass and its Follow-up asks to confirm no stored slug mismatches in the next ingest transform run. Consequence: a workspace-wide lint/typecheck/test failure outside the named package commands or a stored-key mismatch on the next transform has no planned verification or stop point, causing late rework. Fix direction: add a final or per-slice verification command such as pnpm lint && pnpm typecheck && pnpm test, and record the post-merge next-transform slug comparison in the plan's verification, rollout, or risks section.",
+      "evidence": "Ticket #625 body Constraints and done criteria: 'pnpm lint, pnpm typecheck, and pnpm test pass'; Follow-up: '- [ ] Confirm no stored slug mismatches appear in the next ingest transform run.' Plan line 19 repeats the root commands. Slice verification lines 118, 127, 138, 148 list only package-filtered tests, typechecks, web lint, and grep; grep for 'pnpm lint' in the plan matches only line 19."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The plan's production Firestore inspection facts (archetype_profiles 119 docs with cynthia-s-garchomp, n-s-zoroark and 13 other -s- IDs; matchup_baselines 1074 docs including n-s-zoroark__...; glossary 66 docs including team-rockets-mewtwo-deck with confidence extracted) were not independently queried because this check is static read-only.",
+      "impact": "medium",
+      "validation": "Run the planned read-only Firestore query or the stated next-transform comparison during implementation; if the counts differ, recheck the rejected-alternative rationale before fixing the default policy."
+    },
+    {
+      "text": "The checked artifact is the untracked draft docs/plans/2027-01-01-shared-helpers.md in worktree refactor-625-shared-helpers at HEAD f942d4171faa28bfab87e2cd58667950e789e52b; status draft is correct before human approval.",
+      "impact": "low",
+      "validation": "git ls-files returns no entry for the plan and HEAD ls-tree contains only 2027-01-01-dependency-toolchain.md under docs/plans; write-plan SKILL.md lines 162 and 172 require status draft until approval."
+    },
+    {
+      "text": "Effect runtime behavior for two Context.GenericTag instances sharing the same key with different service shapes was not executed; the collision finding rests on static source inspection and Effect service tag semantics.",
+      "impact": "low",
+      "validation": "Inspect Context.GenericTag/Layer context behavior or run a focused ingest test providing db FirestoreClientLive to edition consumers after migration."
+    }
+  ],
+  "openQuestions": [
+    "Should apps/ingest/src/editions/store.ts migrate to the @pokedojo/db FirestoreClient ({ db: Firestore }) shape across store.ts and its consumers/tests, or should the edition service keep a separate shape under a distinct tag key to avoid the same-key collision?"
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static check verified all 12 plan checklist ids against the plan, ticket #625, audit F3/candidate 5, passing audit challenge round 3, all 8 slugify and 10 toRecord definitions, packages/logic, packages/db, apps/web and apps/ingest manifests, Firestore client declarations including the missed editions/store.ts third tag, request-body.ts and envelope.ts plus their tests, glossary-hygiene.ts, aggregate-terms tests, planning lens citations, and frontmatter/status. Risks left open: the third same-key FirestoreClient tag with an incompatible { instance } shape remains outside Slice 3 scope; production Firestore slug counts were not queried; root lint/typecheck/test and next-transform slug comparison are not scheduled in any slice; stream timeout/cancel timing behavior is not executed under static checking. Missing audits: none. What would raise confidence: add editions/store.ts and its consumers/tests to Slice 3 (or rename its tag with a recorded decision), correct the two citation/count defects, add root verification and next-transform slug check, and re-check in a fresh round.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "One high finding remains: Slice 3 omits the third same-key @pokedojo/FirestoreClient tag in apps/ingest/src/editions/store.ts with an incompatible { instance } shape, so the plan's one-service-tag outcome and risk claim are false (F1)",
+      "Three low findings remain: invalid normalize.ts reuse citation (F2), wrong glossary-hygiene.ts line citation (F3), and missing root pnpm lint/typecheck/test plus next-transform slug check verification (F4)",
+      "Round 1 revise at confidence 62; a fresh check is needed after revision, and production Firestore slug counts were not independently verified"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 62,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

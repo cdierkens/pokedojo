@@ -66,6 +66,12 @@ describe("extractTextFromItem", () => {
     expect(result).toBe("Prize mapping is key");
   });
 
+  it("returns undefined for missing, non-record, and malformed metadata", () => {
+    expect(extractTextFromItem({ content_type: "post", metadata: null, title: "" })).toBeUndefined();
+    expect(extractTextFromItem({ content_type: "post", metadata: [], title: "" })).toBeUndefined();
+    expect(extractTextFromItem({ content_type: "post", metadata: "{bad", title: "" })).toBeUndefined();
+  });
+
   it("skips title when empty", () => {
     const result = extractTextFromItem({
       content_type: "article",

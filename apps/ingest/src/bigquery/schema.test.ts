@@ -168,6 +168,32 @@ describe("toNewsletterItem — URL resolution", () => {
   });
 });
 
+describe("toNewsletterItem — JSON metadata", () => {
+  it("parses JSON-string metadata fields", () => {
+    const row = makeRow({
+      metadata: JSON.stringify({
+        canonicalUrl: "https://example.com/canonical",
+        channel_name: "Test Channel",
+        summary: "String metadata summary",
+      }),
+    });
+
+    const item = toNewsletterItem(row);
+    expect(item.url).toBe("https://example.com/canonical");
+    expect(item.creatorName).toBe("Test Channel");
+    expect(item.summary).toBe("String metadata summary");
+  });
+
+  it.each(["{bad", "[1,2]"])("falls back for malformed or non-record metadata string %s", (metadata) => {
+    const row = makeRow({ metadata, title: "Fallback Title" });
+
+    const item = toNewsletterItem(row);
+    expect(item.summary).toBe("Fallback Title");
+    expect(item.creatorName).toBeUndefined();
+    expect(item.url).toBe("https://reddit.com/r/pkmntcg/comments/abc123");
+  });
+});
+
 describe("toRawItemRow → toNewsletterItem round trip", () => {
   it("preserves YouTube creator metadata", () => {
     const item: EnrichedNewsletterItem = {

@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Spec check round 3 for 2027-01-01-shared-helpers",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Read docs/specs/2027-01-01-shared-helpers.md (SHA-256 77f45d25d32a0301835883477cb7583ed2a0cd0f07e588723b7f5cb5ed8cbf21) and docs/plans/2027-01-01-shared-helpers.md (SHA-256 a5bcc17f6e655358e7e8804a410eb6c627a934fc3d475b5cf30180ad9d27595d) in full at HEAD 6eba1812a74e9f616df9cce3a18a10b03370a82d. All four approved slices trace: Slice 1 slugify with separate/strip policies, exports, eight ingest definitions, normalizeGlossaryKey delegation and aggregate-terms test (spec lines 22-41, 119-134); Slice 2 three record helpers with all ten call sites and cases 5-10 (lines 43-65, 135-141); Slice 3 deletion of all three FirestoreClient declarations, nine non-mock importers plus mock, editions store/creator-history/curate/pass-write/tests and new store.test.ts (lines 67-89, 142-143); Slice 4 capped stream reader extraction with wrappers and direct helper tests (lines 91-103, 144-153). Plan non-goals and post-release next-transform stored-slug check are carried at spec lines 14-18, 105-115, 182-186. Prior round 2 finding S2-F1 is addressed: spec lines 14 and 196 now name the approved #624 plan docs/plans/2027-01-01-package-boundaries.md Risks and Slice 2, and the sibling #624 worktree plan (SHA-256 9c237043c3a6826b51500273b969b154cd6f7af2a2f310d22cdc004d1e556c3f) line 179 records landing #624 before #625 while Slice 2 lines 142-148 move glossary-hygiene.ts and tcg-glossary.ts. No plan scope is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No unauthorized product or scope decision found. The #624 ordering dependency is documented in Source line 14 with a stop-blocked and rebase instruction that routes path changes back to spec instead of editing the old app path, and the ordering record exists in the approved #624 plan. The non-finite Content-Length policy at spec lines 97 and 151-153 is an explicit tested rule (Number(content-length) > limit drains and fails tooLarge, rejecting Infinity/1e400 in both consumers, NaN falling through), resolving the round 1 F4 ambiguity against current request-body.ts:72 Number.isFinite guard and envelope.ts:147 plain comparison. Mandatory normalizeGlossaryKey delegation produces identical output to current apps/ingest/src/context/glossary-hygiene.ts:56-62 and is within plan line 22 scope. No new design gap left for implementation to decide."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified at HEAD 6eba1812a74e9f616df9cce3a18a10b03370a82d. Eight local slugify definitions resolve at rules-parser.ts:162, limitless-matchup-source.ts:266, youtube-vod-source.ts:160, youtube-creators-source.ts:59, youtube-community-source.ts:108, archetype-profiler/sink.ts:76, aggregate-terms.ts:95 (strips straight/curly apostrophes matching strip policy), matchup-baseline/sink.ts:40. Current apps/ingest/src/context/glossary-hygiene.ts:56-62 is normalizeGlossaryKey; #624 approved plan Slice 2 moves it to packages/logic/src/glossary-hygiene.ts and the #624 spec adds glossary-hygiene.test.ts (absent at HEAD because #624 is OPEN at stage:spec, assumption 1). Ten local toRecord definitions resolve at GymLeaderPlayer.tsx:219, getDecklistFenceText.ts:23, creator-history.ts:229, seed.ts:30, schema.ts:296, youtube.ts:123, extract-text.ts:47, pass-normalize.ts:295, migration.ts:77, card-function-classifier-firestore.ts:282; call-site shapes match chosen helpers (schema.ts safeJsonParse only used by toRecord, extract-text.ts parseMetadata has the local JSON.parse path, pass-normalize.ts has upstream array/object guards at lines 149-168, migration.ts returns null for non-records, classifier normalizes only non-null object items). Three FirestoreClient tag declarations resolve at packages/db/src/firestore-client.ts:11, apps/ingest/src/firestore-client.ts:17, editions/store.ts:100-106; nine non-mock importers plus firestore-client.mock.ts match spec lines 70-80; editions consumers match creator-history.ts:11,243, curate-newsletter.ts:27,193-195,202, pass-write.ts:16,99, creator-history.test.ts:15,185; packages/db/src/index.ts:15-16 exports FirestoreClient and FirestoreClientLive; packages/logic/package.json has effect dependency and apps/web, apps/ingest, packages/db declare @pokedojo/logic. Duplicate request-body.ts:17-83 and envelope.ts:87-156 cascades match spec section 4; request-body.test.ts, envelope.test.ts, aggregate-terms.test.ts, extract-text.test.ts, schema.test.ts, migration.test.ts, card-function-classifier-firestore.test.ts, curate-newsletter.test.ts exist; store.test.ts, capped-stream.ts, capped-stream.test.ts, slugify.ts, record.ts are correctly named as new. Package scripts match verification filters."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes are unambiguous and implementable: spec lines 24-30 define SlugifyApostrophePolicy, SlugifyOptions and slugify with default separate; all eight stated slugify examples match the specified regex for both policies including unicode punctuation, empty and repeated separator inputs. Spec lines 45-51 keep isRecord internal and export only toRecord, toRecordOrNull, toRecordFromJson; Schema.decodeUnknownOption(Schema.parseJson(Schema.Unknown)) matches an existing repo pattern at scripts/lib/browser-context-scan.ts:57 and yields null for invalid JSON, JSON null, arrays and primitives; Firestore shape is packages/db/src/firestore-client.ts:7-13 { db: Firestore }; CappedStreamErrors<E> and readCappedRequestBody<E> map cleanly onto existing RequestBodyError, EnvelopeError and PayloadTooLargeError factories at request-body.ts:14-15 and envelope.ts:77,82,85 with Uint8Array<ArrayBuffer> return; wrapper error messages and reasons match current code. Round 1 F3 remains fixed with internal isRecord."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Test cases 1-15 are concrete and mechanically exact: cases 1-3 cover both apostrophe policies, unicode punctuation, repeated and edge separators; case 4 preserves the existing Boss\u2019d/Iono'd assertions and adds team rocket's mewtwo deck; cases 5-8 pin copy identity, non-record rejection, JSON object parsing and malformed/array/nullish rejection; case 9 pins null, empty array and malformed metadata returning undefined plus valid string JSON; case 10 names existing consumer suites; case 11 names source scan; case 12 pins EditionStoreLive with { db } and both newsletter_editions and runs subcollection writes matching store.ts:161-165, failing before against local { instance } shape at store.ts:100-106,115; case 13 pins greps and existing suites; case 14 now directly covers chunk reading under limit, null body, declared overflow with null body, streamed overflow drain with lock release and no cancel, 20 ms deadline cancel, and stream read error unreadable; existing wrapper suites cover drain read errors. Prior round 2 finding S2-F2 is addressed: case 15 at spec lines 151-153 now uses MAX_REQUEST_BODY_BYTES for request-body.test.ts (exported at request-body.ts:5 and imported at request-body.test.ts:8) and MAX_BODY_BYTES for envelope.test.ts (envelope.ts:8 and envelope.test.ts:5), pins exact header values Infinity and abc, and states the too-large result after the declared-overflow drain. The request-body Infinity case fails before current Number.isFinite guard at request-body.ts:72."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All listed commands are repo commands with valid package filters and scripts: @pokedojo/logic, @pokedojo/db, @pokedojo/ingest, and web define test and typecheck scripts; root package.json defines turbo lint, typecheck and test; vitest filter syntax matches existing suites including apps/ingest/src/curate-newsletter.test.ts and transform/newsletter/__tests__. Static replay at HEAD shows the greps target real occurrences: slugify finds eight definitions, toRecord finds ten, drainChunks|readChunks finds request-body.ts and envelope.ts which the spec expects removed from there into capped-stream.ts, firestore-client.js finds the ten migrated files, @pokedojo/FirestoreClient finds the three declarations expected to reduce to packages/db/src/firestore-client.ts:11, and client.instance/instance: new Firestore finds three occurrences all in targeted paths. Expected outcomes and git diff --check are stated."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 182-186 require JSDoc on slugify, SlugifyOptions, SlugifyApostrophePolicy, isRecord, toRecord, toRecordOrNull and toRecordFromJson; state no other docs, generated files, migrations or backfills; and require the release/follow-up report to record the next ingest transform run check confirming no stored-slug mismatches for apostrophe-containing archetype_profiles, matchup_baselines and glossary terms. This matches plan risk line 162 and ticket #625 Follow-up checkbox. No current-state doc cites the deleted ingest Firestore client as live architecture."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays within the four approved plan slices and non-goals. isRecord remains internal per spec lines 46, 112, 184, matching plan lines 23, 71, 77. Mandatory normalizeGlossaryKey delegation is within plan line 22 scope and line 114 allowance. store.test.ts, capped-stream.test.ts and case 15 additions are within Slice 3 and Slice 4 test scope. Post-release slug check comes from plan risk line 162 and ticket follow-up. No duplicate helper remains planned, no new package or dependency change is introduced, and no migration/backfill is added."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps line 196 states none and records the #624 ordering dependency in docs/plans/2027-01-01-package-boundaries.md Risks and Slice 2. Source line 14 names the expected post-#624 package/logic paths, instructs rebase on main after #624 lands, and stops blocked with route-back-to-spec if #624 has not landed or moved helpers differently. #624 is OPEN at stage:spec with an approved package-boundaries plan whose Risks line 179 records landing #624 before #625 and whose Slice 2 moves both glossary helpers. Prior round 1 F1 and round 2 S2-F1 citation issues are resolved; no hidden gap found."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Spec frontmatter lines 1-5 has title matching ticket #625 and plan, status: draft (correct before approval), date: 2027-01-01. Spec file is untracked at HEAD 6eba1812a74e9f616df9cce3a18a10b03370a82d and revised across challenge rounds without rewriting an active dated record. Ticket #625 is OPEN with label stage:spec. Branch refactor/625-shared-helpers is at HEAD 6eba1812a74e9f616df9cce3a18a10b03370a82d; approved plan has status: active and write-plan report outcome pass. This check modified no code, ticket, plan, spec or other docs."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The post-#624 paths packages/logic/src/glossary-hygiene.ts:56-62, packages/logic/src/tcg-glossary.ts and packages/logic/src/glossary-hygiene.test.ts will exist as described by the approved #624 package-boundaries plan (SHA-256 9c237043c3a6826b51500273b969b154cd6f7af2a2f310d22cdc004d1e556c3f) and draft #624 spec. They are absent at HEAD 6eba1812a74e9f616df9cce3a18a10b03370a82d because #624 is OPEN at stage:spec.",
+      "impact": "medium",
+      "validation": "After #624 lands, verify moved paths, line numbers and glossary-hygiene test before implementing #625; follow spec line 14 stop-blocked instruction if paths differ."
+    },
+    {
+      "text": "Production Firestore stored-key counts and IDs cited in plan Repo facts (119 archetype_profiles with -s- IDs, 1074 matchup_baselines, 66 glossary docs including team-rockets-mewtwo-deck) were not independently queried because this check is static and read-only.",
+      "impact": "medium",
+      "validation": "Run the planned read-only inspection or the required next ingest transform stored-slug comparison during release follow-up; recheck slug policies if stored keys differ."
+    },
+    {
+      "text": "Runtime behavior of the capped stream reader (timeout, cancel, lock release, drain errors), Effect Layer tag identity after migration, and new tests were not executed; verification rests on static source and manifest inspection.",
+      "impact": "low",
+      "validation": "Run targeted web request-body, capped-stream and envelope suites plus ingest editions/newsletter/curate suites and typechecks after implementation."
+    },
+    {
+      "text": "Spec line 97 intentionally normalizes request-body non-finite Content-Length handling from the current Number.isFinite guard to declared > limit rejection matching envelope and is pinned by test case 15 in both suites.",
+      "impact": "low",
+      "validation": "Confirm the new request-body Infinity case fails before implementation and both new cases pass after, with no route test depending on Infinity headers falling through."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static round 3 check read the revised spec (SHA-256 77f45d25d32a0301835883477cb7583ed2a0cd0f07e588723b7f5cb5ed8cbf21), approved #625 plan and approved #624 plan, ticket #625 via gh as data, round 1 and round 2 spec reports, write-plan report, all eight slugify definitions and call sites, all ten toRecord definitions and call sites, all three FirestoreClient declarations and consumers including editions store, creator-history, curate-newsletter, newsletter pass-write, mock and tests, request-body.ts and envelope.ts plus both test suites, package manifests and scripts, packages/db exports and cross-package logic dependencies, and report path safety. Both prior round 2 findings were verified addressed: S2-F1 now names the #624 plan and its Risks/Slice 2 record, and S2-F2 now pins exact limit constants, header values and drained-body outcome in case 15. Risks left open: #624 is unlanded so post-#624 paths and test cannot be verified in the current tree; production Firestore slug counts were not queried; runtime stream timing, Layer behavior and new tests were not executed; request-body non-finite Content-Length now rejects by explicit policy and must be proven by the new test. Missing audits: none. What would raise confidence: #624 landing and a fresh line re-check before implementation, then executing the listed verification commands after implementation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "All ten spec checklist checks pass with no supported findings; both prior round 2 low findings (S2-F1 citation wording and S2-F2 nonexistent MAX_BODY_BYTES limit/wording in case 15) are verified addressed.",
+      "Confidence 90 is above the default 80 threshold, no required audit is missing, no checklist check is not_run, no open question remains, and uncertainty is medium rather than high.",
+      "This is a pass, not a third consecutive revise, so the round cap does not apply; artifact is clear for the human spec approval gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

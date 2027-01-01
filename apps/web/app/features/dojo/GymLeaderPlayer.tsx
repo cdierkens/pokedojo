@@ -1,7 +1,7 @@
 import type { GymLeaderContext } from '@pokedojo/logic';
 import type { GymLeaderContent } from '@pokedojo/types';
 
-import { gymLeaderMachine } from '@pokedojo/logic';
+import { gymLeaderMachine, toRecord } from '@pokedojo/logic';
 import { Button } from '@pokedojo/ui';
 import { useActor } from '@xstate/react';
 import { useEffect, useState } from 'react';
@@ -214,11 +214,4 @@ function GymLeaderResults({ beltSlug, ctx, title }: { beltSlug: string; ctx: Gym
       </div>
     </div>
   );
-}
-
-function toRecord(value: unknown): Record<string, unknown> {
-  if (typeof value === 'object' && value !== null) {
-    return Object.fromEntries(Object.entries(value));
-  }
-  return {};
 }

@@ -1,3 +1,4 @@
+import { toRecord } from "@pokedojo/logic";
 import { isValidElement, type ReactNode } from "react";
 
 /**
@@ -18,10 +19,4 @@ export function getDecklistFenceText(children: ReactNode): null | string {
   }
   const text = props.children;
   return typeof text === "string" ? text : null;
-}
-
-function toRecord(value: unknown): Record<string, unknown> {
-  if (typeof value !== "object" || value === null) return {};
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-  return value as Record<string, unknown>;
 }

@@ -5,6 +5,7 @@
  * Pulls clusters from passOutputs["cluster"] and items from rawItems.
  * Queries creator history from Firestore to avoid over-featuring creators.
  */
+import { FirestoreClient } from "@pokedojo/db";
 import { Effect, Layer, Schema } from "effect";
 
 import type { CreatorAppearance } from "../../editions/creator-history.js";
@@ -13,7 +14,6 @@ import type { Pass, PassContext } from "../types.js";
 
 import { toNewsletterItem } from "../../bigquery/schema.js";
 import { CreatorHistory, CreatorHistoryLive } from "../../editions/creator-history.js";
-import { FirestoreClient } from "../../editions/store.js";
 import { GeminiServiceLive } from "../../summarize/gemini.js";
 import { NewsletterEditionSchema } from "../../summarize/types.js";
 import { writeEdition } from "../../summarize/write.js";
@@ -96,7 +96,7 @@ function loadCreatorHistory(
     return yield* service.getRecentAppearances(HISTORY_LOOKBACK_WEEKS);
   }).pipe(
     Effect.provide(CreatorHistoryLive.pipe(
-      Layer.provide(Layer.succeed(FirestoreClient, { instance: db })),
+      Layer.provide(Layer.succeed(FirestoreClient, { db })),
     )),
     Effect.mapError(
       (e) => new PassExecutionError({ message: String(e), pass: "write" }),

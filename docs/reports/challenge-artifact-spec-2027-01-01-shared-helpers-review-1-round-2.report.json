@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Spec check round 2 for 2027-01-01-shared-helpers-review-1",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Read spec docs/specs/2027-01-01-shared-helpers-review-1.md (SHA-256 3a28d48be7bdd0e3e7ae5c31f0b4dd9dec4a8dfe51c258ab526f19a40aae9f2a), original spec docs/specs/2027-01-01-shared-helpers.md (SHA-256 d2e62e158a31fc5c71a09dea72da89895e9a29df2bb7bba384497c654957daa3), approved plan docs/plans/2027-01-01-shared-helpers.md (SHA-256 a5bcc17f6e655358e7e8804a410eb6c627a934fc3d475b5cf30180ad9d27595d), review round 1 (SHA-256 05c46e9d398cca390b1d231d42153d1184ae83b0abf8ed1f0cc82348fc041fcb), ticket #625, and implementation report at code head 2a7c1a44edaa23a615b71f70e5eb9dd0ce68957c / HEAD 6b9d94b. Prior F1 is resolved: Source lines 16-17 explicitly supersede original spec line 86 and plan Slice 3 curate FirestoreClientLive mechanism, grounded in plan non-goal line 34 and risk line 160, and inherited-requirements line 20 carves out the F4 supersession instead of claiming all original sections unchanged. All five review fixes trace to approved plan behavior and ticket criteria."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "F1-F3 and F5 are mechanical migrations, tests, and JSDoc. F4 keeps curate's prior implicit new Firestore() target resolution while adopting the canonical @pokedojo/db FirestoreClient tag and { db } shape; the mechanism supersession of plan line 79/137 and original spec line 86 is now explicitly recorded in Source rather than silently reversed, and review report F4 routed this choice to write-spec. No new product behavior or unrecorded scope decision."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Rechecked at 2a7c1a4. Route call sites and helper deletions match current files: gyms.$gymSlug.$scenarioSlug.tsx:161 and 218-222 with no @pokedojo/logic import, so line 31's add-import instruction is right; dojo.$beltSlug.$kataSlug.tsx:74 and 208-212 with @pokedojo/logic import at line 4; dojo.$beltSlug.gym-leader.tsx:64 and 145-149 with @pokedojo/logic import at line 4. bigquery/schema.ts:125 uses toRecordFromJson(row.metadata) ?? {} and makeRow defaults match case 17. capped-stream.ts implements drainChunks/drainOrFail/readChunks; request-body.ts and envelope.ts delegate and expose the expected error shapes. curate-newsletter.ts currently imports FirestoreClientLive at line 1 and provides it at line 198; packages/db/src/firestore-client.ts:11 declares the canonical tag and firestore.ts:15-26 pins projectId pokemon-496719 through getDb, confirming the F4 premise. packages/logic/src/slugify.ts has JSDoc only on slugify, confirming F5 scope. All named test files exist."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "No persisted data, request/response, or stored slug changes. CurateFirestoreLive is a concrete exported Layer value whose { db: Firestore } shape matches packages/db/src/firestore-client.ts:7-13 and uses new Firestore() with no explicit project/database. Shared toRecord semantics and array fallback are stated, including route caller behavior. No shape ambiguity remains."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Prior F3 is resolved. Case 18 now specifies a vi.hoisted recorder plus vi.mock('@google-cloud/firestore') factory subclassing the real Firestore (v8.6.0 exports class Firestore in build/src/index.js:355,1519) to record each construction's args and instance; the mock is hoisted before the static curate import, so eager top-level new Firestore() in CurateFirestoreLive is captured, and the test finds the recorded instance matching client.db and asserts args.length === 0. It fails before the fix because CurateFirestoreLive is missing and the old getDb-backed layer constructs with explicit options; paired source greps pin runnable wiring. Case 17 F2 assertions match schema.ts toNewsletterItem and resolveItemUrl with makeRow defaults. Case 14/15 F3 high-water-mark-0 pull streams remain technically sound for drain pulls, timeout cancel, and non-finite Content-Length drain before too-large; existing suite cases are retained. Case 16 source scan currently finds the three route helpers and progress-routes.test.ts imports all three routes. Case 19 manual JSDoc inspection is appropriate."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "All commands use existing repo scripts (logics/db/ingest/web test and typecheck, root lint/typecheck/test, git diff --check). New static checks match post-fix expectations: grep FirestoreClientLive in curate exits 1 after removing the import, grep new Firestore() finds the single CurateFirestoreLive literal, grep Effect.provide(CurateFirestoreLive) matches the runnable provide line once, and the toResultRecord scan currently finds the three route files due for removal. Verified against current tree by static replay; commands were not executed under read-only rules."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "F5 adds JSDoc on SlugifyApostrophePolicy and SlugifyOptions while keeping slugify JSDoc, satisfying original spec docs line 184 and plan line 118; current slugify.ts shows only slugify documented. No other generated files, migrations, or backfills. Release follow-up stored-slug check remains required at line 125, matching plan risk and ticket follow-up."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "F1 is limited to three byte-identical web route toResultRecord copies named by the ticket done criterion and preserves behavior for current callers. F2 and F3 are tests only; F5 is JSDoc only; F4 preserves persisted data, request limits and error payloads, stored slugs, and Firestore target behavior. No migration, backfill, new package, or dependency change."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Prior F1 gap is closed: the curate F4 supersession of original spec line 86 and plan Slice 3 is explicitly stated in Source lines 16-17 and inherited requirements line 20, with rationale and controlling non-goal named. Open gaps line 136 states none, consistent with the recorded supersession rather than a hidden deviation."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Review-1 spec frontmatter has matching title, status: draft (correct before human approval), date: 2027-01-01, Supersedes original spec path. Original active spec hash d2e62e... is unchanged; review-1 spec and round-1 report are untracked at HEAD 6b9d94b, code head 2a7c1a4 is unchanged, and this check modified no code, spec, plan, or ticket state."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The explicit curate supersession recorded in Source is sufficient authorization for F4 under review round 1 routing to write-spec and plan non-goal line 34, without editing the approved plan file.",
+      "impact": "low",
+      "validation": "Human spec approval gate reviews the supersession statement; if the plan owner requires a plan amendment, route that before implementation."
+    },
+    {
+      "text": "Tests and verification commands were not executed under read-only rules; technical soundness was checked statically, including @google-cloud/firestore class export, Vitest mock hoisting/vi.hoisted pattern, and current module evaluation paths.",
+      "impact": "medium",
+      "validation": "Implement F1-F5 and run the listed package tests, typechecks, lint, root test, and source greps; fresh review round 2 checks the resulting diff."
+    },
+    {
+      "text": "Production stored-key counts were not re-queried; the post-release next ingest transform stored-slug check remains required in release follow-up.",
+      "impact": "low",
+      "validation": "Run the planned next-ingest stored-slug comparison and record it in the release/follow-up report."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check read the updated review-1 spec, original spec, approved plan, review round 1 report, ticket #625, implementation report, all touched route files and tests, capped-stream/request-body/envelope code and tests, schema code and tests, slugify and record modules, curate source/base version/test, packages/db Firestore files, slugify JSDoc, and report path safety. Prior findings F1, F2, and F3 are resolved: explicit supersession recorded, gyms import wording corrected, and curate test now proves zero-argument construction plus runnable wiring grep. Risks left open: tests not executed locally; plan file text still names FirestoreClientLive while spec explicitly supersedes it; production stored-slug follow-up pending. Missing audits: none. What would raise confidence: implement the fixes, run all listed verification commands, and complete fresh review round 2.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No findings remain, no check is not_run, no audit is missing, and uncertainty is low.",
+      "Round 2 follows one revise round; the three-round cap does not apply.",
+      "Spec remains draft for its normal human approval gate before implementation."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

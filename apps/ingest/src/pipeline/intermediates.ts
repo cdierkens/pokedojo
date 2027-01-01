@@ -1,3 +1,4 @@
+import { FirestoreClient } from "@pokedojo/db";
 import {
   PipelineIntermediateReadError,
   PipelineOutputWriteError,
@@ -12,8 +13,6 @@ import {
  * - Worker reads input before pass N+1 executes
  */
 import { Context, Effect, Layer } from "effect";
-
-import { FirestoreClient } from "../firestore-client.js";
 
 // ---------------------------------------------------------------------------
 // Service Interface
