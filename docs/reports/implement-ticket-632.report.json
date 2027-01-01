@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #632",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-example-results.md is status active, approved by Chris on 2027-01-01, and committed at c7b7d300b11396d3c7141fff141bf695fc75d9c3. Spec docs/specs/2027-01-01-example-results.md is status active, approved by Chris on 2027-01-01, committed at 63f0a0d6144181df1cfa2803baef731e5161306d, and hashes to SHA-256 b5f9607758106f165fb5d714ac6f90ab0c974f36f8977539d2ce4bbc760dbe89 (computed directly because pnpm dev sdlc is unavailable in this checkout). Ticket #632 is assigned to cdierkens at stage:implement with Planning and Spec records; worktree branch feat/632-example-results at .worktrees/feat-632-example-results was clean before edits after the spec commit."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge round 2 is pass/proceed at confidence 90 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-plan-2027-01-01-example-results-round-2.report.json). Spec challenge round 2 is pass/proceed at confidence 90 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-spec-2027-01-01-example-results-round-2.report.json). Both active artifacts and checker reports are committed on feat/632-example-results."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Card Search render tests were updated before code: the targeted run failed 1 of 8 tests because no heading named Example result existed. After implementing the static fixture, CardSearchResultItem, CardSearchExample, and route wiring, the same suite passed 8/8 and the three Card Search files passed 29/29. Deck Check render and route tests were then added before code and failed 2 suites at module resolution because ~/features/toolbelt/sample-deck did not exist. After adding SAMPLE_DECK, extracted DeckCheckResults, DeckCheckExample, and route wiring, the Deck Check plus showcase run passed 12/12 and the combined targeted run passed 6 files / 41 tests."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "Targeted command passed 6 files / 41 tests: card-search-render.test.tsx (8), card-search-layout.test.tsx (1), card-search-route.test.ts (20), deck-check-route.test.ts (4), deck-check-render.test.tsx (3), and demo-artifacts.test.ts (5). Full pnpm test exited 0 across all workspace packages and reported 3608 passing tests, including web 105 files / 876 tests, db 372, ingest 1184, logic 723, scripts 125, ui 97, types 120, email 12, ingest-framework 95, and config 4. Local content Project Playwright was attempted for tests/e2e/toolbelt-card-search.spec.ts and did not run because the repository browser executable chromium_headless_shell-1223 is not installed; component and route coverage is the PR gate and content E2E remains for Main CI/manual QA per the spec."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint exited 0 across 9 tasks after fixing import/order lint findings. pnpm typecheck exited 0 across 12 tasks. pnpm --filter web build exited 0, building both client and SSR bundles. git diff --check was clean. The local content E2E limitation is environmental (missing Playwright browser binary), not a test assertion failure; the spec's fallback allows Main CI content E2E and ticket manual QA."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Code head before the evidence-only report commit is 40c6e652bcb1a08f7eda4e7517f71e477861cb8d (two implementation commits 45734d2 and 40c6e65 over spec commit 63f0a0d). The branch was clean before writing this report; this report commit is docs-only on top of that code head."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Fourteen files changed in apps/web only: Card Search example fixture/component/result-item/route/tests; Deck Check example/results components, shared toolbelt sample-deck module, showcase artifact import, route, tests, and E2E specs. No loader, action, schema, persistence, feature flag, analytics, route contract, docs, generated-file, or package changes. Primitive-first UI rules are followed, including Input type=hidden for the Deck Check field. No push, PR, merge, or ticket close was performed."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Static Card Search and Deck Check preview facts are pinned from the verified registry/live data and can drift after a Standard rotation; the ticket follow-up covers revisiting them.",
+      "impact": "medium",
+      "validation": "Fixture uses verified Boss's Orders me01-114 values and sample-deck values; 60-card parse test remains green; ticket Follow-up has rotation revisit item."
+    },
+    {
+      "text": "Local content-project Playwright could not launch because the expected chromium_headless_shell-1223 binary is not installed in this environment.",
+      "impact": "low",
+      "validation": "Component/render/route tests cover initial state, pending state, error path, sample submission, and hidden field; spec declares Main CI content E2E and ticket manual QA as fallback."
+    },
+    {
+      "text": "pnpm dev sdlc is unavailable in this checkout, so spec hash and stage/ticket records were maintained manually with direct commands.",
+      "impact": "low",
+      "validation": "Spec SHA-256 b5f960... computed from docs/specs/2027-01-01-example-results.md; ticket labels, Planning/Spec records, and report links updated manually."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Active approved plan and spec with passing round 2 challenges at confidence 90 each; targeted tests failed for expected missing behavior and then passed 41/41; full 3608-test suite, lint, typecheck, web build, and diff check passed. Residual risk is local content E2E not executed here and standard-rotation drift of static preview constants; both are named in assumptions and the ticket follow-up. What would raise confidence: Main CI content E2E and manual browser QA on dev."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 1,
+    "implement.tests_passed": 3608,
+    "implement.files_changed": 14,
+    "implement.fix_round": 0,
+    "implement.confidence": 94,
+    "implement.audits_missing": 0
+  }
+}
