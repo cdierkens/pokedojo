@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#625 refactor/625-shared-helpers @ 269569e98d9bd760b3a5efa433d0877ffcbadfcb",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree .worktrees/refactor-625-shared-helpers, branch refactor/625-shared-helpers, reviewed code head 269569e98d9bd760b3a5efa433d0877ffcbadfcb (fix(625): address review round 1 findings). Current HEAD 090104227c3182f0c75502a6236de98e63ff6145 is one evidence-only commit above it containing only docs/reports/implement-ticket-625-review-1.report.json. origin/main 7e5d47ad0538b9bb1df622c670bbaa44cc56226c is an ancestor; tracked tree clean."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh default lenses ran round 2 against diff 7e5d47ad0538b9bb1df622c670bbaa44cc56226c..269569e98d9bd760b3a5efa433d0877ffcbadfcb, ticket #625, plan docs/plans/2027-01-01-shared-helpers.md, active review-1 spec docs/specs/2027-01-01-shared-helpers-review-1.md, review round 1 report, and review-1 implement report: behavior and plan conformance (0 findings), architecture and maintainability (3 findings), tests and edge cases (0 findings), security and data safety (0 findings). Total raw findings: 3."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh independent judge verified the round-1 F1-F5 fixes and all three architecture observations against code and the branch diff. It rejected all three architecture findings as pre-existing, untouched by this branch, and outside the approved plan and active review-1 spec unless scope were expanded. Accepted 0 findings, rejected 3, verdict pass/proceed at confidence 88, no block or escalate findings, no missing audits. Tests lens verified 13 targeted files/128 tests pass; judge did not rerun full repo suites, relying on implement report evidence."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected finding 1 (curate eager Layer.succeed + top-level runnable at apps/ingest/src/curate-newsletter.ts:194,204): base already used Layer.succeed with new Firestore() and top-level runnable; active spec explicitly prescribes CurateFirestoreLive; changing to Layer.sync or splitting modules would alter spec-approved mechanism and pre-existing CLI wiring. Rejected finding 2 (decision-trainer parseMetadataObject/safeJsonParse at pass-extraction.ts:131-151 and analyze-meta-for-katas.ts): files untouched by branch diff; plan/spec name the ten toRecord definitions all migrated; array acceptance is latent inconsistency with no wrong extraction today. Rejected finding 3 (inline Object.fromEntries copies at pass-normalize.ts:178 and registry.ts:137): both predate branch and are unchanged; pass-normalize's named toRecord was removed, registry not in plan touchpoints, and array behavior effectively unchanged (no string slug). Follow-up cleanup candidates only."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "pass",
+      "evidence": "Behavior lens verified all round-1 fixes: three route files import shared toRecord and no toResultRecord remains; BigQuery JSON metadata tests and fallbacks present; capped-stream drain pull count, streamed-overflow timeout cancel, and non-finite Content-Length drain tests present; curate CurateFirestoreLive uses canonical @pokedojo/db tag with zero-arg new Firestore() and runnable provides it; slugify and record JSDoc complete. Inherited spec conformance verified for slug policies, toRecord migrations, single Firestore tag, capped-stream helper, stored keys, and store shape."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "pass",
+      "evidence": "Architecture lens confirmed no local slugify/toRecord/toResultRecord definitions remain, one @pokedojo/FirestoreClient tag in packages/db, all Firestore consumers use { db }, and capped reader single-sourced. Its three additional observations are pre-existing lines untouched by this branch and judge rejected them as out-of-scope follow-up candidates, so #625 scope passes."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "pass",
+      "evidence": "Tests lens found no supported defects. Verified: BigQuery JSON-string/malformed/array metadata tests fail on toRecord or unguarded parse regressions; high-water-mark-0 pull stream asserted pulls === 3 for streamed overflow and non-finite Content-Length drains; streamed-overflow timeout asserts cancel; curate mock asserts constructor args.length === 0 and fails if switched to getDb singleton; all slugify/record/extract-text/store/JSDoc/tag checks present. Targeted 13 files/128 tests pass."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens found no defects: request caps, drain deadline, timeout cancel, lock release, and error mappings preserved; Infinity rejects after drain and NaN/abc fall through; buffers allocate only within limit; curate zero-arg Firestore matches base implicit project resolution while BigQuery unchanged; stored slug regex outputs unchanged across apostrophes/unicode/punctuation; metadata helpers reject arrays and malformed JSON without throwing; Object.fromEntries avoids prototype assignment."
+    },
+    {
+      "id": "audits-missing",
+      "status": "pass",
+      "evidence": "No missing audits. Plan and review-1 spec active and approved; review-1 spec challenge round 2 passed at confidence 90 with 0 findings; review round 2 is within the 3-round fix cap and round 1 findings are resolved."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The three rejected architecture observations are pre-existing cleanup opportunities outside #625 scope and can be captured as follow-up candidates without blocking this change.",
+      "impact": "low",
+      "validation": "Judge compared base and branch diff and confirmed the cited files/lines are unchanged or spec-prescribed; no runtime regression was demonstrated."
+    },
+    {
+      "text": "Judge and lens checks did not rerun full repo lint/typecheck/root test; implement report evidence covers those checks including a root test retry for known 5s timeout flakiness.",
+      "impact": "low",
+      "validation": "Tests lens ran 13 targeted files/128 tests; implement report attests pnpm lint, typecheck, and root test passed; verify-change will rerun acceptance checks."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses and a fresh judge passed round 2 at confidence 88 with 0 accepted findings, 3 rejected pre-existing out-of-scope observations, and 0 missing audits. Residual risks: full repo suites were not rerun during review (verified in implement report), known load-sensitive 5s timeout tests in scripts/ui, live GCP curate resolution not exercised, and post-release stored-slug check remains. Follow-up candidates: curate eager layer/CLI guard, decision-trainer metadata parser reuse, inline record copies. What would raise confidence: verify-change acceptance and end-to-end checks, then release."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 3,
+    "review.findings_accepted": 0,
+    "review.findings_rejected": 3,
+    "review.confidence": 88,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
