@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-example-results.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-example-results.md is status active, approved by Chris on 2027-01-01 with 'Approved', and committed at c7b7d300b11396d3c7141fff141bf695fc75d9c3. Ticket #632 is open, assigned to cdierkens, labeled stage:spec, and its Planning record includes the plan link, plan report, plan commit, both challenge rounds, settled decisions, and approval. Plan Open questions is none."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan challenge round 1 returned partial/revise at confidence 84 for R1-F1 through R1-F3; all were fixed. Round 2 passed all 12 plan checks at confidence 90 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-plan-2027-01-01-example-results-round-2.report.json). Chris approved the plan on 2027-01-01 in direct conversation ('Approved'). The round 2 check hashed the draft plan status line; the active plan differs only in status and matches all checked line citations and settled content."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Spec cites current repo files and verified behavior: Card Search route loader returns early with no query/facets and renders results only when hasQuery; CardFunctionSearchLive skips parser/embed/quota for empty facet-only text; current result markup at toolbelt.card-search.tsx:394-426; Deck Check action, summary bar at :250-288, placeholder at :301-305, CardRow/SectionResults at :313-357; showcase sample deck at demo-artifacts.ts:210-243; existing tests and E2E specs; Input primitive type=hidden precedent at TrackerConnectPage.tsx:69. Live facts verified: Boss's Orders me01-114 (Mega Evolution, Supporter, Reg I, setReleaseDate 2025-09-26, playRate 0.91358) and the showcase Dragapult Dusknoir deck returns 60 cards, 60 legal, Standard-legal. Targeted baseline at c7b7d30: pnpm install --frozen-lockfile passed and 4 web test files with 30 tests passed."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lists concrete files and symbols for both slices: new card-search example-result.ts (exact href and verified CardFunctionResult snapshot), CardSearchResultItem.tsx (moved result item and SOURCE_LABEL), CardSearchExample.tsx (labeled Panel with Example badge, disclaimer, CardSearchResultItem, ButtonLink), and toolbelt.card-search.tsx wiring only when !hasQuery; new toolbelt/sample-deck.ts (SAMPLE_DECK), demo-artifacts.ts import preserving showcase output, deck-check/DeckCheckResults.tsx (CardLegality, DeckCheckSummary, DeckCheckSummaryBar, CardRow, SectionResults), DeckCheckExample.tsx (3 verified rows, hidden Input, sample submit Button), and toolbelt.deck-check.tsx replacing the placeholder. Exact line ranges and symbols are given for moves; no loader, action, schema, or route contract changes."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec defines 11 numbered tests with exact assertions and fail-before notes: Card Search initial labeled example and exact action href without q; active query/filter hides example; blank loader still performs no search; content E2E click-through to gust result; Deck Check initial preview plus hidden input checked by selector with toHaveValue(SAMPLE_DECK.body); deferred-action pending state and success replacing preview; error Callout replacing preview; sample deck action returns 60/60 valid summary with cards length 22 and getCard called 19 times because three basic Energies short-circuit; showcase 60-card parse test retained; Deck Check content E2E sample action; existing suites remain green."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec gives exact targeted vitest commands for each slice, content-project Playwright commands for the two toolbelt specs when local content E2E credentials and dev Firestore are available, root pnpm lint/typecheck/test, git diff --check, and optional web build before release. Expected outputs and fallback are stated. PR CI runs only the workshop project; post-merge Main CI runs content E2E, and ticket manual QA is the fallback. Round 1 findings F1-F6 (19 getCard calls, deferred pending plus error test, hidden field assertion, verified snapshot values, corrected line ranges, PR-vs-Main content E2E) were fixed and re-verified."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Spec mechanically translates the approved plan: static labeled previews plus deterministic one-click actions, verified gust and sample-deck snapshots, shared sample-deck extraction, existing primitive reuse including Input type=hidden, and two independent slices. It adds no product, scope, behavior, schema, flag, analytics, or docs decision; stop conditions route failures back to planning. Open gaps: none."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Static preview facts and representative Deck Check rows can drift after a Standard rotation; the ticket follow-up and manual QA cover revisiting them.",
+      "impact": "medium",
+      "validation": "Spec pins current verified values, keeps the shared sample-deck parse test, and notes live verification and follow-up; implementation tests do not query the registry."
+    },
+    {
+      "text": "Content E2E for both specs runs in post-merge Main CI with real dev Firestore, not in PR CI; local execution requires configured content E2E credentials.",
+      "impact": "low",
+      "validation": "Spec states PR CI runs only the workshop project, component/route tests are the PR gate, and Main CI or ticket manual QA covers content E2E."
+    },
+    {
+      "text": "The plan round 2 challenge report hashed the plan while status was draft; after approval only the frontmatter status changed to active, with all checked lines and decisions unchanged.",
+      "impact": "low",
+      "validation": "Plan git diff from the approved commit shows only the status line change before commit c7b7d30; round 2 report evidence matches the active plan content."
+    },
+    {
+      "text": "No implementation tests, lint, typecheck, build, or Playwright commands were run during the spec stage.",
+      "impact": "medium",
+      "validation": "Implementation must run the targeted commands and repository gate listed in the spec before review and release."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Spec check round 2 passed all 10 checklist checks at confidence 90 with 0 findings and 0 missing audits after fixing all six round 1 findings. No implementation commands have run yet, and the static snapshots can drift after a Standard rotation. Content E2E depends on real dev Firestore and runs in Main CI post-merge or locally with credentials. What would raise confidence: executing the targeted vitest commands, root lint/typecheck/test, content E2E, and live manual QA during implementation and release.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Spec approved by Chris on 2027-01-01 in direct conversation ('Approved') after the round 2 decision overview, following plan approval on 2027-01-01."
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 11,
+    "spec.touchpoints": 9,
+    "spec.confidence": 90,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

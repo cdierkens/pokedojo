@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "f0458c05e55a9af107255a4cdbef014b967b097f",
+  "subject": "docs/specs/2027-01-01-example-results.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Read spec docs/specs/2027-01-01-example-results.md (SHA-256 398e5b572348bd0a8406a8ae3575cb7102a82c24fbb96d0346e4739c8a12ff2e) in full against approved plan docs/plans/2027-01-01-example-results.md (status active; ticket #632 labeled stage:spec; plan challenge round 2 pass/proceed at confidence 90 with 0 missing audits) and ticket #632 via gh issue view. Every plan slice and acceptance criterion is traced: Slice 1 Card Search static Boss's Orders preview, exact facet-only href /toolbelt/card-search?fn=gust&ruleset=standard, labeled panel/action, render/route/E2E tests (spec lines 23-46, 90-109); Slice 2 shared Dragapult Dusknoir sample-deck module at apps/web/app/features/toolbelt/sample-deck.ts, showcase extraction, Deck Check verified summary and representative rows, hidden Input type=hidden decklist form posting through the existing action, component/route/parse/E2E tests (spec lines 48-76, 111-138). All four human decisions are carried: static preview plus one-click deterministic action with no load-time backend work, gust facet with Boss's Orders preview and See gust cards in Standard, shared Dragapult Dusknoir sample deck with Check this sample deck auto-submit, results-area placement with Example badge and Sample data copy (spec lines 17, 36-39, 60-67, 80). Plan non-goals, docs, rollback/stop points, and static-snapshot risk are carried at spec lines 19, 86, 164-182. No planned scope is dropped. Defects found are mechanical accuracy issues reported under spec-touchpoints/shapes/tests/verification, not plan-fit gaps."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The spec makes no product, scope, or behavior decision beyond the approved plan; it translates the plan's four settled human decisions and recorded agent decisions into concrete files, components, props, markup, and copy. Selecting Dreepy, Boss's Orders, and Basic Psychic Energy as the three representative rows is within plan line 108's compact subset 'one row from each section' and its instruction that exact static row selection stays in one feature module. Extracting CardSearchResultItem and DeckCheckResults is permitted by plan line 110 ('Extract shared result subcomponents inside the feature if needed to avoid duplicating row markup') and line 160. Exact helper copy, panel styling, aria-labelledby regions, and preserved markup/classes are mechanical renderings of plan lines 104, 111, 132, 146, and 161. No gap needs routing to write-plan."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "All cited paths, functions, and types resolve at HEAD c7b7d300b11396d3c7141fff141bf695fc75d9c3 (origin/main f1c4ff46384d1660aa7f4e6d3cb9df4aed6b8319 plus plan commit): toolbelt.card-search.tsx SOURCE_LABEL lines 179-188 and result markup 394-426; toolbelt.deck-check.tsx CardLegality 22-31, action 77-165, summary bar 250-288, placeholder 301-306, CardRow 313-335, SectionResults 337-357; demo-artifacts.ts DECKLISTS 210-244 with 29-line body 212-240 and name/note 241-242; demo-artifacts.test.ts 27-34 parses to 60 cards; card-search-render.test.tsx 108-118 initial contract; card-search-route.test.ts 161-205 blank and facet tests; both E2E specs exist. UI primitives resolve and accept the specified props: Input forwards type=hidden/value/name (packages/ui/src/components/Input.tsx:14-29), Badge has outline, Button has isLoading, ButtonLink accepts href/size/variant, Panel renders a div with mergeable classes, CardFace uses H3 for card names. F5 remains: spec line 34 cites 389-428 for the '<li>' result rendering but 389 is the <ul> opening tag and 394-426 is the <li> markup (closing </ul> at 429 stays in route per line 43); spec line 57 cites 248-299 for summary bar markup but 290-299 is the per-section SectionResults map and the summary bar is 250-288. The cited ranges can misdirect verbatim moves."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "Shapes are otherwise complete and type-safe: CARD_SEARCH_EXAMPLE_HREF parses via parseSearchParams to q '', facets.functions Set({function:'gust'}), ruleset 'standard', materialized false; CardFunctionSearchLive skips cachedParse/cachedEmbed/quota when text and freeText are empty (card-function-search-live.ts:187-230, 258-269), and existing card-search-route.test.ts:177-205 plus card-function-search-live.test.ts cover facet-only no-parser behavior. CARD_SEARCH_EXAMPLE_RESULT contains all 21 CardFace fields plus CardFunctionResult fields matching packages/logic/src/card-function/types.ts; matchedEntries matches the manual seed for me01-114 (packages/db/src/seed/card-functions-manual.ts:29-35). SampleDeck {body,name,note} is structurally compatible with DecklistArtifact; CardLegality and DeckCheckSummary match action output; Input type=hidden forwards value/name with TrackerConnectPage.tsx:69 precedent; hidden decklist posts to the existing action with no persistence/migration/schema change. F4 remains: spec lines 27-31 and 81-82 call CARD_SEARCH_EXAMPLE_RESULT a verified registry snapshot, but the live production serialized result on 2027-01-01 has category 'Trainer' (spec says 'trainer') and printing.setReleaseDate '2025-09-26' (spec says null); playRate 0.9135818697157096 is rounded to 0.91 (display-safe: Math.round(playRate*100) still renders ~91%). Non-rendered fields differ from the claimed verified snapshot."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Test cases trace to plan acceptance criteria: initial labeled example + exact href + absent-on-query/filter (cases 1-2), blank loader no-search (3), E2E click-through (4), Deck Check initial preview + hidden value + no action request (5), example submission replacing preview (6), action accepts sample deck (7), showcase parse remains the single 60-card test (8), content E2E sample action (9), existing tests (10). Most fail-before statements are valid; case 2 is a companion regression guard that passes before implementation while case 1 carries the red phase. F1 remains: case 7 line 125 expects getCard called 22 times, but 3 of the 22 entries are basic Energy and short-circuit without touching CardRepository, so getCard is called 19 times. F2 remains: case 6 line 121 makes the pending-state assertion conditional ('if using a deferred action') while line 119 describes a non-deferred action, and no test asserts the error path hides the example panel and renders the critical Callout. F3 remains: case 5 line 115 primary query screen.getByDisplayValue(SAMPLE_DECK.body) fails because default display-value normalization collapses the multi-line input value while the raw body matcher is unnormalized; the parenthetical name/type alternative is safe."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Most commands, paths, and expected outcomes are valid: apps/web package name is web with vitest and playwright scripts; targeted files exist (deck-check-render.test.tsx is the new file specified); root pnpm lint/typecheck/test and git diff --check exist; pnpm --filter web build exists; Playwright content project in apps/web/playwright.config.ts includes toolbelt specs; E2E credential caveat is acknowledged. F6 remains: spec line 152 says to rely on 'CI content E2E' if local content credentials are unavailable, but PR CI .github/workflows/ci.yml runs only --project=workshop and scripts/lib/workflow-boundaries.test.ts:532-541 asserts ci.yml contains no --project=content; content E2E runs only in .github/workflows/main.yml:115-116 on push to main (post-merge) against real dev Firestore. Line 155 also says verify manually on dev after release while line 152 says plus manual QA; clarify pre-merge fallback versus post-merge Main CI."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 164-166 state Docs and generated updates: None. Correct for this reversible UI change: CONTEXT.md defines Facet (line 118), Card function (line 119), and Deck export format (line 168); docs/agents/ui-guidelines.md governs primitives, semantic tokens, pending states, and empty/error states; no ADR in docs/adr (0004-0015) or route/schema/generated-file doc governs these toolbelt initial states; no migration, backfill, or release note is required. Showcase output stays byte-equivalent after SAMPLE_DECK extraction because showcase.tsx:197-203 only consumes DECKLISTS name/note/body. Ticket manual QA and follow-up checkboxes remain the right place for rotation/keyboard/a11y checks. Rollback and stop points are present at spec lines 168-178 with per-slice commit revert and explicit stop routes."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Mechanical scope stays within plan Slices 1-2 and recorded agent decisions. No new packages/ui primitive, endpoint, loader/action/query/schema change, migration, feature flag, analytics event, Academy/Article link, or route contract change is introduced (spec lines 19, 86, 164-166). The CardSearchResultItem and DeckCheckResults extractions are allowed by plan lines 110 and 160; test 3 and test 10 are regression checks on existing tests, not new scope. New files match the plan: Slice 1 example-result.ts, CardSearchResultItem.tsx, CardSearchExample.tsx; Slice 2 sample-deck.ts, DeckCheckResults.tsx, DeckCheckExample.tsx, plus the named tests. No unrelated cleanup or follow-up work is smuggled in."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Spec lines 180-182 state Open gaps: None. No hidden product, scope, or behavior gap remains: all four human decisions are recorded; the representative-row subset is explicitly allowed by plan line 108; pending-state and error-replacement behavior is settled by plan line 51 and implemented by spec line 71; static-snapshot drift is covered by the ticket follow-up checkbox. The findings in this report are mechanical spec/test/citation corrections within the approved plan, not planning gaps, so none requires routing back to write-plan."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "docs/specs/2027-01-01-example-results.md is a new untracked file (SHA-256 398e5b572348bd0a8406a8ae3575cb7102a82c24fbb96d0346e4739c8a12ff2e); frontmatter title matches the filename, status: draft is correct before human spec approval per write-spec, date 2027-01-01 matches the artifact key; no earlier spec exists for this plan/ticket and no dated record was rewritten. Plan status is active with round-2 challenge pass/proceed at confidence 90 and no missing audits; ticket #632 carries label stage:spec. No challenge-artifact-spec-2027-01-01-example-results reports existed, so round 1 is correct. docs/reports resolves to the real repo docs/reports directory with no symlink component and the destination was absent; the report was written through a newly created exclusive no-follow temp file in docs/reports and renamed into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "location": "docs/specs/2027-01-01-example-results.md line 125 (Test case 7); line 74",
+      "summary": "Test case 7 expects getCard to be called 22 times for SAMPLE_DECK.body, but the existing action short-circuits basic Energy names before touching CardRepository: Basic Fire Energy SVE 10, Basic Psychic Energy SVE 5, and Basic Darkness Energy SVE 7 hit isBasicEnergyName, so only the other 19 of 22 entries call getCard. Trigger: implement the described route test against the existing mocked repository and run it; the getCard 22-times assertion fails even though cards length 22 and 60 legal are correct. Consequence if accepted: a spec-pinned test cannot pass without changing the assertion or wrongly changing action/resolveCardLegality behavior, causing rework. Fix direction: expect 19 getCard calls (one per non-basic entry) and optionally assert the three basic Energy names never reach getCard; keep cards length 22 and the rest of the summary assertions.",
+      "evidence": "apps/web/app/routes/toolbelt.deck-check.tsx:45-57 returns Effect.succeed({expanded:true,standard:true}) when isBasicEnergyName(cardName) before repo.getCard; :97-126 loops all 22 parsed entries. packages/logic/src/decklist/basic-energy.ts:15-25 matches basic fire/psychic/darkness energy. apps/web/app/features/showcase/demo-artifacts.ts:212-240 has 22 card entries and 3 basic Energy entries (Basic Fire 4, Basic Psychic 4, Basic Darkness 3). Script count on the exact body: entries 22, total 60, basic energies 3, getCard call count 19. Live POST of the exact body to /toolbelt/deck-check returned 60 cards and 60 legal."
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "location": "docs/specs/2027-01-01-example-results.md lines 118-122 (Test case 6) and test cases 5-10",
+      "summary": "Test case 6 does not pin the plan-mandated pending state or error replacement path for the example panel. Line 121 makes the pending assertion conditional ('if using a deferred action') while line 119 describes a non-deferred stub action, so an implementer can omit any pending-state assertion while satisfying test 6; no new render test asserts that an action error hides DeckCheckExample and renders the critical Callout (existing malformed route/E2E tests only check error text). Trigger: implement test 6 from lines 118-120 and the route condition at line 71 while leaving button isLoading or error-path hiding untested; all listed tests still pass if either behavior breaks. Consequence if accepted: plan behavior line 51 ('the button shows the pending spinner and is disabled'; 'Action error replaces the example with the existing critical Callout') is unverified and can regress. Fix direction: use a deferred action stub as in card-search-render.test.tsx:168-198, assert Check this sample deck is disabled/loading while the action is pending, then resolve to success; add a case where the stub returns { error: ... } and assert Unable to check deck Callout is visible and Example result/helper/button are absent.",
+      "evidence": "Spec line 119 describes a normal async stub capturing request.formData and returning a success object; line 121 only asks to assert pending state 'if using a deferred action'; route line 71 renders {!result && !error && <DeckCheckExample isSubmitting={isSubmitting} />}; route lines 242-246 render the critical Callout on error; plan line 51 requires pending spinner/disabled and error replacement. Existing apps/web/app/features/card-search/card-search-render.test.tsx:168-198 shows the deferred pattern; existing apps/web/app/features/deck-check/deck-check-route.test.ts:72-98 and apps/web/tests/e2e/toolbelt-deck-check.spec.ts:18-27 do not assert the example panel is hidden on error."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-example-results.md line 115 (Test case 5)",
+      "summary": "Test case 5's primary assertion screen.getByDisplayValue(SAMPLE_DECK.body) will not match the hidden input. DOM Testing Library normalizes the input value with default trim + collapseWhitespace, replacing the 29-line deck body's newlines with spaces, while the raw SAMPLE_DECK.body string argument is compared unnormalized; equality fails even when the hidden input value is exactly SAMPLE_DECK.body. Trigger: implement test 5 using the first query form as written and run it; getByDisplayValue throws missing-element. Consequence if accepted: avoidable debugging and risk of weakening the value assertion, though the parenthetical name/type alternative would work. Fix direction: drop the first query or pass { collapseWhitespace: false, trim: false } to getByDisplayValue, or query input[type=hidden][name=decklist] and assert toHaveValue(SAMPLE_DECK.body).",
+      "evidence": "node_modules/.pnpm/@testing-library+dom@10.4.1/node_modules/@testing-library/dom/dist/queries/display-value.js:10-30 selects input, textarea, select and compares matcher(node.value, node, value, matchNormalizer); dist/matches.js:37-80 defaults trim=true and collapseWhitespace=true and normalizes only textToMatch, not a string matcher. SAMPLE_DECK.body is 29 lines and 564 chars with 28 newlines (apps/web/app/features/showcase/demo-artifacts.ts:212-240). Spec line 115's parenthetical alternative asserting the hidden input's value equals SAMPLE_DECK.body is safe."
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-example-results.md lines 27-31, 81-82",
+      "summary": "CARD_SEARCH_EXAMPLE_RESULT is described as a verified registry snapshot, but two fields differ from the live verified result: category is 'trainer' in the spec vs 'Trainer' in the serialized production result, and printing.setReleaseDate is null vs '2025-09-26'. playRate 0.91 is also rounded from 0.9135818697157096; that rounding is display-safe because Math.round(playRate*100) still renders 91. Trigger: compare the constant to the live fn=gust result or assert snapshot equality; non-rendered fields drift from the claimed verified source. Consequence if accepted: misleading snapshot provenance and potential test mismatch if category or setReleaseDate is later asserted or rendered. Fix direction: use live values category 'Trainer' and setReleaseDate '2025-09-26', or relabel non-rendered fields as fixture placeholders while keeping rendered fields verified and noting 0.91 is rounded.",
+      "evidence": "Read-only GET https://pokedojo.pro/toolbelt/card-search.data?fn=gust&ruleset=standard decoded on 2027-01-01: first result cardId me01-114, name Boss's Orders; card fields match spec (effect, image https://storage.googleapis.com/cdn.pokedojo.pro/me01/114.jpg, localId 114, setId me01, setName Mega Evolution, rarity Uncommon, regulationMark I, trainerType Supporter, nulls); matchedEntries exact; score 0; matchedArchetypes []; category 'Trainer'; playRate 0.9135818697157096; printing {addable:true, collectorNumber:'114', liveCode:'MEG', ref:{collectorNumber:'114', setCode:'MEG'}, setReleaseDate:'2025-09-26'}. packages/db/src/queries/printing-info.ts:20 uses setReleaseDateForSetId; packages/logic/src/set-catalog/catalog.generated.ts:929-934 has liveCode MEG, releaseDate 2025-09-26, tcgdexId me01. Existing test fixtures use category 'trainer' but are not live data."
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-example-results.md lines 34, 57",
+      "summary": "Two touchpoint line ranges include wrapper markup beyond the named code. Line 34 tells the implementer to move the existing '<li>' result rendering from toolbelt.card-search.tsx:389-428, but 389 opens the <ul> that line 43 keeps in the route and the <li> markup is 394-426 (closing </ul> is 429). Line 57 says to move the summary bar markup from toolbelt.deck-check.tsx:248-299 into DeckCheckSummaryBar({ summary }), but 290-299 is the per-section SectionResults map and the summary bar is 250-288; moving 248-299 would conflict with the summary-only prop and line 71's separate SectionResults map. Trigger: move the cited ranges verbatim and the JSX structure or prop types break. Consequence if accepted: unnecessary rework or moving SectionResults into the wrong component. Fix direction: change line 34 to 390-428 (map body) or 394-426 (<li>), and line 57 to 250-288 summary bar, noting 248-249 and 289-299 stay in the route or map to SectionResults.",
+      "evidence": "apps/web/app/routes/toolbelt.card-search.tsx:389 is <ul className={...}>, :390 is results.map, :394-426 is <li>...</li>, :428 is })}, :429 is </ul>; spec line 43 says replace the inline results.map body with <CardSearchResultItem key={r.cardId} result={r} /> keeping the existing result list. apps/web/app/routes/toolbelt.deck-check.tsx:248 is {result?.summary && (, :250-288 is the summary bar div, :290-297 is the SectionResults map, :299 closes the conditional; spec lines 58 and 71 move and render SectionResults separately."
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-example-results.md lines 150-155",
+      "summary": "The Slice 1 verification fallback at line 152 says to rely on 'CI content E2E' when local content credentials are unavailable, but PR CI does not run the content project: .github/workflows/ci.yml runs only --project=workshop, and scripts/lib/workflow-boundaries.test.ts explicitly asserts ci.yml contains no --project=content; content E2E runs only in .github/workflows/main.yml on push to main (post-merge) against real dev Firestore. Slice 2 line 155 instead says verify manually on dev after release. Trigger: an implementer without local content credentials treats PR CI as covering toolbelt-card-search.spec.ts and toolbelt-deck-check.spec.ts; a content E2E failure surfaces only after merge in Main CI and can block deploy-web. Consequence if accepted: post-merge rework and surprise release-gate failure, with inconsistent pre-merge expectations between slices. Fix direction: state that PR CI runs component/route tests plus optional local content E2E, while content E2E runs post-merge in Main CI against dev Firestore (or locally with credentials), with ticket manual QA as the fallback before release.",
+      "evidence": ".github/workflows/ci.yml:57-90 e2e-test runs only --project=workshop; scripts/lib/workflow-boundaries.test.ts:532-541 asserts serialize(doc).not.toContain('--project=content') for ci.yml and :649-672 asserts content E2E stays in main.yml; .github/workflows/main.yml:115-116 runs --project=content on push to main with dev Firestore credentials and seed; apps/web/playwright.config.ts:17-19 puts toolbelt specs in the content project. apps/web/tests/e2e/toolbelt-card-search.spec.ts and toolbelt-deck-check.spec.ts are content-project tests."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Live production snapshots checked on 2027-01-01 (card-search fn=gust .data with Boss's Orders me01-114, playRate 0.91358, category 'Trainer', setReleaseDate 2025-09-26; deck-check POST of the exact sample deck returning 60 cards, 60 legal, Standard-legal, with Dreepy TWM 128 H, Boss's Orders MEG 114 I, Basic Psychic Energy SVE 5 no mark) reflect that point in time and can drift after a Standard rotation, indexer run, or deploy.",
+      "impact": "low",
+      "validation": "Re-check live card and deck facts before implementation and again after any rotation or deploy."
+    },
+    {
+      "text": "This challenge was static file inspection plus read-only production GETs and one stateless production deck-check POST; it did not run pnpm install, test, lint, or typecheck. Test assertions and call counts (including 19 getCard calls) were verified from source, not execution.",
+      "impact": "low",
+      "validation": "Run the slice-targeted vitest commands, content E2E when credentials exist, and root pnpm lint, pnpm typecheck, pnpm test after fixes and implementation."
+    },
+    {
+      "text": "The plan approval record (Chris approved 2027-01-01 with 'Approved') comes from the ticket and plan records; the raw planning conversation is not in the repo.",
+      "impact": "low",
+      "validation": "Confirm the approval record at the spec gate; it matches the plan status active and round-2 passing plan challenge."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round-1 spec check read the spec (SHA-256 398e5b572348bd0a8406a8ae3575cb7102a82c24fbb96d0346e4739c8a12ff2e), approved plan, ticket #632, plan challenge rounds 1-2, and every cited route, feature, test, E2E spec, UI primitive, workflow, script, and logic type at HEAD c7b7d300. Verified live production card-search .data and a stateless deck-check POST of the exact sample deck on 2027-01-01. Six findings remain: two medium (F1 wrong getCard 22-count assertion vs 19 actual calls; F2 pending-state assertion conditional and error-path replacement untested) and four low (F3 getByDisplayValue whitespace-normalization failure on multi-line body; F4 snapshot category/setReleaseDate fidelity; F5 touchpoint line ranges include wrapper markup; F6 PR CI does not run content E2E). Missing audits: none. Risks left open: static preview facts can drift after Standard rotation; content E2E depends on real dev Firestore and runs post-merge in Main CI; keyboard/focus/screen-reader behavior relies on ticket manual QA; test, lint, typecheck, and build commands were not executed in this static check. What would raise confidence: apply F1-F6 fixes, run the targeted vitest and root checks plus content E2E locally or in Main CI, and re-check in a fresh round 2 before spec approval.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 1 revise with two medium findings (F1, F2) and four low findings (F3-F6); confidence 82 is at or above the default 80 threshold, no required audit is missing, no checklist check is not_run, no high or critical finding exists, no open questions remain, uncertainty is medium rather than high, and the three-consecutive-revise cap does not apply.",
+      "The producer should fix F1-F6 and request a fresh round-2 spec challenge in a new context before the spec approval gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 6,
+    "challenge.risks_open": 6,
+    "challenge.audits_missing": 0
+  }
+}
