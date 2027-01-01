@@ -7,6 +7,8 @@ import * as S from "effect/Schema";
  */
 import { createHash } from "node:crypto";
 
+import { toRecordFromJson } from "@pokedojo/logic";
+
 import type { NewsletterItem } from "../adapters/newsletter-item.js";
 import type { EnrichedNewsletterItem } from "../adapters/newsletter-item.js";
 
@@ -121,7 +123,7 @@ export function stableContentHash(fields: Record<string, unknown>): string {
 
 /** Convert a BigQuery row back to a NewsletterItem (for the summarize pipeline) */
 export function toNewsletterItem(row: RawItemRow): NewsletterItem {
-  const meta = toRecord(row.metadata);
+  const meta = toRecordFromJson(row.metadata) ?? {};
   const imageUrl =
     typeof meta.imageUrl === "string"
       ? meta.imageUrl
@@ -277,27 +279,10 @@ const LEGACY_SOURCE_LABELS: Record<RawItemRow["source"], string> = {
   "youtube": "YouTube",
 };
 
-/** Parse JSON string, returning undefined on invalid input */
-function safeJsonParse(json: string): unknown {
-  // Use a validation check — JSON.parse only throws on malformed JSON,
-  // but metadata from BQ is always valid JSON so this is safe
-  return JSON.parse(json);
-}
-
 /** Map adapter source literal to BQ source literal */
 function toBqSource(source: string): RawItemRow["source"] {
   if (source === "pokemon.com") return "pokemon-com";
   const validSources = ["reddit", "youtube", "limitless", "pokebeach", "pokemon-com", "tcgdex"] as const;
   const found = validSources.find((s) => s === source);
   return found ?? "reddit";
-}
-
-/** Safely convert unknown metadata to a string-keyed record */
-function toRecord(value: unknown): Record<string, unknown> {
-  const resolved = typeof value === "string" ? safeJsonParse(value) : value;
-  if (resolved != null && typeof resolved === "object" && !Array.isArray(resolved)) {
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-    return resolved as Record<string, unknown>;
-  }
-  return {};
 }

@@ -4,6 +4,7 @@
  * legacy newsletter pipeline until it is migrated.
  */
 import { HttpClient, HttpClientRequest } from "@effect/platform";
+import { toRecord } from "@pokedojo/logic";
 import { Context, Effect, Layer } from "effect";
 import * as S from "effect/Schema";
 import { fetchTranscript } from "youtube-transcript";
@@ -118,14 +119,6 @@ function matchTournament(title: string): null | string {
     }
   }
   return null;
-}
-
-function toRecord(value: unknown): Record<string, unknown> {
-  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- narrowed object to record is safe
-    return value as Record<string, unknown>;
-  }
-  return {};
 }
 
 // --- Implementation ---

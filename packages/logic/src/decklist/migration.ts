@@ -3,6 +3,7 @@ import type { DeckVersion } from "@pokedojo/types";
 import { DeckVersionSchema } from "@pokedojo/types";
 import { Data, Effect, Schema } from "effect";
 
+import { toRecordOrNull } from "../record.js";
 import { parseDecklist } from "./parser.js";
 import { toDecklist } from "./serialize.js";
 
@@ -27,7 +28,7 @@ export function migrateDeckVersion(
   raw: unknown,
 ): Effect.Effect<DeckVersion, DeckVersionMigrationError> {
   return Effect.gen(function* () {
-    const record = toRecord(raw);
+    const record = toRecordOrNull(raw);
     if (record === null) {
       return yield* Effect.fail(
         new DeckVersionMigrationError({ message: "Deck version is not an object." }),
@@ -72,12 +73,4 @@ export function migrateDeckVersion(
       ),
     );
   });
-}
-
-function toRecord(value: unknown): null | Record<string, unknown> {
-  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- boundary narrowing from unknown object
-    return value as Record<string, unknown>;
-  }
-  return null;
 }
