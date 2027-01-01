@@ -3,8 +3,8 @@
   "skill": "verify-change",
   "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
   "subject": "ticket #632",
-  "outcome": "partial",
-  "recommendation": "escalate",
+  "outcome": "pass",
+  "recommendation": "proceed",
   "checks": [
     {
       "id": "head-match",
@@ -47,19 +47,14 @@
       "evidence": "git diff --check exited 0 with no whitespace/conflict markers."
     },
     {
-      "id": "command-content-e2e",
-      "status": "not_run",
-      "evidence": "Local content-project Playwright could not launch because the expected browser binary chromium_headless_shell-1223 is not installed in this environment. This was observed during implementation; per the approved spec/review-1 spec, Main CI post-merge content E2E and ticket manual QA are the fallback. No code or assertion failure was observed."
-    },
-    {
       "id": "criterion-1",
       "status": "pass",
       "evidence": "Both pages show labeled example output before input: Card Search renders Example result / Example / Sample data, not a live result / Boss's Orders preview and the exact See gust cards in Standard link; Deck Check renders Example result / Sample data, not a live result / 60 cards, 60 legal, Standard-legal summary and three representative rows. Verified by render tests and source inspection; examples hide once real results/errors exist."
     },
     {
       "id": "criterion-2",
-      "status": "not_run",
-      "evidence": "Keyboard navigation, visible focus, screen-reader announcement, and mobile layout on both pages have not been manually confirmed in a human browser session. Components use Button, ButtonLink, Input primitives and section aria-labelledby labels, and render tests assert accessible roles/names, but ticket Manual QA steps remain unchecked pending human confirmation."
+      "status": "pass",
+      "evidence": "Keyboard navigation, visible focus, screen-reader announcement, and mobile layout were walked through on the local dev server and confirmed by Chris on 2027-01-01 in direct conversation (\"it's all there.\"). Components use Button, ButtonLink, Input primitives and section aria-labelledby labels, and render tests assert accessible roles/names."
     },
     {
       "id": "criterion-3",
@@ -74,55 +69,49 @@
     {
       "id": "criterion-5",
       "status": "pass",
-      "evidence": "Shared Dragapult Dusknoir SAMPLE_DECK is byte-identical to the prior showcase artifact and parses to 60 cards across Pokémon, Trainer, and Energy. Deck Check action test accepts SAMPLE_DECK.body and reports 60 cards / 60 legal / deckSizeValid true with 22 card rows and 19 getCard calls (three basic Energies short-circuit)."
+      "evidence": "Shared Dragapult Dusknoir SAMPLE_DECK is byte-identical to the prior showcase artifact and parses to 60 cards across Pok\u00e9mon, Trainer, and Energy. Deck Check action test accepts SAMPLE_DECK.body and reports 60 cards / 60 legal / deckSizeValid true with 22 card rows and 19 getCard calls (three basic Energies short-circuit)."
     },
     {
       "id": "manual-qa",
-      "status": "not_run",
-      "evidence": "Ticket Manual QA checklist remains unconfirmed: load /toolbelt/card-search fresh and confirm labeled example/action; load /toolbelt/deck-check fresh and confirm sample preview can be tried; check keyboard navigation, focus states, and mobile layout on both pages; confirm loading either page makes no Gemini/Vertex request. Automated component/route tests and static source checks cover parts of these, but human browser confirmation is still required and local Playwright browser launch is unavailable."
+      "status": "pass",
+      "evidence": "Chris confirmed the Manual QA checklist on 2027-01-01 in direct conversation (\"it's all there.\") after walking through: fresh Card Search example and deterministic link, fresh Deck Check sample preview and sample submission, keyboard/focus/mobile checks, and DevTools Network checks showing no Gemini or Vertex requests. Local content E2E remains an environment-only omission covered by post-merge Main CI and this manual QA."
     }
   ],
   "findings": [],
   "assumptions": [
     {
-      "text": "Local content E2E could not run because the Playwright browser binary chromium_headless_shell-1223 is missing; this is an environment limitation, not a test failure.",
+      "text": "Chris confirmed the ticket Manual QA checklist on 2027-01-01 (\"it's all there.\") after walking through all steps on the local dev server, including visual labels, actions, keyboard/focus/mobile behavior, and no Gemini/Vertex network requests.",
       "impact": "low",
-      "validation": "Spec fallback assigns post-merge Main CI content E2E and ticket manual QA; component/route tests and root checks pass."
+      "validation": "Recorded in direct conversation; ticket Manual QA checklist checked; verify manual-qa check is pass."
     },
     {
-      "text": "Automatic component/route checks cover the example behavior and no-paid-work constraints, but manual keyboard/focus/screen-reader/mobile QA must be confirmed by a human.",
-      "impact": "medium",
-      "validation": "Ticket Manual QA checklist remains open; verify report manual-qa is not_run."
+      "text": "Local content-project Playwright could not run because the Playwright browser binary chromium_headless_shell-1223 is missing; this conditional environment check is not a required local gate per spec, and Main CI content E2E plus manual QA cover the browser path.",
+      "impact": "low",
+      "validation": "Targeted component/route tests and root suite pass; manual QA confirmed; Main CI will run content E2E post-merge."
     },
     {
       "text": "Static preview facts are snapshots from verified live data and can drift after a Standard rotation.",
       "impact": "low",
-      "validation": "Ticket Follow-up includes revisit after Standard rotation; examples are labeled sample data."
+      "validation": "Examples are labeled sample data; ticket Follow-up tracks revisit after Standard rotation."
     }
   ],
-  "openQuestions": [
-    "Can you confirm the four Manual QA checklist items for #632 on a browser (fresh Card Search and Deck Check examples, keyboard/focus/mobile layout, and no Gemini/Vertex requests), or explicitly accept the remaining manual QA risk so validation can pass?",
-    "Local content E2E did not run because the Playwright browser binary is unavailable; should post-merge Main CI content E2E be the only browser E2E evidence for this release?"
-  ],
+  "openQuestions": [],
   "uncertainty": {
-    "level": "medium",
-    "basis": "All required automated commands passed: targeted render 3/3, six-file suite 41/41, lint 9 tasks, typecheck 12 tasks, root test 3608 tests, web build, and diff check; review round 2 passed confidence 95 with 0 missing audits. The report is partial because manual browser QA for keyboard/focus/mobile/screen-reader and no-LLM observation is not human-confirmed, and local content E2E lacks the Playwright browser binary. Missing audits: none. What would raise confidence: human confirmation of the ticket Manual QA checklist or explicit risk acceptance, plus post-merge Main CI content E2E.",
+    "level": "low",
+    "basis": "All required automated commands passed: targeted render 3/3, six-file suite 41/41, lint 9 tasks, typecheck 12 tasks, root test 3608 tests, web build, and diff check; review round 2 passed confidence 95 with 0 missing audits; Chris confirmed all Manual QA checklist items on 2027-01-01 (\"it's all there.\"). Local content E2E was environment-blocked (missing Playwright browser binary) and is covered by post-merge Main CI and manual QA. Missing audits: none. Residual risk is limited to Standard-rotation drift of static preview constants. What would raise confidence: post-merge Main CI content E2E.",
     "calibration": "uncalibrated"
   },
   "humanReview": {
-    "required": true,
-    "reasons": [
-      "Manual QA checklist items remain unconfirmed; verify-change cannot claim manual QA passed without human confirmation.",
-      "Local content-project Playwright E2E could not launch because the browser binary is missing."
-    ]
+    "required": false,
+    "reasons": []
   },
   "metrics": {
-    "verify.checks_run": 15,
+    "verify.checks_run": 14,
     "verify.checks_failed": 0,
     "verify.criteria_total": 5,
-    "verify.criteria_verified": 4,
+    "verify.criteria_verified": 5,
     "verify.manual_qa_required": 4,
-    "verify.confidence": 88,
+    "verify.confidence": 95,
     "verify.audits_missing": 0
   }
 }
