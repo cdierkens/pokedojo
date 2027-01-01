@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#624 review-3 scripts .mts lint and typecheck coverage",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan active and approved. Active review-3 spec docs/specs/2027-01-01-package-boundaries-review-3.md is status active, supersedes review-2 spec (superseded), committed at 27369946f7a840e50aa4bc80db78d8ea595868d7, sha256 32eaf2aa71628af94c0f8d9e1088ce17891c04c55b3e2f6068a878d1831146cb. Human authorized the config-only review-3 fix cycle on 2027-01-01 after review round 3 escalation."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Review round 3 report docs/reports/review-change-624-round-3.report.json verdict fail/escalate at confidence 90 per fix-loop cap with F1 active scripts .mts coverage gap; human authorized config-only fix cycle. Review-3 spec challenge round 1 passed at confidence 87 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2027-01-01-package-boundaries-review-3-round-1.report.json."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "No new unit test file was specified; verification uses live ESLint replays and scripts typecheck/lint against existing active scripts. Review round 3 judge probes established pre-change behavior: deep imports in seed-glossary-firestore.mts exited 0 with ignored-file warning and scripts typecheck skipped .mts. Implementation verified post-change replays for cross-workspace relative, package deep-src, and restricted logic imports all exit 1 with expected rule messages."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "After config change: pnpm --filter @pokedojo/scripts typecheck exit 0; pnpm --filter @pokedojo/scripts lint exit 0; stdin replay for ../apps/ingest/src/bigquery/raw-items.js yields crossWorkspaceSrc; replay for @pokedojo/ingest-framework/src/raw-items.js yields packageDeepSrc; replay for @pokedojo/logic/deck-audit/types.js yields restrictedImport. pnpm --filter @pokedojo/config test passes 4 tests."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0 (9 tasks); pnpm typecheck exit 0 (12 tasks); pnpm test exit 0 (12 tasks, scripts 14 files/125 tests); git diff --check clean."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Fix code head 24eb52f9b8be7daff618d772dfadad5783a83115 (ci(624): cover scripts .mts files in lint and typecheck) above review-3 spec commit 27369946f7a840e50aa4bc80db78d8ea595868d7. Working tree clean after commit."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Changed 2 files: scripts/tsconfig.json includes **/*.mts with allowImportingTsExtensions and noEmit; scripts/eslint.config.js removes **/*.mts ignore and updates legacy .js comment. No runtime/data/script behavior changes, no new tests, no push/PR/merge/deploy."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Existing three scripts/*.mts files lint and typecheck cleanly once included; no unrelated legacy script errors required edits.",
+      "impact": "low",
+      "validation": "scripts lint and typecheck exit 0; replays show boundary violations are caught with expected message ids."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-3 spec passed at confidence 87 with 0 findings and 0 missing audits; scripts .mts lint/typecheck and replay probes pass, repo lint/typecheck/test pass. Residual risk: full repo suites did not rerun deploy/build but narrow config change only; independent review round 4 still required. Missing audits: none. What would raise confidence: review round 4, validation, and release gate."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 0,
+    "implement.tests_passed": 3578,
+    "implement.files_changed": 2,
+    "implement.fix_round": 3,
+    "implement.confidence": 90,
+    "implement.audits_missing": 0
+  }
+}
