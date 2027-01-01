@@ -1,4 +1,3 @@
-import type { DecklistEntry, DecklistSection } from "@pokedojo/logic";
 import type { ActionFunctionArgs } from "react-router";
 
 import { CardRepositoryLive } from "@pokedojo/db";
@@ -11,24 +10,15 @@ import {
 } from "@pokedojo/logic";
 import { Button, Callout, Field, Textarea } from "@pokedojo/ui";
 import { Effect } from "effect";
-import { AlertCircle, CheckCircle2, ClipboardPaste, ExternalLink, XCircle } from "lucide-react";
+import { ClipboardPaste, ExternalLink } from "lucide-react";
 import { Form, Link, useActionData, useNavigation } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { DeckCheckExample } from "~/features/deck-check/DeckCheckExample";
+import { type CardLegality, DeckCheckSummaryBar, SectionResults } from "~/features/deck-check/DeckCheckResults";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { requireFormData } from "~/lib/request-body";
 import { runAction } from "~/lib/run-effect";
-
-interface CardLegality {
-  collectorNumber: string;
-  count: number;
-  error?: string;
-  isExpandedLegal: boolean | null;
-  isStandardLegal: boolean | null;
-  name: string;
-  regulationMark?: string;
-  setCode: string;
-}
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/toolbelt", label: "Back to Toolbelt" }} />;
@@ -247,45 +237,7 @@ Total Cards: 60`}
 
           {result?.summary && (
             <div>
-              {/* Summary bar */}
-              <div className="rounded-lg border border-border/50 bg-surface-raised p-4 mb-6">
-                <div className="flex items-center gap-4 text-sm flex-wrap">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-content-subtle">{result.summary.total} cards</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="h-4 w-4 text-status-positive" />
-                    <span>{result.summary.standardLegal} legal</span>
-                  </div>
-                  {result.summary.rotated > 0 && (
-                    <div className="flex items-center gap-1.5">
-                      <XCircle className="h-4 w-4 text-status-critical" />
-                      <span>{result.summary.rotated} rotated</span>
-                    </div>
-                  )}
-                  {result.summary.unknown > 0 && (
-                    <div className="flex items-center gap-1.5">
-                      <AlertCircle className="h-4 w-4 text-status-caution" />
-                      <span>{result.summary.unknown} unknown</span>
-                    </div>
-                  )}
-                </div>
-                {!result.summary.deckSizeValid && (
-                  <p className="mt-2 text-sm text-status-critical font-medium">
-                    ✗ Deck has {result.summary.total} cards — Standard requires exactly 60.
-                  </p>
-                )}
-                {result.summary.deckSizeValid && result.summary.rotated === 0 && result.summary.unknown === 0 && (
-                  <p className="mt-2 text-sm text-status-positive font-medium">
-                    ✓ This deck is Standard-legal!
-                  </p>
-                )}
-                {result.summary.rotated > 0 && (
-                  <p className="mt-2 text-sm text-status-critical">
-                    {result.summary.rotated} card(s) have rotated out of Standard.
-                  </p>
-                )}
-              </div>
+              <DeckCheckSummaryBar summary={result.summary} />
 
               {/* Per-section results */}
               {result.parsed?.sections.map((section, i) => (
@@ -298,60 +250,8 @@ Total Cards: 60`}
             </div>
           )}
 
-          {!result && !error && (
-            <div className="rounded-lg border border-border/30 bg-surface-sunken/30 p-8 text-center text-content-subtle text-sm">
-              <ClipboardPaste className="h-10 w-10 mx-auto mb-3 opacity-30" />
-              <p>Paste a deck export and hit check to see results here.</p>
-            </div>
-          )}
+          {!result && !error && <DeckCheckExample isSubmitting={isSubmitting} />}
         </div>
-      </div>
-    </div>
-  );
-}
-
-function CardRow({ card, entry }: { card?: CardLegality; entry: DecklistEntry; }) {
-  const status = card?.isStandardLegal;
-
-  return (
-    <div className="flex items-center gap-2 py-1 px-2 rounded hover:bg-surface-sunken/50 text-sm">
-      <span className="w-5 text-right text-content-subtle font-mono">{entry.count}×</span>
-      {status === true && <CheckCircle2 className="h-4 w-4 text-status-positive shrink-0" />}
-      {status === false && <XCircle className="h-4 w-4 text-status-critical shrink-0" />}
-      {status === null && <AlertCircle className="h-4 w-4 text-status-caution shrink-0" />}
-      <span className={status === false ? "text-status-critical" : "text-foreground"}>
-        {entry.name}
-      </span>
-      <span className="text-content-subtle text-xs ml-auto font-mono">
-        {entry.ref.setCode} {entry.ref.collectorNumber}
-      </span>
-      {card?.regulationMark && (
-        <span className="text-xs bg-surface-sunken px-1.5 py-0.5 rounded font-mono">
-          {card.regulationMark}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function SectionResults({ cards, section }: { cards: CardLegality[]; section: DecklistSection; }) {
-  return (
-    <div className="mb-6">
-      <h3 className="text-sm font-semibold text-content-subtle uppercase tracking-wide mb-2">
-        {section.type} ({section.declaredCount})
-      </h3>
-      <div className="space-y-1">
-        {section.entries.map((entry, i) => {
-          const card = cards.find(
-            (c) =>
-              c.setCode === entry.ref.setCode &&
-              c.collectorNumber === entry.ref.collectorNumber &&
-              c.name === entry.name,
-          );
-          return (
-            <CardRow card={card} entry={entry} key={`${entry.ref.setCode}-${entry.ref.collectorNumber}-${i}`} />
-          );
-        })}
       </div>
     </div>
   );

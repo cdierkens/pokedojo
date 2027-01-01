@@ -6,6 +6,8 @@ import { Effect, Layer } from "effect";
 import { RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { SAMPLE_DECK } from "~/features/toolbelt/sample-deck";
+
 const CARD: ResolvedCard = {
   legality: { expanded: true, standard: true },
   name: "Exeggcute",
@@ -116,5 +118,27 @@ describe("Deck Legality Check action", () => {
       parsed: { errors: [] },
       summary: { total: 4 },
     });
+  });
+
+  it("accepts the shared 60-card sample deck and skips getCard for basic Energies", async () => {
+    const result = await callAction(SAMPLE_DECK.body);
+
+    expect(getCard).toHaveBeenCalledTimes(19);
+    expect(getCard).not.toHaveBeenCalledWith({ collectorNumber: "10", setCode: "SVE" });
+    expect(getCard).not.toHaveBeenCalledWith({ collectorNumber: "5", setCode: "SVE" });
+    expect(getCard).not.toHaveBeenCalledWith({ collectorNumber: "7", setCode: "SVE" });
+    expect(result).toMatchObject({
+      parsed: { errors: [] },
+      summary: { deckSizeValid: true, rotated: 0, standardLegal: 60, total: 60, unknown: 0 },
+    });
+    if (!("cards" in result) || result.cards === undefined) {
+      expect.fail("expected cards in result");
+    }
+    expect(result.cards).toHaveLength(22);
+    const basicEnergies = result.cards.filter((card) =>
+      ["Basic Darkness Energy", "Basic Fire Energy", "Basic Psychic Energy"].includes(card.name),
+    );
+    expect(basicEnergies).toHaveLength(3);
+    expect(basicEnergies.every((card) => card.isStandardLegal === true)).toBe(true);
   });
 });
