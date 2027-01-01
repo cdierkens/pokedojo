@@ -168,6 +168,46 @@ const stepSequence = (job: YamlMap): string[] =>
     return `run:${normalizeShell(step.run)}`;
   });
 
+const assertBuildAndSmokeJob = (job: YamlMap): void => {
+  expect(job.name).toBe("Build and Smoke");
+  expect(job["timeout-minutes"]).toBe(15);
+  assertUnnamedRuns(job, ["pnpm install --frozen-lockfile"]);
+  expect(stepUses(job)).toEqual([
+    "actions/checkout@v6",
+    "pnpm/action-setup@v4",
+    "actions/setup-node@v6",
+  ]);
+  expect(stepSequence(job)).toEqual([
+    "uses:actions/checkout@v6",
+    "uses:pnpm/action-setup@v4",
+    "uses:actions/setup-node@v6",
+    "run:pnpm install --frozen-lockfile",
+    "name:Build production web bundle",
+    "name:Prepare standalone deploy output",
+    "name:Smoke test built server",
+  ]);
+  const build = stepByName(job, "Build production web bundle");
+  expect(normalizeShell(build.run)).toBe("pnpm turbo build --filter=web");
+  assertEnv(build, {
+    VITE_FIREBASE_API_KEY: "${{ vars.VITE_FIREBASE_API_KEY }}",
+    VITE_FIREBASE_APP_ID: "${{ vars.VITE_FIREBASE_APP_ID }}",
+    VITE_FIREBASE_AUTH_DOMAIN: "${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}",
+    VITE_FIREBASE_PROJECT_ID: "${{ vars.VITE_FIREBASE_PROJECT_ID }}",
+  });
+  expect(normalizeShell(stepByName(job, "Prepare standalone deploy output").run)).toBe(
+    [
+      'OUT="$RUNNER_TEMP/web-out"',
+      "test -f apps/web/build/server/index.js",
+      'pnpm --filter web deploy --prod "$OUT"',
+      'cp -r apps/web/build "$OUT/build"',
+      'cp apps/web/server.js "$OUT/server.js"',
+    ].join("\n"),
+  );
+  expect(normalizeShell(stepByName(job, "Smoke test built server").run)).toBe(
+    'bash scripts/smoke-web-build.sh "$RUNNER_TEMP/web-out"',
+  );
+};
+
 const ALLOWED_JOB_IFS: Record<string, Record<string, string>> = {
   "ci.yml": {
     success: "always()",
@@ -179,7 +219,7 @@ const ALLOWED_JOB_IFS: Record<string, Record<string, string>> = {
     "deploy-ingest":
       "github.ref == 'refs/heads/main' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')",
     "deploy-web":
-      "github.ref == 'refs/heads/main' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
+      "github.ref == 'refs/heads/main' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success' && needs.build-and-smoke.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
     "detect-changes": "github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'",
     success: "always()",
   },
@@ -233,6 +273,14 @@ const assertNoShellOrDefaults = (workflowFile: string, doc: YamlMap): void => {
 
 const ALLOWED_STEP_ENVS: Record<string, Record<string, Record<string, Record<string, string>>>> = {
   "ci.yml": {
+    "build-and-smoke": {
+      "Build production web bundle": {
+        VITE_FIREBASE_API_KEY: "${{ vars.VITE_FIREBASE_API_KEY }}",
+        VITE_FIREBASE_APP_ID: "${{ vars.VITE_FIREBASE_APP_ID }}",
+        VITE_FIREBASE_AUTH_DOMAIN: "${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}",
+        VITE_FIREBASE_PROJECT_ID: "${{ vars.VITE_FIREBASE_PROJECT_ID }}",
+      },
+    },
     "e2e-test": {
       "Run Playwright E2E tests (workshop, fully emulated)": { POKEDOJO_ENV: "dev" },
     },
@@ -243,6 +291,14 @@ const ALLOWED_STEP_ENVS: Record<string, Record<string, Record<string, Record<str
     },
   },
   "main.yml": {
+    "build-and-smoke": {
+      "Build production web bundle": {
+        VITE_FIREBASE_API_KEY: "${{ vars.VITE_FIREBASE_API_KEY }}",
+        VITE_FIREBASE_APP_ID: "${{ vars.VITE_FIREBASE_APP_ID }}",
+        VITE_FIREBASE_AUTH_DOMAIN: "${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}",
+        VITE_FIREBASE_PROJECT_ID: "${{ vars.VITE_FIREBASE_PROJECT_ID }}",
+      },
+    },
     "deploy-infra": {
       "Pulumi up": { PULUMI_CONFIG_PASSPHRASE: "${{ secrets.PULUMI_CONFIG_PASSPHRASE }}" },
     },
@@ -375,7 +431,15 @@ describe("workflow boundaries", () => {
     assertNoSecrets(doc);
 
     const jobs = asMap(doc.jobs);
-    expect(Object.keys(jobs)).toEqual(["typecheck", "lint", "unit-test", "e2e-test", "success"]);
+    expect(Object.keys(jobs)).toEqual([
+      "typecheck",
+      "lint",
+      "unit-test",
+      "e2e-test",
+      "build-and-smoke",
+      "success",
+    ]);
+    assertBuildAndSmokeJob(jobMap(doc, "build-and-smoke"));
 
     assertSetupNodeWith(doc);
     assertNoDisabledOrMaskedSteps("ci.yml", doc);
@@ -496,12 +560,14 @@ describe("workflow boundaries", () => {
       "lint",
       "unit-test",
       "e2e-test",
+      "build-and-smoke",
       "detect-changes",
       "deploy-infra",
       "deploy-web",
       "deploy-ingest",
       "success",
     ]);
+    assertBuildAndSmokeJob(jobMap(doc, "build-and-smoke"));
 
     assertSetupNodeWith(doc);
     assertNoDisabledOrMaskedSteps("main.yml", doc);
@@ -651,13 +717,20 @@ describe("workflow boundaries", () => {
     const ciSuccess = jobMap(ci, "success");
     expect(ciSuccess.name).toBe("Success");
     assertGateEnabled(ciSuccess);
-    expect(listOf(ciSuccess.needs)).toEqual(["typecheck", "lint", "unit-test", "e2e-test"]);
+    expect(listOf(ciSuccess.needs)).toEqual([
+      "typecheck",
+      "lint",
+      "unit-test",
+      "e2e-test",
+      "build-and-smoke",
+    ]);
     expect(normalizeShell(stepByName(ciSuccess, "Check required jobs").run)).toBe(
       [
         'if [[ "${{ needs.typecheck.result }}" != "success" ]] || \\',
         '[[ "${{ needs.lint.result }}" != "success" ]] || \\',
         '[[ "${{ needs.unit-test.result }}" != "success" ]] || \\',
-        '[[ "${{ needs.e2e-test.result }}" != "success" ]]; then',
+        '[[ "${{ needs.e2e-test.result }}" != "success" ]] || \\',
+        '[[ "${{ needs.build-and-smoke.result }}" != "success" ]]; then',
         'echo "❌ Required checks failed"',
         "exit 1",
         "fi",
@@ -674,6 +747,7 @@ describe("workflow boundaries", () => {
       "lint",
       "unit-test",
       "e2e-test",
+      "build-and-smoke",
       "deploy-infra",
       "deploy-web",
       "deploy-ingest",
@@ -685,7 +759,8 @@ describe("workflow boundaries", () => {
         'if [[ "${{ needs.typecheck.result }}" != "success" ]] || \\',
         '[[ "${{ needs.lint.result }}" != "success" ]] || \\',
         '[[ "${{ needs.unit-test.result }}" != "success" ]] || \\',
-        '[[ "${{ needs.e2e-test.result }}" != "success" ]]; then',
+        '[[ "${{ needs.e2e-test.result }}" != "success" ]] || \\',
+        '[[ "${{ needs.build-and-smoke.result }}" != "success" ]]; then',
         'echo "❌ Required checks failed"',
         "exit 1",
         "fi",
@@ -719,11 +794,12 @@ describe("workflow boundaries", () => {
       "lint",
       "unit-test",
       "e2e-test",
+      "build-and-smoke",
       "detect-changes",
       "deploy-infra",
     ]);
     expect(normalizeCondition(deployWeb.if)).toBe(
-      "github.ref == 'refs/heads/main' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
+      "github.ref == 'refs/heads/main' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success' && needs.build-and-smoke.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
     );
 
     const deployIngest = jobMap(main, "deploy-ingest");

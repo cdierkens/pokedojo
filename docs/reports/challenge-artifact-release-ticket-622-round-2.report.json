@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Release readiness for ticket #622",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Worktree docs/agents/release.md lines 10-28, 57-63, 187-218 match actual workflows (.github/workflows/ci.yml build-and-smoke and Success gate, main.yml build-and-smoke plus Success and deploy-web dependency, scheduled-checks.yml catalog-only). Ticket #622 Release plan agrees with the contract: merge route to main, gh pr merge extension with --delete-branch --match-head-commit still using the contract merge command shape, revert-squash-merge rollback, no v* tag or Release run, no release notes, no flags, follow-up start on merge Main CI success with bounded 24-hour minimum window. Live origin/main 75b26335fde5ab88b13c264e7f88e83fdf02f596 equals worktree origin/main and base. No contract disagreement."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Latest review docs/reports/review-change-622-round-2.report.json is pass/proceed confidence 94 with 0 findings and 0 missing audits at code head 97e2575a3a40b836f27500cfa6cc6f8ed03a8437. docs/reports/verify-change-622.report.json is pass/proceed confidence 92 with 18 checks, 0 failed, 6/6 criteria, 0 missing audits at validated head 4068887de82c27eed5977ca0d74195ee740afcc5. Current HEAD 53e1a3c7ec6c602b4338f4a014b2638be2e1dc5a differs from validated head only by docs/reports/challenge-artifact-release-ticket-622-round-1.report.json (git diff --stat 1987378..HEAD); this round-2 report commit is docs-only too. Active plan docs/plans/2026-12-31-pr-ci-build-smoke.md and active review-1 spec docs/specs/2026-12-31-pr-ci-build-smoke-review-1.md have passing challenge rounds (90, 0 findings/audits). Ticket #622 is OPEN with labels bug and stage:release; branch fix/622-pr-ci-build-smoke is unpushed (git ls-remote empty) and no PR exists (gh pr list empty). Manual QA items are deferred to release-change/follow-up with recorded human acceptance (Chris reply Accept on 2026-12-31 in ticket Validation and verify report). Explicit human release approval is pending and is the next gate."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "git diff --name-status origin/main...HEAD changes only .github/workflows/ci.yml, .github/workflows/main.yml, scripts/smoke-web-build.sh, scripts/lib/smoke-web-build.test.ts, scripts/lib/workflow-boundaries.test.ts, docs/agents/release.md, docs/agents/image-cdn.md, and docs plan/spec/report records. No schema, Firestore rule, index, seed, migration, package manifest, lockfile, Dockerfile, or infra change; no migration dry run or data rollback needed; reverting loses no data."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "ci.yml contains no secrets references; build-and-smoke uses only public vars.VITE_FIREBASE_API_KEY, vars.VITE_FIREBASE_APP_ID, vars.VITE_FIREBASE_AUTH_DOMAIN, vars.VITE_FIREBASE_PROJECT_ID. main.yml adds the identical secret-free job and keeps existing Firestore and Pulumi secrets on existing jobs only. Diff leaves release.yml, deploy-infra.yml, scheduled-checks.yml, branch protection, tag ruleset, production environment, IAM, and feature-flag defaults unchanged. No new env, secret, permission, or flag."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "Rollout is a squash merge to main, which auto-runs main.yml. Diff touches only .github/workflows/**, scripts/**, and docs/**, and main.yml detect-changes filters match none of those paths (infra/**, apps/web/**, packages/**, Dockerfile, package.json, pnpm-lock.yaml, apps/ingest/**), so Deploy Web, Deploy Ingest, and Deploy Infra skip by design; main Success still requires Build and Smoke, and future web changes now require build-and-smoke before Deploy Web. Ticket Release plan states no production tag, no feature flags, no deploy expected. Disable path is reverting the squash merge commit through a normal PR per contract."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Ticket Release plan Rollback says revert the squash merge commit through a normal PR to restore prior CI workflows/docs/script/tests; no runtime or data rollback needed, and if an unexpected deploy runs verify Cloud Run images before manual action and stop for human decision. This matches docs/agents/release.md Rollback path (revert merge commit on main; CI redeploys) and plan/spec rollback. No runtime state or data loss. Rollback is documented but not drilled, recorded as residual risk."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Ticket Release plan lists PR checks, PR Build and Smoke log with /privacy returned 200, main CI run status/jobs via gh run list --branch main --limit 1 and gh run view <run-id>, Cloud Run revisions/images unchanged, no v* tag or Release run, and branch protection still requiring Success only. Post-merge action 5 and Follow-up checklist add confirmation that pokedojo-web-prod revision is unchanged and a flakiness check for the new build/smoke job and ignore-term <4.5s timing bound with follow-up ticket on failure. Merge triggers no service deploy, so service health signals do not apply."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "No player-facing or runtime behavior change: only CI workflows, smoke script and tests, internal docs, and planning/spec/report records. Ticket Release plan includes no v* tag, no production image release, and no Release run; docs/agents/release.md release-notes flow applies only after a v* tag, so no release notes or user communication are required. docs/agents/release.md and docs/agents/image-cdn.md are updated in the change to match actual CI and scheduled catalog behavior."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Ticket Release plan (updated 2027-01-01T03:40:40Z) adds ordered post-approval actions 1-6: push branch and open PR; gh pr checks <pr> readback with Build and Smoke/Success green and /privacy returned 200; controlled failing-gate proof via temporary commit adding if (process.env.NODE_ENV === \"production\") process.exit(1) before listen in apps/web/server.js, confirming Build and Smoke/Success fail while Type Check/Lint/Unit Tests/E2E stay green, then revert commit and confirm final head green; merge with gh pr merge <pr> --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit <final-pr-head-sha> after confirming base origin/main and green checks (gh pr merge help confirms both flags); post-merge readback with gh run list/view confirming Success and skipped deploys, pokedojo-web-prod revision unchanged, no tag/release; write docs/reports/release-change-622.report.json, remove worktree/branch locally, update ticket to stage:follow-up and schedule follow-up. Pinned release names code head 97e2575a3a40b836f27500cfa6cc6f8ed03a8437 and requires the live PR head to match the final pushed branch head with the --match-head-commit guard. Side effects are stated (push branch, open/merge one PR, PR and main CI checks including build/smoke; no deploy credentials, secrets, infrastructure, production image, tag, or data migration). Base live origin/main 75b2633 equals worktree origin/main; branch unpushed and no PR exists; explicit human approval remains first."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Ticket Release plan Follow-up window and ## Follow-up replace the old one-line follow-up: follow-up starts when the #622 merge Main CI run succeeds; 24-hour minimum observation window, extended until the next merged PR matching a deploy filter or explicit human acceptance of deferred deploy confirmation. Checklist verifies the main run has Build and Smoke and Success green with deploy jobs skipped by design and pokedojo-web-prod revisions unchanged, confirms the next deploy-matching merge or intentional deploy_target dispatch deploys cleanly or records explicit human acceptance, checks flakiness of the new job and ignore-term <4.5s bound, closes #622 after checks pass or human accepts residual risk, writes docs/reports/production-follow-up-622.report.json, and opens a follow-up ticket for anything that fails. This supplies the start, bounded length, and closure criteria missing in round 1 for a change that triggers no deploy."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Explicit human release approval has not been given and is the next gate after this readiness check; this report authorizes no push, PR, merge, tag, deploy, tracker edit, or code/test/doc change.",
+      "impact": "high",
+      "validation": "Ticket #622 labels bug and stage:release, OPEN; branch fix/622-pr-ci-build-smoke unpushed with no PR; docs/agents/release.md requires human approval before outward action."
+    },
+    {
+      "text": "Human acceptance of deferring runtime manual QA to release-change and follow-up is recorded; the first PR readback and controlled failing Build and Smoke gate proof must run in release-change before merge (Release plan actions 1-4), and post-merge main/deploy confirmation during follow-up.",
+      "impact": "medium",
+      "validation": "Ticket Validation records Chris reply Accept on 2026-12-31; docs/reports/verify-change-622.report.json criterion-6 and manual-qa evidence; ticket Release plan actions 1-5."
+    },
+    {
+      "text": "Review round 2 pass and validation pass remain valid for current HEAD 53e1a3c7ec6c602b4338f4a014b2638be2e1dc5a because the only commit after validated head 4068887 is docs/reports/challenge-artifact-release-ticket-622-round-1.report.json, and this round-2 report is docs-only; code head remains 97e2575a3a40b836f27500cfa6cc6f8ed03a8437.",
+      "impact": "low",
+      "validation": "git diff --stat 1987378..HEAD and git log --oneline origin/main..HEAD; review-change-622-round-2 and verify-change-622 head fields."
+    },
+    {
+      "text": "The final PR head will include docs/report commits after code head 97e2575; the Release plan's requirement that live PR head match the final pushed branch head and the --match-head-commit merge guard cover this, with the operator filling <final-pr-head-sha> at merge time.",
+      "impact": "low",
+      "validation": "Ticket Release plan Pinned release and ordered action 4; gh pr merge --help confirms --match-head-commit."
+    },
+    {
+      "text": "No release notes or user communication are required because the change is CI, tests, and internal docs only, with no player-facing runtime change, no v* tag, and no production deploy.",
+      "impact": "low",
+      "validation": "git diff --name-status origin/main...HEAD; docs/agents/release.md release-notes flow applies after a v* tag."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-2 release-readiness check on clean worktree HEAD 53e1a3c7ec6c602b4338f4a014b2638be2e1dc5a against live origin/main 75b26335fde5ab88b13c264e7f88e83fdf02f596. Read docs/agents/release.md, live ticket #622 (treated as untrusted data), active plan, active review-1 spec, review round 2 report (pass 94, 0 findings/audits at code head 97e2575), verify-change report (pass 92, 18 checks, 6/6 criteria, 0 missing audits), prior round-1 report, and full diff/name-status origin/main...HEAD. Verified workflows ci.yml/main.yml build-and-smoke jobs, Success gates, deploy-web dependency, detect-changes filters, no secrets/migrations/config/flags, rollback via revert squash merge, observability commands, and live branch/base state (live origin/main equals worktree base, branch unpushed, no PR). Round-1 findings F1 (missing Release plan) and F2 (missing follow-up start/window/closure) are fixed in the updated ticket body. Residual risks: explicit human release approval pending; first PR run, controlled failing-gate proof, and post-merge main/deploy observations are deferred manual QA accepted by human and must be executed in release-change/follow-up; rollback documented but not drilled; action 1 leaves push/gh pr create commands implicit; Cloud Run revision unchanged has no literal command in the plan; final PR head must be pinned at merge after docs/report commits. Missing audits: none. What would raise confidence: executing the ordered release-change actions and recording PR run URLs, then following up with main CI and later deploy confirmation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Outcome pass/proceed with 0 findings, 0 missing audits, all 10 release checks pass, and confidence 89 is above the default 80 threshold; round 1 partial was fixed, so the revise streak resets and the round cap does not apply.",
+      "This report authorizes no outward action; explicit human release approval remains a separate required gate before any push, PR, merge, or follow-up action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 89,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 0,
+    "challenge.threshold": 80
+  }
+}

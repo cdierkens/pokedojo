@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "fix/622-pr-ci-build-smoke",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/fix-622-pr-ci-build-smoke is on branch fix/622-pr-ci-build-smoke. Reviewed code commit is dd1d787dfbf2eda8a5db05e3ac0d0d9269da2310; current HEAD is 8878f27e0a38b7e9b22f53ec7f79bb247f0db9a7, one evidence-only commit after it, and git diff --stat dd1d787..HEAD shows only docs/reports/implement-ticket-622.report.json (81 lines). Working tree was clean before writing this report. Code diff dd1d787^..dd1d787 touches exactly the 7 planned files: .github/workflows/ci.yml, .github/workflows/main.yml, scripts/smoke-web-build.sh, scripts/lib/smoke-web-build.test.ts, scripts/lib/workflow-boundaries.test.ts, docs/agents/release.md, docs/agents/image-cdn.md."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context lenses ran round 1 against the reviewed diff, ticket #622, approved plan, approved spec, and plan/spec challenge reports: behavior and plan conformance (0 findings), architecture and maintainability (0 findings), security and CI trust boundary (1 finding), tests and edge cases (3 findings). Total candidate findings: 4."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge read docs/plans/2026-12-31-pr-ci-build-smoke.md, docs/specs/2026-12-31-pr-ci-build-smoke.md, live issue #622, diff dd1d787^..dd1d787, all seven changed files, scripts/smoke-web-build.sh, apps/web/server.js, the plan round-5 and spec round-2 challenge reports, and the implement report. Judge independently ran the targeted vitest command (2 files, 15/15 passed), bash -n on the smoke script, git diff --check, and a no-secrets grep of ci.yml; confirmed Node emits title-case Content-Security-Policy headers via curl; reproduced the missing-server.js preflight mutation with a temp copy of the script. Judge merged no duplicates, accepted 3 low-severity fix findings (F1 cleanup bound, F2 preflight test precision, F3 success-log test assertion), rejected 1 unsupported finding, and set outcome partial/revise at confidence 90."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected 1 finding: Lens 4's case-insensitive CSP header test gap at scripts/lib/smoke-web-build.test.ts:48-66 with scripts/smoke-web-build.sh:79. Reason: unsupported; the success fixture emits title-case Content-Security-Policy via res.setHeader and the script matches lowercase ^content-security-policy: with grep -i, so removing -i would make the success test fail. Evidence: scripts/smoke-web-build.sh:79 runs `grep -i '^content-security-policy:'`; scripts/lib/smoke-web-build.test.ts:59-60 sets 'Content-Security-Policy'; a judge curl run against a Node http server using res.setHeader showed the wire header `Content-Security-Policy: default-src 'self'`, confirming the existing success test already requires case-insensitive matching."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Behavior and plan conformance lens returned 0 findings. Judge confirmed both workflow jobs match the plan/spec exactly (name Build and Smoke, ubuntu-latest, timeout-minutes 15, ordered checkout/setup/install/build with the four public VITE_FIREBASE_* vars, deploy assembly and copy steps, smoke invocation), ci.yml Success needs/result check, main.yml Success needs/result check and deploy-web needs/if, deploy-ingest and deploy-infra unchanged, ci.yml secret-free, Success remains the sole required context. Fixture tests cover the 10 planned cases and workflow-boundary tests keep strict YAML guards. The only script liveness gap is tracked under F1 in the security/CI concern."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture and maintainability lens returned 0 findings. Judge confirmed the shared scripts/smoke-web-build.sh matches Dockerfile build/deploy layout and apps/web/server.js cwd-relative behavior, both workflows mirror identical job definitions consistent with the #631 inline-workflow pattern, docs/agents/release.md and docs/agents/image-cdn.md are updated accurately, the strict workflow-boundary helper assertBuildAndSmokeJob reuses existing patterns, the script is executable (100755), no new dependency or reusable workflow is introduced, and no package/lockfile changes exist."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Targeted vitest passed 15/15 (10 smoke fixture tests + 5 workflow-boundary tests), but two low-severity test-strength defects were accepted. F2: the missing server.js and build/server/index.js tests pass for the wrong reason; judge reproduced that removing the server.js preflight still yields exit 1 with server.js in stderr, no PID file, and empty temp dir, so current assertions would still pass. F3: the success test never checks stdout/stderr exclude stub-server-log, so printing the server log on success would still pass despite the spec requirement. The case-insensitive CSP finding was rejected as unsupported."
+    },
+    {
+      "id": "concern-security-ci-trust",
+      "status": "fail",
+      "evidence": "Security and CI trust boundary lens found no secret, permission, injection, or CI trust-boundary defect: ci.yml has no secrets references, only public vars in the build step, read-only default permissions, required Success gate and deploy-web gate include build-and-smoke, /privacy needs no credentials, and boundary tests still pass 15/15. One low-severity liveness finding F1 was accepted: cleanup kills with SIGTERM and waits unbounded with no SIGKILL fallback or INT/TERM trap, so a server that ignores SIGTERM or leaves a handle can hang the job until the 15-minute timeout and leave a process behind on cancellation."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits (0). Active plan docs/plans/2026-12-31-pr-ci-build-smoke.md has challenge round 5 pass/proceed confidence 90 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-plan-2026-12-31-pr-ci-build-smoke-round-5.report.json). Active spec docs/specs/2026-12-31-pr-ci-build-smoke.md has challenge round 2 pass/proceed confidence 88 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-spec-2026-12-31-pr-ci-build-smoke-round-2.report.json). Implement report docs/reports/implement-ticket-622.report.json records targeted 15/15, pnpm lint, pnpm typecheck, pnpm test, bash -n, diff --check, and local production build/smoke pass."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "summary": "Disposition: fix. Cleanup sends only SIGTERM and then waits without a bound, and no INT/TERM trap is installed, so a server that ignores or delays SIGTERM (blocked event loop or lingering handle after server.close()) makes the EXIT trap hang until the 15-minute CI job timeout and can leave the child process behind on cancellation. Fix direction: send SIGTERM, wait a short bounded time, then SIGKILL (or signal the process group), trap INT/TERM as well as EXIT, and add a fixture stub that ignores SIGTERM to cover the fallback.",
+      "evidence": "scripts/smoke-web-build.sh:33-40 cleanup runs `kill \"$pid\" 2>/dev/null || true` then `wait \"$pid\" 2>/dev/null || true` with no timeout or SIGKILL fallback, and only `trap cleanup EXIT` is registered. apps/web/server.js:26-28 handles SIGTERM/SIGINT with `server.close()` only. The timeout path calls print_log_and_fail -> exit 1 -> cleanup, so a non-exiting server blocks cleanup indefinitely up to the workflow's timeout-minutes: 15.",
+      "location": "scripts/smoke-web-build.sh:33-40; apps/web/server.js:24-28"
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "summary": "Disposition: fix. The missing server.js and missing build/server/index.js preflight tests pass for the wrong reason: they assert only exit 1, stderr contains the filename, no PID file, and empty temp dir, all of which also hold when the preflight check is deleted and node fails to spawn. Fix direction: assert the specific preflight error messages ('Missing server file' and 'Missing build server entry') and that stderr lacks the early-exit marker 'exited before becoming ready'.",
+      "evidence": "scripts/lib/smoke-web-build.test.ts:227-236 (and 238-247 for build entry) assert only status 1, stderr contains 'server.js' or 'build/server/index.js', no pid file, and expectCleanup. Judge reproduced with a temp copy of scripts/smoke-web-build.sh with the server.js preflight block removed against a fixture missing server.js: exit status 1, stderr begins 'Built server exited before becoming ready.' followed by node 'Cannot find module' naming server.js, no PID file, TMPDIR empty. The current test assertions would still pass, so the preflight behavior in spec test cases 6 and 7 is not pinned.",
+      "location": "scripts/lib/smoke-web-build.test.ts:227-247; scripts/smoke-web-build.sh:16-25"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Disposition: fix. The success test never asserts stdout and stderr exclude the captured server log, so printing the server log on success would keep all tests green despite the spec requirement 'Do not print the server log on success'. Fix direction: in the success test assert result.stdout and result.stderr do not contain 'stub-server-log'.",
+      "evidence": "scripts/lib/smoke-web-build.test.ts:150-165 checks only result.status 0, the facts object (cwd, method, nodeEnv, url), and cleanup; it never inspects result.stderr or result.stdout contents. scripts/smoke-web-build.sh:88 prints only a success line, so adding `cat \"$log_file\" >&2` before it would not fail any existing assertion.",
+      "location": "scripts/lib/smoke-web-build.test.ts:150-165; scripts/smoke-web-build.sh:88"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Active plan docs/plans/2026-12-31-pr-ci-build-smoke.md and spec docs/specs/2026-12-31-pr-ci-build-smoke.md are approved and their challenge reports satisfy the review prerequisite (pass/proceed, confidence >=80, 0 missing audits).",
+      "impact": "low",
+      "validation": "Read both artifacts (status active) and the plan round-5 (confidence 90) and spec round-2 (confidence 88) challenge reports; both report 0 findings and 0 missing audits."
+    },
+    {
+      "text": "The reviewed code head is dd1d787dfbf2eda8a5db05e3ac0d0d9269da2310 and current HEAD 8878f27e0a38b7e9b22f53ec7f79bb247f0db9a7 differs only by the evidence-only docs/reports/implement-ticket-622.report.json commit, which was ignored for code review.",
+      "impact": "low",
+      "validation": "git diff --stat dd1d787..HEAD shows only docs/reports/implement-ticket-622.report.json; working tree clean before report write."
+    },
+    {
+      "text": "Lens results were provided by the orchestrator; the judge independently verified the script, tests, workflows, targeted vitest 15/15, bash -n, diff --check, ci.yml no-secrets, header casing, and the preflight mutation, but did not rerun full pnpm lint, pnpm typecheck, pnpm test, or the local production build/smoke.",
+      "impact": "medium",
+      "validation": "Run full lint/typecheck/test and the local build/deploy/smoke commands after addressing the three fix findings per the spec verification commands."
+    },
+    {
+      "text": "F1's hang requires the production server to ignore or delay SIGTERM (blocked event loop or open handle after server.close()), while normal idle shutdown exits promptly; the finding is CI liveness hardening, not a security bypass.",
+      "impact": "low",
+      "validation": "Script cleanup has no signal bound; apps/web/server.js only calls server.close(); CI job timeout bounds the job at 15 minutes."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Judge read the active plan and spec, live ticket #622, diff dd1d787^..dd1d787, all 7 changed files, scripts/smoke-web-build.sh, apps/web/server.js, plan round-5 and spec round-2 challenge reports, and the implement report. Independently ran targeted vitest (2 files, 15/15 passed), bash -n (ok), git diff --check (clean), and grep for secrets in ci.yml (none). Confirmed Node emits title-case Content-Security-Policy via a curl probe, rejecting the CSP casing claim, and reproduced the missing-server.js mutation on a temp copy of the script. Accepted findings F1-F3 are low-severity, low-impact gaps: two mutation-surviving test assertions against explicit spec requirements and one unbounded cleanup wait. Residual risks: local production build/smoke and full lint/typecheck/test were not rerun by the judge (relied on implement report); F1's hang depends on a server ignoring SIGTERM; runtime PR gate and post-merge deploy checks remain release/manual QA. Missing audits: none. What would raise confidence: fix F1-F3, rerun targeted tests plus full lint/typecheck/test and local build/smoke, then verify PR CI runs at release.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Outcome partial/revise with three low-severity fix findings (F1-F3); no critical, block, or escalate disposition, no missing audits, confidence 90 is above the default 80 threshold, and no unresolved questions exist.",
+      "Revise routes to write-spec and implement-ticket for the three low-severity fixes, followed by a fresh review round; no human escalation is required."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 4,
+    "review.findings_accepted": 3,
+    "review.findings_rejected": 1,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

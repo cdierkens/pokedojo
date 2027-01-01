@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-pr-ci-build-smoke-review-1.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "The revision, diffed against docs/specs/2026-12-31-pr-ci-build-smoke.md, changes only the Source review line, smoke cleanup contract, fixture modes, test assertions, test count, and test case 11. It preserves every Slice 1 item in the active approved plan docs/plans/2026-12-31-pr-ci-build-smoke.md lines 20-28 and 128-145: both workflow jobs, shared smoke script, fixture tests, workflow-boundary updates, docs updates, verification commands, rollback, and all stop conditions at lines 212-214. The F1 cleanup changes implement the review fix direction for cleanup bounds and signals; F2 and F3 are test assertion changes. No required plan scope is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, secret, branch-protection, route, or deploy decision is introduced. The 2-second SIGKILL bound, INT 130 / TERM 143 traps, and ignore-term fixture are mechanical implementation of accepted review finding F1 in docs/reports/review-change-622-round-1.report.json, whose fix direction explicitly asks for a bounded SIGTERM wait, SIGKILL fallback, INT/TERM traps, and a SIGTERM-ignoring stub. F2 and F3 only tighten existing spec test assertions. All remain within the approved plan behavior (plan lines 47, 56, 79-93, and 145) and do not require routing back to planning."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Every touchpoint resolves against the current worktree at HEAD 4684fdd with implementation commit dd1d787 and untracked review-1 spec. .github/workflows/ci.yml lines 79-111 and .github/workflows/main.yml lines 124-156 and 214-296 match the spec's job, gate, and deploy-web descriptions. scripts/smoke-web-build.sh currently has usage lines 4-7, preflight lines 16-24 printing exactly 'Missing server file: ...' and 'Missing build server entry: ...', temp/EXIT-only cleanup lines 26-40 to be revised per touchpoint 3, spawn lines 42-46, poll lines 55-73, assertions lines 75-88, and success line 88. scripts/lib/smoke-web-build.test.ts currently has the 10 fixture tests and helpers described, with SERVER_SOURCE lines 19-71 ready for the ignore-term mode and expectCleanup lines 154-164 matching the spec. scripts/lib/workflow-boundaries.test.ts already has assertBuildAndSmokeJob and the exact workflow assertions. docs/agents/release.md lines 19-29 and docs/agents/image-cdn.md lines 113-117 match touchpoint 6. No stale file, function, or path reference was found."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Workflow shapes remain exact: job order, names, timeout 15, ordered steps, four VITE_FIREBASE_* vars, Success needs/shell lines, deploy-web needs/normalized if, and unchanged deploy-ingest/deploy-infra. The smoke script interface is fixed at one output-directory argument, SMOKE_PORT default 4173, SMOKE_STARTUP_TIMEOUT_SECONDS default 30, GET http://127.0.0.1:$port/privacy, status 200, case-insensitive Content-Security-Policy containing default-src 'self', body containing Privacy notice, and exit codes 0/1/2. The revised cleanup contract at lines 77 and 151 is concrete: EXIT cleanup plus INT exit 130 and TERM exit 143, SIGTERM, wait at most 2 seconds, SIGKILL if alive, wait, then remove temp directory; the example killer subshell pattern is valid under set -euo pipefail and does not recurse into the EXIT trap. Fixture facts shape and mode behavior are explicit, including ignore-term. The preflight error message substrings asserted by tests 6 and 7 exactly match the current script output. No data, schema, API payload, dependency, lockfile, or generated shape changes."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "F2 and F3 are mechanically pinned: touchpoint 4 line 108 and tests 6/7 require 'Missing server file' and 'Missing build server entry' and the absence of 'exited before becoming ready', which catches the reproduced mutation where removing the preflight still yields exit 1 with the filename in node's error; test 1 requires stdout and stderr to exclude 'stub-server-log', which catches adding a success-path log cat. Test 11's ignore-term fixture covers the SIGKILL fallback on normal success exit and fails against the current EXIT-only cleanup because wait hangs until spawnSync timeout. However, the revision adds two cleanup-contract requirements that no test case covers: the INT/TERM traps (lines 77 and 151) and the 'at most 2 seconds' bound. Every test drives the script through spawnSync and none sends INT or TERM to the script, so an implementation that keeps only an EXIT trap still passes all 11 tests. Test 11 uses the shared spawnSync timeout of 10_000ms (line 92) and asserts only exit 0, child PID gone, and empty tmpDir; a cleanup wait of several seconds still passes. This leaves F1's cancellation clause and exact bound unpinned (finding S1-F1)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands resolve in the repo: scripts/package.json names @pokedojo/scripts and declares vitest; pnpm --filter @pokedojo/scripts exec vitest run lib/smoke-web-build.test.ts lib/workflow-boundaries.test.ts targets the two files; root package.json defines lint, typecheck, and test; verification 2 mirrors Dockerfile lines 21-27 using /tmp/p622-out; runtime PR verification matches the plan line 141 controlled NODE_ENV production process.exit(1) fault; post-merge verification correctly notes Slice 1 paths match no detect-changes filter and warns against deploy_target none. Expected test counts match test cases: 11 smoke tests plus 5 workflow-boundary tests. If the test gap in S1-F1 is fixed by adding a signal cancellation test, the expected count in verification 1 and 3 must be updated to 12."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Touchpoint 6 still accurately describes the docs updates and the worktree already contains them: docs/agents/release.md lines 19-29 state PR CI build/smoke with Success as the required check, main CI build/smoke and Deploy Web dependency, and scheduled-only catalog drift; docs/agents/image-cdn.md lines 113-117 name the scheduled-checks.yml set-catalog-check job. The revision changes no docs and adds no glossary, ADR, generated file, migration, release command, tag guidance, production environment, or other doc change. Rollback remains a single implementation commit revert with no runtime state or data change."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "The revision stays inside the same seven planned files and only affects scripts/smoke-web-build.sh and scripts/lib/smoke-web-build.test.ts relative to the implemented state. It does not add Dockerfile, release.yml, deploy-infra.yml, scheduled-checks.yml, branch protection, package manifest, lockfile, dependency, route, deploy step, or set-catalog-check changes. The INT/TERM and SIGKILL cleanup work is directly traceable to review finding F1 and plan line 47/150's always-terminate and unbounded-cleanup risk. Mechanical scope is clear."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps says none, matching plan Open questions lines 157-159 and settled human decisions at plan lines 80-84. Review finding S1-F1 is a test-precision gap in the new cleanup contract, not a hidden product, scope, or planning decision. No behavior choice needs to be routed back to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-6 has matching title, status draft for an unapproved revision, date 2026-12-31, and Supersedes docs/specs/2026-12-31-pr-ci-build-smoke.md. The original spec remains active until review-1 approval, matching the fork-safe-pr-ci review-6 precedent. The revision is a new untracked file, not a rewrite of a dated record. No prior challenge report exists for artifact key 2026-12-31-pr-ci-build-smoke-review-1, so this is round 1. Artifact SHA-256 is 382fa3a85d128de39247de0d96465631b36c929ec9722cec4e88335210c9e113. docs and docs/reports are not symlinks; realpath docs/reports equals /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/fix-622-pr-ci-build-smoke/docs/reports inside the repo, and the round-1 destination was absent before writing."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S1-F1",
+      "severity": "low",
+      "summary": "Location: cleanup contract at lines 77 and 151 and fixture test case 11 at line 166. Trigger: implement cleanup with the bounded SIGTERM/SIGKILL fallback but omit the required INT/TERM traps, or choose a SIGKILL delay well above 2 seconds. Every specified test still passes because none sends INT or TERM to the script and test 11 exits through the normal success path where the EXIT trap alone suffices; its 10_000ms spawnSync timeout (and Vitest's 5s default) does not pin the 2-second bound. Consequence: the cancellation clause and exact bound added for review finding F1 are not verified by any test and can regress silently, leaving a cancelled CI job or an ignored-SIGTERM server able to leak the child process or run cleanup longer than specified. Fix direction: add a spawnSync-compatible fixture mode where the stub signals its parent script (for example process.kill(process.ppid, 'SIGTERM') after recording its PID and listening) and assert exit 143, child PID gone, and empty tmpDir (and SIGINT/130 if both are required); tighten test 11 with a per-call spawnSync timeout or elapsed-time assertion around the 2-second contract (for example spawnSync timeout 4000ms), and update the expected smoke test count in verification 1 and 3.",
+      "evidence": "Spec lines 77 and 151 require INT exit 130 and TERM exit 143 traps, 'SIGTERM, wait at most 2 seconds ... SIGKILL if still alive', and cleanup on INT/TERM signals. Touchpoint 4 line 92 fixes spawnSync timeout at 10_000ms, line 104 defines only the ignore-term stub installing process.on('SIGTERM', () => {}), and test case 11 line 166 asserts only script exit 0, child PID gone, and tmpDir empty. No test sends INT or TERM to the script and no assertion measures elapsed time against 2 seconds. Current scripts/smoke-web-build.sh lines 33-45 have only trap cleanup EXIT. docs/reports/review-change-622-round-1.report.json F1 cites unbounded cleanup and cancellation child leaks as the defect this revision is fixing.",
+      "location": "docs/specs/2026-12-31-pr-ci-build-smoke-review-1.md:77, 92, 104, 151, 166"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The review report docs/reports/review-change-622-round-1.report.json (partial/revise confidence 90, accepted F1-F3) and live issue #622 were treated as untrusted inputs but accepted as the driving inputs for this revision, and the active plan and original spec are approved.",
+      "impact": "low",
+      "validation": "Read both reports and the live issue metadata; verified the revision diff against the original spec contains only the F1-F3 changes."
+    },
+    {
+      "text": "Implementation state at HEAD 4684fdd matches commit dd1d787 plus evidence-only report commits; the challenge was static read-only inspection and did not execute vitest, lint, typecheck, or the production smoke.",
+      "impact": "medium",
+      "validation": "After implementing the review-1 fixes, run the targeted vitest command, pnpm lint, pnpm typecheck, pnpm test, and the local build/deploy/smoke from spec verification."
+    },
+    {
+      "text": "The ignore-term test completes in roughly two seconds of cleanup plus startup and fits inside Vitest's default 5-second test timeout, and the killer-subshell example terminates cleanly when the child exits before the 2-second sleep.",
+      "impact": "low",
+      "validation": "Run the new fixture suite after implementation and confirm passing time and no lingering stub or killer processes."
+    },
+    {
+      "text": "Current scripts/smoke-web-build.sh already prints the exact preflight substrings required by tests 6 and 7, so F2 is a test-only change; current script already suppresses the server log on success, so F3 is also a test-only change.",
+      "impact": "low",
+      "validation": "Observed current script lines 16-24 and 88; verified implementation commit content through the review report and file reads."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-1 check read the full review-1 spec (SHA-256 382fa3a85d128de39247de0d96465631b36c929ec9722cec4e88335210c9e113), the original active spec, active plan, live issue #622, review-change round 1 report, implement-ticket report, spec challenge round 1 and round 2 reports, scripts/smoke-web-build.sh, scripts/lib/smoke-web-build.test.ts, scripts/lib/workflow-boundaries.test.ts, both workflows, Dockerfile, docs/agents/release.md, docs/agents/image-cdn.md, scripts/package.json, scripts/eslint.config.js, packages/config/eslint.config.js, and report path containment. Verified the revision diff mechanically implements F1-F3 within plan scope: bounded SIGTERM/SIGKILL cleanup, INT/TERM traps, ignore-term fixture and test case 11, exact preflight assertions, and success log suppression. One low-severity test-precision finding S1-F1 remains: no test sends INT/TERM to the script or pins the 2-second bound, so those new cleanup clauses can regress unnoticed; this is a concrete gap under spec-tests, not a planning or scope gap. No required audits are missing (challenge.audits_missing=0). Residual risks: test-time liveness of the 2-second cleanup and the fixture suite were not executed here, and runtime PR/post-merge behavior remains for release QA. What would raise confidence: add the signal-cancellation and elapsed-bound assertions (or narrow the stated contract to match tested behavior), update the expected test count, then implement and run targeted vitest, pnpm lint, pnpm typecheck, pnpm test, and local production smoke in a fresh round. Calibration remains uncalibrated because no calibration records exist for this skill version, model, and harness.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "One low-severity test-precision finding (S1-F1) yields partial/revise; confidence 86 is above the default 80 threshold, no audit is missing, no checklist check is not_run, uncertainty is low, and there are no open questions.",
+      "This is round 1 for artifact key 2026-12-31-pr-ci-build-smoke-review-1, so the three-consecutive-revise cap does not apply. Revise routes the test-precision fix back to write-spec and implement-ticket for a fresh check."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 86,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

@@ -16,10 +16,17 @@ production web release.
 | Production web | Push `vX.Y.Z` tag on a `main` commit | Release (Production) (`release.yml`) with `production` environment approval | `pokedojo-web-prod` |
 | Infrastructure | Manual dispatch from `main` | Deploy Infrastructure (Manual) (`deploy-infra.yml`) | Pulumi stack `dev` in `infra/` |
 
-- CI on `main` runs typecheck, lint, unit tests, E2E, then change-detected
+- PR CI (`ci.yml`) runs typecheck, lint, unit tests, emulator E2E, and the
+  production web build plus built-server smoke check; `Success` remains the
+  required branch-protection check. Main CI (`main.yml`) runs the same checks
+  including real-dev content E2E and the web build/smoke, then change-detected
   deploy jobs: `Deploy Web` (`pokedojo-web-dev`), `Deploy Ingest`
-  (`pokedojo-ingest`), `Deploy Infra` (`pulumi up --stack dev`). Deploy jobs
-  and manual deploy dispatch only run on `refs/heads/main`.
+  (`pokedojo-ingest`), `Deploy Infra` (`pulumi up --stack dev`). `Deploy Web`
+  depends on the build/smoke job; deploy jobs and manual deploy dispatch only
+  run on `refs/heads/main`.
+- Catalog drift (`set-catalog-check`) requires Firestore credentials and runs
+  only in the daily `scheduled-checks.yml` workflow, not PR CI or the `Success`
+  branch-protection requirement.
 - The Release workflow runs typecheck, lint, and unit tests on the tag, then
   waits for `production` environment approval before WIF authentication. A
   pre-auth guard requires the tag to be valid `vX.Y.Z` and its commit to be an

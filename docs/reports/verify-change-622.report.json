@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #622",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Ticket worktree .worktrees/fix-622-pr-ci-build-smoke branch fix/622-pr-ci-build-smoke clean (git status --porcelain --untracked-files=all empty before report). Validated head 4068887de82c27eed5977ca0d74195ee740afcc5 equals code head 97e2575a3a40b836f27500cfa6cc6f8ed03a8437 plus review-1 implementation report 62414de and review round-2 report 4068887. Latest review-change round 2 passed at confidence 94 with 0 findings and 0 missing audits (docs/reports/review-change-622-round-2.report.json)."
+    },
+    {
+      "id": "command-install",
+      "status": "pass",
+      "evidence": "`pnpm install --frozen-lockfile` exit 0; lockfile up to date, no dependency changes."
+    },
+    {
+      "id": "command-targeted-tests",
+      "status": "pass",
+      "evidence": "`pnpm --filter @pokedojo/scripts exec vitest run lib/smoke-web-build.test.ts lib/workflow-boundaries.test.ts` exit 0; 2 files, 18 tests passed (13 smoke fixture tests including ignore-term bounded cleanup and SIGTERM 143/SIGINT 130 traps, plus 5 workflow-boundary tests)."
+    },
+    {
+      "id": "command-production-build",
+      "status": "pass",
+      "evidence": "`pnpm turbo build --filter=web` exit 0; `pnpm --filter web deploy --prod /tmp/p622-v-out` exit 0; copied apps/web/build to /tmp/p622-v-out/build and apps/web/server.js to /tmp/p622-v-out/server.js. Output exists with server.js and build/server/index.js."
+    },
+    {
+      "id": "command-smoke",
+      "status": "pass",
+      "evidence": "`bash scripts/smoke-web-build.sh /tmp/p622-v-out` exit 0; output `Built server smoke check passed: /privacy returned 200.` against fresh production build and standalone deploy assembly with no credentials."
+    },
+    {
+      "id": "command-script-syntax",
+      "status": "pass",
+      "evidence": "`bash -n scripts/smoke-web-build.sh` exit 0."
+    },
+    {
+      "id": "command-diff-check",
+      "status": "pass",
+      "evidence": "`git diff --check` exit 0; no whitespace errors."
+    },
+    {
+      "id": "command-pr-secret-grep",
+      "status": "pass",
+      "evidence": "`! grep -n 'secrets\\.' .github/workflows/ci.yml` exit 0; PR workflow remains secret-free, using only public vars.VITE_FIREBASE_* values in build-and-smoke."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "`pnpm lint` exit 0; 9 workspace lint tasks successful (scripts lint fresh in review-1 implementation; cached at validated head after only report commits)."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "`pnpm typecheck` exit 0; 11 workspace typecheck tasks successful (scripts typecheck fresh in review-1 implementation; cached at validated head after only report commits)."
+    },
+    {
+      "id": "command-test",
+      "status": "pass",
+      "evidence": "`pnpm test` exit 0; 11 workspace test tasks successful; scripts 14 files/125 tests including 13 smoke tests, web 103 files/861 tests, ingest 124 files/1226 tests, and other workspace suites (cached at validated head after only report commits; fresh scripts run during review-1 fix passed 125 tests)."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Plan/slice acceptance 'PR and main CI have Build and Smoke running Dockerfile build and assembly, starting node server.js and checking /privacy 200 with CSP/body': workflow-boundaries tests assert exact build-and-smoke job in ci.yml and main.yml (name Build and Smoke, timeout 15, steps checkout/setup/install, pnpm turbo build --filter=web with public Vite vars, test -f build/server/index.js, pnpm --filter web deploy --prod, build/server.js copies, smoke script); local build/assembly/smoke passed /privacy 200 with CSP and body."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "Plan/slice acceptance 'Success remains sole branch-protection context; build-and-smoke gates Success and Deploy Web': boundary tests assert PR Success needs [typecheck, lint, unit-test, e2e-test, build-and-smoke] and result check; main Success includes build-and-smoke; deploy-web needs/if require build-and-smoke success; deploy-ingest/deploy-infra needs/if unchanged; branch protection live state requires Success only (verified in review and challenge reports); ci.yml contains no secrets references."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "Plan/slice acceptance 'smoke script fails on missing output, non-200, missing/wrong CSP, wrong body, early exit, timeout; bounded cleanup; fixture tests catch regressions': 13 fixture tests pass covering success facts/cwd/NODE_ENV/GET /privacy/no log on success, 404, wrong body, missing CSP, wrong CSP, missing server.js preflight, missing build entry preflight, early exit, timeout, bad args, SIGTERM-ignoring bounded cleanup (under 4.5s), SIGTERM 143, SIGINT 130; tests failed 3 before review-1 fix and pass after."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "Plan/slice acceptance 'workflow-boundaries guards exact jobs/env/gates; docs state build/smoke and scheduled catalog behavior': strict boundary tests 5/5 pass retaining secret/condition/env/shell guards; docs/agents/release.md states PR/main CI build and smoke, Deploy Web dependency, scheduled-only catalog drift; docs/agents/image-cdn.md names scheduled-checks.yml set-catalog-check."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "Plan/slice acceptance 'local build/assembly/smoke and pnpm lint/typecheck/test pass': fresh install, targeted 18/18, production build, standalone assembly, smoke (/privacy 200), bash -n, diff check, secret grep, lint, typecheck, and full test all exit 0 at validated head."
+    },
+    {
+      "id": "criterion-6",
+      "status": "pass",
+      "evidence": "Runtime PR first-run checks, controlled failing Build and Smoke PR gate proof, and post-merge main/deploy confirmation are inherent post-push/post-merge manual QA. Chris accepted deferring these concrete steps to release-change and production follow-up on 2026-12-31 (reply 'Accept'); ticket Manual QA records exact steps and expected outcomes."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "Concrete manual QA steps recorded in ticket #622: first PR check readback (Build and Smoke/Success green, Success sole required context, smoke log /privacy 200), controlled PR gate proof (temporary process.exit(1) production startup fault fails Build and Smoke and Success while Type Check/Lint/Unit Tests/E2E stay green; revert and confirm green), post-merge main run check (Build and Smoke/Success green, deploys skipped by design) and deploy confirmation on next matching merge or intentional deploy_target dispatch. Chris accepted deferring all three to release-change/follow-up on 2026-12-31 (reply 'Accept'); no manual QA remains open pre-release."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Runtime PR and post-merge manual QA is deferred to release-change/follow-up by explicit human acceptance (reply 'Accept' on 2026-12-31); pre-merge validation relies on automated tests and local production build/smoke.",
+      "impact": "medium",
+      "validation": "Recorded in ticket Manual QA and Validation sections; release-change/follow-up must perform first PR run, controlled PR gate failure proof, and post-merge main/deploy checks."
+    },
+    {
+      "text": "Full workspace lint/typecheck/test were cached at validated head after report-only commits; fresh targeted suites and fresh scripts runs during review-1 fix covered changed files, and turbo cache keys bind committed sources.",
+      "impact": "low",
+      "validation": "Fresh targeted 18/18, production build, deploy assembly, smoke, bash -n, diff check, secret grep passed at validated head; earlier fresh scripts 125 tests/lint/typecheck passed at code head 97e2575."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review round 2 pass/proceed confidence 94 with 0 findings and 0 missing audits; plan challenge round 5 pass 90 and review-1 spec challenge round 2 pass 90. All required pre-merge commands passed at validated head 4068887de82c27eed5977ca0d74195ee740afcc5: targeted 18/18, fresh production build and deploy assembly, smoke /privacy 200, bash syntax, diff check, secret grep, lint, typecheck, full tests. Human accepted deferral of runtime PR gate proof and post-merge main/deploy manual QA. Missing audits: none. What raises confidence: first PR checks, controlled failing PR gate run, and post-merge main/deploy evidence during release/follow-up.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "verify.checks_run": 18,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 6,
+    "verify.criteria_verified": 6,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 92,
+    "verify.audits_missing": 0
+  }
+}
