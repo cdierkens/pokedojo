@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-dependency-toolchain.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "Compared approved plan docs/plans/2027-01-01-dependency-toolchain.md (status active, approval recorded on ticket #623 and matching plan report docs/reports/challenge-artifact-plan-2027-01-01-dependency-toolchain-round-1.report.json pass/proceed 90 with 0 findings) with the spec. All Slice 1 and Slice 2 scope, manifests, lockfile, Dockerfile, version-baseline updates, tests, per-slice rollback, and stop conditions trace to the plan except two plan-controlled items in CA-S3: plan line 142 requires recording the Docker tsx version and /health evidence in ticket #623 Manual QA, and plan line 153 requires a bounded fallback when the Docker build is blocked by network or infrastructure (record the limitation, still verify deploy output and local binary, do not weaken the Dockerfile pin). The spec verification prints version and logs but has no Manual QA recording step, and its Docker stop point at line 248 only covers a missing binary or failed runtime/health, omitting the network-blocked fallback. Everything else matches."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Spec introduces no product, scope, behavior, or architecture decision. It touches only planned manifests, pnpm-lock.yaml, apps/ingest/Dockerfile, and docs/agents/version-baseline.md. It preserves each plan decision: catalog vitest for packages/types and packages/db (same 4.1.7 resolution for db), remove four unused web deps without replacement, tsx as apps/ingest production dependency with local ./node_modules/.bin/tsx runtime, pnpm 9.15.9 lockfile refresh with no unrelated upgrades, version-baseline alignment including the transitive zod note, and no glossary or ADR. Stop points route unexpected behavior back to planning."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited touchpoints resolve at HEAD 0f27f021dd4522379c31aa6dfcc6005882b707fe. packages/types/package.json:21 is vitest ^2.1.8; packages/db/package.json:41 is vitest ^4.1.7; apps/web/package.json lines 55,57,59,60 declare react-markdown ^10.1.0, remark-gfm ^4.0.1, zod ^4.4.3, zodix ^0.4.4 with xstate ^5.31.1 at line 58; apps/ingest/package.json:59 has tsx ^4.22.3 in devDependencies and dependencies ends puppeteer-extra-plugin-stealth ^2.11.2 then youtube-transcript ^1.3.1; apps/ingest/Dockerfile lines 9-10 are pnpm install --frozen-lockfile and pnpm --filter @pokedojo/ingest deploy --prod /app/out, line 32 is RUN npm install -g tsx, line 33 is COPY --from=builder /app/out ./, line 38 is CMD [\"tsx\", \"src/main.ts\"]; docs/agents/version-baseline.md lines 34,54-55,67-68,115-118,132-135 match the stale tsx row, removed rows, stale headings, and tension text; pnpm-lock.yaml importers contain types vitest specifier ^2.1.8 version 2.1.9, db specifier ^4.1.7 version 4.1.7, ingest dev tsx 4.22.3, web four deps, and snapshots vitest@2.1.9, vite@5.4.21 only under the vitest 2 chain, and tsx@4.22.3. No missing callers or migrations. CA-S1 and CA-S2 are test and verification coverage defects, not missing touchpoints."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Data and interface shapes are complete. No app schema, API, or storage change. Manifest states are exact: packages/types and packages/db devDependencies.vitest is \"catalog:\"; apps/web dependencies drop the four keys leaving xstate final without trailing comma; apps/ingest dependencies.tsx is \"^4.22.3\" with no devDependencies.tsx. Lockfile importer shape matches pnpm 9.15.9 catalog output (existing importers such as root typescript record specifier: 'catalog:'), ingest tsx moves to dependencies, web deps are removed, and expected prune of vitest@2.1.9, vite@5.4.21, and zod@4.4.3 matches lockfile reachability (vite 5.4.21 is referenced only by the vitest 2.1.9 chain; zod@3.25.76 remains via root @effect-patterns/ep-cli). Docker runtime contract matches WORKDIR /app, COPY /app/out ./, build-time ./node_modules/.bin/tsx --version, CMD [\"./node_modules/.bin/tsx\", \"src/main.ts\"], and PORT 8080; apps/ingest/src/server.ts:42 returns ok for GET /health and apps/ingest/src/main.ts:223 logs the startup line. Backward compatibility statement is accurate."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Test cases 1 and 3 through 11 state exact assertions and pre-implementation failure paths that match repo state; 14 packages/types test files and 124 apps/ingest test files were verified statically, and runtime counts 120 types tests and 1226 ingest tests come from the plan baseline. Test case 2 has a concrete contradiction (CA-S1): the exact scan includes apps/web/package.json and returns the four manifest lines before removal, so its claim that the scan should be zero before and after manifest removal is false for the pre-change command even though source import references are zero. Test case 10 also asserts retained baseline entries that the scripted commands do not check (CA-S2)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Commands use repo tooling and paths: node manifest assertions, rg scan, pnpm install and --frozen-lockfile with packageManager pnpm@9.15.9, vitest --version filters for @pokedojo/types, web, and @pokedojo/db, lockfile greps, types and web tests, pnpm turbo build --filter=web (build task exists in turbo.json and web package name is web), ingest deploy --prod and local binary checks, docker build/run/health commands, doc greps, pnpm lint/typecheck/test, and git diff --check; expected outcomes are stated. Missing coverage in CA-S2: test 10 says the baseline must still list markdown-to-jsx, @effect/schema, and the Chrome pin, but the doc grep block only checks removed rows/headings and two new phrases, so those retained entries are not asserted."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs and generated updates match plan Slice 1 and Slice 2: version-baseline touchpoint 7 covers the tsx row at line 34, removes zod/zodix rows at lines 54-55 and react-markdown/remark-gfm rows at lines 67-68, updates the @effect/schema note, removes headings at lines 115-118 and 132-135, renumbers remaining headings 1 through 4 in the stated order, and keeps frontmatter, Generated, Source, and Catalog Management; pnpm-lock.yaml is the only generated file. A repo search outside historical audits, plans, specs, and reports finds stale claims only in docs/agents/version-baseline.md, so no other current-state doc update is missing; no migration or release notes are needed per plan non-goals. Ticket Manual QA recording omission is recorded under CA-S3."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope is limited to the approved plan files: packages/types/package.json, packages/db/package.json, apps/web/package.json, apps/ingest/package.json, apps/ingest/Dockerfile, pnpm-lock.yaml, and docs/agents/version-baseline.md. No application source, test file, CI workflow, dependency upgrade, catalog change, glossary, ADR, or release file is included. No new unit test file matches plan line 74 and the no-code-change constraint; mechanical scope is clear."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None, matching plan Open questions None and settled decisions. No hidden product, scope, or behavior gap requires routing to write-plan; CA-S1 through CA-S3 are mechanical test, verification-command, and plan-trace defects that stay within approved plan behavior and scope."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter title matches the plan title, status draft is correct for an unapproved initial spec per write-spec SKILL.md, and date 2027-01-01 matches filename docs/specs/2027-01-01-dependency-toolchain.md. The spec is a new untracked file at HEAD 0f27f021dd4522379c31aa6dfcc6005882b707fe (plan approval commit), not a rewrite of any earlier dated record; no prior spec challenge report exists for artifact key 2027-01-01-dependency-toolchain, so this is round 1. Spec SHA-256 is 90050a543dc6be277a531a7fece4c3713c43aa70c705302982660702522e1227. docs/reports realpath is /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/fix-623-dependency-toolchain/docs/reports with no symlink redirect, and the round-1 destination was absent before writing."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CA-S1",
+      "severity": "medium",
+      "location": "docs/specs/2027-01-01-dependency-toolchain.md:121 (test case 2), with command :141 and expected outcome :144",
+      "summary": "Location: spec line 121 (test case 2) with command line 141 and expected outcome line 144. Trigger: run the spec's source scan before editing manifests. The rg command scans apps, packages, scripts, and infra, excludes only docs and pnpm-lock.yaml, and therefore matches the four apps/web/package.json lines 55, 57, 59, and 60. Consequence: test case 2 says the scan is a safety precondition that should be zero before and after manifest removal, but the repository baseline has four manifest hits (only source/import references are zero per plan line 99), so an implementer following the test literally may misread the hits as hidden references or stop unnecessarily. Fix direction: change test case 2 to expect only the four apps/web/package.json manifest lines before removal and zero after, or separate a source-import scan that excludes package manifests (for example --glob '!**/package.json') from the post-removal whole-tree scan.",
+      "evidence": "Spec lines 121, 141, 144. Exact command run in worktree returns apps/web/package.json:55 react-markdown, :57 remark-gfm, :59 zod, :60 zodix with exit 0. Plan line 99 records the same manifest-only hits and no source usage; a separate source import scan for from/require/dynamic import references exits 1 with no matches."
+    },
+    {
+      "id": "CA-S2",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-dependency-toolchain.md:129 (test case 10) and :215-219 (doc verification commands)",
+      "summary": "Location: spec line 129 (test case 10) and doc verification commands lines 215-219. Trigger: implementer edits docs/agents/version-baseline.md and deletes or alters the retained markdown-to-jsx row, @effect/schema row, or Chrome pin row while making the nearby edits. The exact commands only assert absence of the four removed rows and two removed headings and presence of two new phrases; they never assert the three retained entries test 10 says must continue to be listed. Consequence: a docs regression that drops or corrupts markdown-to-jsx, @effect/schema, or the Chrome pin can pass verification with all commands exit 0. Fix direction: add explicit grep assertions for the markdown-to-jsx row, @effect/schema row, and Chrome pin row or CHROME_VERSION note to the doc verification block, matching test case 10.",
+      "evidence": "Spec line 129 says test 10 asserts the baseline continues to list markdown-to-jsx, @effect/schema, and the Chrome pin. Lines 216-219 only run ! grep for removed table rows, ! grep for removed headings, and grep for 'no direct Zod or zodix dependency' and 'Ingest production runtime from the frozen lockfile'. Current docs/agents/version-baseline.md lines 53, 66, and 86 contain the retained entries."
+    },
+    {
+      "id": "CA-S3",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-dependency-toolchain.md:170-211 (slice 2 verification) and :243-249 (rollback and stop points)",
+      "summary": "Location: spec verification lines 170-211 and rollback/stop points lines 243-249. Trigger: the Docker build is blocked by network or infrastructure while downloading the base image, apt packages, or pinned Chrome, or implementation completes the image checks without updating ticket #623. Approved plan line 142 requires recording the tsx version and health evidence in ticket Manual QA, and plan line 153 requires recording a Docker network/infrastructure limitation while still verifying the deploy output and local binary and not weakening the Dockerfile pin. The spec prints version/logs and runs health checks but gives no Manual QA recording step, and its Docker stop point at line 248 only covers a missing tsx binary or failed runtime/health, omitting the network-blocked fallback and pin warning (touchpoint 5 keeps the Chrome pin but states no fallback). Consequence: a required plan verification/recovery step is dropped, so the ticket Manual QA checkbox may stay unrecorded or an implementer blocked by network may weaken the pin instead of following the approved fallback. Fix direction: add a verification step to record image build, tsx version, and /health log evidence in ticket #623 Manual QA, and add the plan line 153 bounded network/infrastructure fallback to the Docker stop point.",
+      "evidence": "Plan lines 142 and 153; ticket #623 Manual QA checkbox; spec lines 170-211 and 248; spec touchpoint 5 line 59 keeps the Chrome pin without a fallback; current apps/ingest/Dockerfile lines 20-30 download apt packages and pinned Chrome."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Plan approval and plan challenge status were read from the ticket and plan files: plan status is active, approved by Chris on 2027-01-01, and plan challenge round 1 is pass/proceed confidence 90 with 0 findings and 0 missing audits.",
+      "impact": "low",
+      "validation": "Ticket #623 body and docs/plans/2027-01-01-dependency-toolchain.md line 3, docs/reports/challenge-artifact-plan-2027-01-01-dependency-toolchain-round-1.report.json."
+    },
+    {
+      "text": "Runtime baseline observations were not executed because this check is static read-only: types 120 tests and ingest 1226 tests, root tsx v4.22.3 output, and Docker 29.7.2 availability come from the plan challenge baseline; static checks verified 14 types test files, 124 ingest test files, installed vitest 2.1.9 in packages/types and 4.1.7 in packages/db and apps/web, and lockfile tsx@4.22.3.",
+      "impact": "low",
+      "validation": "Run the planned Slice 1 and Slice 2 verification commands during implementation."
+    },
+    {
+      "text": "Recording Docker version and /health evidence in ticket #623 Manual QA is treated as part of implementation verification per plan line 142; if the implementation skill handles ticket Manual QA outside spec commands, CA-S3 still applies to the missing network-blocked Docker fallback.",
+      "impact": "low",
+      "validation": "confirm during implementation handoff that ticket Manual QA is updated with image version and health evidence."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check evaluated all 10 spec checklist ids against the spec, active plan, plan challenge report, ticket #623, manifests, pnpm-workspace.yaml, pnpm-lock.yaml, apps/ingest/Dockerfile, apps/ingest/src/main.ts, apps/ingest/src/server.ts, packages/db/src/firestore.ts, version-baseline.md, and existing spec challenge reports. Residual risks: runtime test counts, pnpm refresh output, Docker image build, deploy output, and container health were not executed under read-only rules; they are bounded by spec verification commands and implementation stop points. Missing audits: none. What would raise confidence: fixing CA-S1 through CA-S3 in a revised spec and running a fresh round-2 challenge before spec approval, then executing the planned pnpm and Docker verification commands during implementation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 1 revise with two low findings and one medium finding; confidence 82 is at or above the default 80 threshold, no required audit is missing, no checklist check is not_run, no high or critical finding exists, no open questions remain, uncertainty is low, and the three-consecutive-revise cap does not apply.",
+      "The producer should fix CA-S1 through CA-S3 and request a fresh round-2 check in a new context before spec approval."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 3,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}
