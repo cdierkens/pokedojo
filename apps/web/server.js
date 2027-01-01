@@ -7,10 +7,6 @@ import express from "express";
 
 import { createDeclaredLengthGuard } from "./server-request-guard.js";
 
-if (process.env.NODE_ENV === "production") {
-  process.exit(1);
-}
-
 const build = await import("./build/server/index.js");
 const port = Number(process.env.PORT ?? 3000);
 
