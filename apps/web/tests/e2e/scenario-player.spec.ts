@@ -13,8 +13,12 @@ test.describe('Decision Trainer', () => {
     await page.goto('/gyms/card-chain/opening-hand-analysis');
     const prizes = page.getByText('Prizes', { exact: true });
     await expect(prizes).toHaveCount(2);
-    await expect(prizes.first().locator('xpath=following-sibling::span')).toHaveText('6');
-    await expect(prizes.last().locator('xpath=following-sibling::span')).toHaveText('6');
+    const opponentPrizes = prizes.first().locator('xpath=following-sibling::span[1]');
+    const playerPrizes = prizes.last().locator('xpath=following-sibling::span[1]');
+    await expect(opponentPrizes).toBeVisible();
+    await expect(opponentPrizes).toHaveText('6');
+    await expect(playerPrizes).toBeVisible();
+    await expect(playerPrizes).toHaveText('6');
   });
 
   test('selecting a choice shows consequence', async ({ page }) => {
