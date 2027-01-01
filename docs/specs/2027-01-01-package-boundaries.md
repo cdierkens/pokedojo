@@ -1,6 +1,6 @@
 ---
 title: Route ingest and web imports through package boundaries
-status: active
+status: superseded
 date: 2027-01-01
 ---
 

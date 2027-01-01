@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-package-boundaries-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Approved plan docs/plans/2027-01-01-package-boundaries.md remains active at e84f04c9b63e51a53c25d00aeb07c0f632f6c04e; ticket #624 is open, assigned, labeled stage:spec, and records review round 1 findings F1 through F7 as the reason for this review-fix spec revision."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan challenge history and human plan approval are unchanged from the original spec. Spec review-1 challenge round 1 returned partial/revise at confidence 84 for CA1/CA2 low findings; both were fixed. Spec review-1 challenge round 2 passed at confidence 88 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2027-01-01-package-boundaries-review-1-round-2.report.json."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Spec grounded in current packages/config/eslint.config.js and workspace-boundaries rule/tests, apps/web/.storybook files and tsconfigs, packages/ui tsconfig, package manifests, review round 1 report, and actual replay outputs. All seven review findings map to current code/config gaps verified by review lenses and judge."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Review-1 spec defines exact touchpoints: new workspace-boundaries-options module with shared edges, restrictions, and manifest violation helper; rule repoRoot/restrictedImports options with exact-src and template-literal handling; removal of old logic lint selectors; new manifest test; removal of .storybook ignore with web/ui tsconfig includes; updated RuleTester cases; updated verification commands."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec has 17 numbered cases including F1 descendant static/dynamic literal/dynamic template/re-export/TSImportType rejection, F2 valid ingest youtube fixture, F3 manifest violation synthetic and actual manifest checks, F4 Storybook lint and replay checks, F5 ancestor repoRoot cases, F6 exact src directory cases, F7 dynamic template logic cases, plus all original regression checks."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Verification commands include exact greps with fixture exclusion, frozen install, package tests/typechecks, manifest and rule config tests, Storybook eslint stdin replay commands, logic seam replay with expected error count, web build CSS assertions, repo-wide lint/typecheck/test, deploy dry check, and git diff check."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Review-1 changes are mechanical fixes for accepted review findings F1 through F7 within ticket #624 boundary enforcement intent. No new product behavior, runtime data, or scope beyond enforced package boundaries and existing Storybook source lint inclusion."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Removing the global .storybook ignore may expose type/lint issues in Storybook config files not previously checked; spec limits work to including those files in tsconfigs and resolving only issues exposed by inclusion.",
+      "impact": "low",
+      "validation": "Implementation runs web and ui typechecks, package lint, and Storybook replay commands; stop if unrelated pre-existing errors require broader Storybook refactor."
+    },
+    {
+      "text": "Manifest dependency enforcement runs in the config test suite rather than ESLint AST traversal; CI unit tests must include packages/config tests.",
+      "impact": "medium",
+      "validation": "Root pnpm test and pnpm --filter @pokedojo/config test must pass; re-adding a forbidden dependency causes the manifest assertion to fail."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-1 spec challenge round 2 passed all ten checks at confidence 88 with 0 findings and 0 missing audits. F1 through F7 are mechanically specified from review evidence. Implementation commands have not run yet; Storybook config files may expose pre-existing type/lint issues when included. What would raise confidence: implement the review-1 changes, rerun all package/repo checks and replay commands, then run review round 2."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "spec.test_cases": 17,
+    "spec.touchpoints": 7,
+    "spec.confidence": 88,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

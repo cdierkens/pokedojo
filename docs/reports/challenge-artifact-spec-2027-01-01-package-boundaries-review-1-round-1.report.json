@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Spec check for 2027-01-01-package-boundaries-review-1",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Compared docs/specs/2027-01-01-package-boundaries-review-1.md (SHA-256 03af7e63b02da11c79167eeb4c532aaa45f4153a65e579b81a0ea224c3386fc5) with the approved active plan docs/plans/2027-01-01-package-boundaries.md (SHA-256 9c237043c3a6826b51500273b969b154cd6f7af2a2f310d22cdc004d1e556c3f; approved by Chris 2027-01-01 per ticket #624), ticket #624 (OPEN, stage:spec), and review report docs/reports/review-change-624-round-1.report.json (partial/revise confidence 88, F1 through F7 accepted as fixes). The revision keeps every original spec touchpoint (sections 1-4 and 7) and maps each accepted review finding: F1 exact restricted logic regex plus nested-path rejection cases (lines 89, 95, 132, 159-170); F2 valid @pokedojo/ingest/youtube fixture from apps/ingest (lines 144, 152); F3 workspace-boundaries-options.js forbiddenDependencyViolations plus manifest test (lines 87-90, 107-110, 174-177); F4 .storybook ignore removal and web/ui tsconfig includes (lines 97, 113-117, 178-182); F5 repoRoot-anchored workspace detection and ancestor cases (lines 93, 101, 183-187); F6 exact src directory handling and cases (lines 101, 151); F7 static template-literal dynamic import enforcement and replay (lines 105, 159-170). Ticket done criteria including deep src imports and forbidden workspace dependency lint restrictions are covered. Only the low test coverage and wording defects CA1/CA2 remain inside this scope."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision. F3 manifest dependency enforcement and F4 Storybook tsconfig/lint inclusion come directly from accepted review findings F3/F4 and the review report assumptions (lines 129-131) that route them through this review-1 spec; ticket #624 constraints include 'Add lint restrictions for deep src/ imports and forbidden workspace dependencies', and the approved plan line 27 already migrated apps/web/.storybook/preview.tsx. Consolidating the logic seam restriction from config no-restricted-imports/no-restricted-syntax into the workspace-boundaries restrictedImports option (spec lines 89, 95, 104-105) preserves approved plan behavior (only @pokedojo/logic/meta-analysis allowed; other logic internals rejected) while fixing F1/F7. packages/db/eslint.config.js lines 6-17 spread the shared no-restricted-syntax entries, so keeping the remaining Effect selectors preserves db lint behavior. Rollback and stop points (lines 240-244) route cycles, package resolution failures, lint false positives, and Storybook type issues back to planning."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Verified against worktree HEAD 2ec7021826106caa999e98841d4f47430597fe91 (code head a42d3481d03d827d8e2ee6fbf88e4ca87e1de488). Original touchpoints already implemented at code head match the spec: packages/ingest-framework/src/index.ts:1-42 exports BatchLoaderLive, SourceMutexLive, six raw-items values, and three raw-items types; package.json exports only '.'; packages/logic/package.json exports '.' and './meta-analysis'; packages/ui/package.json exports '.' and './globals.css'; apps/ingest/package.json exports exactly the five named transcript subpaths; apps/web/package.json has no @pokedojo/ingest-framework; scripts/package.json has @pokedojo/ingest workspace:*; origin/main..HEAD pnpm-lock.yaml diff changes only those two importer entries; moved raw-items/meta-analysis/tcg-glossary/glossary-hygiene files and app raw-items shim exist; apps/web/app/root.tsx:3 and apps/web/.storybook/preview.tsx:3 import @pokedojo/ui/globals.css. New review-1 touchpoints verified against current files: packages/config/eslint-rules/workspace-boundaries-options.js and workspace-boundaries.manifest.test.js do not exist yet (expected new files); packages/config/eslint.config.js:21 still ignores '**/.storybook/**', lines 48-66 still contain old logic patterns, lines 126-134 workspace rule options lack repoRoot and restrictedImports; workspace-boundaries.js:14-22 uses ancestor-sensitive workspaceFor and line 103 checks only startsWith('src/'); apps/web/tsconfig.json:3 omits .storybook globs; packages/ui/tsconfig.json:3 omits .storybook; apps/web/.storybook contains main.ts, preview.tsx, vite.config.ts; packages/ui/.storybook contains main.ts, preview.ts. packages/config/package.json:9 script node --test 'eslint-rules/*.test.js' will run the new manifest test; scripts/tsconfig.json includes **/*.ts so replay files are covered; apps/web package name is web and ui package name is @pokedojo/ui, matching verification filters."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "No persisted data, schema, API route, or response changes. Package export map shapes match current final states and preserve root imports. workspaceBoundaries options shape { repoRoot: string required; forbiddenEdges?: readonly {from,to}[]; restrictedImports?: readonly {pattern,message}[] } and report ids packageDeepSrc, crossWorkspaceSrc, forbiddenEdge, restrictedImport are concrete (lines 99-105, 131). The logic seam rule allows exactly @pokedojo/logic and @pokedojo/logic/meta-analysis and rejects nested descendants such as meta-analysis/sub across static, dynamic literal, template literal, re-export, and TSImportType forms. FORBIDDEN_WORKSPACE_EDGES in workspace-boundaries-options.js drives both config rule options and manifest test checks (lines 88-90, 109-110, 133). forbiddenDependencyViolations(workspace, manifest) returns edge and dependency field violations across dependencies, devDependencies, peerDependencies, and optionalDependencies. Exact violation object key naming is left implicit but is internal to the new config test; no external compatibility ambiguity remains."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Cases 1-14 retain exact assertions and failure paths; cases 6-10 and 17 cover valid, package deep-src, cross-workspace relative, forbidden edge, remaining AST node, restricted logic, and ancestor-path behavior; cases 11 and 16 cover config/replay and Storybook integration; case 15 covers manifest dependency enforcement; case 12-14 cover manifests, CSS build, and deploy packaging. Fail on CA1: F1 fix direction in review-change-624-round-1.report.json (lines 62-64) explicitly asks for static and dynamic rejection coverage of @pokedojo/logic/meta-analysis/sub, but spec line 159 tests static meta-analysis/sub while all dynamic restricted-logic fixtures in test case 10 and replay test case 11 use @pokedojo/logic/deck-audit/types.js only. Fail on CA2: test case 15 line 177 falsely claims removing the manifest test makes pnpm --filter @pokedojo/config test fail; deleting workspace-boundaries.manifest.test.js leaves the remaining node --test files passing. The replay fixture at lines 163-170 has exactly five restricted import sources matching the five expected reports, and package-deep/cross-workspace fixtures are exact."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands use repository tooling and verified package names: pnpm@9.15.9, filters @pokedojo/config, @pokedojo/ingest-framework, @pokedojo/logic, @pokedojo/scripts, @pokedojo/ingest, @pokedojo/ui, web; root pnpm lint/typecheck/test; source greps at lines 193-196 match current tree (only workspace-boundaries.test.js contains @pokedojo/ingest-framework/src fixture strings, excluded by grep -v; root.tsx and preview.tsx contain the exact globals.css import); web build CSS path and --brand grep match current build output contract; deploy --prod command matches Dockerfile workflow and /tmp/p624-ingest-out checks; logic seam replay commands and expected message substring match RESTRICTED_LOGIC_IMPORTS; git diff --check present. Expected exit statuses/messages are stated for every block. Storybook CLI expected rule names (forbiddenEdge, crossWorkspaceSrc) are rule messageIds; default ESLint stylish output reports ruleId workspace/workspace-boundaries and message text, which implementers can verify through rule behavior or JSON output. Static check did not execute pnpm commands under read-only rules."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Docs updates match approved plan and current repo: agent-patterns/adding-ingest-source.md:25 uses root @pokedojo/ingest-framework import; agent-patterns/architecture.md:54-60 Package Boundaries table documents forbidden web edges, no cross-workspace src internals, package root/declared export helper placement, and raw-items compatibility shim; agent-patterns/ingest-architecture.md:230 records canonical packages/ingest-framework/src/raw-items.ts with app shim; AGENTS.md:250-251 and 265 record canonical path and shim note. ADR 0011 stays unchanged and apps/ingest/src/bigquery/raw-items.ts shim keeps its cited path. No generated files, migrations, or release notes; new config and test files are internal tooling with no missing current-state doc update. Ticket post-release follow-up remains tracked on #624."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope stays mechanical inside approved plan behavior and ticket #624 intent: two new config files (workspace-boundaries-options.js, workspace-boundaries.manifest.test.js), edits to workspace-boundaries.js, workspace-boundaries.test.js, eslint.config.js, apps/web/tsconfig.json, packages/ui/tsconfig.json, and corresponding test/verification additions for F1-F7. No dependency upgrades, product behavior, persisted data, routes, wildcard exports, deploy/tag/flag changes, or unrelated Storybook configuration changes. F3 and F4 are explicitly routed by review report assumptions lines 129-131 and ticket constraint for forbidden workspace dependencies. Stop points at lines 243-244 keep unexpected failures out of scope."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None at spec line 248, matching approved plan Open questions None and settled decisions. All accepted review findings F1-F7 are represented as concrete touchpoints/tests rather than hidden decisions. CA1 and CA2 are mechanical test coverage and wording defects fixable in the spec, not product, behavior, or scope gaps requiring return to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter title matches the approved plan title, status draft is correct for an unapproved review-fix revision, date 2027-01-01 matches filename docs/specs/2027-01-01-package-boundaries-review-1.md, and Supersedes points to original active spec docs/specs/2027-01-01-package-boundaries.md. The review-1 spec is a new untracked file at HEAD 2ec7021 (git status shows only ?? docs/specs/2027-01-01-package-boundaries-review-1.md); original spec SHA-256 a992488beaa60dc09280c8e48dc914c82b4e283391cb30217a5315d79a2b6faa is unchanged and not rewritten. docs/reports contains no prior challenge report for artifact key 2027-01-01-package-boundaries-review-1 (existing spec reports belong to key 2027-01-01-package-boundaries rounds 1-2), so this is round 1 and no earlier round is overwritten. Verified docs and docs/reports are not symlinks and realpath equals worktree docs/reports inside the repo; destination was absent and not a symlink. Report written through an exclusive no-follow temporary file in docs/reports before rename."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CA1",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-package-boundaries-review-1.md:159,163-170,217-224",
+      "summary": "F1 fix direction in review-change-624-round-1.report.json requires config/rule coverage asserting static and dynamic rejection of @pokedojo/logic/meta-analysis/sub, but the spec only tests static meta-analysis/sub; every dynamic restricted-logic fixture (RuleTester dynamic literal and template cases and the five-report replay file) uses @pokedojo/logic/deck-audit/types.js instead. Trigger: implement test case 10 and replay case 11 literally. Consequence: the dynamic nested meta-analysis path that F1 called out is not locked by any regression assertion, even though the consolidated restrictedImports regex should reject it; review round 2 could reject F1 acceptance as under-tested, and a future split in visitor or pattern handling for meta-analysis descendants would pass the named tests. Fix direction: add invalid RuleTester cases for import(\"@pokedojo/logic/meta-analysis/sub\") and the template-literal form expecting restrictedImport (and/or add one dynamic nested meta-analysis import to the replay fixture), while keeping exact @pokedojo/logic/meta-analysis valid.",
+      "evidence": "docs/reports/review-change-624-round-1.report.json:62-64 says add config/rule coverage asserting static and dynamic rejection of @pokedojo/logic/meta-analysis/sub. docs/specs/2027-01-01-package-boundaries-review-1.md:159 lists static meta-analysis/sub but dynamic literal and template fixtures use @pokedojo/logic/deck-audit/types.js; lines 164-170 replay file uses static meta-analysis/extra and dynamic deck-audit paths only; lines 217-224 repeat the same five reports."
+    },
+    {
+      "id": "CA2",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-package-boundaries-review-1.md:177",
+      "summary": "Test case 15 states that removing the manifest test makes pnpm --filter @pokedojo/config test fail, which is false for deletion of workspace-boundaries.manifest.test.js because the node --test glob runs the remaining passing test files. Trigger: delete the manifest test to verify the stated mutation sensitivity. Consequence: the spec records an inaccurate regression guarantee; an implementer checking that claim sees a green suite and may mistrust the requirement, and the actual failure mode (dependency present in a manifest) is not clearly separated from test deletion. Fix direction: remove the 'removing the manifest test' claim and state the concrete regression assertion that re-adding either forbidden dependency to apps/web/package.json in any checked field fails the manifest test naming workspace, dependency, and field; optionally add synthetic devDependencies, peerDependencies, and optionalDependencies violation cases to lock all four fields.",
+      "evidence": "packages/config/package.json:9 runs \"test\": \"node --test 'eslint-rules/*.test.js'\". Current raw-items-access.test.js and workspace-boundaries.test.js pass (node --test reported 2 tests passed); deleting workspace-boundaries.manifest.test.js would leave those files and exit 0. Re-adding @pokedojo/ingest-framework or @pokedojo/ingest to apps/web/package.json does fail forbiddenDependencyViolations per spec lines 90 and 175-177."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Artifact identity and sources: review-1 spec docs/specs/2027-01-01-package-boundaries-review-1.md SHA-256 03af7e63b02da11c79167eeb4c532aaa45f4153a65e579b81a0ea224c3386fc5 is an untracked new file in worktree .worktrees/refactor-624-package-boundaries at HEAD 2ec7021826106caa999e98841d4f47430597fe91 (code head a42d3481d03d827d8e2ee6fbf88e4ca87e1de488). Original spec docs/specs/2027-01-01-package-boundaries.md SHA-256 a992488beaa60dc09280c8e48dc914c82b4e283391cb30217a5315d79a2b6faa is active and unchanged; plan docs/plans/2027-01-01-package-boundaries.md SHA-256 9c237043c3a6826b51500273b969b154cd6f7af2a2f310d22cdc004d1e556c3f is active and approved; review report SHA-256 7d31bbd5968f357817756e247d047a4d41b1adfe95ca72f9e0754172da3dd99e records partial/revise with F1-F7 accepted.",
+      "impact": "low",
+      "validation": "git rev-parse HEAD, git status --short, shasum -a 256, gh issue view 624, docs/reports listing, and realpath checks confirmed these facts; only the review-1 spec was untracked before writing this report."
+    },
+    {
+      "text": "This was a static read-only check: no pnpm install, lint, test, typecheck, build, deploy, or tsx commands were executed. F3 and F4 involve files and config changes not yet present at code head; touchpoints and tests were verified against current repo files and manifests, and implementation-time verification is still required.",
+      "impact": "medium",
+      "validation": "During review-1 implementation run the spec verification block including the Storybook lint commands, manifest test, logic seam replay, and repo-wide checks."
+    },
+    {
+      "text": "F3 manifest dependency enforcement and F4 Storybook lint inclusion extend slightly beyond the original spec wording but are supported by ticket #624's forbidden workspace dependency constraint, the plan's migrated Storybook preview file, and review report assumptions lines 129-131 routing them through this review-1 spec.",
+      "impact": "low",
+      "validation": "Review round 2 and human spec approval confirm the revised scope."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static round 1 evaluated all 10 spec checklist ids against the review-1 spec, approved plan, ticket #624, review round 1 report, original spec, current ESLint config/rules/tests, package manifests, tsconfigs, Storybook files, scripts tsconfig, and verification commands. F1 through F7 are mapped to concrete mechanical touchpoints and tests, with two low defects open: CA1 missing exact dynamic rejection coverage for @pokedojo/logic/meta-analysis/sub requested by F1, and CA2 inaccurate deletion-mutation claim in test case 15. Other residual risks: target commands were not executed under static read-only rules, and F3/F4 config and Storybook changes are not yet implemented at code head. Missing audits: none (challenge.audits_missing=0). What would raise confidence: fix CA1 and CA2, rerun a fresh spec check round 2, then execute all verification commands and review round 2.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Findings CA1 and CA2 are low severity mechanical spec-test defects; confidence 84 is above the default 80 threshold, no required audit is missing, no check is not_run, no high or critical finding exists, no open questions remain, uncertainty is low, and this is round 1 so the consecutive-revise cap does not apply. Revise the two spec test items and run a fresh check round 2."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 84,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}
