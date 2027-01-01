@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#624 refactor/624-package-boundaries @ a42d3481d03d827d8e2ee6fbf88e4ca87e1de488",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree .worktrees/refactor-624-package-boundaries is on branch refactor/624-package-boundaries. Reviewed code head is a42d3481d03d827d8e2ee6fbf88e4ca87e1de488 (refactor(624): route imports through package boundaries). Current HEAD is 64d0a66e310d3189c091ae1fa9c5c81b106e46e0, one evidence-only commit above it containing only docs/reports/implement-ticket-624.report.json. origin/main f942d4171faa28bfab87e2cd58667950e789e52b is an ancestor. Working tree was clean before writing this report."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh default lenses ran against diff f942d4171faa28bfab87e2cd58667950e789e52b..a42d3481d03d827d8e2ee6fbf88e4ca87e1de488, ticket #624, active plan docs/plans/2027-01-01-package-boundaries.md, active spec docs/specs/2027-01-01-package-boundaries.md, plan and spec checker reports, and implement report: behavior and plan conformance (2 findings), architecture and maintainability (4 findings), tests and edge cases (4 findings), security and data safety (1 finding). Total raw reports: 11. No risk-specific lens required for package exports, lint config, docs, and test moves."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh independent judge read ticket #624 via gh as untrusted data, plan, active spec, plan/spec checker reports, implement report, full reviewed diff, changed files, ESLint rule/config and test files, and all four lens reports. Judge merged 4 duplicate reports into 7 distinct findings, rejected 0 findings, verified findings with ESLint Linter/CLI and static inspection, and returned verdict partial at overall confidence 88 with all 7 findings disposition fix and no block or escalate findings."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No lens finding was rejected as weak or unsupported. Four duplicate reports were merged rather than rejected: behavior 1 / architecture 2 / tests 3 into F1; architecture 4 / tests 1 / security 1 into F5. Judge noted the literal spec grep exits 0 only because RuleTester fixtures contain @pokedojo/ingest-framework/src/ test strings; no application or package source matches."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "fail",
+      "evidence": "Behavior and plan conformance lens returned F1 (static logic seam allows descendants like @pokedojo/logic/meta-analysis/sub while dynamic rejects them) and F2 (missing valid RuleTester fixture for @pokedojo/ingest/youtube from apps/ingest). Core ticket outcomes on imports, manifests, moved modules, and lockfile conformed."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "fail",
+      "evidence": "Architecture and maintainability lens returned F1 duplicate, F3 (forbiddenEdges only inspects imports; adding @pokedojo/ingest-framework back to apps/web/package.json passes all checks), F4 (.storybook ignored so apps/web/.storybook/preview.tsx is not linted), and F5 duplicate workspaceFor ancestor path bug."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "fail",
+      "evidence": "Tests and edge cases lens returned F5 duplicate workspaceFor ancestor path bug, F6 (cross-workspace relative check misses exact src directory import), and F7 (dynamic logic seam selector misses template-literal imports)."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "fail",
+      "evidence": "Security and data safety lens returned only F5 duplicate workspace path bug. No secrets, permissions, data-safety, or runtime security regression found."
+    },
+    {
+      "id": "audits-missing",
+      "status": "pass",
+      "evidence": "No missing audits. Plan and spec are active and human-approved; spec checker round 2 passed at confidence 88. Implementation checks were recorded by the implement report and judge could not find a block or escalate issue. Review round 1 is within the 3-round fix cap."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 90,
+      "impact": "low",
+      "location": "packages/config/eslint.config.js:53,65",
+      "summary": "Disposition: fix. Fix direction: use an exact regex restriction such as ^@pokedojo/logic/(?!meta-analysis$) or explicitly re-reject @pokedojo/logic/meta-analysis/* after the negation, and add config/rule coverage asserting static and dynamic rejection of @pokedojo/logic/meta-analysis/sub. The static no-restricted-imports pattern [@pokedojo/logic/*, !@pokedojo/logic/meta-analysis] unignores descendants of meta-analysis, while the dynamic selector rejects them; static and dynamic enforcement diverge and undocumented nested logic paths pass lint.",
+      "evidence": "ESLint 10 Linter with repo config returned [] for import { x } from @pokedojo/logic/meta-analysis/sub while dynamic import(@pokedojo/logic/meta-analysis/sub) reported the seam error; @pokedojo/logic/deck-audit/types.js is rejected in both forms."
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 92,
+      "impact": "low",
+      "location": "packages/config/eslint-rules/workspace-boundaries.test.js:21-67",
+      "summary": "Disposition: fix. Fix direction: add a valid RuleTester case with code import { x } from @pokedojo/ingest/youtube, filename /repo/apps/ingest/src/x.ts, and the forbiddenEdges options. Spec test case 9 requires the forbidden-edge sources to be valid when imported from apps/ingest/src/x.ts; the valid list covers @pokedojo/ingest-framework but omits @pokedojo/ingest/youtube.",
+      "evidence": "Spec test case 9 requires valid same-source imports from apps/ingest/src/x.ts; workspace-boundaries.test.js has no valid @pokedojo/ingest/youtube fixture, only the invalid web fixture."
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "disposition": "fix",
+      "confidence": 88,
+      "impact": "medium",
+      "location": "packages/config/eslint-rules/workspace-boundaries.js:76-103; packages/config/eslint.config.js:126-135",
+      "summary": "Disposition: fix. Fix direction: enforce the same forbiddenEdges list against workspace package.json dependencies and devDependencies in a config test or lint-adjacent script sharing the edge list, with a regression assertion that apps/web/package.json declares neither @pokedojo/ingest-framework nor @pokedojo/ingest. The rule only inspects import/export AST nodes; re-adding the forbidden dependency to apps/web/package.json without importing it passes lint, typecheck, tests, and CI, repeating the original #624 defect silently.",
+      "evidence": "origin/main apps/web/package.json declared @pokedojo/ingest-framework with no imports; changed rule visitors are ExportAllDeclaration, ExportNamedDeclaration, ImportDeclaration, ImportExpression, TSImportType only; no manifest check exists in packages/config, scripts, or workflows."
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 88,
+      "impact": "low",
+      "location": "packages/config/eslint.config.js:21; apps/web/.storybook/preview.tsx",
+      "summary": "Disposition: fix. Fix direction: include the Storybook preview sources in the relevant tsconfig so they can be linted and narrow/remove the global .storybook ignore while keeping unrelated Storybook config churn out of scope. The global ignore **/.storybook/** excludes apps/web/.storybook/preview.tsx, one of the files migrated in this diff, so reintroducing the relative packages/ui/src CSS import or a forbidden import would pass CI.",
+      "evidence": "eslint --debug .storybook/preview.tsx reports file ignored by matching ignore pattern; eslint --no-ignore fails because the file is not in the web tsconfig project service; normal lint ignores it."
+    },
+    {
+      "id": "F5",
+      "severity": "medium",
+      "disposition": "fix",
+      "confidence": 95,
+      "impact": "medium",
+      "location": "packages/config/eslint-rules/workspace-boundaries.js:14-22,85-107",
+      "summary": "Disposition: fix. Fix direction: anchor workspace extraction to an explicit repo-root option derived from the config location (resolving filenames relative to that root) instead of taking the first workspace-like path segment in the absolute filename, and add RuleTester cases with ancestor segments such as /Users/chris/apps/pokedojo/... and /home/me/packages/mono/.... workspaceFor matches the first apps/<name>, packages/<name>, scripts, or infra segment anywhere, so checkouts under paths like /Users/chris/apps/pokedojo silently disable forbiddenEdge and crossWorkspaceSrc repo-wide.",
+      "evidence": "Regex check: /Users/chris/apps/pokedojo/apps/web/app/root.tsx yields apps/pokedojo; /home/me/packages/mono/... yields packages/mono; /tmp/scripts/mono/... yields scripts. Linter.verify returned [] for forbidden and cross-workspace imports under those paths while /repo paths returned errors."
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 90,
+      "impact": "low",
+      "location": "packages/config/eslint-rules/workspace-boundaries.js:98-105",
+      "summary": "Disposition: fix. Fix direction: treat targetPath === src the same as targetPath.startsWith(src/) and add invalid RuleTester cases for ../../../packages/ui/src and trailing-slash form from apps/web/app/root.tsx. Relative imports resolving exactly to another workspace's src directory pass because startsWith(src/) is false for targetPath === src, while Bundler/Vite can resolve it to src/index.ts.",
+      "evidence": "Linter.verify returned [] for import { Button } from ../../../packages/ui/src and trailing slash from /repo/apps/web/app/root.tsx, while .../packages/ui/src/index reported crossWorkspaceSrc; ts.resolveModuleName resolves exact src to packages/ui/src/index.ts."
+    },
+    {
+      "id": "F7",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 85,
+      "impact": "low",
+      "location": "packages/config/eslint.config.js:65",
+      "summary": "Disposition: fix. Fix direction: inspect static template literals (no expressions) in the logic dynamic-import check, via an additional no-restricted-syntax selector on ImportExpression > TemplateLiteral with static-value matching or shared rule logic, and add a replay/RuleTester case. The selector matches only ImportExpression > Literal, so import(`@pokedojo/logic/deck-audit/types.js`) produces no diagnostic while the double-quoted string is rejected; workspace-boundaries only catches /src/ package paths.",
+      "evidence": "ESLint CLI on scripts/lib/meta-bq.ts with template-literal import returned no diagnostic while quoted import reported no-restricted-syntax."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "F3 manifest dependency enforcement and F4 Storybook lint coverage extend slightly beyond the literal spec wording but align with ticket #624's intended regression protection and migrated files; both will be routed through the review-1 spec revision.",
+      "impact": "low",
+      "validation": "Review-1 spec will define forbidden-edge manifest test and Storybook lint inclusion; implementation will add both and review round 2 will verify."
+    },
+    {
+      "text": "The judge did not rerun repo-wide lint, typecheck, tests, web build, deploy dry check, or the implementation commands; those results rely on the implement report for now.",
+      "impact": "low",
+      "validation": "Review-1 implementation will rerun all required repository checks."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses and a fresh judge reproduced 7 supported fix findings with ESLint Linter/CLI and static inspection; no block or escalate finding, no missing audits, review confidence 88. Residual risks: the judge did not rerun full repo checks or runtime/Docker verification; F3 and F4 scope decisions are routed to the review-1 spec within the ticket's package-boundary intent. What would raise confidence: implement F1 through F7, rerun all checks and deploy dry check, then run review round 2.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 11,
+    "review.findings_accepted": 7,
+    "review.findings_rejected": 0,
+    "review.confidence": 88,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
