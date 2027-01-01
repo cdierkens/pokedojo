@@ -4,6 +4,7 @@
  * Collection: `archetype_profiles`
  * Document ID: slugified archetype name (e.g., "dragapult-dusknoir")
  */
+import { slugify } from "@pokedojo/logic";
 import { Effect } from "effect";
 
 import type { PipelineSink, SinkContext, SinkResult } from "../types.js";
@@ -71,11 +72,4 @@ export function createArchetypeProfilerSink(db: FirebaseFirestore.Firestore): Pi
         return { collection: COLLECTION, documentsWritten: written } satisfies SinkResult;
       }),
   };
-}
-
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 }

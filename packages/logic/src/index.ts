@@ -25,6 +25,7 @@ export * from "./newsletter/index.js";
 export * from "./ruleset/index.js";
 export * from "./scenario-player/index.js";
 export * from "./set-catalog/index.js";
+export * from "./slugify.js";
 export * from "./tcg-glossary.js";
 export * from "./tracker-sync/index.js";
 export * from "./workshop/index.js";

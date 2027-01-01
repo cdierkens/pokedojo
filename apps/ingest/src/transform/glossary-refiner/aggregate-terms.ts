@@ -1,3 +1,4 @@
+import { slugify } from "@pokedojo/logic";
 import type { GlossarySourceRef } from "@pokedojo/types";
 
 import type { GlossaryExtractionOutput } from "./pass-extraction.js";
@@ -40,7 +41,7 @@ export function aggregateExtractedTerms(
 
   for (const output of outputs) {
     for (const term of output.terms) {
-      const id = slugify(term.term);
+      const id = slugify(term.term, { apostrophes: "strip" });
       const existing = termMap.get(id);
 
       if (existing) {
@@ -91,11 +92,3 @@ export function aggregateExtractedTerms(
 // ---------------------------------------------------------------------------
 // Aggregation
 // ---------------------------------------------------------------------------
-
-function slugify(str: string): string {
-  return str
-    .toLowerCase()
-    .replace(/['’]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}

@@ -1,3 +1,5 @@
+import { slugify } from "./slugify.js";
+
 /**
  * Glossary ids that were intentionally retired from the public glossary.
  *
@@ -54,11 +56,7 @@ const RETIRED_GLOSSARY_ALIASES = [
 ] as const;
 
 export function normalizeGlossaryKey(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/['’]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+  return slugify(value, { apostrophes: "strip" });
 }
 
 const RETIRED_GLOSSARY_TERM_KEYS: ReadonlySet<string> = new Set([

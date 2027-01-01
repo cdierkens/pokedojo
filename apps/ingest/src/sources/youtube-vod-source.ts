@@ -22,6 +22,7 @@ import {
   type WatermarkedDiscoverContext,
   WorkError,
 } from "@pokedojo/ingest-framework";
+import { slugify } from "@pokedojo/logic";
 import { Effect } from "effect";
 
 import type { BigQueryClient } from "../bigquery/client.js";
@@ -154,14 +155,6 @@ function readBatchVideos(unit: WorkUnit): readonly BatchVideo[] {
   const record: Record<string, unknown> = raw != null && typeof raw === "object" ? { ...raw } : {};
   const videos = Array.isArray(record.videos) ? record.videos : [];
   return videos.filter(isBatchVideo);
-}
-
-/** Slugify a string for tags */
-function slugify(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 }
 
 export const makeYouTubeVodSource = (deps: {
