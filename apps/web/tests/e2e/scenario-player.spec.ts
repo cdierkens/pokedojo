@@ -11,7 +11,10 @@ test.describe('Decision Trainer', () => {
 
   test('scenario loads and displays board state', async ({ page }) => {
     await page.goto('/gyms/card-chain/opening-hand-analysis');
-    await expect(page.getByText('6')).toBeVisible();
+    const prizes = page.getByText('Prizes', { exact: true });
+    await expect(prizes).toHaveCount(2);
+    await expect(prizes.first().locator('xpath=following-sibling::span')).toHaveText('6');
+    await expect(prizes.last().locator('xpath=following-sibling::span')).toHaveText('6');
   });
 
   test('selecting a choice shows consequence', async ({ page }) => {
