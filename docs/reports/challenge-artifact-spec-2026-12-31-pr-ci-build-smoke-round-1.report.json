@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-pr-ci-build-smoke.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "fail",
+      "evidence": "Spec lines 15-19, 23-132, and 145-193 trace Slice 1 scope and files, both workflow jobs, the smoke script, fixture tests, workflow guard updates, docs, verification, and rollback to the active plan (docs/plans/2026-12-31-pr-ci-build-smoke.md lines 20-28, 40-58, and 128-145). One plan control is dropped: spec line 203 omits the stop conditions for a flaky or unbounded smoke check and for a strict workflow YAML guard that cannot express the new job without weakening secret or condition guards (plan lines 145 and 155; finding S1-F4). No other required scope is missing."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The spec introduces no new product, route, secret, deploy, or branch-protection decision. The build-and-smoke job in both workflows, Deploy Web dependency, /privacy target, public Vite vars, shared script, docs updates, and unchanged Dockerfile all come from plan lines 79-93 and 128-145. Additions are mechanical: timeout-minutes 15, wrong-argument usage exit 2 matching scripts/lib/release-guard.test.ts lines 131-145, HTTP status polling range, fixture modes, and optional success line. None changes plan scope or behavior."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All current touchpoints resolve. .github/workflows/ci.yml lines 13-57 and 95-111 match the current jobs and Success gate; .github/workflows/main.yml lines 24-121, 124-149, 201-209, and 274-296 match the current check jobs, detect-changes filters, deploy-web needs/if, and Success gate; Dockerfile lines 9-27 and 29-37 match the named build, output check, deploy assembly, copy layout, and runner command; apps/web/server.js lines 10-28 imports ./build/server/index.js, serves build/client relative to cwd, listens on PORT, and uses NODE_ENV; apps/web/app/routes/privacy.tsx has no loader or action and renders Privacy notice; apps/web/app/root.tsx lines 28-50 and 80-89 emit Content-Security-Policy default-src 'self'; docs/agents/release.md lines 19-22 and docs/agents/image-cdn.md lines 113-117 are stale exactly as stated; scripts/lib/workflow-boundaries.test.ts has the five tests and helpers; scripts/lib/release-script.test.ts and release-guard.test.ts use spawnSync and mkdtempSync fixtures. New files scripts/smoke-web-build.sh and scripts/lib/smoke-web-build.test.ts are absent, as expected before implementation."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Workflow shapes are exact: job names and order, needs arrays, Success shell condition line, deploy-web normalized if string, step order, four VITE_FIREBASE_* env entries from vars, and unchanged deploy-ingest/deploy-infra needs and ifs match current workflow files and planned YAML. Script interface fixes one output-directory argument, optional SMOKE_PORT default 4173, optional SMOKE_STARTUP_TIMEOUT_SECONDS default 30, GET http://127.0.0.1:$port/privacy, status 200, case-insensitive Content-Security-Policy containing default-src 'self', body containing Privacy notice, exit 0 success, exit 1 runtime/assertion/preflight failure with log on server failures, and exit 2 wrong argument count. No data model, schema, API payload, migration, or generated-file shape changes."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "The ten smoke cases cover success, 404, wrong body, missing CSP, wrong CSP, missing server.js, missing build/server/index.js, early exit, timeout, and argument count; workflow-boundaries updates cover both jobs, exact env, both Success gates, deploy-web, and unchanged ingest/infra assertions; tests would fail before implementation because the script and jobs are absent. Three concrete test-contract defects remain: test mechanics conflict with repo ESLint bans on TryStatement and NewExpression Promise (S1-F1), the fixture stub does not observe or assert GET /privacy, NODE_ENV=production, or output-directory cwd (S1-F2), and the success assertion that script temp files are removed has no observable mechanism or TMPDIR isolation (S1-F3)."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Commands use repo tooling and paths: pnpm --filter @pokedojo/scripts exec vitest run lib/smoke-web-build.test.ts lib/workflow-boundaries.test.ts resolves because scripts/package.json names the package @pokedojo/scripts and includes vitest; local build, deploy, copy, and smoke commands mirror Dockerfile lines 21-27 with /tmp/p622-out; root pnpm lint, pnpm typecheck, and pnpm test exist in package.json lines 7-10; runtime PR proof uses process.exit(1) guarded by NODE_ENV production in apps/web/server.js, which plan challenge round 3 and round 5 verified as ESLint-clean and which other check jobs do not exercise because E2E uses Vite dev; post-merge note matches main.yml detect-changes filters (workflow, script, test, and docs paths match none) and warns against a deploy_target none dispatch; expected outcomes are stated. S1-F1 means pnpm lint will expose the test helper issue during implementation, not that the verification command is wrong."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec touchpoint 6 updates docs/agents/release.md lines 19-22 to state PR and main CI build/smoke checks, Deploy Web dependency, and scheduled-only catalog drift, and updates docs/agents/image-cdn.md lines 113-117 to name the scheduled-checks.yml set-catalog-check job; both current doc files have the stale wording described. No glossary, ADR, generated file, migration, release command, tag guidance, production environment, or other doc change. Rollback is a single implementation commit revert with no runtime state or data change. The missing plan stop conditions are recorded under spec-plan-fit."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Touchpoints are only the seven planned files: .github/workflows/ci.yml, .github/workflows/main.yml, new scripts/smoke-web-build.sh, new scripts/lib/smoke-web-build.test.ts, scripts/lib/workflow-boundaries.test.ts, docs/agents/release.md, and docs/agents/image-cdn.md. No Dockerfile, release.yml, deploy-infra.yml, scheduled-checks.yml, branch protection, package manifest, lockfile, runtime dependency, route, or deploy step change. Main.yml mirroring and Deploy Web gating are approved plan scope, not smuggled work. Mechanical scope is clear."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps says none, matching plan Open questions lines 157-159 and the settled human decisions at plan lines 80-84. All scope and behavior choices are settled in the plan. Findings S1-F1 through S1-F4 are test precision and stop-condition trace defects, not hidden product, scope, or planning questions that need routing back to planning."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-5 has matching title, status draft for an unapproved spec, date 2026-12-31, and filename docs/specs/2026-12-31-pr-ci-build-smoke.md. The spec is a new untracked record at HEAD 94d59be9b05f0fd59b2b3a501e307ba31f9bbaeb (the plan commit), not a rewrite of an earlier dated record. No earlier spec challenge report exists for key 2026-12-31-pr-ci-build-smoke, so this is round 1. Spec SHA-256 is 3ecfd1d5d1897e1eaf9f508e279757121ae6ad18ae55cbdd96c2342c24397965. The worktree docs/reports realpath equals /private/var/folders/cw/g1rg_4zd13s4wj2my535f2tw0000gn/T/opencode/pokedojo-audit/.worktrees/fix-622-pr-ci-build-smoke/docs/reports with no symlink redirect, and the round-1 destination was absent before writing."
+    }
+  ],
+  "findings": [
+    {
+      "id": "S1-F1",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-pr-ci-build-smoke.md:90, 100, 167, 183",
+      "summary": "Location: test helper and cleanup assertions lines 90 and 100, with pnpm lint required at line 183. Trigger: implement freePort() and the cleanup poll in scripts/lib/smoke-web-build.test.ts in the natural way, wrapping node:net listen in new Promise and polling process.kill(pid, 0) until it throws ESRCH with try/catch. The repo ESLint config bans TryStatement and NewExpression Promise in all TypeScript files, including scripts/lib/smoke-web-build.test.ts. Consequence: a literal implementation fails pnpm lint and verification step 3, forcing rework or an unapproved lint bypass, and the spec gives no lint-clean pattern. Fix direction: specify lint-clean mechanics in touchpoint 4, for example node:events once plus node:timers/promises for port and cleanup waiting, and poll exit with vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(/ESRCH/)) or a spawnSync('kill', ['-0', String(pid)]) status check, listing required imports.",
+      "evidence": "Spec lines 90 and 100. packages/config/eslint.config.js lines 59-99 no-restricted-syntax includes TryStatement (lines 67-75) and NewExpression[callee.name='Promise'] (lines 76-80). scripts/eslint.config.js lines 1-16 exports that config and ignores only **/*.js, **/*.mts, and classify-cards.ts. The only test override in packages/config/eslint.config.js lines 124-134 disables ingest/raw-items-access, not no-restricted-syntax. scripts/package.json lines 6-10 defines lint as eslint ., and root package.json line 7 runs turbo lint, so the planned scripts/lib/smoke-web-build.test.ts is linted. Existing test files contain no try/catch; async error inspection uses promise .catch, for example apps/web/app/lib/run-effect.test.ts lines 39-149."
+    },
+    {
+      "id": "S1-F2",
+      "severity": "medium",
+      "location": "docs/specs/2026-12-31-pr-ci-build-smoke.md:76-84, 90-98, 147-156",
+      "summary": "Location: smoke launch contract line 76 and fixture contract lines 90-98 with tests lines 147-156. Trigger: implement a script that runs node \"$out_dir/server.js\" from repo cwd, omits NODE_ENV=production, or requests / instead of /privacy while implementing the fixture stub as described. The stub reads only STUB_MODE and STUB_PID_FILE plus PORT and responds by mode without recording request URL, process.cwd(), or NODE_ENV, so all ten fixture tests pass because modes ignore path and cwd. In the real server, ./build/server/index.js is module-relative and /privacy HTML can return 200 without fetching /assets, so wrong cwd can also pass the local positive smoke while static paths remain broken. Consequence: fixture tests do not guard the plan's hardcoded GET /privacy, production mode, or output-directory cwd contract, and a regression in those launch details can merge undetected. Fix direction: have the fixture write a facts file or log line with request.url, process.cwd(), and process.env.NODE_ENV, or return 404 for non-/privacy requests, then assert in the success test that the request is GET /privacy, cwd equals the prepared output directory, and NODE_ENV is production.",
+      "evidence": "Spec line 76 requires start from the output directory with NODE_ENV=production; lines 77, 139, and 141 require GET /privacy; lines 90-98 describe the stub and modes without recording URL, cwd, or NODE_ENV; lines 147-156 only check status, CSP, body, log, PID, and args. Plan line 99 rejected running node apps/web/server.js from repo root because apps/web/server.js resolves build/client paths relative to cwd. apps/web/server.js line 10 imports ./build/server/index.js module-relative and lines 18-19 use relative express.static paths. Spec lines 93-96 404/wrong-body/missing-csp/wrong-csp modes respond regardless of path."
+    },
+    {
+      "id": "S1-F3",
+      "severity": "low",
+      "location": "docs/specs/2026-12-31-pr-ci-build-smoke.md:75, 85, 90, 100, 147",
+      "summary": "Location: script temp directory line 75 and success cleanup assertion lines 100 and 147. Trigger: implement the success test assertion that the script's mktemp directory was removed. The script creates an unnamed random temp directory under inherited TMPDIR, while the test spawn env is only described as env with fixture variables and spawnSync returns no temp path. Consequence: the test either inspects global tmpdir (flaky with concurrent processes), omits the assertion, or checks cleanup of its own fixture directory instead, so a leaked script temp dir can pass. Fix direction: set the spawned script's TMPDIR to a dedicated test-owned directory under the fixture root, then assert that directory is empty after spawnSync on success and optionally failure paths, or document an explicit temp-dir observation path without expanding the script interface.",
+      "evidence": "Spec line 75 says create a temporary directory with mktemp -d and trap remove; line 85 says optionally print one short success line; line 90 defines spawnSync with env and mkdtempSync fixtures but does not specify TMPDIR isolation; line 100 requires polling child PID only; line 147 asserts temp files are removed. No script output or env contract exposes the mktemp path."
+    },
+    {
+      "id": "S1-F4",
+      "severity": "low",
+      "location": "docs/specs/2026-12-31-pr-ci-build-smoke.md:200-203",
+      "summary": "Location: Rollback and stop points line 203. Trigger: during implementation a smoke check proves flaky or unbounded, or the strict workflow-boundaries helper cannot express the new job without weakening secret or condition guards. Approved plan lines 145 and 155 require stopping and returning to planning in both cases. Spec line 203 drops both conditions and stops only for secret or Firestore dependency, fixture port or process isolation, Success context change, deploy gating impact, or lint/typecheck/test failures requiring production behavior changes. Consequence: an implementer could loosen smoke behavior or workflow-boundary guards instead of stopping as approved, and the rollback and stop contract no longer traces to the plan. Fix direction: add the missing clauses from plan line 145 and the plan line 155 escalation for local build/smoke, fixture, or runtime PR gate failures that require production code or secret changes.",
+      "evidence": "Plan line 145: stop if a smoke check proves flaky or unbounded, and if the strict workflow YAML test cannot express the new job without weakening secret/condition guards. Plan line 155: stop and escalate if local build/smoke, fixture smoke tests, or runtime PR gate checks fail for reasons requiring production code or secrets changes. Spec line 203 lists a narrower stop set and omits both quoted conditions."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Issue #622 text was treated as untrusted data. Live ticket metadata is OPEN with labels bug and stage:spec, and the plan approval sentence in spec line 12 matches the ticket Planning section and active plan frontmatter.",
+      "impact": "low",
+      "validation": "Ticket metadata and plan status were read directly; no tracker edits were made."
+    },
+    {
+      "text": "The current worktree is at plan commit 94d59be9b05f0fd59b2b3a501e307ba31f9bbaeb with only the new spec untracked, so no implementation artifacts exist to run against yet.",
+      "impact": "low",
+      "validation": "Re-check after implementation and run the full verification commands."
+    },
+    {
+      "text": "Repo ESLint applies to the planned scripts/lib/smoke-web-build.test.ts based on static inspection of scripts/eslint.config.js and packages/config/eslint.config.js; the file does not exist yet to run eslint.",
+      "impact": "medium",
+      "validation": "After implementation, run pnpm lint and confirm helper patterns avoid TryStatement and NewExpression Promise."
+    },
+    {
+      "text": "Full pnpm lint, pnpm typecheck, pnpm test, and a fresh production build were not run in this read-only challenge because the spec is unimplemented and the challenge only writes this report.",
+      "impact": "low",
+      "validation": "Run the spec verification commands after implementation."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-1 check read the full spec (SHA-256 3ecfd1d5d1897e1eaf9f508e279757121ae6ad18ae55cbdd96c2342c24397965), active plan docs/plans/2026-12-31-pr-ci-build-smoke.md, plan challenge round 5 report, live issue #622, all five workflow files, Dockerfile, apps/web/server.js, apps/web/app/routes/privacy.tsx, apps/web/app/root.tsx, apps/web/package.json, apps/web/tsconfig.json, scripts/package.json, scripts/tsconfig.json, scripts/eslint.config.js, packages/config/eslint.config.js, scripts/lib/workflow-boundaries.test.ts, scripts/lib/release-script.test.ts, scripts/lib/release-guard.test.ts, scripts/lib/agent-docs.test.ts, docs/agents/release.md, docs/agents/image-cdn.md, scheduled-checks.yml, root package.json, turbo.json, and workspace config. Verified plan scope and job wiring against current files, all exact workflow shell/env/needs/condition strings, Dockerfile parity, /privacy and CSP sources, repo command names, and report path containment. Findings S1-F1 and S1-F2 are medium test-contract defects; S1-F3 and S1-F4 are low precision and trace defects. Risks left open: the lint-clean helper alternatives are specified here but not yet implemented or linted; fixture observability for cwd/NODE_ENV/request URL and isolated TMPDIR cleanup are not yet implemented; stop conditions are not yet restored. No required audits are missing (challenge.audits_missing=0). What would raise confidence: specify and implement lint-clean helper patterns, have the fixture record and assert cwd/NODE_ENV/GET /privacy, isolate and assert the script temp directory, restore the dropped plan stop conditions, then run the targeted tests, pnpm lint, pnpm typecheck, pnpm test, and local production smoke in a fresh round. Calibration remains uncalibrated because no calibration records exist for this skill version, model, and harness.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No policy trigger: confidence 82 is at or above the default 80 threshold, no audit is missing, no checklist check is not_run, findings are medium and low rather than high or critical, there are no open questions, and uncertainty is low.",
+      "This is round 1 for the spec, so the three-consecutive-revise cap does not apply.",
+      "The producer should address S1-F1 through S1-F4 and request a fresh round-2 check before spec approval."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 4,
+    "challenge.risks_open": 4,
+    "challenge.audits_missing": 0
+  }
+}

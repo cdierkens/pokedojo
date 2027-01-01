@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2026-12-31-pr-ci-build-smoke.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2026-12-31-pr-ci-build-smoke.md is status active, approved by Chris on 2026-12-31 with 'Approved!', committed at 94d59be9b05f0fd59b2b3a501e307ba31f9bbaeb. Plan challenge round 5 at docs/reports/challenge-artifact-plan-2026-12-31-pr-ci-build-smoke-round-5.report.json is pass/proceed confidence 90 with 0 findings and 0 missing audits. Plan has no open questions. Ticket #622 is open, labeled bug and stage:spec, and its Planning section records the approved plan."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan checker report round 5 exists and passes at confidence 90 with 0 findings and 0 missing audits. Spec challenge round 1 returned partial/revise confidence 82 (S1-F1 through S1-F4); all four were fixed. Fresh spec challenge round 2 returned pass/proceed confidence 88 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2026-12-31-pr-ci-build-smoke-round-2.report.json."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Read current .github/workflows/ci.yml, main.yml, scheduled-checks.yml, release.yml, deploy-infra.yml, Dockerfile, apps/web/server.js, apps/web/app/routes/privacy.tsx, apps/web/app/root.tsx, feature-flags.server.ts, scripts/lib/workflow-boundaries.test.ts, scripts/lib/release-script.test.ts, scripts/lib/release-guard.test.ts, scripts/eslint.config.js, packages/config/eslint.config.js, package scripts, docs/agents/release.md, and docs/agents/image-cdn.md. Worktree is at origin/main 75b26335fde5ab88b13c264e7f88e83fdf02f596 plus approved plan commit. Live branch protection requires only Success. Local production build and smoke on the existing plan check returned /privacy 200 with CSP default-src 'self' and Privacy notice without credentials; workflow-boundaries baseline passes 5 tests."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lists seven exact touchpoints: .github/workflows/ci.yml (build-and-smoke job, exact steps/env/shell, Success needs and shell), .github/workflows/main.yml (identical job, main Success, deploy-web needs/if, unchanged ingest/infra), scripts/smoke-web-build.sh (interface, exit codes, launch, polling, assertions, cleanup), scripts/lib/smoke-web-build.test.ts (fixture server, lint-clean helpers, isolated TMPDIR, observability facts, 10 cases), scripts/lib/workflow-boundaries.test.ts (helper and exact guard updates), docs/agents/release.md, and docs/agents/image-cdn.md. No Dockerfile, release workflow, deploy-infra, scheduled-checks, secret, or branch-protection change."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec defines 13 numbered test cases: 10 fixture-based smoke script tests covering success with GET /privacy, NODE_ENV production, cwd output dir, PID cleanup and TMPDIR cleanup; 404; wrong body; missing CSP; wrong CSP value; missing server.js; missing build/server/index.js; early exit; startup timeout; and wrong argument usage. Three workflow-boundary test cases assert exact jobs, steps, env, Success gates, deploy-web dependency/condition, unchanged ingest/infra, no-secrets PR boundary, and preserved strict YAML guards. Each test states it fails before implementation."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec gives exact commands: pnpm --filter @pokedojo/scripts exec vitest run lib/smoke-web-build.test.ts lib/workflow-boundaries.test.ts; pnpm install --frozen-lockfile; pnpm turbo build --filter=web; standalone deploy assembly into /tmp/p622-out; bash scripts/smoke-web-build.sh /tmp/p622-out; pnpm lint; pnpm typecheck; pnpm test. Runtime PR verification checks gh pr checks and a temporary lint-clean process.exit(1) startup fault proving Build and Smoke and Success fail while other checks stay green, then reverts. Post-merge verification checks the #622 main run shows Build and Smoke and Success green with deploy jobs skipped by design, and defers deploy confirmation to the next matching merge or intentional deploy_target dispatch, warning against deploy_target none as a no-deploy check."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Spec introduces no product, route, secret, deploy, or branch-protection decision beyond the approved plan. Mechanical details set in spec follow repo patterns: 15-minute job timeout, Unix exit code 2 for usage matching release-guard tests, curl status polling, vi.waitFor cleanup assertion, spawnSync free-port helper to satisfy ESLint bans, fixture facts file and TMPDIR isolation, and exact workflow-boundary assertions. Rollback and stop points include all approved plan stop conditions including flaky/unbounded smoke, strict workflow guard weakening, and escalation for production code or secret changes. Open gaps: none."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The approved plan decisions (secret-free PR CI, scheduled catalog drift, Success as sole branch-protection context, main.yml mirror and Deploy Web dependency) carry into implementation.",
+      "impact": "low",
+      "validation": "Plan approval and spec challenge round 2 pass; implementation tests assert the exact gates and conditions."
+    },
+    {
+      "text": "Fixture tests will stay lint-clean using spawnSync free-port selection and vi.waitFor process cleanup assertions without try/catch, throw, or new Promise.",
+      "impact": "medium",
+      "validation": "pnpm lint and targeted vitest runs during implementation; if a helper cannot be expressed lint-clean and still test the contract, stop and escalate rather than bypass lint."
+    },
+    {
+      "text": "The #622 merge run will skip deploy jobs by design because its changed paths do not match detect-changes filters; deploy confirmation moves to a later matching merge or intentional deploy_target dispatch.",
+      "impact": "low",
+      "validation": "Post-merge gh run view checks and ticket follow-up."
+    },
+    {
+      "text": "Implementation, local build/smoke, full lint/typecheck/test, runtime PR gate verification, and post-merge deploy confirmation have not run yet.",
+      "impact": "medium",
+      "validation": "Handoff to implement-ticket with exact verification commands, then review, validation, and release gates."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh spec challenge round 2 passed at confidence 88 with all 10 spec checks pass, 0 findings, and 0 missing audits after fixing S1-F1 through S1-F4 from round 1. Spec content was verified against current workflows, Dockerfile, server, route, ESLint configs, existing tests, docs, and repo commands. Residual risks: implementation not yet present, so lint, typecheck, full tests, local production build/smoke, runtime PR gate proof, and post-merge deploy confirmation remain unexecuted. Missing audits: none. What would raise confidence: implement Slice 1 as specified and run targeted tests, pnpm lint, pnpm typecheck, pnpm test, local build/deploy/smoke, controlled PR gate failure and recovery, and post-merge run checks.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Spec approved by Chris on 2026-12-31 in direct conversation ('Approved!') after the round-2 decision overview."
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 13,
+    "spec.touchpoints": 7,
+    "spec.confidence": 88,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}
