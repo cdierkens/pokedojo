@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #625",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md: merging a PR to main triggers Main CI (main.yml) checks and change-detected deploy jobs. This change includes apps/web/**, apps/ingest/**, packages/logic/**, packages/db/**, and docs, matching both web and ingest filters; Deploy Web updates pokedojo-web-dev, Deploy Ingest builds/pushes and updates pokedojo-ingest, and Deploy Infra skips because infra/** was untouched. Production web requires a separate human-cut v* tag and Release (Production) with production environment approval; no tag or production release was approved or created. Rollback is reverting the squash merge commit through a normal PR, with ingest able to return to the prior commit-SHA image tag; no data migration or data rollback."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "Active plan and active review-1 spec; review round 2 pass/proceed confidence 88 with 0 accepted findings, 3 rejected pre-existing out-of-scope observations, and 0 missing audits (docs/reports/review-change-625-round-2.report.json); validation pass/proceed confidence 92 with 34 checks, 8/8 criteria, 0 failed, manual QA not required, 0 missing audits (docs/reports/verify-change-625.report.json). Release readiness round 2 pass/proceed at confidence 90 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-release-ticket-625-round-2.report.json)."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Release readiness round 1 returned partial/revise at confidence 84 for missing Release plan and incomplete follow-up window; ticket #625 was updated with the ordered Release plan and full follow-up window. Round 2 passed all release checks at docs/reports/challenge-artifact-release-ticket-625-round-2.report.json: release contract, prerequisites, migrations/stored data none, config/secrets none, flags none, rollback, observability/health, release notes none, exact actions, and follow-up window."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Explicit human release approval recorded in direct conversation on 2027-01-01: after the release decision overview asked 'Do you approve releasing #625 to dev via PR merge to main? Reply Approve, Hold, or Reject.', Chris replied 'Approved', authorizing push of refactor/625-shared-helpers, PR creation, PR checks, squash merge with head pinning, Main CI/readback, dev web and ingest deployments via Main CI, release report, worktree cleanup, and follow-up. No v* tag or production image release authorized."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Pushed refactor/625-shared-helpers at c3e1beb5fc81254f800a272dfee1a7e14a3d63b0; opened PR #663 (https://github.com/cdierkens/pokedojo/pull/663). PR run 53183405486 on c3e1beb5 all checks green: Success, Unit Tests, Lint, Type Check, E2E Tests, Build and Smoke. Merged with `gh pr merge 663 --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit c3e1beb5fc81254f800a272dfee1a7e14a3d63b0` at 2027-01-01T18:55:07Z as 31ca72648c170d148b9c4615d7eeee274b6fccc3; PR #663 MERGED, origin/main moved 7e5d47ad0538b9bb1df622c670bbaa44cc56226c -> 31ca72648c170d148b9c4615d7eeee274b6fccc3. No v* tag or Release run created."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Post-merge Main CI run 53183893422 (https://github.com/cdierkens/pokedojo/actions/runs/53183893422) on 31ca72648c170d148b9c4615d7eeee274b6fccc3 completed success at 2027-01-01T19:02:44Z: Type Check, Build and Smoke, E2E Tests, Unit Tests, Detect Changes, Lint, Deploy Web (3m16s), Deploy Ingest (2m54s), and Success succeeded; Deploy Infra skipped. Cloud Run readback: pokedojo-web-dev latest ready revision pokedojo-web-dev-00275-9sr active, 100% traffic, image web@sha256:a633e69ddbd672b515a63c0b8544f4ef61c96d4e2c28401df60f9e710cfc85d7, Ready true, https://dev.pokedojo.pro/ HTTP 200; pokedojo-ingest latest ready revision pokedojo-ingest-00324-68m active, 100% traffic, image ingest@sha256:3f741bb60f80d26c9cc9951e40d211d826295bb7eb630b1f1958230834528153, Ready true, startup logs show `[firestore] Initializing: project=pokemon-496719, database=(default), credentials=default-credentials` and `🚀 Ingest server starting on :8080 (cloud mode)` at 2027-01-01T19:02:09Z, authenticated `/health` returned 200 `ok` (anonymous returned expected 403); pokedojo-web-prod remains pokedojo-web-prod-00063-6t7 active Ready true image web@sha256:40396dc71799c6006cc40170a8c77c8fadf3ddcc5cc0deb16eff8eae90d0d193, https://pokedojo.pro/ HTTP 200. Baseline Release run list unchanged, latest remains 53035528297 v0.22.3 from 2026-12-31T20:44:42Z; v0.22 tags unchanged. Cleanup: ticket worktree .worktrees/refactor-625-shared-helpers removed and local branch refactor/625-shared-helpers deleted; remote branch deleted by merge. Follow-up scheduled: 24-hour check aut_2d2a313a30011YwwZB36qFnluW at 2027-01-02T19:10:00Z and 7-day final check aut_2d2a313a60015PTJeTCa3d5T6G at 2027-01-08T19:10:00Z."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Changed paths matched both main.yml deploy filters, so merging deployed both dev web and ingest; production and infrastructure were untouched and no release tag was cut.",
+      "impact": "low",
+      "validation": "Main CI run 53183893422 jobs show Deploy Web and Deploy Ingest success and Deploy Infra skipped; prod revision unchanged; no new Release run or v* tag."
+    },
+    {
+      "text": "Curate keeps implicit Firestore project resolution through CurateFirestoreLive with zero-argument new Firestore(); live curate execution against GCP was not triggered during release readback.",
+      "impact": "medium",
+      "validation": "Unit test pins zero constructor arguments; startup logs for ingest service confirm shared getDb default project; curate live path remains a follow-up risk."
+    },
+    {
+      "text": "Follow-up for ingest and web-dev changes runs from deploy success until the next scheduled source run succeeds and the next weekly newsletter edition completes, up to 7 days, per docs/agents/release.md and the ticket follow-up checklist.",
+      "impact": "medium",
+      "validation": "Scheduled automations check Main CI stability, scheduled source runs/watermarks, stored-slug mismatch check in next ingest transform run, and weekly newsletter edition before closing #625."
+    },
+    {
+      "text": "Release report is committed locally on branch docs/release-625 in the temp clone and has not been pushed; docs branch push and PR require separate approval per existing workflow.",
+      "impact": "low",
+      "validation": "Report exists at docs/reports/release-change-625.report.json on docs/release-625; original dirty checkout untouched."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Readiness round 2 passed at confidence 90 with 0 findings and 0 missing audits; explicit human approval; PR #663 checks and Main CI run 53183893422 green including E2E, Build and Smoke, Deploy Web, and Deploy Ingest; dev web and ingest revisions healthy; production unchanged; Release runs and v0.22 tags unchanged. Missing audits: none. Residual risks: scheduled source-run, stored-slug mismatch, and weekly newsletter follow-ups remain; live curate Firestore project resolution not exercised; rollback not drilled; docs release report pending approval. What would raise confidence: scheduled follow-up checks pass and docs release report is landed.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit release approval by Chris on 2027-01-01 ('Approved') for #625 push, PR, squash merge, Main CI readback, dev web and ingest deployments, release report, cleanup, and follow-up; no production tag or release authorized."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 92,
+    "release.audits_missing": 0,
+    "release.actions": 4,
+    "release.flags_enabled": 0,
+    "release.success": 1
+  }
+}
