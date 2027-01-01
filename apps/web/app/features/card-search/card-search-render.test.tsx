@@ -106,15 +106,41 @@ function renderSearch(overrides: Partial<SearchLoaderData> = {}) {
 }
 
 describe("Card Search render", () => {
-  it("renders the search form with no results and no empty state before a query", async () => {
+  it("renders the labeled static example and action before a query", async () => {
     renderSearch();
 
     expect(await screen.findByRole("heading", { level: 1, name: /Card Search/i })).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/what accelerates energy/i)).toBeInTheDocument();
     expect(screen.getByLabelText("Ruleset")).toHaveValue("standard");
     expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Example result" })).toBeInTheDocument();
+    expect(screen.getByText("Example")).toBeInTheDocument();
+    expect(screen.getByText("Sample data, not a live result.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Boss's Orders" })).toBeInTheDocument();
+    expect(screen.getByText(/★ gust → opponent-pokemon/)).toHaveTextContent("Supporter");
+    expect(screen.getByText("in ~91% of decks")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See gust cards in Standard" })).toHaveAttribute(
+      "href",
+      "/toolbelt/card-search?fn=gust&ruleset=standard",
+    );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByText(/No matches/i)).not.toBeInTheDocument();
+  });
+
+  it("hides the static example when a query is active", async () => {
+    renderSearch({ q: "heal", results: [RESULT], totalMatching: 1 });
+
+    expect(await screen.findByText("1 card")).toBeInTheDocument();
+    expect(screen.queryByText("Sample data, not a live result.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "See gust cards in Standard" })).not.toBeInTheDocument();
+  });
+
+  it("hides the static example when a filter is active", async () => {
+    renderSearch({ facets: "cat=trainer", totalMatching: 0 });
+
+    expect(await screen.findByText("No matches for these filters")).toBeInTheDocument();
+    expect(screen.queryByText("Sample data, not a live result.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "See gust cards in Standard" })).not.toBeInTheDocument();
   });
 
   it("renders result count, card face, matched functions, play rate, and archetype usage", async () => {

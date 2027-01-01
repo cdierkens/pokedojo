@@ -4,13 +4,15 @@ import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { CardFunctionSearch, CardFunctionSearchLive } from "@pokedojo/db";
 import { hasAnyFacet, POPULATED_RULESETS, RULESETS, shadowedKeys } from "@pokedojo/logic";
 import { KNOWN_RULESET_LABELS } from "@pokedojo/types";
-import { Badge, Button, CardFace, EmptyState, Field, FilterChip, Input, ResultCount, Select, Skeleton } from "@pokedojo/ui";
+import { Badge, Button, EmptyState, Field, FilterChip, Input, ResultCount, Select, Skeleton } from "@pokedojo/ui";
 import { Effect, Layer, Option } from "effect";
 import { Loader2, Search, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Form, redirect, useLoaderData, useNavigate, useNavigation } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { CardSearchExample } from "~/features/card-search/CardSearchExample";
+import { CardSearchResultItem } from "~/features/card-search/CardSearchResultItem";
 import { facetChips, removeFacetChip } from "~/features/card-search/facet-chips";
 import { facetsToParams, parseFacetParams, parseSearchParams, searchUrl, TEXT_PREFIX } from "~/features/card-search/facet-params";
 import { FilterDialog } from "~/features/card-search/FilterDialog";
@@ -160,31 +162,6 @@ export const headers: HeadersFunction = ({ errorHeaders, loaderHeaders, parentHe
     if (value !== null && value !== undefined) merged.set(name, value);
   }
   return merged;
-};
-
-export function meta() {
-  return buildMeta({
-    description: "Search the Standard card pool by function — find heal, acceleration, disruption, and more.",
-    title: "Card Search",
-    url: `${SITE_URL}/toolbelt/card-search`,
-  });
-}
-
-function sortedParams(params: URLSearchParams): string {
-  const copy = new URLSearchParams(params);
-  copy.sort();
-  return copy.toString();
-}
-
-const SOURCE_LABEL: Record<string, string> = {
-  ability: "Ability",
-  attack: "Attack",
-  energy: "Energy",
-  item: "Item",
-  pokemon: "Pokémon",
-  stadium: "Stadium",
-  supporter: "Supporter",
-  tool: "Tool",
 };
 
 export default function CardSearchRoute() {
@@ -363,6 +340,8 @@ export default function CardSearchRoute() {
         </div>
       ) : (
         <>
+          {!hasQuery ? <CardSearchExample /> : null}
+
           {hasQuery && results.length > 0 && totalMatching !== undefined ? (
             <ResultCount className="mt-8" shown={results.length} total={totalMatching} />
           ) : null}
@@ -387,45 +366,9 @@ export default function CardSearchRoute() {
             />
           ) : null}
           <ul className={results.length > 0 ? "mt-4 space-y-3" : "space-y-3"}>
-            {results.map((r) => {
-              const primary = r.matchedEntries.find((e) => e.primary) ?? r.matchedEntries[0];
-              const secondary = r.matchedEntries.filter((e) => e !== primary);
-              return (
-                <li className="rounded-xl border border-border/50 bg-surface-raised p-5" key={r.cardId}>
-                  <CardFace card={r.card} zoomOnHover />
-
-                  <div className="mt-3 flex flex-col items-end gap-1.5">
-                    <div className="flex flex-wrap justify-end gap-2">
-                      {primary ? (
-                        <Badge variant="brand">
-                          ★ {primary.function}
-                          {primary.target ? ` → ${primary.target}` : ""}
-                          <span className="opacity-70">({SOURCE_LABEL[primary.source] ?? primary.source})</span>
-                        </Badge>
-                      ) : null}
-                      {secondary.map((e, i) => (
-                        <Badge key={`${e.function}-${i}`} variant="secondary">
-                          {e.function}
-                          {e.target ? ` → ${e.target}` : ""}
-                        </Badge>
-                      ))}
-                    </div>
-
-                    {r.playRate > 0 ? (
-                      <p className="text-sm text-content-subtle">
-                        in ~{Math.round(r.playRate * 100)}% of decks
-                      </p>
-                    ) : null}
-
-                    {r.matchedArchetypes.length > 0 ? (
-                      <p className="text-sm text-content-subtle">
-                        in {r.matchedArchetypes.map((a) => `${a.archetype} ${Math.round(a.inclusion * 100)}%`).join(", ")}
-                      </p>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
+            {results.map((r) => (
+              <CardSearchResultItem key={r.cardId} result={r} />
+            ))}
           </ul>
         </>
       )}
@@ -433,11 +376,25 @@ export default function CardSearchRoute() {
   );
 }
 
+export function meta() {
+  return buildMeta({
+    description: "Search the Standard card pool by function — find heal, acceleration, disruption, and more.",
+    title: "Card Search",
+    url: `${SITE_URL}/toolbelt/card-search`,
+  });
+}
+
 /** The clicked spec minus the keys the query overrode — those are not active. */
 function omitKeys(spec: FacetSpec, keys: ReadonlySet<FacetKey>): FacetSpec {
   const out: { -readonly [K in keyof FacetSpec]?: FacetSpec[K] } = { ...spec };
   for (const key of keys) delete out[key];
   return out;
+}
+
+function sortedParams(params: URLSearchParams): string {
+  const copy = new URLSearchParams(params);
+  copy.sort();
+  return copy.toString();
 }
 
 function toHref(params: URLSearchParams): string {
