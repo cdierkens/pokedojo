@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2027-01-01-dependency-toolchain.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Compared ticket #623 (problem, intended outcome, evidence, constraints/done criteria, manual QA, follow-up) with the plan. The plan keeps every ticket requirement: packages/types vitest 2.1.9/vite 5.4.21 moves to catalog Vitest 4.1.7/Vite 7, the four unused web packages are removed only after static/dynamic import confirmation, version-baseline.md is aligned to actual imports, the lockfile is refreshed with no unrelated upgrades, ingest tsx becomes lockfile-backed with unchanged server behavior, pnpm lint/typecheck/test pass, Docker image builds/starts/answers /health, manual QA records tsx version, and the release follow-up confirms the next deploy. The extra packages/db vitest specifier alignment to catalog is justified by the ticket's one-toolchain outcome and resolves to the same 4.1.7, not an upgrade. Verified against ticket via gh issue view 623 and static repo files."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "The chosen approach (align manifests to catalog, remove confirmed unused direct deps, move tsx into apps/ingest production dependencies and run ./node_modules/.bin/tsx from pnpm deploy --prod output) is grounded in the repo: package.json packageManager pnpm@9.15.9, apps/ingest/Dockerfile:9-10 uses pnpm install --frozen-lockfile and pnpm --filter @pokedojo/ingest deploy --prod /app/out, Dockerfile:32/38 currently runs global npm install -g tsx and CMD tsx src/main.ts, packages/db/package.json main is ./src/index.ts and apps/ingest/src/main.ts imports @pokedojo/ingest-framework/src/*.js, which supports the rejected dist-compile alternative. The existing planning deploy output at /tmp/p623-ingest-out has only node_modules/.bin/patchright-core and out package.json still lists tsx under devDependencies, supporting the claim that current deploy --prod output lacks tsx. Main tradeoffs (production graph carries tsx/esbuild, global pin alternative, dist compile, root dep, PR CI Docker build) are recorded with reasons. Workspace has no test config for packages/types (directory listing shows only eslint.config.js, package.json, src, tsconfig.json)."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "All cited facts resolve statically: pnpm-workspace.yaml:7-20 catalog has vite ^7.0.0, vitest 4.1.7, @vitest/coverage-v8 4.1.7; packages/types/package.json:21 has vitest ^2.1.8; pnpm-lock.yaml contains distinct snapshots for vitest@2.1.9, vitest@4.1.7, vite@5.4.21 (only referenced by vitest 2.x snapshots), vite@7.3.6, and tsx@4.22.3; packages/db/package.json:41 has vitest ^4.1.7 and all other workspace vitest/vite entries use catalog; apps/web/package.json:55,57,59,60 declare react-markdown, remark-gfm, zod, zodix; repo-wide scan outside lockfile/docs found zero static, side-effect, require, or dynamic import hits for the four packages; markdown-to-jsx is imported at apps/web/app/routes/academy.$guide.$chapter.tsx:4 and apps/web/app/routes/articles.$slug.tsx:9 (plan line 9 matches actual source; audit/ticket said 10); zod appears transitively under root @effect-patterns/ep-cli in pnpm-lock.yaml; docs/agents/version-baseline.md:34,54-55,67-68,115-118,132-135 contain the cited stale rows/sections; apps/ingest/package.json:59 has tsx ^4.22.3 in devDependencies; Dockerfile:9-10,32,33,38 match; apps/ingest/src/server.ts exposes GET /health returning ok and defines PORT ?? 8080, main.ts uses HttpLive, and packages/db/src/firestore.ts getDb constructs Firestore lazily on first call; main CI run 53103880516 is success at c6b0cde. Exact test counts (120/1226) and Docker CLI version 29.7.2 were not re-run under static read-only checking; file counts 14 types/124 ingest, lockfile tsx 4.22.3, and planning deploy state were verified."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "The Decisions section records six settled choices with agent/human attribution and reasons: catalog Vitest for types and db, remove four web packages without replacement, tsx as ingest production dependency with local deployed binary, pnpm 9.15.9 lockfile refresh with no unrelated changes, version-baseline alignment to actual direct deps (transitive zod dev tooling noted), and no glossary/ADR. No decision contradicts an accepted ADR or repo doc: docs/adr has no rule on tsx/Docker runtime or catalog pinning, AGENTS.md keeps the @effect/schema mandate, and release.md confirms main merge may deploy ingest while production requires a separate tag/approval. Routine reversible choices are visible, not hidden."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Ticket #623 explicitly allows either pinning the ingest tsx runtime or running lockfile-backed build output, and explicitly requests removing the unused web packages after confirming no static or dynamic imports. The plan stays inside those options, records the lockfile-backed choice and why it fits reproducibility, records the db specifier alignment as a routine same-version catalog move, and leaves Open questions None. No product, scope, behavior, or hard-to-reverse tradeoff is decided without the human; all changes are manifest/lockfile/Dockerfile/docs changes reversible by revert, and no production release/tag/flag/data migration is included."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Behavior and systems model covers actors/triggers: frozen install in CI/Docker, packages/types Vitest 4 tests, web build/tests and source imports, builder deploy --prod carrying tsx, runner version check and ./node_modules/.bin/tsx start, port 8080 /health. Failure and recovery paths cover manifest/lockfile mismatch, hidden static or dynamic web imports, Vitest 4 behavior differences, missing local tsx binary in deploy output (stop and revise, no global fallback), unrelated lockfile resolution churn, and post-merge dev deploy ownership. Slice sections repeat rollback/stop per slice. Health route path is supported by server.ts /health and getDb's object-only initialization; verification includes a real container health poll."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Two vertical slices with observable outcomes, each with Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback or stop. Slice 1 yields one catalog test toolchain, removes four unused web deps, and aligns version-baseline; it is independently verifiable by frozen install, lockfile inspection, vitest --version checks, source scan, tests, build, and full checks. Slice 2 yields the lockfile-backed ingest image runtime and is independently verifiable by deploy output version check, Docker build/run/health, and tests. Slice 2 depends on Slice 1 for the shared lockfile refresh and final verification pass, which is a valid ordering."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Every slice has concrete commands and expected evidence. Slice 1: pnpm install with pnpm 9.15.9 plus lockfile diff inspection, pnpm install --frozen-lockfile, vitest --version for types/web/db, source scan across apps/packages/scripts/infra, types/web tests, web production build, pnpm lint && pnpm typecheck && pnpm test. Slice 2: lockfile ingest importer check, pnpm --filter @pokedojo/ingest deploy --prod /tmp/p623-ingest-out plus .bin/tsx --version tsx v4.22.3, docker build with build-time tsx --version, docker run version check, container start with /health polling and log inspection, ingest tests, full checks, git diff --check. No new manifest-text unit test is explicitly justified and replaced by stronger lockfile/Vitest/build/Docker evidence. Edge and failure cases (hidden imports, missing binary, unrelated versions, Vitest behavior) have stop criteria. Checker did not run these commands, consistent with read-only challenge rules."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and stop points cover lockfile rewrite/churn under different pnpm, hidden dynamic imports, Vitest 4 diagnostic/behavior changes, Docker build network/base/Chrome constraints with a bounded fallback that does not weaken Chrome pin, post-merge dev deploy triggered by apps/ingest paths with production tag/deploy requiring explicit approval, and scope creep outside manifests/lockfile/Dockerfile/docs. Rollback per slice is commit revert; risks are bounded by explicit accept/stop criteria and verification. No production release, tag, flag, data migration, or runtime behavior change is authorized."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Docs updates are scoped to docs/agents/version-baseline.md for the stale Zod/Zodix, React Markdown/Remark GFM, Vitest split, and tsx rows/sections; non-goals state no new glossary term or ADR. Verified version-baseline lines match the stale claims, AGENTS.md retains the @effect/schema mandate elsewhere, and repo-wide search found no other current-state doc outside audits/plans claiming zod/react-markdown/remark-gfm/tsx global usage. release.md needs no update because merge/release paths are unchanged and the plan respects the existing release contract."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Plan includes ## Planning lenses with 'Lenses: None. The change touches package manifests, the lockfile, the ingest Docker runtime, and version documentation; it adds no UI, public API contract, or data model behavior.' Scope lists only package.json files, pnpm-lock.yaml, apps/ingest/Dockerfile, and docs/agents/version-baseline.md; no new shared primitive, component, schema, contract, handler, or store is proposed. The None-with-reason form matches the checklist acceptance rule."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Frontmatter has title 'Align dependency toolchain and make the ingest runtime reproducible', status draft, date 2027-01-01. Draft is the required pre-approval status per write-plan SKILL.md (set status: draft while planning/revision remains; active only after human approval). Filename docs/plans/2027-01-01-dependency-toolchain.md matches date and lowercase kebab slug, is a new untracked file, and overwrites no earlier dated record. Artifact SHA-256 1b2128a44954ebe3f5260cc6e5ae7187bcd5cddf128647a1305a6cfcb44d648f. No other files were changed by this check; report destination docs/reports/challenge-artifact-plan-2027-01-01-dependency-toolchain-round-1.report.json did not exist and docs/reports is a real in-repo directory with no symlink redirect."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The checked artifact is the untracked draft plan docs/plans/2027-01-01-dependency-toolchain.md in worktree fix/623-dependency-toolchain at c6b0cde, and status draft is correct before human approval.",
+      "impact": "low",
+      "validation": "write-plan SKILL.md lines 96, 162, and 172 require status draft before approval and active only after explicit approval; worktree status shows only this untracked plan; no prior challenge report exists for key 2027-01-01-dependency-toolchain."
+    },
+    {
+      "text": "Runtime baseline observations in Repo facts (120 types tests and 1226 ingest tests, root tsx v4.22.3, Docker CLI server version 29.7.2) were not executed by this checker because the check is static read-only; static evidence supports 14 types and 124 ingest test files, tsx@4.22.3 in the lockfile, Main CI run 53103880516 success on c6b0cde, and the planning deploy output at /tmp/p623-ingest-out with only patchright-core in node_modules/.bin and tsx still under devDependencies.",
+      "impact": "low",
+      "validation": "Run the planned Slice 1 and Slice 2 verification commands during implementation; exact test counts and Docker runtime behavior are re-checked there."
+    },
+    {
+      "text": "The plan's line citation for the markdown-to-jsx import in apps/web/app/routes/articles.$slug.tsx:9 is accurate for the import statement, while the audit and ticket cited line 10; this is a citation precision difference, not a contradiction of the source fact.",
+      "impact": "low",
+      "validation": "grep -n markdown-to-jsx apps/web/app/routes/articles.$slug.tsx returns line 9."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check verified all 12 plan checklist ids against the plan, ticket #623, audit F4/candidate 3, round-3 audit challenge report, manifests, pnpm-workspace.yaml, pnpm-lock.yaml snapshots/importers, Dockerfile, ingest server/main/firestore code, version-baseline.md, release.md, CI workflows, and existing /tmp/p623-ingest-out deploy output. Risks left open are implementation-time risks bounded by plan stop points: pnpm refresh could alter unrelated resolutions, packages/types tests could expose Vitest 4 behavior differences, and the Docker build/health and deploy output with tsx added have not been executed yet. Missing audits: none. What would raise confidence: observing the pnpm 9.15.9 lockfile diff before implementation, confirming pnpm deploy --prod emits node_modules/.bin/tsx with a fresh output path, and recording the planned Docker version/health evidence at implementation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 1 passes with no findings; all 12 checklist checks pass, confidence 90 is at or above the default 80 threshold, no required audit is missing, no check is not_run, no high or critical finding exists, and this is a first-round pass so no round cap applies."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

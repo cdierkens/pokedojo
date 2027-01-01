@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2027-01-01-dependency-toolchain.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #623 is open, assigned to cdierkens, labeled bug and stage:plan, with ## Source artifact linking docs/audits/2026-12-29-pokedojo.md, docs/reports/audit-architecture-2026-12-29-pokedojo.report.json, and docs/reports/challenge-artifact-audit-2026-12-29-pokedojo-round-3.report.json (pass/proceed confidence 90, 0 missing audits). Audit frontmatter status is active with accepted gaps recorded, the audit report outcome is pass/proceed, and the ticket worktree fix/623-dependency-toolchain is clean at origin/main c6b0cde in .worktrees/fix-623-dependency-toolchain. No prior plan existed for this ticket."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, docs/agents/issue-tracker.md, tracker-notes, docs/sdlc.md, manifests for packages/types, packages/db, apps/web, apps/ingest, root and scripts, pnpm-workspace.yaml, pnpm-lock.yaml importers and resolutions, apps/ingest/Dockerfile, apps/ingest/src/main.ts, apps/ingest/src/server.ts, packages/db/src/firestore.ts, docs/agents/version-baseline.md, and relevant tests. Baseline in the ticket worktree: packages/types tests pass 14 files/120 tests under Vitest 2.1.9; ingest tests pass 124 files/1226 tests; root tsx is v4.22.3; web and db report Vitest 4.1.7; main CI run 53103880516 passed on c6b0cde; Docker CLI server 29.7.2 is available. Current pnpm deploy --prod output lacks tsx and only exposes patchright-core in node_modules/.bin."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "No human grilling questions were required because ticket #623 already allows either pinning the ingest tsx runtime or running lockfile-backed build output and defines the dependency cleanup. Agent-recorded routine decisions: use catalog Vitest in packages/types and packages/db, remove the four confirmed unused web packages, move tsx to apps/ingest production dependencies and run the local deployed binary, refresh the lockfile with pnpm 9.15.9, update version-baseline.md, and write no glossary or ADR. Rejected alternatives, two vertical slices, verification commands, rollback, and stop points are recorded. Open questions: none."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-dependency-toolchain.md has frontmatter title/status active/date, Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses (None with reason), two vertical Slices with Value/Scope/Behavior and failure paths/Acceptance criteria/Verification/Docs updates/Depends on/Rollback or stop, Risks and stop points, and Open questions. Fresh plan challenge round 1 passed with confidence 90, 0 findings, and 0 missing audits at docs/reports/challenge-artifact-plan-2027-01-01-dependency-toolchain-round-1.report.json."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Plan chooses catalog Vitest alignment (including packages/db's same-version specifier), removal of react-markdown, remark-gfm, zod, and zodix from apps/web, lockfile refresh with pnpm 9.15.9, and a lockfile-backed ingest tsx runtime by moving tsx to production dependencies and using the local deployed binary in Docker. It records the deploy-artifact tradeoff, why compiled output would break workspace source imports, why global exact pinning is weaker, rollback per slice, and stop points for lockfile churn, hidden imports, Vitest 4 behavior, and Docker build failures."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or hard-to-reverse architecture decision arose; no GLOSSARY.md or ADR was written. The changes are reversible manifest, lockfile, Dockerfile, and version-baseline updates."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The workspace should have one catalog-managed Vitest/Vite toolchain, including packages/db whose current range resolves to the same 4.1.7 version.",
+      "impact": "low",
+      "validation": "Plan Decision section; Slice 1 acceptance criteria require all workspace Vitest and Vite declarations to use catalog:."
+    },
+    {
+      "text": "The source scan finding zero imports for the four removed web packages is accurate at plan time; anything hidden will surface in the web build and tests.",
+      "impact": "low",
+      "validation": "Plan Slice 1 source scan and web test/build verification; challenge checked the scan statically."
+    },
+    {
+      "text": "The ingest image can carry tsx through pnpm deploy --prod once tsx is a production dependency, preserving runtime behavior without a global npm install.",
+      "impact": "medium",
+      "validation": "Slice 2 deploys to a fresh output directory, checks node_modules/.bin/tsx version, builds Docker, and polls /health before merge."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh challenge-artifact plan round 1 passed all 12 checklist checks at confidence 90 with 0 findings and 0 missing audits. Risks left open are implementation-time and bounded by plan verification: pnpm lockfile refresh could change unrelated resolutions, packages/types tests could expose Vitest 4 behavior differences, and the Docker deploy output with tsx added, image build, and /health have not been executed yet. Missing audits: none. What would raise confidence: the pnpm 9.15.9 lockfile diff, fresh pnpm deploy output with node_modules/.bin/tsx, Vitest 4 types test results, and recorded Docker tsx version and /health output during implementation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approved by Chris on 2027-01-01 in direct conversation ('Approved') after the round-1 decision overview."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 2,
+    "plan.questions": 0,
+    "plan.rounds": 0,
+    "plan.confidence": 90,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}
