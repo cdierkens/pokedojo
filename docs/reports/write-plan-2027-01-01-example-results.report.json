@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2027-01-01-example-results.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #632 is open, assigned to cdierkens, labeled stage:plan, and on the Pokedojo board In progress. Its ## Source artifact links docs/discoveries/2026-12-30-post-public-next-work.md, docs/reports/discover-2026-12-30-post-public-next-work.report.json, and docs/reports/challenge-artifact-discovery-2026-12-30-post-public-next-work-round-3.report.json (pass/proceed at confidence 88 with 0 findings, 0 missing audits). The source files resolve on origin/main f1c4ff46384d1660aa7f4e6d3cb9df4aed6b8319 with no symlinks. Ticket worktree was created clean from origin/main on branch feat/632-example-results at .worktrees/feat-632-example-results; no prior plan existed for this ticket."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, docs/agents/issue-tracker.md, docs/agents/tracker-notes.md, docs/agents/ui-guidelines.md, CONTEXT.md, the Card Search and Deck Check routes, their feature modules and tests, showcase demo artifacts and tests, CardFunctionSearchLive, decklist parser, UI primitive implementations, and existing E2E specs. Verified the live Boss's Orders data via pnpm ops cards and the production fn=gust search, verified the showcase Dragapult Dusknoir deck against dev Deck Check (60 cards, 60 legal, Standard-legal), and ran the targeted baseline: pnpm install --frozen-lockfile passed and 4 web test files with 30 tests passed."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "Four product decisions were settled with Chris on 2027-01-01 in the first grilling round and accepted with 'Yes to all': static preview plus deterministic one-click action with no backend work on load; Standard gust facet with Boss's Orders preview and See gust cards in Standard label; shared Dragapult Dusknoir sample deck with verified preview and Check this sample deck auto-submit; results-area placement with Example badge and Sample data, not a live result copy. Routine agent decisions cover preview constants, shared sample-deck module, primitive reuse, accessibility, no analytics, and no docs or domain-term changes. Open questions: none."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-example-results.md has frontmatter title/status active/date, Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses (UI and API), two vertical Slices with Value/Scope/Behavior and failure paths/Acceptance criteria/Verification/Docs updates/Depends on/Rollback or stop, Risks and stop points, and Open questions. Challenge round 1 returned revise at confidence 84 for R1-F1 through R1-F3; all were fixed. Round 2 passed at confidence 90 with all 12 plan checks, 0 findings, and 0 missing audits (docs/reports/challenge-artifact-plan-2027-01-01-example-results-round-2.report.json). Chris approved the plan on 2027-01-01 in direct conversation ('Approved')."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Plan chooses static labeled result previews plus real deterministic actions: Card Search navigates to the existing facet-only fn=gust URL, which runs no parser, embedding, or quota charge; Deck Check posts the shared sample deck through the existing decklist action using Input type=hidden from @pokedojo/ui. It records the static-drift risk, compact preview and full-result behavior, shared showcase deck extraction, reused primitives and exact markup, and rejected alternatives including live initial loads, free-text LLM queries, duplicated sample copy, full-result previews, a new primitive, analytics, and prefill-only actions. Both slices have independent verification and revert rollback."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or hard-to-reverse architecture decision required GLOSSARY.md or ADR writes. The change is reversible UI example content and wiring; decisions are recorded in the plan and ticket, and no code, deployment, or tracker integration changes are introduced."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The static Card Search preview snapshot and Deck Check sample result can drift after a Standard rotation; the ticket follow-up covers revisiting examples after rotation.",
+      "impact": "medium",
+      "validation": "Plan keeps snapshots in one module, preserves the sample-deck parse test, and requires live verification; manual QA and follow-up revisit cover rotation."
+    },
+    {
+      "text": "Deck Check E2E sample submission depends on real dev Firestore and network availability; component and route tests remain the required offline gate.",
+      "impact": "low",
+      "validation": "Plan Slice 2 requires render and route tests plus component coverage of the initial preview and action; E2E can fall back to recorded manual QA if the environment is unavailable."
+    },
+    {
+      "text": "The approved plan and report are committed locally on feat/632-example-results and have not been pushed or merged.",
+      "impact": "low",
+      "validation": "Docs changes are limited to plan, plan report, and challenge reports on the local ticket branch; push and PR approval remain separate."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Round 1 findings R1-F1 through R1-F3 were fixed and a fresh round 2 challenge passed all 12 plan checks at confidence 90 with 0 findings and 0 missing audits. The plan is grounded in current repo paths, verified live example data, and a passing targeted test baseline. Missing audits: none. Residual risks are Standard-rotation drift in static preview constants and real-Firestore dependence of one E2E path; implementation tests, live verification, and the ticket follow-up cover both. What would raise confidence further: execution of the slice verification commands and live browser QA during implementation."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approved by Chris on 2027-01-01 in direct conversation ('Approved') after the human decision overview and round 2 check pass."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 2,
+    "plan.questions": 4,
+    "plan.rounds": 2,
+    "plan.confidence": 90,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}
