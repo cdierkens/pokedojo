@@ -1,5 +1,5 @@
 import type { IngestRun, WorkUnit } from "@pokedojo/ingest-framework";
-import type { WatermarkContext, WorkContext } from "@pokedojo/ingest-framework/src/source.js";
+import type { WatermarkContext, WorkContext } from "@pokedojo/ingest-framework";
 
 import {
   createWatermarkedSource,

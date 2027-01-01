@@ -17,6 +17,7 @@ import type { RawItemRow } from "./schema.js";
 import { BigQueryClient } from "./client.js";
 import { BigQueryWriteError } from "./errors.js";
 import { RAW_ITEM_IDENTITY } from "./raw-items.js";
+export { BigQueryWriteError } from "./errors.js";
 
 // --- Service interface ---
 

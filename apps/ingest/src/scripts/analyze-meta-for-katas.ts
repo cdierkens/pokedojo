@@ -10,20 +10,21 @@
  *   pnpm --filter @pokedojo/ingest analyze-meta-for-katas
  *   pnpm --filter @pokedojo/ingest analyze-meta-for-katas --since=60 --out=docs/analysis/foo.md
  */
+
+import type { ArchetypeProfile, DeckCard, Decklist } from "@pokedojo/logic/meta-analysis";
+
 import { BigQuery } from "@google-cloud/bigquery";
 import { Firestore } from "@google-cloud/firestore";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-
-import type { ArchetypeProfile, DeckCard, Decklist } from "./meta-analysis.js";
-
-import { latestRawItems, rawItemsTableFromEnv } from "../bigquery/raw-items.js";
 import {
   computeTechPieces,
   computeUniversalStaples,
   rankArchetypes,
   renderReport,
-} from "./meta-analysis.js";
+} from "@pokedojo/logic/meta-analysis";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+import { latestRawItems, rawItemsTableFromEnv } from "../bigquery/raw-items.js";
 
 interface Args {
   out: string;

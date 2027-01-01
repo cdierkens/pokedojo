@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#624 review-4 ingest build test-only exclusions",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan active; active review-4 spec docs/specs/2027-01-01-package-boundaries-review-4.md status active, supersedes review-3 (superseded), committed at 6152fd34e0a1aa8f1540c7dc1d78d89fcadbdbd1, sha256 2a34680a675d1c9d18e82bc0e8c14b55370d589055ec1b3ec7edccdc5a77adca. Human authorized config-only review-4 fix cycle on 2027-01-01."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Review round 4 report docs/reports/review-change-624-round-4.report.json partial/revise confidence 90 with F1 ingest build excludes; human authorized config-only fix cycle. Review-4 spec challenge round 1 passed confidence 88 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2027-01-01-package-boundaries-review-4-round-1.report.json."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "No new unit test file specified; verification uses clean build, find, listFilesOnly grep, and ingest tests. Review round 4 judge reproduced 11 test-only modules in build program and 33 outputs in temp emit before change; implementation verified post-change clean build has 0 matching dist files, 0 matching listFilesOnly paths, and ingest 121 files/1178 tests pass."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "After broadening apps/ingest/tsconfig.build.json exclude: rm -rf apps/ingest/dist && pnpm --filter @pokedojo/ingest build exit 0; dist file find for test/test helper/mock/e2e patterns returned 0 hits; tsc -p tsconfig.build.json --noEmit --listFilesOnly grep returned 0 hits; ingest tests 121 files/1178 pass; scripts lint/typecheck pass; config tests 4/4 pass."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0 (9 tasks); pnpm typecheck exit 0 (12 tasks); pnpm test exit 0 (12 tasks; scripts 14 files/125 tests); git diff --check clean."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Fix code head d530bf394bac58ddc5441086d9cd2c13f09cd33b (build(624): exclude ingest test-only modules from build) above review-4 spec commit 6152fd34e0a1aa8f1540c7dc1d78d89fcadbdbd1. Working tree clean after commit."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Changed 1 file: apps/ingest/tsconfig.build.json broaden exclude patterns for test files, __tests__ directories, test-helpers, mocks, and test-*-e2e scripts. No source, runtime, data, or deploy behavior changes."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Excluding test-only helper/mock/E2E files from build does not affect production deploy, which runs pnpm deploy --prod and tsx src/main.ts.",
+      "impact": "low",
+      "validation": "Dockerfile and .dockerignore inspected; clean build and ingest tests pass."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-4 spec passed at confidence 88; clean build/listFilesOnly show 0 excluded test-only outputs; ingest tests 121/1178 pass; repo lint/typecheck/test pass. Residual risk: independent review round 5 still required. Missing audits: none. What would raise confidence: review round 5, validation, release gate."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 0,
+    "implement.tests_passed": 3578,
+    "implement.files_changed": 1,
+    "implement.fix_round": 4,
+    "implement.confidence": 90,
+    "implement.audits_missing": 0
+  }
+}

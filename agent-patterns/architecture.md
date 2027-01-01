@@ -49,13 +49,15 @@ See `agent-patterns/reading-data.md` for the full service inventory, usage patte
 
 | Package | Responsibility | Hard Rule |
 |---------|---------------|-----------|
-| `apps/web` | React Router v7 SSR. Reads Firestore via loaders. | No external API calls. **No `@google-cloud/bigquery` imports.** No side effects in components. |
+| `apps/web` | React Router v7 SSR. Reads Firestore via loaders. | No external API calls. **No `@google-cloud/bigquery` imports.** No side effects in components. **Never imports `@pokedojo/ingest-framework` or `@pokedojo/ingest`.** |
 | `apps/ingest` | Sources, transformers, CLI. All external fetching. | Owns all data pipeline code. Only place `@google-cloud/bigquery` is used for writes/transformer reads. |
 | `packages/logic` | Pure business logic + domain interfaces (repositories, resolvers). | **Zero side effects.** No Firestore, HTTP, env vars, FS. Defines `CardRepository`, etc. |
 | `packages/db` | Firestore-backed implementations of the domain repositories (Effect Layers). | Only DB operations. No business logic. This is what CLI, web, and downstream transformers import for reads. |
 | `packages/types` | Effect Schemas and shared type contracts. | No runtime code beyond schemas. |
-| `packages/ui` | Shared React + Tailwind components. | No data fetching. |
+| `packages/ui` | Shared React + Tailwind components and `globals.css` asset. | No data fetching. |
 | `infra` | Pulumi IaC for GCP. | No app logic. |
+
+**Import boundaries:** Workspaces import each other only through package roots or declared `exports` subpaths. Never import another workspace's `src/` internals; lint (`workspace/workspace-boundaries`) rejects deep `/src/` package paths, cross-workspace relative `src/` imports, and forbidden package edges. Shared pure helpers belong in a package root or declared export. `apps/ingest/src/bigquery/raw-items.ts` is a compatibility re-export shim for `@pokedojo/ingest-framework`'s raw-items module.
 
 ## Tech Stack
 

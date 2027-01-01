@@ -1,4 +1,4 @@
-import type { Source } from "@pokedojo/ingest-framework/src/source.js";
+import type { Source } from "@pokedojo/ingest-framework";
 
 import {
   BatchLoader,

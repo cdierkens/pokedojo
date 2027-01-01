@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#624 refactor/624-package-boundaries @ 24eb52f9b8be7daff618d772dfadad5783a83115",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree .worktrees/refactor-624-package-boundaries, branch refactor/624-package-boundaries, reviewed code head 24eb52f9b8be7daff618d772dfadad5783a83115 (ci(624): cover scripts .mts files in lint and typecheck). Current HEAD 7aa8954db2ed628718fc7b988444f5e38eab287a is one evidence-only commit above it containing only docs/reports/implement-ticket-624-review-3.report.json. origin/main f942d4171faa28bfab87e2cd58667950e789e52b ancestor; tracked tree clean."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh lenses ran round 4 against diff f942d4171faa28bfab87e2cd58667950e789e52b..24eb52f9b8be7daff618d772dfadad5783a83115, ticket, plan, active review-3 spec, prior review reports, and review-3 implement report: behavior (0), architecture (0), security (0), tests (1 low finding). Total raw findings: 1."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge read ticket, plan, review-3 spec, rounds 1-3 reports, review-3 implement report, scripts configs, apps/ingest tsconfig files, Dockerfile, .dockerignore, turbo.json, and changed files. Reproduced finding with --listFilesOnly, temp outDir emit, existing dist contents; rechecked scripts lint/typecheck exit 0, config tests 4/4, three .mts replays. Accepted 1 finding, rejected 0, verdict partial/revise confidence 90 with fix disposition, no block/escalate, no missing audits."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No lens findings rejected or merged; one reported and accepted."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "pass",
+      "evidence": "Behavior lens found no defects; review-3 scripts .mts coverage config and earlier exports/manifests/callers/headers/docs/tests conform; deep import replays reject cross-workspace relative, package deep-src, and restricted logic imports."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "pass",
+      "evidence": "Architecture lens found no defects; scripts .mts included in tsconfig/lint, lint/typecheck exit 0, config tests 4/4, exports/tsconfigs/allowlist/headers match spec."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "fail",
+      "evidence": "Tests lens accepted F1: apps/ingest/tsconfig.build.json exclude only src/**/*.test.ts, so 11 non-.test.ts test-only files remain in build program (firestore-client.mock.ts, pipeline/__tests__/_helpers.ts, test-helpers/gemini-stubs.ts, eight scripts/test-*-e2e.ts). Fresh emit produced 33 outputs for them and existing apps/ingest/dist contains helpers/mocks. Report assertion of 0 test files only holds for .test.ts suffix."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens found no defects; scripts .mts lint/typecheck and replays pass, prior fixes hold, lockfile limited, ADR 0011 allowlist/shim and deploy paths intact, no secrets/permissions/runtime changes. Judge notes no production impact from F1: Dockerfile runs tsx src/main.ts and .dockerignore excludes apps/*/dist; low local/CI build-hygiene impact only."
+    },
+    {
+      "id": "audits-missing",
+      "status": "pass",
+      "evidence": "No missing audits. Plan and review-3 spec active with passing challenge reports; rounds 1-3 reports present. Round 4 follows human-authorized review-3 cycle after fix-loop cap."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 95,
+      "impact": "low",
+      "location": "apps/ingest/tsconfig.build.json:8",
+      "summary": "Disposition: fix. Fix direction: broaden exclude in apps/ingest/tsconfig.build.json to cover src/**/__tests__/**, src/test-helpers/**, src/**/*.mock.ts, and src/scripts/test-*-e2e.ts (or move helpers outside src), and add a build-output check failing if those modules appear in dist. New build config exclude only matches src/**/*.test.ts, so 11 test-only files with other names remain in build program; fresh temp emit produced 33 .js/.d.ts/.d.ts.map files for those modules and apps/ingest/dist contains helpers/mocks. Implementation report assertion dist contains 0 test files holds only for .test.ts suffix. Production impact none: Dockerfile runs deploy --prod and tsx src/main.ts; .dockerignore excludes apps/*/dist; pnpm deploy already copies src test files, so dist adds no incremental production exposure. Local/CI impact low: artifact hygiene and report accuracy only; dist is gitignored and vitest config excludes dist.",
+      "evidence": "--listFilesOnly lists src/firestore-client.mock.ts, src/pipeline/__tests__/_helpers.ts, src/test-helpers/gemini-stubs.ts, and eight src/scripts/test-*-e2e.ts files; temp outDir emit produced 33 outputs; apps/ingest/dist contains compiled _helpers, gemini-stubs, firestore-client.mock outputs. Config tests 4/4, scripts lint/typecheck and three .mts replays pass."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "F1 is within #624 file scope because apps/ingest/tsconfig.build.json was created in #624, but outside narrowly authorized review-3 scripts config change; human decision needed for another config-only fix cycle or follow-up.",
+      "impact": "low",
+      "validation": "Human decision requested; fix is config-only broadening excludes and optionally adding build-output check."
+    },
+    {
+      "text": "Production deploy artifact impact is none; dist outputs are local/CI artifact hygiene only.",
+      "impact": "low",
+      "validation": "Checked Dockerfile runs pnpm deploy --prod and tsx src/main.ts; .dockerignore excludes apps/*/dist."
+    }
+  ],
+  "openQuestions": [
+    "With fix-loop cap reached and review-3 cycle complete, should human authorize a review-4 config-only spec/fix cycle for apps/ingest/tsconfig.build.json exclusions, or accept as separate follow-up ticket?",
+    "Should excluding test-only files from production deploy artifact also be desired as separate cleanup, or out of scope for #624?"
+  ],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Judge reproduced F1 with listFilesOnly, temp emit, and dist inspection; scripts lint/typecheck, config tests 4/4, and three .mts replays pass; prior fixes hold. Residual risk: judge did not rerun full repo lint/typecheck/test/web build/deploy or Docker image; finding is low-impact build artifact hygiene beyond human-authorized review-3 scope. What would raise confidence: human cap decision; if authorized broaden exclude, add build-output check, rerun repo checks, then fresh review."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Post-cap round: fix-loop cap reached at round 3; human authorized only review-3 scripts .mts config cycle. Round 4 confirms that cycle correct but accepts new low fix finding F1 in #624-introduced apps/ingest/tsconfig.build.json outside that authorization.",
+      "Human must decide between authorizing review-4 config-only fix cycle or accepting low-impact build-hygiene residual as follow-up ticket."
+    ]
+  },
+  "metrics": {
+    "review.round": 4,
+    "review.lenses": 4,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 1
+  }
+}

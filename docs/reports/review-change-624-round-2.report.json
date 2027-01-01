@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#624 refactor/624-package-boundaries @ 5295b66777629463e4334fa5e736a81d567ac796",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree .worktrees/refactor-624-package-boundaries is on branch refactor/624-package-boundaries. Reviewed code head is 5295b66777629463e4334fa5e736a81d567ac796 (refactor(624): harden workspace boundary enforcement). Current HEAD d7f9b119085fefa0cb5e2fc77bebb55911047c4e is one evidence-only commit above it containing only docs/reports/implement-ticket-624-review-1.report.json. origin/main f942d4171faa28bfab87e2cd58667950e789e52b is an ancestor. Working tree was clean."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh default lenses ran against diff f942d4171faa28bfab87e2cd58667950e789e52b..5295b66777629463e4334fa5e736a81d567ac796, ticket #624, active plan, active review-1 spec, review round 1 report, and review-1 implement report. Behavior and plan conformance, tests and edge cases, and security and data safety returned no findings. Architecture and maintainability returned two findings. Total raw reports: 2."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Fresh judge read ticket #624 via gh as untrusted data, plan, review-1 spec, round 1 report, review-1 implement report, full diff, fix diff b698ec1..5295b66, rule/options/tests/config, and changed sources. Judge reproduced both findings with in-memory ESLint 10.4.0 Linter probes, TypeScript compiler probes, and static diff inspection; accepted 2 findings, rejected 0, verdict partial/revise at confidence 90 with both disposition fix and no block/escalate."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No lens finding rejected or merged. The two architecture findings are distinct: F1 missing TSImportEqualsDeclaration visitor in workspace-boundaries; F2 module header JSDoc displaced by new imports in four changed files."
+    },
+    {
+      "id": "behavior-conformance",
+      "status": "pass",
+      "evidence": "Behavior lens returned no findings; verified F1-F7 fixes and callers, config tests, ingest typecheck/build-tsconfig, Storybook lint/forbidden-edge replay, and tsx resolution for new @pokedojo/ingest subpaths."
+    },
+    {
+      "id": "architecture-maintainability",
+      "status": "fail",
+      "evidence": "Architecture lens returned F1 (TSImportEqualsDeclaration bypasses workspace-boundaries for logic seam, package /src/, forbidden edges, and cross-workspace relative imports) and F2 (new package imports inserted above module header JSDoc in context-resolver.ts, analyze-meta-for-katas.ts, transcripts.ts, and meta-bq.ts)."
+    },
+    {
+      "id": "tests-edge-cases",
+      "status": "pass",
+      "evidence": "Tests lens returned no findings for current fixes/tests but noted RuleTester needs import-equals cases when F1 is fixed. Live ESLint CLI checks passed for restricted logic imports, exact-src relative imports, ancestor-path anchoring, and forbidden edges; config/framework/logic tests pass."
+    },
+    {
+      "id": "security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens returned no findings; verified F1-F7 hold, raw-items ADR 0011 path/allowlist intact, no forbidden edges/secrets/permission regressions, and config rule tests/ESLint pass."
+    },
+    {
+      "id": "audits-missing",
+      "status": "pass",
+      "evidence": "No missing audits. Plan and review-1 spec active; review-1 spec challenge round 2 passed at confidence 88 with 0 findings. Review round 2 follows one fix round, within the 3-round fix cap. Judge did not rerun full repo suites; those rely on implement report and lens checks."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 94,
+      "impact": "low",
+      "location": "packages/config/eslint-rules/workspace-boundaries.js:152-168; packages/config/eslint.config.js:50-86",
+      "summary": "Disposition: fix. Fix direction: add a TSImportEqualsDeclaration visitor that checks node.moduleReference.type === 'TSExternalModuleReference' and passes staticSource(node.moduleReference.expression) to check, and add RuleTester invalid cases for deep logic subpath, package /src/, forbidden-edge, and cross-workspace-relative import-equals forms. The rule has no TSImportEqualsDeclaration visitor, while review-1 removed the old no-restricted-imports logic restriction that previously caught import-equals forms; the spec says the workspace rule takes over exact logic seam enforcement for all syntax forms, so import x = require(...) now bypasses lint for restricted logic imports, deep package /src/ paths, forbidden edges, and cross-workspace src imports.",
+      "evidence": "In-memory ESLint 10.4.0 Linter.verify returned [] for import x = require('@pokedojo/logic/deck-audit/types.js') and type-only form from scripts/lib, for import x = require('@pokedojo/ingest-framework/src/source.js') from apps/ingest/src, and for import x = require('@pokedojo/ingest-framework') and relative packages/ui/src from apps/web/app; normal-import controls returned restrictedImport, packageDeepSrc, forbiddenEdge, and crossWorkspaceSrc. Old no-restricted-imports reported both value and type-only import-equals. TypeScript probes reject import-equals in scripts/web Bundler configs and deep logic specifier in ingest, so impact is mostly lint-only."
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "disposition": "fix",
+      "confidence": 90,
+      "impact": "low",
+      "location": "apps/ingest/src/context/context-resolver.ts:1-2; apps/ingest/src/scripts/analyze-meta-for-katas.ts:2-4; scripts/commands/transcripts.ts:1-3; scripts/lib/meta-bq.ts:1-3",
+      "summary": "Disposition: fix. Fix direction: move newly added package imports below the existing module header JSDoc into the existing import block, keeping the module JSDoc as the first content (and keeping /* eslint-disable no-console */ first in analyze-meta-for-katas.ts). Each changed file now has a new package import inserted above its module JSDoc, so module documentation is no longer the file header and attaches to the next import; analyze-meta-for-katas also has a type import between its eslint-disable directive and module doc block.",
+      "evidence": "git diff f942d41..5295b66 shows import { TCG_GLOSSARY } from '@pokedojo/logic' added at line 1 before the JSDoc in context-resolver.ts, import type { ArchetypeProfile, DeckCard, Decklist } added at line 2 after eslint-disable and before the JSDoc in analyze-meta-for-katas.ts, and import type RawItemRow / Decklist at line 1 before JSDoc in transcripts.ts and meta-bq.ts. origin/main had JSDoc as first content in all four files."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "F1 is low severity and lint-only impact because tsc rejects or fails resolution for reproduced forms, but disposition fix because review-1 regressed coverage the old restriction provided.",
+      "impact": "low",
+      "validation": "Review-2 spec adds TSImportEqualsDeclaration visitor and RuleTester import-equals cases; verification reruns config tests and replay probes."
+    },
+    {
+      "text": "F2 is a diff-introduced documentation header regression in four files, not a repo-wide convention claim; two pre-existing files start with imports above JSDoc.",
+      "impact": "low",
+      "validation": "Move added imports into existing import blocks below module JSDoc; run lint and typecheck."
+    },
+    {
+      "text": "Judge did not rerun full repo suites; green results rely on implement report and lens checks.",
+      "impact": "low",
+      "validation": "Review-2 implementation will rerun all repo checks."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Both findings reproduced with ESLint and TypeScript probes; other lenses returned no findings after F1-F7 verification. Review confidence 90. Residual risk: full repo suites not rerun by judge; import-equals gap is narrow syntax. What would raise confidence: implement visitor and header reorder, rerun checks, then review round 3.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 2,
+    "review.findings_accepted": 2,
+    "review.findings_rejected": 0,
+    "review.confidence": 90,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

@@ -12,6 +12,7 @@ import type { TranscriptEntry } from "./transcript.js";
 import { BigQueryClient } from "../bigquery/client.js";
 import { readLatestRawItems } from "../bigquery/reader.js";
 import { flattenTranscript } from "./transcript.js";
+export { BigQueryDecodeError, BigQueryReadError } from "../bigquery/errors.js";
 
 export const UNAVAILABLE_SENTINEL = "__unavailable__";
 

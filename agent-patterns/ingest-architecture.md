@@ -227,7 +227,7 @@ Before passes run, resolves:
 | `apps/ingest/src/sources/registry.ts` | Source registry (DI via Effect Layer) |
 | `apps/ingest/src/sources/*.ts` | Individual source implementations |
 | `apps/ingest/src/bigquery/ingest.ts` | Append-only Storage Write API writer |
-| `apps/ingest/src/bigquery/raw-items.ts` | The only module naming the table: dedupe read builder, compaction SQL |
+| `packages/ingest-framework/src/raw-items.ts` | The only module naming the table: dedupe read builder, compaction SQL. Re-exported by `apps/ingest/src/bigquery/raw-items.ts` for app and ADR path compatibility. |
 | `apps/ingest/src/bigquery/compact.ts` | Daily compaction (`POST /compact`) |
 | `apps/ingest/src/services/dispatcher.ts` | Cloud Tasks / local dispatcher |
 | `packages/ingest-framework/src/run-tracker.ts` | Run lifecycle, mutex, TTL |

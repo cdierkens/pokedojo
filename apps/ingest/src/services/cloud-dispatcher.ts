@@ -1,4 +1,4 @@
-import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
+import type { WorkUnit } from "@pokedojo/ingest-framework";
 
 import { CloudTasksClient } from "@google-cloud/tasks";
 import { Effect } from "effect";

@@ -1,7 +1,7 @@
+import { TCG_GLOSSARY } from "@pokedojo/logic";
 import { describe, expect, it } from "vitest";
 
 import { formatContextDocument } from "../format-context.js";
-import { TCG_GLOSSARY } from "../tcg-glossary.js";
 
 describe("formatContextDocument", () => {
   const mockDeckA = {

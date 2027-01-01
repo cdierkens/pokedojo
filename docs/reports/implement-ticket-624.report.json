@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#624 Route ingest and web imports through package boundaries",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-package-boundaries.md is status active, approved by Chris on 2027-01-01 with 'Approved', committed at e84f04c9b63e51a53c25d00aeb07c0f632f6c04e. Spec docs/specs/2027-01-01-package-boundaries.md is status active, approved by Chris on 2027-01-01 with 'Approved', committed at e9df1e1423641be535f92deb34f4b5a8ac9ee7cd, sha256 a992488beaa60dc09280c8e48dc914c82b4e283391cb30217a5315d79a2b6faa. Worktree is .worktrees/refactor-624-package-boundaries on branch refactor/624-package-boundaries at origin/main f942d4171faa28bfab87e2cd58667950e789e52b with a clean tree before implementation edits."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge rounds 1 and 2 returned partial/revise for CA-1 through CA-8; all addressed. Round 3 mapped to fail/escalate at confidence 70 only because of the three-round cap after CA-9 and CA-10 were fixed in the plan; Chris approved after the escalation brief. Spec challenge round 1 returned partial/revise at confidence 70 with CA-S1 through CA-S4; all four were fixed. Spec challenge round 2 passed at confidence 88 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2027-01-01-package-boundaries-round-2.report.json."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Wrote tests in target locations before implementation and observed failures: packages/ingest-framework/src/index.test.ts failed because BatchLoaderLive and raw-items exports were undefined; moved raw-items.test.ts failed without packages/ingest-framework/src/raw-items.ts; moved packages/logic meta-analysis.test.ts and tcg-glossary.test.ts failed missing modules; new glossary-hygiene.test.ts failed missing module; new packages/config/eslint-rules/workspace-boundaries.test.js failed missing rule module. Six test files failed before implementation (framework 2, logic 3, config 1)."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "After implementation: packages/ingest-framework tested 12 files/95 tests; packages/logic 94 files/716 tests; packages/config 2 tests (raw-items-access and workspace-boundaries); scripts 14 files/125 tests; ingest 121 files/1178 tests; web 103 files/861 tests; ui 28 files/97 tests; repo root test passed all 12 turbo tasks with 3576 package tests plus 2 config tests; web production build passed and emitted CSS containing --brand: 48 100% 51%; logic seam replay passed @pokedojo/logic/meta-analysis and rejected static and dynamic @pokedojo/logic/deck-audit/types.js with the expected messages; ingest deploy --prod output contained node_modules/@pokedojo/ingest-framework/src/index.ts and tsx printed function function function for BatchLoaderLive, SourceMutexLive, and latestRawItems."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0 (9 tasks successful); pnpm typecheck exit 0 (12 tasks successful); pnpm test exit 0 (12 tasks successful); pnpm --filter web build exit 0; CSS grep assertions passed; pnpm --filter @pokedojo/ingest deploy --prod /tmp/p624-ingest-out passed; git diff --check clean; frozen install passed before manifest refresh and lockfile diff contains only apps/web removal and scripts @pokedojo/ingest addition. Root test initially exposed compiled apps/ingest/dist tests after the new scripts->ingest build edge; fixed by adding apps/ingest/vitest.config.ts excluding dist and apps/ingest/tsconfig.build.json excluding tests from build. Root typecheck initially exposed TS2742 for private BigQuery error types in scripts declarations; fixed by re-exporting BigQueryWriteError from bigquery/ingest.ts and BigQueryDecodeError/BigQueryReadError from youtube/transcript-backfill.ts."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Code head a42d3481d03d827d8e2ee6fbf88e4ca87e1de488 on branch refactor/624-package-boundaries, commit refactor(624): route imports through package boundaries, above plan commit e84f04c9b63e51a53c25d00aeb07c0f632f6c04e and spec commit e9df1e1423641be535f92deb34f4b5a8ac9ee7cd. Working tree was clean after the code commit."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Changed 71 files: package root exports and exports maps for ingest-framework, logic, ui, ingest; moved raw-items, meta-analysis, tcg-glossary, glossary-hygiene and their tests; replaced all 42 deep framework import lines in apps/ingest across 25 files; added raw-items app re-export shim; updated scripts imports and web/scripts manifests plus pnpm-lock importer entries; added workspace-boundaries ESLint rule/tests/config plus scoped logic subpath allowance; updated agent-patterns and AGENTS raw-items docs; added apps/ingest vitest config/build tsconfig and error re-exports required to keep root checks green. No push, PR, merge, tag, deploy, or unrelated tracker edits performed."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Root pnpm test and typecheck now build @pokedojo/ingest because scripts depends on it; excluding dist from ingest test discovery and excluding tests from ingest build prevents the known Vitest 4 dist duplication from breaking repo-wide runs.",
+      "impact": "medium",
+      "validation": "apps/ingest/vitest.config.ts excludes **/dist/**; apps/ingest/tsconfig.build.json includes only src and excludes **/*.test.ts; root pnpm test and typecheck passed after the change and apps/ingest/dist contains 0 test files."
+    },
+    {
+      "text": "Re-exporting BigQuery error classes through the allowed ingest subpaths is required for scripts declaration inference without adding a sixth package export.",
+      "impact": "low",
+      "validation": "pnpm --filter @pokedojo/scripts typecheck passes; apps/ingest/package.json still declares exactly the five specified transcript subpaths."
+    },
+    {
+      "text": "The pre-existing apps/web/app/lib/frontmatter.ts import from scripts remains the documented exception outside the /src/ rule.",
+      "impact": "low",
+      "validation": "No new lint violation; all other cross-workspace /src/ imports removed."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Plan and spec are active with human approval; spec challenge round 2 passed at confidence 88 with no missing audits. Implementation verified all spec commands: lint, typecheck, tests, web build CSS checks, logic seam replay, source greps, lockfile diff, and ingest deploy dry check with tsx root-export resolution. Residual risks: added tooling configs and error re-exports beyond the spec's explicit touchpoints are required to keep root checks green and should be reviewed; no Docker image build was specified for this ticket; no production deploy or tag was performed. Missing audits: none. What would raise confidence: fresh review-change, PR CI, and release-stage deploy readback."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 6,
+    "implement.tests_passed": 3578,
+    "implement.files_changed": 71,
+    "implement.fix_round": 0,
+    "implement.confidence": 90,
+    "implement.audits_missing": 0
+  }
+}

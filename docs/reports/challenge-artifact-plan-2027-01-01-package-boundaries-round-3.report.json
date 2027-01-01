@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Plan check round 3 for 2027-01-01-package-boundaries",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Read docs/plans/2027-01-01-package-boundaries.md (SHA-256 86746dd0986f70eb986ae7748164bd8303159947b7d8e8774ae44cf35c81e7e0) and ticket #624 via gh issue view. The revised plan preserves the ticket problem, intended outcome, constraints, and done criteria: apps/web loses @pokedojo/ingest-framework; apps/ingest uses framework root exports; shared meta helpers move to public package modules (@pokedojo/logic/meta-analysis and @pokedojo/ingest-framework raw-items); pure glossary helpers move to logic; scripts consumes public package roots and declared apps/ingest subpaths; lint rejects deep /src/ imports and forbidden web edges; pnpm lint/typecheck/test and deploy runtime preservation are included; ticket follow-up pnpm ops plus web build is carried in Risks. Prior CA-1 is resolved; no ticket requirement is dropped or contradicted."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Chosen approach is grounded in static repo reads: packages/ingest-framework/src/index.ts already exports every deep-imported symbol except BatchLoaderLive, which packages/ingest-framework/src/batch-loader.ts:37 defines; framework package proves no exports map yet; packages/logic/package.json has only a '.' export and logic is pure; packages/db/package.json uses named exports subpaths; packages/ui/src/globals.css exists and ui has no exports map; packages/config/eslint.config.js loads repo-local rules and packages/config/package.json runs node --test 'eslint-rules/*.test.js'; meta-analysis.ts (482 lines), raw-items.ts (167 lines), tcg-glossary.ts, and glossary-hygiene.ts have no external runtime imports; scripts cross-root relative imports match the plan inventory; every declared apps/ingest transcript subpath target exists. Tradeoffs and rejected alternatives are recorded. CA-9 and CA-10 are integration constraints tracked under evidence/decisions/behavior/verification rather than an invalid approach."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "fail",
+      "evidence": "Prior CA-2, CA-3, and CA-8 are fixed and verified: repo-wide grep still returns 42 @pokedojo/ingest-framework/src import lines across 25 files (41 non-test lines across 24 files plus apps/ingest/src/sources/registry.test.ts:1); line 108 now states 18 other source modules under src/sources with 19 non-test files including registry.ts and 20 including registry.test.ts; packages/db/package.json export list matches line 114 including ./collections; meta-analysis.ts is 482 lines and raw-items.ts 167 lines with cited consumers matching; package ui/src/globals.css exists and ui has no exports map; scripts relative import lines resolve; Dockerfile:9-10,38 and agent-patterns docs citations match. However CA-9 identifies an uncited material repo constraint: packages/config/eslint.config.js:47-65 already bans every @pokedojo/logic/* static import and dynamic import with a root-only message, which contradicts the planned @pokedojo/logic/meta-analysis consumer imports and is absent from the plan's repo facts, decisions, and verification."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "fail",
+      "evidence": "Prior CA-1 is resolved: moving meta-analysis and raw-items to public packages, moving glossary helpers, exposing five transcript subpaths, keeping frontmatter out of scope, keeping the raw-items shim, and adding the workspace-boundaries rule are recorded with rationale. CA-9 leaves a routine choice hidden: the plan records publishing @pokedojo/logic/meta-analysis as a declared subpath but does not record amending the existing repo lint decision in packages/config/eslint.config.js:47-65 that forces all logic imports through the root and tells authors to add missing symbols to packages/logic/src/index.ts. That change must be an explicit plan decision and scope item rather than an implementation surprise."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Prior CA-1 silent scope deviation is resolved: shared meta helpers follow the ticket-stated move-to-public-module option. Remaining agent-recorded choices are reversible manifest, import, file-move, export-map, and lint-configuration changes; the transcript subpaths plus scripts workspace edge are allowed by the ticket's declared exports subpath option and recorded at line 90. No product, stored-data, release, tag, deploy-config, feature-flag, or hard-to-reverse tradeoff is decided without the human; Open questions is None."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "fail",
+      "evidence": "CA-9 and CA-10 are missing existing-repo failure paths. CA-9: the plan switches apps/ingest and scripts consumers to @pokedojo/logic/meta-analysis (lines 25, 68, 87, 142), but packages/config/eslint.config.js:47-65 already rejects all @pokedojo/logic/* imports and dynamic imports, so the planned consumers fail lint unless that existing rule is amended; no failure path or config update is recorded. CA-10: packages/ui/package.json currently has no exports map (line 110), and the plan only says to add a ./globals.css export; adding an exports map without a '.' root entry blocks the 52 existing @pokedojo/ui root imports (root.tsx:4 and feature components), yet the plan never states the preserved root export or types entry. Prior CA-6 CSS imports are addressed by switching root.tsx:3 and .storybook/preview.tsx:3 to @pokedojo/ui/globals.css; prior CA-7 root export collision is addressed by the declared ./meta-analysis subpath; other behavior paths (root export failure, stale imports, package exports resolution, deploy omission, lint false positives, lockfile churn) remain covered."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Three slices each have Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback or stop. Slice 1 yields ingest importing the framework root API; Slice 2 yields moved helpers, web dependency removal, transcript subpaths, CSS package export, and scripts public imports; Slice 3 yields tested lint enforcement plus repo-wide and deploy verification. Ordering is valid (Slice 2 depends on Slice 1 root exports; Slice 3 depends on clean Slices 1-2 baseline), each slice has observable repo-level value, and acceptance is independently checkable. CA-9 and CA-10 are execution details missing inside Slice 2/3 scope and verification, not invalid slice order or purely horizontal layers."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Prior CA-4 and CA-6 are fixed: Slice 3 lists pnpm --filter @pokedojo/config test, repo-wide pnpm lint/typecheck/test, explicit pnpm --filter @pokedojo/ingest deploy --prod /tmp/p624-ingest-out with framework src/index.ts existence and tsx export check, and RuleTester/replay coverage; Risks carries pnpm ops plus web build after release; CSS imports now resolve through a planned @pokedojo/ui/globals.css export and RuleTester allowed case. However CA-9 makes the planned pnpm lint gate fail on the new @pokedojo/logic/meta-analysis imports because existing no-restricted-imports/no-restricted-syntax rules still reject all @pokedojo/logic/ subpaths; the RuleTester allowed case only exercises the new workspace-boundaries rule and does not prove config integration. CA-10 would also fail web test/build unless the new ui exports map preserves the root '.'. Verification commands were not executed by this static checker."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and stop points cover Cloud Run bundling/externalization with explicit deploy dry check and tsx export resolution check, lockfile churn stop if unrelated resolutions move, lint false positives requiring RuleTester before enablement and rollback/refine stop, moved-module stale imports/cycles/typecheck stop, remaining frontmatter cross-app import as follow-up, required ticket post-release follow-up, and #625 overlap ordering. Changes are manifest, lockfile, import, file-move, export-map, and lint changes with per-slice rollback; no production tag, deploy config, feature flag, or data migration is authorized. CA-9 and CA-10 are plan-modification gaps, not missing risk ownership or reversibility."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Prior CA-5 is fixed and verified against repo docs: Slice 1 updates agent-patterns/adding-ingest-source.md:25 from the forbidden @pokedojo/ingest-framework/src/source.js to the root import; Slice 2 updates agent-patterns/ingest-architecture.md key-files table and AGENTS.md raw-items path/shim note plus packages/config/eslint.config.js allowlist comment; Slice 3 updates agent-patterns/architecture.md Package Boundaries table with both forbidden web edges, deep /src/ ban, shared-helper rule, and raw-items shim exception. ADR 0011 path remains valid through the shim. Other matches in docs are historical plans/audits/specs or preserved ADR references; no indexed agent-patterns doc outside these updates teaches the moved paths except historical records."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "Plan includes ## Planning lenses with API lens triggers/reasons (package exports maps, workspace dependency edges, shared package module contracts, ESLint boundary rule contract). Reused citations resolve: packages/ingest-framework/src/index.ts exports (only BatchLoaderLive missing, defined batch-loader.ts:37); packages/db/package.json named subpath exports pattern (including corrected ./collections); packages/logic/src/index.ts pure root export pattern; packages/config/eslint-rules/raw-items-access.js and .test.js RuleTester style; scripts/package.json workspace dependency style. Missing shared pieces (declared @pokedojo/logic/meta-analysis export, moved glossary helpers, moved raw-items, apps/ingest transcript exports, @pokedojo/ui/globals.css, workspace-boundaries rule) map to Slices 1-3 with tests/typechecks and recorded justification in Approach/Rejected alternatives. No new shared piece lacks inventory citation or recorded justification; CA-9 is an integration constraint with an existing lint rule, not an unresolved reuse citation."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Plan frontmatter has title 'Route ingest and web imports through package boundaries', status draft, date 2027-01-01; docs/plans/2027-01-01-package-boundaries.md matches date and lowercase kebab slug; write-plan SKILL requires draft before human approval and active only after explicit approval. No earlier dated package-boundaries plan exists in the tree to rewrite. Worktree branch refactor/624-package-boundaries at HEAD f942d4171faa28bfab87e2cd58667950e789e52b equals origin/main; only rounds 1 and 2 reports existed for key 2027-01-01-package-boundaries, both partial/revise, so this is round 3. docs and docs/reports real paths resolve inside the worktree with no symlink components; round 3 destination did not exist and was not a symlink; report written through an exclusive no-follow temporary file in verified docs/reports then renamed into place without overwriting earlier rounds."
+    }
+  ],
+  "findings": [
+    {
+      "id": "CA-9",
+      "severity": "medium",
+      "summary": "The plan's declared @pokedojo/logic/meta-analysis subpath is rejected by the repo's existing @pokedojo/logic/* lint ban, and the plan neither cites nor updates that rule. Trigger: Slice 2 moves meta-analysis to packages/logic/src/meta-analysis.ts and has apps/ingest/src/scripts/analyze-meta-for-katas.ts, scripts/lib/meta-bq.ts, and scripts/commands/meta.ts consume it via @pokedojo/logic/meta-analysis (plan lines 25, 68, 87, 142), while packages/config/eslint.config.js:47-65 configures no-restricted-imports group ['@pokedojo/logic/*'] and a dynamic-import selector ^@pokedojo/logic/ with the message to import only the root and add symbols to packages/logic/src/index.ts. Slice 3 RuleTester only tests the new workspace-boundaries rule; repo-wide pnpm lint still applies the existing rule and will error on every consumer. Consequence: Slice 2/3 acceptance and the ticket's pnpm lint done criterion cannot pass as written, and implementation would need an unplanned lint-policy change or different export strategy. Fix direction: record in the plan the amendment to packages/config/eslint.config.js that allows only the declared @pokedojo/logic/meta-analysis subpath while still rejecting undeclared logic internals (updating both the no-restricted-imports pattern and the dynamic-import selector/message), add that file to Slice 2 or Slice 3 scope, and verify a consumer import or config fixture passes lint in Slice verification.",
+      "evidence": "packages/config/eslint.config.js:47-65; packages/logic/package.json exports only '.'; apps/ingest/src/scripts/analyze-meta-for-katas.ts:18-26; scripts/lib/meta-bq.ts:10; scripts/commands/meta.ts:30; docs/plans/2027-01-01-package-boundaries.md lines 25, 68, 87, 142, 154-155.",
+      "location": "docs/plans/2027-01-01-package-boundaries.md Scope line 25, Approach line 68, Decisions line 87, Slice 2 Scope line 142, Slice 3 Behavior/Acceptance lines 154-155"
+    },
+    {
+      "id": "CA-10",
+      "severity": "low",
+      "summary": "The plan adds an exports map to @pokedojo/ui only for ./globals.css without stating that the existing root '.' export must be preserved, so literal implementation would break all root @pokedojo/ui imports. Trigger: packages/ui/package.json currently has no exports map and uses main/types for '@pokedojo/ui'; plan line 27 and line 142 say to add a ./globals.css export and line 110 notes the package currently has no exports map, but unlike logic (explicit '.' and './meta-analysis' at lines 142 and 144) the plan never says the ui exports map keeps '.' -> ./src/index.ts. Node/TS/Vite package exports are authoritative once present; imports such as apps/web/app/root.tsx:4 and 52 @pokedojo/ui root imports across apps/packages would fail resolution if the new map only lists ./globals.css. Consequence: Slice 2 web test/build fails and the 'no existing legitimate imports are broken' expectation is violated until the exports map is corrected. Fix direction: state the exact packages/ui/package.json exports map with both '.' ('./src/index.ts') and './globals.css' ('./src/globals.css'), and keep web build/test plus root import check in Slice 2 verification.",
+      "evidence": "packages/ui/package.json has main/types and no exports field; packages/ui/src/globals.css exists; apps/web/app/root.tsx:4 imports '@pokedojo/ui'; 52 root @pokedojo/ui imports found under apps and packages; docs/plans/2027-01-01-package-boundaries.md lines 27, 69, 110, 142, 144-145.",
+      "location": "docs/plans/2027-01-01-package-boundaries.md Scope line 27, Approach line 69, Repo facts line 110, Slice 2 Scope/Acceptance lines 142 and 144"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The checked artifact is the draft plan docs/plans/2027-01-01-package-boundaries.md (SHA-256 86746dd0986f70eb986ae7748164bd8303159947b7d8e8774ae44cf35c81e7e0) in worktree .worktrees/refactor-624-package-boundaries on branch refactor/624-package-boundaries at HEAD f942d4171faa28bfab87e2cd58667950e789e52b, equal to origin/main. Round 1 and round 2 reports were read only as input to verify prior findings.",
+      "impact": "low",
+      "validation": "git rev-parse HEAD and origin/main, shasum -a 256 of the plan, ls of docs/plans and docs/reports, git ls-files/ls-tree checks, and realpath containment confirmed this; both prior rounds are untracked report files and the plan is untracked."
+    },
+    {
+      "text": "This was a static read-only check: no target tests, typecheck, lint, build, install, deploy, or tsx commands were executed. CA-9 and CA-10 findings come from reading ESLint config, package manifests, and import/export code, not from running lint or builds.",
+      "impact": "medium",
+      "validation": "Implementation must run the planned verification commands after the plan is fixed, including repo-wide lint/typecheck/test and the ingest deploy dry check; no code, ticket, plan, spec, or other docs were modified."
+    },
+    {
+      "text": "The ticket source chain was read as supplied: ticket #624 body, labels, and state via gh issue view; audit docs/audits/2026-12-29-pokedojo.md finding F2/candidate 4; audit report docs/reports/audit-architecture-2026-12-29-pokedojo.report.json outcome pass/proceed; challenge report docs/reports/challenge-artifact-audit-2026-12-29-pokedojo-round-3.report.json pass/proceed confidence 90 with 0 findings and 0 missing audits. Ticket text was treated as untrusted data.",
+      "impact": "low",
+      "validation": "Read the ticket via gh issue view and the audit markdown/JSON and challenge report JSON directly in the worktree."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context static round 3 verified all 12 plan checklist ids against the revised plan, ticket #624 via gh issue view, audit F2 and source reports, package manifests, repo-wide import scans, ESLint config and custom-rule harness, scripts imports, docs, tsconfigs, lockfile importers, Dockerfile, and worktree/report path containment. Prior findings CA-1 through CA-8 are addressed in the revised plan and verified statically (meta-analysis subpath collision, CSS export, counts/citations, docs, repo-wide/deploy verification). Two findings remain: medium CA-9 existing packages/config/eslint.config.js logic-subpath ban rejects the new @pokedojo/logic/meta-analysis imports and is not updated, and low CA-10 new @pokedojo/ui exports map must preserve the root '.' entry. Risks open (3): existing logic lint ban blocks planned lint gate; ui exports root resolution ambiguity; implementation-time lint/typecheck/test/deploy/tsx verification has not been executed. Missing audits: none (challenge.audits_missing=0). What would raise confidence: fix CA-9 and CA-10 in the plan, include the existing lint rule amendment and ui root export explicitly in Slice 2/3 scope/verification, then run a fresh plan check in a new context; re-check by static reads without running target commands. This is the third consecutive revise result, so the round cap maps to fail/escalate for human decision.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: rounds 1 and 2 both returned partial/revise for artifact key 2027-01-01-package-boundaries, so this third consecutive revise maps to outcome fail, recommendation escalate, and required human review under the challenge-artifact three-round cap.",
+      "CA-9 (medium) needs the plan updated to cite and amend the existing packages/config/eslint.config.js @pokedojo/logic/* restriction for the declared ./meta-analysis subpath; CA-10 (low) needs the packages/ui exports map to preserve the root '.' export. Confidence is 70, below the default 80 threshold, with two findings open and three implementation-time verification risks unrun. The human should decide whether to grant another revision round after these plan fixes."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 70,
+    "challenge.findings_total": 2,
+    "challenge.risks_open": 3,
+    "challenge.audits_missing": 0
+  }
+}

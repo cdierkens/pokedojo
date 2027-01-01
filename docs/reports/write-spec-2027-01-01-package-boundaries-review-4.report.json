@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-package-boundaries-review-4.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Approved plan active; review round 4 report records low F1 ingest build exclusions gap; human authorized config-only review-4 fix cycle on 2027-01-01."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Review-4 spec challenge round 1 passed at confidence 88 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2027-01-01-package-boundaries-review-4-round-1.report.json."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Spec grounded in apps/ingest/tsconfig.build.json, tsconfig.json, package.json, Dockerfile, .dockerignore, source tree: 11 test-only modules matching excludes, 33 outputs in current dist, 121 src .test.ts files, no production imports of excluded modules."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Exact touchpoint: broaden exclude in apps/ingest/tsconfig.build.json to cover test files, __tests__ dirs, test-helpers dir, *.mock.ts, and scripts/test-*-e2e.ts; keep include/outDir/rootDir unchanged."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Test case 20 requires clean build, find checks on dist, tsc listFilesOnly grep for test-only modules, and 121 ingest test files pass; test case 21 preserves ancestor path coverage."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Verification includes clean-build output and listFilesOnly grep checks alongside prior scripts, replay, repo-wide, build, and deploy commands."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Config-only exclusion broadening from review round 4 finding; no runtime/data/source changes."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Build-output check is a verification command rather than a committed automated test; no new test file required.",
+      "impact": "low",
+      "validation": "Implementation will run clean build, find, and tsc listFilesOnly checks and report outputs."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-4 spec challenge round 1 passed at confidence 88 with 0 findings and 0 missing audits. Implementation and full checks remain. What would raise confidence: apply exclude broadening, run clean build/listFilesOnly/repo checks, then fresh review round 5."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Human authorized config-only review-4 fix cycle on 2027-01-01 after round 4 escalation; this is the review-fix spec within that authorization."
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 21,
+    "spec.touchpoints": 10,
+    "spec.confidence": 88,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

@@ -1,15 +1,19 @@
 import type { Preview } from "@storybook/react";
+
 import { withThemeByClassName } from "@storybook/addon-themes";
-import "../../../packages/ui/src/globals.css";
+import "@pokedojo/ui/globals.css";
 
 const preview: Preview = {
-  parameters: {
-    controls: {
-      matchers: {
-        color: /(background|color)$/i,
-        date: /Date$/,
+  decorators: [
+    withThemeByClassName({
+      defaultTheme: "dark",
+      themes: {
+        dark: "dark",
+        light: "",
       },
-    },
+    }),
+  ],
+  parameters: {
     backgrounds: {
       default: "dark",
       values: [
@@ -17,16 +21,13 @@ const preview: Preview = {
         { name: "dark", value: "#001228" },
       ],
     },
-  },
-  decorators: [
-    withThemeByClassName({
-      themes: {
-        light: "",
-        dark: "dark",
+    controls: {
+      matchers: {
+        color: /(background|color)$/i,
+        date: /Date$/,
       },
-      defaultTheme: "dark",
-    }),
-  ],
+    },
+  },
 };
 
 export default preview;

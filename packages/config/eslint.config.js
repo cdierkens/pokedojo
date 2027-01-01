@@ -1,8 +1,13 @@
+import { resolve } from "node:path";
 import perfectionist from "eslint-plugin-perfectionist";
 import tseslint from "typescript-eslint";
 
 import { noRunIdInRowIdentity } from "./eslint-rules/no-run-id-in-row-identity.js";
 import { rawItemsAccess } from "./eslint-rules/raw-items-access.js";
+import { workspaceBoundaries } from "./eslint-rules/workspace-boundaries.js";
+import { FORBIDDEN_WORKSPACE_EDGES, RESTRICTED_LOGIC_IMPORTS } from "./eslint-rules/workspace-boundaries-options.js";
+
+const repoRoot = resolve(import.meta.dirname, "../..");
 
 export default tseslint.config(
   {
@@ -17,7 +22,6 @@ export default tseslint.config(
       "**/coverage",
       "**/eslint.config.js",
       "**/tailwind.config.ts",
-      "**/.storybook/**",
       "**/postcss.config.*",
       "**/public/**",
     ],
@@ -44,25 +48,8 @@ export default tseslint.config(
       // These enforce idiomatic Effect-TS patterns at lint time.
       "no-console": ["error"],
       // ─── Package seams ─────────────────────────────────────────────────
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: ["@pokedojo/logic/*"],
-              message:
-                "Import from the @pokedojo/logic root. Its internal file layout is not a public interface; add missing symbols to packages/logic/src/index.ts.",
-            },
-          ],
-        },
-      ],
       "no-restricted-syntax": [
         "error",
-        {
-          message:
-            "Import from the @pokedojo/logic root. Its internal file layout is not a public interface; add missing symbols to packages/logic/src/index.ts.",
-          selector: "ImportExpression > Literal[value=/^@pokedojo\\u002Flogic\\u002F/]",
-        },
         {
           message:
             "Use Effect.try({ try: ..., catch: (e) => new YourError(...) }) or Effect.tryPromise({ try, catch }) instead of try/catch.",
@@ -113,10 +100,23 @@ export default tseslint.config(
           "raw-items-access": rawItemsAccess,
         },
       },
+      workspace: {
+        rules: {
+          "workspace-boundaries": workspaceBoundaries,
+        },
+      },
     },
     rules: {
       "ingest/no-run-id-in-row-identity": "error",
       "ingest/raw-items-access": "error",
+      "workspace/workspace-boundaries": [
+        "error",
+        {
+          repoRoot,
+          forbiddenEdges: FORBIDDEN_WORKSPACE_EDGES,
+          restrictedImports: RESTRICTED_LOGIC_IMPORTS,
+        },
+      ],
     },
   },
   // The only modules allowed to name the table: the read builder and the writer.
@@ -124,7 +124,7 @@ export default tseslint.config(
   {
     basePath: "../../",
     files: [
-      "apps/ingest/src/bigquery/raw-items.ts",
+      "packages/ingest-framework/src/raw-items.ts",
       "apps/ingest/src/bigquery/ingest.ts",
       "**/*.test.ts",
     ],

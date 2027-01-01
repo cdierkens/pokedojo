@@ -6,8 +6,8 @@
  * Discovery:   Fetches top/week from old.reddit.com JSON API (no auth, no browser).
  * Work:        BrowserScraper fetches full post content, writes to BQ.
  */
-import type { WorkContext } from "@pokedojo/ingest-framework/src/source.js";
-import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
+import type { WorkContext } from "@pokedojo/ingest-framework";
+import type { WorkUnit } from "@pokedojo/ingest-framework";
 
 import {
   createWatermarkedSource,

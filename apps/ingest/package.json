@@ -3,8 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./bigquery/client": "./src/bigquery/client.ts",
+    "./bigquery/ingest": "./src/bigquery/ingest.ts",
+    "./bigquery/schema": "./src/bigquery/schema.ts",
+    "./youtube": "./src/youtube/index.ts",
+    "./youtube/transcript-backfill": "./src/youtube/transcript-backfill.ts"
+  },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
     "test": "vitest run",

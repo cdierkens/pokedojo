@@ -1,6 +1,6 @@
 import type { LoaderFunctionArgs } from "react-router";
 
-import "@pokedojo/ui/src/globals.css";
+import "@pokedojo/ui/globals.css";
 import { BrandLogo, Button, NavigationProgressBar } from "@pokedojo/ui";
 import { Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";

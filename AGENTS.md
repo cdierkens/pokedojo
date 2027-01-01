@@ -247,7 +247,8 @@ daily compaction job (`POST /compact`, 03:00 UTC) deletes superseded rows.
    `bq.dataset().table()` against the table. Batch a work unit's rows into one
    `appendItems` call.
 2. **Read only via `latestRawItems` / `readLatestRawItems`**
-   (`apps/ingest/src/bigquery/raw-items.ts`, `reader.ts`). Until compaction
+   (`packages/ingest-framework/src/raw-items.ts`, re-exported at
+   `apps/ingest/src/bigquery/raw-items.ts`; reader is `apps/ingest/src/bigquery/reader.ts`). Until compaction
    runs, the table holds superseded versions, so any other query sees
    duplicates. Put only identity columns and `ingested_at` bounds in the
    `slice`; filter everything else in `where` (applied after dedupe), or a stale
@@ -260,8 +261,9 @@ daily compaction job (`POST /compact`, 03:00 UTC) deletes superseded rows.
    must call `dedupeUnits` themselves — a card belongs to many sets, a metagame
    page lists an archetype twice. Every duplicate is another fetch and row.
 
-ESLint enforces (1) and (2) via `ingest/raw-items-access` (only `raw-items.ts`
-and `ingest.ts` may name the table) and (3) via
+ESLint enforces (1) and (2) via `ingest/raw-items-access` (only
+`packages/ingest-framework/src/raw-items.ts` and
+`apps/ingest/src/bigquery/ingest.ts` may name the table) and (3) via
 `ingest/no-run-id-in-row-identity`. Do not allowlist a file to make it compile;
 route it through the shared builder/writer.
 

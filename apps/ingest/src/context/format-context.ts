@@ -6,11 +6,13 @@
  * authoritative card data, glossary terms, and nicknames during all passes.
  */
 
+import type { GlossaryEntry } from "@pokedojo/logic";
+
+import { formatGlossaryForContext } from "@pokedojo/logic";
+
 import type { CardNicknameEntry } from "./card-nicknames.js";
-import type { GlossaryEntry } from "./tcg-glossary.js";
 
 import { filterNicknamesForDecklists, formatNicknamesForContext } from "./card-nicknames.js";
-import { formatGlossaryForContext } from "./tcg-glossary.js";
 
 // ---------------------------------------------------------------------------
 // Types

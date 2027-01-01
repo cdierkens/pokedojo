@@ -6,8 +6,8 @@
  * Discovery:   BrowserScraper loads x.com/home with saved context → cheerio parse tweets
  * Work:        Write discovered tweet metadata to BigQuery as content_type "tweet"
  */
-import type { WorkContext } from "@pokedojo/ingest-framework/src/source.js";
-import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
+import type { WorkContext } from "@pokedojo/ingest-framework";
+import type { WorkUnit } from "@pokedojo/ingest-framework";
 
 import {
   createWatermarkedSource,

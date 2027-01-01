@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2027-01-01-package-boundaries.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #624 is open, assigned to cdierkens, labeled bug and stage:plan, with ## Source artifact linking docs/audits/2026-12-29-pokedojo.md, docs/reports/audit-architecture-2026-12-29-pokedojo.report.json (pass/proceed, confidence 90, 0 missing audits), and docs/reports/challenge-artifact-audit-2026-12-29-pokedojo-round-3.report.json (pass/proceed, confidence 90, 0 findings, 0 missing audits). The audit is active and records no unaccepted gaps. Ticket worktree refactor/624-package-boundaries is clean at origin/main f942d4171faa28bfab87e2cd58667950e789e52b in .worktrees/refactor-624-package-boundaries. No prior plan existed for this ticket."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, docs/agents/issue-tracker.md, docs/agents/tracker-notes.md, audit F2 and candidate 4, package manifests for apps/web, apps/ingest, apps/ingest-framework, packages/logic, packages/db, packages/ui, packages/config, scripts, pnpm-workspace.yaml, packages/ingest-framework index and batch-loader, apps/ingest/src source imports, scripts/lib/meta-bq.ts, scripts/commands/meta.ts, scripts/commands/transcripts.ts, scripts glossary libraries, packages/logic meta-analysis, packages/logic deck-audit and deck-builder types, context glossary modules, raw-items and reader/compact/client/ingest consumers, packages/config/eslint.config.js and existing rules/tests, apps/web CSS imports, deploy Dockerfile, and agent-patterns architecture/adding-ingest-source/ingest-architecture docs. Verified 42 deep framework import lines across 25 files, 41 non-test lines across 24 files plus registry.test.ts:1, and confirmed all needed framework symbols except BatchLoaderLive are already root-exported."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "No human grilling questions remained because ticket #624 defines the package-boundary outcomes and constraints. Agent-recorded routine decisions cover root framework exports, moving meta-analysis behind @pokedojo/logic/meta-analysis to avoid ArchetypeProfile and Decklist collisions, moving raw-items to @pokedojo/ingest-framework with an app shim, moving pure glossary helpers to logic, exposing only five transcript subpaths on @pokedojo/ingest, adding @pokedojo/ui/globals.css with the root export preserved, scoping the existing logic lint restriction, keeping the frontmatter import out of scope, and adding the tested workspace-boundaries lint rule. Open questions: none."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-package-boundaries.md has frontmatter title/status active/date, Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses (API), three vertical Slices with Value/Scope/Behavior and failure paths/Acceptance criteria/Verification/Docs updates/Depends on/Rollback or stop, Risks and stop points, and Open questions. Challenge rounds 1 and 2 returned revise with CA-1 through CA-8; all were addressed in plan revisions. Round 3 returned fail/escalate at confidence 70 due the three-round cap after CA-9 (existing logic lint ban) and CA-10 (UI root export preservation) remained; both were fixed in the plan after that report and Chris approved the plan in direct conversation."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Plan chooses package root imports for ingest-framework, declared package subpaths for the five operational transcript modules and logic meta-analysis, moved raw-items SQL in ingest-framework, moved pure glossary helpers in logic, a UI CSS asset export, and a tested workspace-boundaries lint rule. It records tradeoffs for the narrow scripts app dependency, the raw-items shim preserving ADR 0011 paths, the remaining frontmatter exception, lockfile churn, lint false positives, and deploy packaging, with per-slice rollback and stop points plus deploy dry-check verification."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or hard-to-reverse architecture decision required GLOSSARY.md or ADR writes. Changes are reversible manifest, export, import, test, lint, and documentation updates; ADR 0011 path remains valid through the raw-items shim."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The exact final ESLint syntax for allowing @pokedojo/logic/meta-analysis while rejecting other logic deep imports will be selected in the spec and verified by lint tests.",
+      "impact": "low",
+      "validation": "Plan Slice 2 and Slice 3 require a passing consumer import and a failing undeclared logic deep import, plus repo-wide pnpm lint."
+    },
+    {
+      "text": "Publishing @pokedojo/ui globals.css through an exports map with both root and CSS entries preserves all existing root @pokedojo/ui imports and Vite/Storybook asset resolution.",
+      "impact": "low",
+      "validation": "Plan Slice 2 verifies web build, tests, and grep for removed ui/src imports."
+    },
+    {
+      "text": "The pnpm deploy --prod dry check will place the workspace framework package in the deployed node_modules with resolvable root exports under tsx.",
+      "impact": "medium",
+      "validation": "Plan Slice 3 runs pnpm --filter @pokedojo/ingest deploy --prod and a tsx import check of BatchLoaderLive, SourceMutexLive, and latestRawItems."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Challenge rounds 1 and 2 verified the revised plan statically and found no missing audits. Round 3 mapped to fail/escalate at confidence 70 only because it was the third consecutive revise round after CA-9 and CA-10 (logic lint restriction and UI root export preservation) were identified; both were fixed in the plan after the report but not rechecked. Chris approved the plan on 2027-01-01 after being shown the cap and remediation. Implementation-time verification is still required for lint syntax, typecheck, tests, web build, and deploy output. What would raise confidence: rerun a fresh plan check after the CA-9/CA-10 edits and execute the listed verification commands during implementation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approved by Chris on 2027-01-01 in direct conversation ('Approved') after the round-3 escalation brief covering the check-round cap and the two fixed plan issues."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 3,
+    "plan.questions": 0,
+    "plan.rounds": 3,
+    "plan.confidence": 70,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}

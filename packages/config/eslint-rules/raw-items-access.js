@@ -13,15 +13,15 @@
  *   - interpolating a `.table` member into SQL (`${client.table}`)
  *   - a `.dataset(...).table(name)` handle whose name is not a static string
  *
- * Allowlisted (in eslint.config.js): apps/ingest/src/bigquery/raw-items.ts and
- * apps/ingest/src/bigquery/ingest.ts.
+ * Allowlisted (in eslint.config.js): packages/ingest-framework/src/raw-items.ts
+ * and apps/ingest/src/bigquery/ingest.ts.
  */
 
 const TABLE_NAME = /\braw_items\b/;
 const TABLE_ENV = "BIGQUERY_TABLE";
 
 const ADVICE =
-  "Read with `latestRawItems` / `readLatestRawItems` (apps/ingest/src/bigquery/raw-items.ts, reader.ts) and write with `BigQueryIngest.appendItems`. See docs/adr/0011-append-only-raw-items-write-path.md";
+  "Read with `latestRawItems` / `readLatestRawItems` (packages/ingest-framework/src/raw-items.ts, apps/ingest/src/bigquery/reader.ts) and write with `BigQueryIngest.appendItems`. See docs/adr/0011-append-only-raw-items-write-path.md";
 
 /** @param {import("eslint").Rule.RuleContext} context */
 export const rawItemsAccess = {

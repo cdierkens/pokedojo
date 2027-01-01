@@ -72,12 +72,13 @@ describe("aggregateExtractedTerms", () => {
         terms: [
           { aliases: [], category: "slang", definition: "Retired card verb", term: "Boss’d", usageContext: "got boss’d" },
           { aliases: [], category: "slang", definition: "Retired card verb", term: "Iono'd", usageContext: "got iono'd" },
+          { aliases: [], category: "slang", definition: "Stored glossary term", term: "team rocket's mewtwo deck", usageContext: "team rocket's mewtwo deck" },
         ],
       },
     ];
 
     const result = aggregateExtractedTerms(outputs);
-    expect(result.map((term) => term.id)).toEqual(["bossd", "ionod"]);
+    expect(result.map((term) => term.id)).toEqual(["bossd", "ionod", "team-rockets-mewtwo-deck"]);
   });
 
   it("uses first definition encountered as the canonical one", () => {

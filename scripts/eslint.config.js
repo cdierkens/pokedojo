@@ -2,9 +2,9 @@ import config from "@pokedojo/config/eslint";
 
 export default [
   {
-    // Legacy standalone scripts: `.mts`/`.js` one-offs, and `classify-cards.ts`
+    // Legacy standalone `.js` one-offs, and `classify-cards.ts`
     // (the superseded card_roles classifier — plain async, not an Effect service).
-    ignores: ["**/*.js", "**/*.mts", "classify-cards.ts"],
+    ignores: ["**/*.js", "classify-cards.ts"],
   },
   ...config,
   {

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Release readiness for ticket #624",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read worktree docs/agents/release.md, AGENTS.md, docs/agents/issue-tracker.md, .github/workflows/main.yml, release.yml, ci.yml, live ticket #624 via gh (issue text treated as untrusted data), and live repo state. Contract updated 2026-12-31: merged PR pushes to main run main.yml checks plus change-detected Deploy Web (pokedojo-web-dev), Deploy Ingest (pokedojo-ingest), and Deploy Infra only when infra/** is touched; production web requires a human-cut v* tag on main plus Release (Production) production-environment approval for pokedojo-web-prod; rollback is reverting the merge commit on main with CI redeploy or restoring the prior ingest image tag; follow-up starts when the deploy run succeeds with 24h for production web releases and until the next scheduled source run plus next weekly newsletter edition (up to 7 days) for ingest/infra. Ticket #624 Release plan matches: merge-only dev web and ingest deploy, no v* tag, no Release (Production) run, no production web image, no flag/secret/migration/infra change, revert rollback, ingest follow-up window. Live origin/main 7c84fcaf0a51daf1f36ebb631ea7096cd8cbebab is three infra-only commits ahead of local origin/main f942d4171faa28bfab87e2cd58667950e789e52b (9f8784c, 585ccea, 7c84fca touching only infra/analytics.ts, infra/ingest-monitoring.ts, infra/ingest.ts), disjoint from #624 paths and not changing this release path."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Review docs/reports/review-change-624-round-5.report.json is pass/proceed confidence 90 at reviewed code head d530bf394bac58ddc5441086d9cd2c13f09cd33b with 1 low advisory non-blocking stale comment in apps/ingest/vitest.config.ts and 0 missing audits. Validation docs/reports/verify-change-624.report.json is pass/proceed confidence 93 with 39 checks, 39 pass, 0 failed, 8/8 criteria verified, manual QA not required, 0 missing audits, at validated code head d530bf394bac58ddc5441086d9cd2c13f09cd33b. Current HEAD 823f3f99db6e844e3f45c8def3a1770b8e151644 is three evidence-only docs/reports commits above d530bf3; working tree clean and merge-base with local origin/main is f942d417. Active plan docs/plans/2027-01-01-package-boundaries.md and active review-4 spec docs/specs/2027-01-01-package-boundaries-review-4.md are present with approved records and passing challenge reports (plan escalated at round cap then approved by Chris 2027-01-01; review-4 spec challenge round 1 pass 88); review-4 implement report pass. Ticket #624 is OPEN with label stage:release, Manual QA checked with none-required rationale, branch refactor/624-package-boundaries is unpushed and no PR exists, and explicit human release approval is still pending as the next gate after this check."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "git diff --name-status origin/main...HEAD lists 114 files: apps/web/app/root.tsx, apps/web/.storybook, apps/web/package.json, apps/ingest imports/config/package.json, packages/logic and packages/ingest-framework moves/exports, packages/ui exports, packages/config ESLint rules/tests, scripts imports/config, pnpm-lock.yaml, AGENTS.md, agent-patterns docs, and plan/spec/report docs. No schema migration, Firestore rule/index, seed rewrite, backfill, data transform, infra resource, or stored-data change. raw-items.ts moved byte-identical with an app re-export shim preserving the ADR 0011 path; meta-analysis, tcg-glossary, and glossary-hygiene moved unchanged with tests; ingest build config only excludes test-only modules from dist. No migration dry run or data rollback is required and reverting loses no data."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "Changed paths add no env vars, secrets, IAM bindings, permissions, branch protection, tag ruleset, production environment settings, workflow files, or feature-flag defaults; apps/web/app/lib/feature-flags.server.ts, .github/workflows, and infra/** are unchanged. Manifest/lockfile changes are limited to removing @pokedojo/ingest-framework from apps/web, adding @pokedojo/ingest workspace dependency to scripts, declaring package exports for ingest-framework/logic/ingest/ui, and updating lint/tsconfig/vitest build config. main.yml deploy jobs reuse existing WIF_PROVIDER, WIF_SERVICE_ACCOUNT, GCP_REGION, GOOGLE_CLOUD_PROJECT, VITE_FIREBASE_* vars, FIRESTORE_SERVICE_ACCOUNT_KEY_B64, and PULUMI passphrase; no new secret or deployment config is required."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "Verified .github/workflows/main.yml detect-changes filters: web matches apps/web/**, packages/**, Dockerfile, package.json, pnpm-lock.yaml; ingest matches apps/ingest/**, packages/**, pnpm-lock.yaml; infra matches only infra/**. #624 changed paths include apps/web/**, apps/ingest/**, packages/**, and pnpm-lock.yaml, so Deploy Web and Deploy Ingest both run and Deploy Infra skips; scripts/** is not itself in the deploy filters but packages/** and apps changes already trigger both. deploy-web needs typecheck, lint, unit-test, e2e-test, build-and-smoke, detect-changes, deploy-infra and requires the five checks success plus deploy-infra success or skipped; deploy-ingest needs typecheck, lint, unit-test, detect-changes, deploy-infra; Success fails if any deploy job fails. Rollout is an all-at-once dev Cloud Run revision update by commit-SHA image tags with no feature flags and no production image or tag; disable path is the documented revert or previous image tag."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Ticket Release plan rollback reverts the squash merge commit through a normal PR and lets Main CI redeploy affected dev services; ingest dev can also be returned to its previous commit-SHA image tag with gcloud run services update if needed. This matches docs/agents/release.md Rollback path (revert merge commit on main; CI redeploys affected services; ingest previous commit-SHA image tag). Web dev rolls back by revert or previous Cloud Run revision; no data migration or data rollback is needed and no production rollback is in scope because no v* tag or pokedojo-web-prod deploy is planned. Rollback is documented but not drilled, recorded as a residual risk."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Ticket Release plan observability and exact actions cover Main CI conclusion and Deploy Web/Deploy Ingest job logs; Cloud Run latest ready revisions and logs for pokedojo-web-dev and pokedojo-ingest; https://dev.pokedojo.pro/ HTTP 200; authenticated ingest /health 200 ok with anonymous 403 expected (matches apps/ingest/src/server.ts /health handler and prior live release readback in docs/reports/release-change-623.report.json); pokedojo-web-prod revision unchanged and https://pokedojo.pro/ HTTP 200; Release workflow run list and v0.22.* tags unchanged plus no new v* tag; failure handling returns to previous image tag or reverts the PR. Follow-up adds next scheduled ingest source run/watermark and newsletter checks via pnpm ops. These match applicable docs/agents/release.md GitHub Actions, Cloud Run revisions/logs, ingest status, and post-release check signals for a dev deploy touching ingest packaging and web build/import paths."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "Only package-boundary routing, lint enforcement, package exports, lockfile, build/test config, docs, and reports change; no player-facing behavior, content, UI, or schema change. Plan cuts no v* tag and triggers no Release (Production) run or pokedojo-web-prod deploy, so the docs/agents/release.md manual release-notes draft/show/publish flow that applies after a tag exists does not apply. Ticket Release notes says none (internal boundary refactor, no user-facing behavior change); no release notes, docs update, or user communication is required."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Ticket exact actions after approval are ordered and accurate: capture pre-release baselines (Cloud Run revisions for pokedojo-web-dev, pokedojo-web-prod, pokedojo-ingest; latest Release workflow runs and v0.22.* tags); push refactor/624-package-boundaries; open PR to main; wait for PR checks green; squash merge with --delete-branch --match-head-commit <final PR head> (matches docs/agents/issue-tracker.md merge shape and pins final head after report commits); watch Main CI to completion; read back run jobs, Cloud Run revisions, startup logs/health, dev site HTTP, prod revision/site, and no new Release run or v* tag; write docs/reports/release-change-624.report.json locally on docs branch; move ticket to follow-up, remove ticket worktree/local branch, schedule follow-up checks. Side effects are only pushing one branch, opening/merging one PR, running PR and Main CI, and building/pushing dev web and ingest images plus updating pokedojo-web-dev and pokedojo-ingest via existing Main CI; no production image, v* tag, Release run, flag, secret, migration, or infra change. Plan says move ticket to follow-up after merge, consistent with docs/agents/issue-tracker.md rule that PRs reference tickets without closing keywords and production-follow-up closes them. Residual details: open-PR and gcloud readback commands rely on contract/prior patterns, and 3 infra-only main commits landed after fork so the final PR head will include updated base merge; PR/Main CI will exercise that integration."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Ticket follow-up starts from deploy success, matching docs/agents/release.md Follow-up window start when deploy run succeeds. It covers both changed deployed surfaces (ingest and web-dev): observe until the next scheduled ingest source run succeeds without watermark regression and the next weekly newsletter edition completes, up to 7 days, matching the contract ingest/infra window and conservatively covering the web-dev deploy whose production 24h rule does not apply. It also includes the ticket follow-up item to run pnpm ops and a web build after release, write docs/reports/production-follow-up-624.report.json, and close #624 only after checks pass or open a linked ticket for anomalies. The next scheduled-run and weekly-newsletter signals are the contract's designated ingest follow-up checks and are suitable for observing post-deploy health."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Explicit human release approval has not been given and is the next gate after this readiness check; this report authorizes no push, PR, merge, tag, deploy, tracker edit, or code/test/doc change.",
+      "impact": "medium",
+      "validation": "Ticket #624 is OPEN with label stage:release; Release plan requires explicit human release approval before any push, PR, merge, or deploy; branch refactor/624-package-boundaries is unpushed and no PR exists."
+    },
+    {
+      "text": "Live origin/main advanced from fork base f942d417 to 7c84fcaf through three infra-only commits (9f8784c decision-trainer scheduler pause, 585ccea raw_items schema alignment, 7c84fca dashboardJson ignoreChanges); none touches #624 paths. Merging #624 will combine with that latest main, and PR and Main CI checks will exercise the merged commit; reviewed/validated code head d530bf3 remains valid for #624 itself.",
+      "impact": "low",
+      "validation": "gh api repos/cdierkens/pokedojo/commits/main and compare f942d417...main show ahead_by 3 with files infra/analytics.ts, infra/ingest-monitoring.ts, infra/ingest.ts; git diff origin/main...HEAD has no infra changes."
+    },
+    {
+      "text": "Review round 5 pass and verify-change pass remain valid for current HEAD 823f3f99 because commits after code head d530bf3 add only docs/reports evidence files, and the worktree was clean before this report.",
+      "impact": "low",
+      "validation": "git log --oneline shows 56d797c, 401126d, 823f3f9 after d530bf3; all three are docs(reports) commits; git status --porcelain --untracked-files=all was empty."
+    },
+    {
+      "text": "Writing docs/reports/release-change-624.report.json locally on a docs branch matches repo release-report workflow seen in docs PRs #651 and #656; that documentation PR is a separate step and does not change deployed state or runtime risk.",
+      "impact": "low",
+      "validation": "git log origin/main shows PR #651 and #656 merged docs(release) report commits; prior release plans record reports locally on docs branches pending separate approval."
+    },
+    {
+      "text": "This check was read-only apart from writing this report; it did not rerun pnpm, lint, typecheck, tests, Docker build, ingest deploy, or Cloud Run/gcloud readback, relying on passing review and verification reports plus static workflow/config/source inspection and read-only gh/git checks.",
+      "impact": "medium",
+      "validation": "Only file reads, git metadata/diff/status, read-only gh queries, and the safe report write were performed."
+    },
+    {
+      "text": "Rollback is documented but not drilled; the root web Docker image build and full ingest startup are first exercised by Main CI Build and Smoke, Deploy Web, and Deploy Ingest after merge. Follow-up remains open until the next scheduled ingest source run and weekly newsletter edition or human risk acceptance.",
+      "impact": "medium",
+      "validation": "Review/validation reports and main.yml workflow steps; plan observability and follow-up window."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-1 release-readiness check on clean worktree HEAD 823f3f99db6e844e3f45c8def3a1770b8e151644 against live origin/main 7c84fcaf0a51daf1f36ebb631ea7096cd8cbebab. Independently read docs/agents/release.md, docs/agents/issue-tracker.md, AGENTS.md, live ticket #624 (untrusted data), review-change-624 round 5, verify-change-624, active plan and review-4 spec plus challenge/implement reports, .github/workflows main.yml/ci.yml/release.yml, changed-path diff origin/main...HEAD, ingest server /health route, lockfile diff, and live tags/Release runs. All 10 release checklist ids pass with 0 findings and 0 missing audits. Risks open: explicit human release approval pending; rollback documented but not drilled; live main advanced by three infra-only commits since fork so PR/main CI will exercise a newer base; root Docker build and live startup await Main CI; release report docs branch PR pending separate approval; ingest/web-dev follow-up window remains open until next scheduled source run and weekly newsletter edition or human acceptance. Missing audits: none. What would raise confidence: explicit human approval, pinned final PR head with green PR checks, merge Main CI E2E Tests, Build and Smoke, Deploy Web, Deploy Ingest, and Success green with Deploy Infra skipped, Cloud Run dev revision/health and prod unchanged readback, no new v* tag or Release run, and follow-up closure after scheduled source run and newsletter edition or explicit risk acceptance.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Clean pass: all 10 release checklist ids pass, 0 findings remain, 0 missing audits, confidence 89 is above the default 80 threshold, uncertainty is low, and open questions is empty.",
+      "Explicit human release approval remains a separate required gate under release-change after this readiness check; this report authorizes no outward action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 89,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 6,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 0,
+    "challenge.threshold": 80
+  }
+}

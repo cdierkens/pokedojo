@@ -1,13 +1,13 @@
 import type { GlossaryDocumentSummary } from "@pokedojo/db";
 import type { GlossaryCategory, GlossaryDoc } from "@pokedojo/types";
 
+import { isRetiredGlossaryTerm } from "@pokedojo/logic";
+import { TCG_GLOSSARY } from "@pokedojo/logic";
 import fs from "fs";
 import assert from "node:assert";
 import path from "path";
 import { fileURLToPath } from "url";
 
-import { isRetiredGlossaryTerm } from "../../apps/ingest/src/context/glossary-hygiene.js";
-import { TCG_GLOSSARY } from "../../apps/ingest/src/context/tcg-glossary.js";
 import { parseGlossaryFile } from "../../apps/web/app/lib/frontmatter.js";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));

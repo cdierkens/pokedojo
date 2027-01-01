@@ -1,6 +1,6 @@
-import type { WorkUnit } from "@pokedojo/ingest-framework/src/types.js";
+import type { WorkUnit } from "@pokedojo/ingest-framework";
 
-import { BatchLoader } from "@pokedojo/ingest-framework/src/batch-loader.js";
+import { BatchLoader } from "@pokedojo/ingest-framework";
 import { Context, Effect } from "effect";
 
 import { EnqueueError } from "../errors.js";

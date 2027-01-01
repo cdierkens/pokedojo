@@ -8,13 +8,14 @@
  *
  * Called once per pipeline run, after Pass 0 (extraction) produces match metadata.
  */
+
+import { TCG_GLOSSARY } from "@pokedojo/logic";
 import { Context, Data, Effect, Layer } from "effect";
 
 import type { GeminiServiceApi } from "../summarize/gemini.js";
 import type { DecklistContext, HydratedDecklistCard } from "./format-context.js";
 
 import { formatContextDocument } from "./format-context.js";
-import { TCG_GLOSSARY } from "./tcg-glossary.js";
 
 // ---------------------------------------------------------------------------
 // Errors

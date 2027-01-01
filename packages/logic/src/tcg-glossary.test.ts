@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatGlossaryForContext,
   TCG_GLOSSARY,
-} from "../tcg-glossary.js";
+} from "./tcg-glossary.js";
 
 describe("TCG_GLOSSARY", () => {
   it("contains entries in the supported categories", () => {

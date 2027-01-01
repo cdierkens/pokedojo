@@ -1,6 +1,6 @@
 {
   "extends": "../../packages/config/base.tsconfig.json",
-  "include": ["server.js", "vite.config.ts", "vitest.emulator.config.ts", "react-router.config.ts", "tailwind.config.ts", "playwright.config.ts", "app/**/*.ts", "app/**/*.tsx", "scripts/**/*.mts", "test/**/*.ts", "tests/**/*.ts"],
+  "include": ["server.js", "vite.config.ts", "vitest.emulator.config.ts", "react-router.config.ts", "tailwind.config.ts", "playwright.config.ts", "app/**/*.ts", "app/**/*.tsx", "scripts/**/*.mts", "test/**/*.ts", "tests/**/*.ts", ".storybook/**/*.ts", ".storybook/**/*.tsx"],
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "allowJs": true,

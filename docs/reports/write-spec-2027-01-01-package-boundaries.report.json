@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-package-boundaries.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-package-boundaries.md is status active, approved by Chris on 2027-01-01 with 'Approved', and committed at e84f04c9b63e51a53c25d00aeb07c0f632f6c04e. Ticket #624 is open, assigned to cdierkens, labeled stage:spec, and its Planning section records the plan, report, commit, challenge history, and approval. Plan Open questions is None."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Plan challenge rounds 1 and 2 returned partial/revise for CA-1 through CA-8, all addressed in plan revisions. Round 3 mapped to fail/escalate at confidence 70 only because it was the third consecutive revise under the cap after CA-9 (existing logic lint ban) and CA-10 (UI root export preservation) were identified; both were fixed in the plan after the report. Chris was shown the cap and remediation in the escalation brief and approved the plan on 2027-01-01, overriding a fourth automatic check. No missing audits. What would raise confidence: a fresh plan check after those edits and implementation-time command execution."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Spec cites and verifies manifests for apps/ingest, apps/web, packages/ingest-framework, packages/logic, packages/ui, packages/db, packages/config, and scripts; pnpm-workspace and lockfile importers; 42 deep framework imports across 25 files (41 non-test lines/24 files plus registry.test.ts); exact raw-items exports and types; moved meta-analysis and glossary helper consumers; UI globals.css and root/storybook imports; existing logic lint restriction at packages/config/eslint.config.js:47-65; ESLint RuleTester rule pattern; and agent-patterns/adding-ingest-source.md:25, architecture.md, ingest-architecture.md, AGENTS.md. Worktree refactor/624-package-boundaries is at plan commit e84f04c9b63e51a53c25d00aeb07c0f632f6c04e over origin/main f942d41."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec lists six concrete touchpoint groups: exact framework root exports and package exports map, 25 app files with framework deep imports replaced, meta-analysis/raw-items/glossary moves and consumer import updates, scripts named subpaths and manifest/lockfile changes, UI CSS export and two web import updates, workspace-boundaries rule/config amendment and logic seam allowance, plus docs updates. It names exact files, symbols, options, export keys, and message ids with current behavior citations."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec defines 14 numbered test cases with exact assertions: framework root exports, moved raw-items/meta-analysis/tcg-glossary tests, new glossary hygiene tests, RuleTester valid imports and invalid packageDeepSrc/crossWorkspaceSrc/forbiddenEdge cases including ExportNamedDeclaration, TSImportType and template dynamic imports, logic seam lint replay fixtures and expected messages, manifest/lockfile assertions, web CSS import/build output assertions using --brand, and deploy output tsx import output expecting function function function. Each case states fail-before behavior or existing-suite regression coverage."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec gives exact commands and expected outputs for five source greps, frozen install, package tests/typechecks for config, framework, logic, scripts, ingest, ui, web, web build plus CSS file and --brand assertions, property exits, logic seam replay create/lint/remove steps, repo-wide pnpm lint/typecheck/test, ingest deploy --prod output and tsx root export check, and git diff --check. Prior round 1 findings corrected the stale helper grep, relative fixture depth, syntax coverage, and exact CSS/lint checks."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Spec mechanically implements the approved plan: package-root framework imports, moved meta/glossary/raw-items helpers, named transcript subpaths, UI globals.css export, tested workspace-boundaries rule, scoped logic subpath allowance, and docs updates. No new product, scope, or behavior decisions; stop conditions route failures back to planning/spec. Open gaps: none."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The ESLint no-restricted-imports negation pattern allows @pokedojo/logic/meta-analysis while continuing to reject other @pokedojo/logic/* imports.",
+      "impact": "medium",
+      "validation": "Spec logic seam replay checks static and dynamic deep imports fail while the declared subpath passes; fallback is returning to spec if config syntax cannot express it."
+    },
+    {
+      "text": "The @pokedojo/ui exports map with both . and ./globals.css preserves all 52 root UI imports and lets Vite/Storybook resolve the CSS export.",
+      "impact": "medium",
+      "validation": "Spec runs web typecheck, tests, build, CSS file existence, and --brand output grep."
+    },
+    {
+      "text": "The pnpm deploy --prod output includes the workspace framework package with resolvable root exports under tsx.",
+      "impact": "medium",
+      "validation": "Spec Slice verification deploys to /tmp/p624-ingest-out and imports BatchLoaderLive, SourceMutexLive, and latestRawItems through tsx."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Spec check round 2 passed all ten checklist checks at confidence 88 with 0 findings and 0 missing audits after fixing four round 1 findings. The plan check stopped at the three-round cap with two later-fixed findings and was approved by the human. No implementation commands have run yet. Residual risks are ESLint negation/config behavior, UI CSS export resolution in Vite/Storybook, pnpm deploy root export resolution, and docs grep surfaces. What would raise confidence: executing the listed lint, typecheck, test, build, and deploy commands during implementation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Spec approved by Chris on 2027-01-01 in direct conversation ('Approved') after the round-2 decision overview, following explicit plan approval after the round-cap escalation."
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 14,
+    "spec.touchpoints": 6,
+    "spec.confidence": 88,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

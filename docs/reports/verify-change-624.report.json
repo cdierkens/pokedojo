@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #624",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Validated code head d530bf394bac58ddc5441086d9cd2c13f09cd33b (build(624): exclude ingest test-only modules from build). Current HEAD 401126d1f5a26eb9284c21cb954fa2bbcc8166d6 is evidence-only commits above it; origin/main f942d4171faa28bfab87e2cd58667950e789e52b ancestor; git status --porcelain --untracked-files=all clean before report."
+    },
+    {
+      "id": "command-grep-framework-deep",
+      "status": "pass",
+      "evidence": "grep for @pokedojo/ingest-framework/src/ across apps packages scripts infra excluding workspace-boundaries.test.js returned no output exit 1."
+    },
+    {
+      "id": "command-grep-ui-deep",
+      "status": "pass",
+      "evidence": "grep for import/from @pokedojo/ui/src or packages/ui/src in apps/web returned no output exit 1."
+    },
+    {
+      "id": "command-grep-scripts-cross-app",
+      "status": "pass",
+      "evidence": "grep for ../../apps/ingest/src in scripts returned no output exit 1."
+    },
+    {
+      "id": "command-grep-ui-css-import",
+      "status": "pass",
+      "evidence": "grep -Fn 'import \"@pokedojo/ui/globals.css\";' found it in apps/web/app/root.tsx:3 and apps/web/.storybook/preview.tsx:4, exit 0."
+    },
+    {
+      "id": "command-frozen-install",
+      "status": "pass",
+      "evidence": "pnpm install --frozen-lockfile exited 0; lockfile up to date, Done in 1.5s."
+    },
+    {
+      "id": "command-config-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/config test exited 0: 4 tests passed (raw-items-access, manifest helper, workspace manifests, workspace-boundaries)."
+    },
+    {
+      "id": "command-framework-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ingest-framework test exited 0: 12 test files, 95 tests passed."
+    },
+    {
+      "id": "command-logic-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/logic test exited 0: 94 test files, 716 tests passed."
+    },
+    {
+      "id": "command-logic-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/logic typecheck exited 0."
+    },
+    {
+      "id": "command-scripts-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/scripts test exited 0: 14 test files, 125 tests passed."
+    },
+    {
+      "id": "command-scripts-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/scripts typecheck exited 0 (includes .mts files)."
+    },
+    {
+      "id": "command-ingest-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ingest typecheck exited 0."
+    },
+    {
+      "id": "command-ingest-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ingest test exited 0: 121 test files, 1178 tests passed."
+    },
+    {
+      "id": "command-ingest-build-output",
+      "status": "pass",
+      "evidence": "rm -rf apps/ingest/dist && pnpm --filter @pokedojo/ingest build exited 0; find for test/helper/mock/e2e outputs returned 0 hits; tsc -p tsconfig.build.json --noEmit --listFilesOnly grep for test-only paths returned 0 hits."
+    },
+    {
+      "id": "command-ui-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ui typecheck exited 0 (includes .storybook)."
+    },
+    {
+      "id": "command-ui-test",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ui test exited 0: 28 test files, 97 tests passed."
+    },
+    {
+      "id": "command-web-typecheck",
+      "status": "pass",
+      "evidence": "pnpm --filter web typecheck exited 0 (includes .storybook)."
+    },
+    {
+      "id": "command-web-test",
+      "status": "pass",
+      "evidence": "pnpm --filter web test exited 0: 103 test files, 861 tests passed."
+    },
+    {
+      "id": "command-web-build-css",
+      "status": "pass",
+      "evidence": "pnpm --filter web build exited 0; CSS asset build/client/assets/server-build-CU8uzfpF.css found; grep for --brand: 48 100% 51% found, exit 0."
+    },
+    {
+      "id": "command-root-lint",
+      "status": "pass",
+      "evidence": "pnpm lint exited 0: 9 tasks successful (cached full turbo)."
+    },
+    {
+      "id": "command-root-typecheck",
+      "status": "pass",
+      "evidence": "pnpm typecheck exited 0: 12 tasks successful (cached full turbo)."
+    },
+    {
+      "id": "command-root-test",
+      "status": "pass",
+      "evidence": "pnpm test exited 0: 12 tasks successful."
+    },
+    {
+      "id": "command-storybook-replays",
+      "status": "pass",
+      "evidence": "pnpm --filter web exec eslint .storybook/preview.tsx exit 0; stdin forbidden framework import exit 1 with forbiddenEdge message; stdin relative packages/ui/src import exit 1 with crossWorkspaceSrc."
+    },
+    {
+      "id": "command-import-equals-replays",
+      "status": "pass",
+      "evidence": "stdin import x = require('@pokedojo/ingest-framework/src/source.js') via ingest src/main.ts exit 1 with packageDeepSrc; stdin import x = require('@pokedojo/ingest-framework') via web app/root.tsx exit 1 with forbiddenEdge."
+    },
+    {
+      "id": "command-headers",
+      "status": "pass",
+      "evidence": "context-resolver.ts, transcripts.ts, meta-bq.ts start with /**; analyze-meta-for-katas.ts starts with eslint-disable then /**; package imports appear below headers."
+    },
+    {
+      "id": "command-scripts-mts-replays",
+      "status": "pass",
+      "evidence": "scripts lint and typecheck exit 0; stdin replays via seed-glossary-firestore.mts exit 1 for ../apps/ingest/src/bigquery/raw-items.js (crossWorkspaceSrc), @pokedojo/ingest-framework/src/raw-items.js (packageDeepSrc), and @pokedojo/logic/deck-audit/types.js (restrictedImport)."
+    },
+    {
+      "id": "command-logic-seam-replays",
+      "status": "pass",
+      "evidence": "scripts __lint_replay_meta.ts exit 0 with no output; __lint_replay_logic.ts exit 1 with 5 seam reports (static deck-audit, static meta-analysis/extra, dynamic literal, dynamic template, TSImportType); replay files removed."
+    },
+    {
+      "id": "command-deploy-dry-check",
+      "status": "pass",
+      "evidence": "pnpm --filter @pokedojo/ingest deploy --prod /tmp/p624-ingest-out exit 0; framework src/index.ts present; tsx import printed function function function for BatchLoaderLive, SourceMutexLive, latestRawItems."
+    },
+    {
+      "id": "command-git-diff-check",
+      "status": "pass",
+      "evidence": "git diff --check exit 0 with no output."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "apps/web/package.json has no @pokedojo/ingest-framework; no UI deep imports; UI globals.css exported and imported from package subpath."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "All 42 framework deep import lines across 25 files replaced with root import; framework root exports test passes 95 tests; no deep src imports remain outside rule fixtures."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "No cross-workspace relative src imports remain; workspace-boundaries rule tests pass with repoRoot anchoring, exact src directory, cross-workspace, package deep src, forbidden edges, restricted logic, import-equals, template literal, and manifest dependency coverage."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "meta-analysis moved behind @pokedojo/logic/meta-analysis with 361-line test; raw-items moved to framework with tests and app shim; glossary helpers moved to logic with tests; logic 716 tests and framework 95 tests pass."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "packages/config 4 tests pass including workspace-boundaries rule and manifest violation checks; live replays for Storybook, .mts, logic seam, TS import-equals all pass expected exits/messages."
+    },
+    {
+      "id": "criterion-6",
+      "status": "pass",
+      "evidence": "pnpm lint exit 0, pnpm typecheck exit 0, pnpm test exit 0; package tests also pass individually."
+    },
+    {
+      "id": "criterion-7",
+      "status": "pass",
+      "evidence": "Ingest deploy --prod dry check exits 0, framework root exports resolve under tsx; web production build exits 0 with CSS brand token; clean ingest build excludes all test-only modules (0 dist hits, 0 listFilesOnly matches)."
+    },
+    {
+      "id": "criterion-8",
+      "status": "pass",
+      "evidence": "agent-patterns/adding-ingest-source.md, architecture.md, ingest-architecture.md, and AGENTS.md updated; plan/spec/challenge/review/implementation reports and ticket gates recorded through review round 5 pass."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "No manual QA required for this package-boundary, lint, build-config, and import-routing change; no UI or runtime behavior changed. Automated package suites, web production build, lint replays, and ingest deploy dry check cover acceptance. Post-release follow-up remains on ticket #624: run pnpm ops and web build after release."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Review round 5 left one advisory stale comment in apps/ingest/vitest.config.ts; no correctness/build impact because **/dist/** safeguard remains valid.",
+      "impact": "low",
+      "validation": "Recorded in review-change-624-round-5.report.json; not a validation failure."
+    },
+    {
+      "text": "Root lint/typecheck/test were served from turbo cache on final validation because code/config inputs matched prior fresh runs; individual package suites and build/deploy checks ran fresh during validation.",
+      "impact": "low",
+      "validation": "Package tests: config 4, framework 95, logic 716, scripts 125, ingest 1178, ui 97, web 861 all ran during validation; web build and deploy dry check ran fresh."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All required commands ran with exit 0 and expected negative replays exited 1 with correct rule messages; 39 checks (30 commands/head/diff, 8 criteria, manual QA) passed with 0 failures, 0 missing audits. Residual risk: root lint/typecheck/test were turbo-cached on final run but package suites ran fresh, and one low advisory stale Vitest comment remains. What would raise confidence: release-stage CI and deploy readback."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "verify.checks_run": 39,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 8,
+    "verify.criteria_verified": 8,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 93,
+    "verify.audits_missing": 0
+  }
+}

@@ -1,4 +1,4 @@
-import { BatchLoader } from "@pokedojo/ingest-framework/src/batch-loader.js";
+import { BatchLoader } from "@pokedojo/ingest-framework";
 import { Effect, Layer } from "effect";
 
 /**
