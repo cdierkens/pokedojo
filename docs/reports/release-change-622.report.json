@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #622",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md: merging a PR to main triggers Main CI (main.yml) checks and change-detected deploy jobs for Deploy Web, Deploy Ingest, and Deploy Infra; production web requires a separate human-cut v* tag and Release (Production) with production environment approval. #622 changed only workflow, script, test, docs, and report paths, so all detect-changes filters (infra/**, apps/web/**, packages/**, Dockerfile, package.json, pnpm-lock.yaml, apps/ingest/**) are false and deploy jobs skip by design. No migration, secret, config, flag, or production tag is involved; rollback is reverting the squash merge commit through a normal PR with no data/runtime rollback."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "Active plan docs/plans/2026-12-31-pr-ci-build-smoke.md (challenge round 5 pass 90), active review-1 spec docs/specs/2026-12-31-pr-ci-build-smoke-review-1.md (challenge round 2 pass 90), review round 2 pass/proceed confidence 94 with 0 findings and 0 missing audits (docs/reports/review-change-622-round-2.report.json), and validation pass/proceed confidence 92 with 18 checks, 6/6 criteria, 0 missing audits (docs/reports/verify-change-622.report.json). Manual QA acceptance recorded for deferral; runtime PR/main checks executed below. Ticket has Release plan and bounded Follow-up sections."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Release readiness round 1 partial/revise confidence 84 (F1 missing ticket Release plan, F2 missing bounded follow-up) was fixed by adding the Release plan and Follow-up sections. Fresh readiness round 2 pass/proceed confidence 89 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-release-ticket-622-round-2.report.json."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Explicit human release approval recorded in direct conversation on 2027-01-01: after the decision overview asked 'Approve release of #622? Reply Approve release, Revise <part>, or Stop.', Chris replied 'Approve', authorizing push of fix/622-pr-ci-build-smoke, PR creation, first PR readback, temporary controlled production startup fault and revert, squash merge after green checks, post-merge main readback, release report, worktree cleanup, and follow-up scheduling. No v* tag or production image release authorized. After the unrelated main E2E failure, Chris replied 'Do it' to the decision overview recommending rerun once then open follow-up bug and accept #622 release with the unrelated failure tracked."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Pushed fix/622-pr-ci-build-smoke at 4fc9ba5aba24f402c593cbee0244e60424203381; opened PR #652 (https://github.com/cdierkens/pokedojo/pull/652). First PR run 53087909603 on 4fc9ba5 all green: Type Check, Lint, Unit Tests, E2E Tests, Build and Smoke (job 164392488059, 51s, log 'Built server smoke check passed: /privacy returned 200.'), Success (job 164393756604). Pushed temporary commit 6fed318b105d9829f32f6497a42f6bbbf656c58c adding production-only process.exit(1) in apps/web/server.js; PR run 53088433067 failed Build and Smoke (job 164394149878, log 'Built server exited before becoming ready.') and Success (job 164395202592) while Type Check, Lint, Unit Tests, and E2E Tests passed. Reverted as ec3d46de3c6248dfe0c47472912192add5088b65; PR run 53088815232 all green including Build and Smoke (job 164395337792, log '/privacy returned 200.') and Success (job 164396402280). Merged with `gh pr merge 652 --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit ec3d46de3c6248dfe0c47472912192add5088b65` at 2027-01-01T04:35:03Z as 443e4ca8fe9cb2c642d967ec1c81dbc495866826; PR #652 MERGED, base origin/main moved 75b2633 -> 443e4ca. No v* tag, no Release run, no production image release."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Post-merge Main CI run 53089193419 (https://github.com/cdierkens/pokedojo/actions/runs/53089193419) on 443e4ca: Detect Changes, Lint, Type Check, Unit Tests, and Build and Smoke (job 164396537410) succeeded; Deploy Infra, Deploy Ingest, and Deploy Web skipped by design; E2E Tests failed in content spec apps/web/tests/e2e/scenario-player.spec.ts:14 because page.getByText('6') matched 6 elements in strict mode on all retries, causing Success to fail. Merge diff from 75b2633 to 443e4ca contains only workflows, scripts, docs, plans/specs, and reports (no app/scenario/E2E changes), so the failure is unrelated to #622. One allowed rerun of failed jobs (attempt 2) completed 2027-01-01T06:06:13Z with same E2E strict-locator failure, Build and Smoke success, Success failure, deploys skipped. Chris accepted the unrelated failure with 'Do it' and follow-up bug #653 was opened (https://github.com/cdierkens/pokedojo/issues/653, bug/area:web/priority:P2, Ready) documenting the deterministic locator failure. Readback: pokedojo-web-prod remains pokedojo-web-prod-00063-6t7; latest Release run remains 53035528297 from 2026-12-31T20:44:42Z; no new v* tag. Follow-up window starts at 2027-01-01T06:06:13Z for 24 hours minimum (until 2027-01-02T06:06:13Z), extended until next deploy-matching merged PR or explicit acceptance; checks include #653/main CI status, next deploy-matching merge, and no flakiness in build/smoke."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Main CI E2E failure after merge is unrelated to #622 (deterministic Scenario Player strict locator across two attempts; merge diff contains no app, scenario, or E2E test changes). Chris accepted the residual failure on 2027-01-01 ('Do it') and follow-up #653 tracks the fix.",
+      "impact": "medium",
+      "validation": "Main run 53089193419 attempt 1 and attempt 2 logs; merge diff 75b2633..443e4ca; follow-up issue #653; Build and Smoke succeeded and all deploy jobs skipped."
+    },
+    {
+      "text": "#622 merge triggers no deploy because changed paths match no detect-changes filters; production Cloud Run and Release workflow are unchanged and no v* tag was created.",
+      "impact": "low",
+      "validation": "Main run job statuses show Deploy Infra/Ingest/Web skipped; gcloud shows pokedojo-web-prod-00063-6t7; Release run list latest predates merge; no new v* tag."
+    },
+    {
+      "text": "Follow-up window starts at 2027-01-01T06:06:13Z for 24 hours minimum, extended until the next deploy-matching merged PR or explicit human acceptance; follow-up check must observe #653/main CI status and confirm a later matching deploy still works.",
+      "impact": "medium",
+      "validation": "Ticket #622 Follow-up checklist and scheduled follow-up check; release report follow-up window."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Release readiness round 2 pass at confidence 89 with 0 findings and 0 missing audits; explicit human release approval; PR #652 and controlled failing-gate proof passed before merge; main Build and Smoke passed and deploys skipped. Residual risk: unrelated Main CI E2E strict-locator failure (tracked in #653 and accepted by human) keeps Main CI Success red until fixed, and follow-up deploy confirmation remains for the next matching merge. Missing audits: none. What raises confidence: #653 fix making Main CI green and follow-up observation of next deploy-matching merge.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit release approval by Chris on 2027-01-01 ('Approve') for #622 release actions and no production tag.",
+      "Explicit acceptance by Chris on 2027-01-01 ('Do it') of the unrelated Main CI E2E failure after rerun, with follow-up bug #653 opened."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 88,
+    "release.audits_missing": 0,
+    "release.actions": 5,
+    "release.flags_enabled": 0,
+    "release.success": 1
+  }
+}

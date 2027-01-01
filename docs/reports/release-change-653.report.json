@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #653",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md: merging a PR to main triggers Main CI (main.yml) checks and change-detected deploy jobs. This change touches apps/web/tests/e2e/scenario-player.spec.ts (`apps/web/**`), which matches the web change filter, so Deploy Web builds/pushes the web image and updates pokedojo-web-dev; Deploy Ingest and Deploy Infra skip. Production web requires a separate human-cut v* tag and Release (Production) with production environment approval; no tag or release was approved or created. Rollback is reverting the squash merge commit through a normal PR; no data migration or runtime rollback."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "Trivial test-only fix: formal plan/spec skipped per pokedojo-workflow trivial-fix exception and recorded on ticket #653. Review round 2 pass/proceed confidence 92 with 0 findings and 0 missing audits (docs/reports/review-change-653-round-2.report.json). Validation pass/proceed confidence 90 with 12 checks, 4/4 criteria, 0 failed, 0 missing audits (docs/reports/verify-change-653.report.json). Manual QA completed: scenario-player content spec 4/4 and full content project 22/22 against dev Firestore."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Release readiness round 1 pass/proceed confidence 88 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-release-ticket-653-round-1.report.json; all 10 release checks passed (contract, prerequisites, migrations none, config none, rollout, rollback, observability, docs/notes, exact actions, follow-up window)."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Explicit human release approval recorded in direct conversation on 2027-01-01: after the decision overview asked 'Approve release of #653? Reply Approve, Revise <part>, or Stop.', Chris replied 'Approved', authorizing push of fix/653-scenario-e2e-locator, PR creation, PR checks, squash merge with head pinning, Main CI/content E2E readback, dev web deploy readback, release report, worktree cleanup, and follow-up. No v* tag or production image release authorized."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Pushed fix/653-scenario-e2e-locator at c3816610a3f879c28d8db928dbf30d4aeb6e3ac6; opened PR #654 (https://github.com/cdierkens/pokedojo/pull/654). PR run 53103499799 on c381661 all green: Type Check, Lint, Unit Tests, E2E Tests, Build and Smoke (job 164441461488), Success (job 164442473367). Merged with `gh pr merge 654 --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit c3816610a3f879c28d8db928dbf30d4aeb6e3ac6` at 2027-01-01T06:59:13Z as c6b0cde6cf35053c78a133235d415d39ece9e93c; PR #654 MERGED, origin/main moved 443e4ca -> c6b0cde. No v* tag or Release run created."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Post-merge Main CI run 53103880516 (https://github.com/cdierkens/pokedojo/actions/runs/53103880516) on c6b0cde completed success at 2027-01-01T07:06:20Z: Build and Smoke, Detect Changes, Lint, Type Check, Unit Tests, E2E Tests (including content project with scenario-player fix), Deploy Web (job 164443837658, 3m23s), and Success all succeeded; Deploy Infra and Deploy Ingest skipped. Cloud Run readback: pokedojo-web-dev latest ready revision pokedojo-web-dev-00272-mbk created 2027-01-01T07:05:11Z, image sha256:8d6e36a3ea7468441a0a01f89fae435cebc3b5f2bcd30ad80b954cf283dd08bf, Ready true; pokedojo-web-prod remains pokedojo-web-prod-00063-6t7 Ready true; https://dev.pokedojo.pro/ HTTP 200 and https://pokedojo.pro/ HTTP 200. Latest Release run remains 53035528297 from 2026-12-31T20:44:42Z; no new v* tag. Follow-up: Main CI E2E Tests and Success green after merge; #653 follow-up item satisfied; #622 deferred deploy confirmation also satisfied by successful Deploy Web on this merge."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The test-only fix touches apps/web/**, so Main CI change detection ran Deploy Web to dev; this is expected and provides the deploy confirmation #622 follow-up needed. Production images and release workflow are unchanged.",
+      "impact": "low",
+      "validation": "Main run 53103880516 jobs show Deploy Web success, Deploy Infra/Ingest skipped; gcloud prod revision unchanged; no new Release run or tag."
+    },
+    {
+      "text": "Post-merge Main CI content E2E is green with the new scoped locators, confirming the deterministic failure is fixed; no further #653 follow-up window is needed beyond standard observation.",
+      "impact": "low",
+      "validation": "Main run 53103880516 E2E Tests success and Success job success; ticket follow-up checkbox confirmed."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Release readiness round 1 pass at confidence 88 with 0 findings and 0 missing audits; explicit human approval; PR #654 and Main CI run 53103880516 green including content E2E and Deploy Web; dev revision healthy; production unchanged and no tag/release run. Missing audits: none. Residual risks: dev web deployed a test-only change (same app image with updated test file) and standard post-merge observation applies; no production release.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit release approval by Chris on 2027-01-01 ('Approved') for #653 push, PR, squash merge, Main CI readback, and dev web deploy; no production tag or release authorized."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 92,
+    "release.audits_missing": 0,
+    "release.actions": 4,
+    "release.flags_enabled": 0,
+    "release.success": 1
+  }
+}
