@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "Plan check round 3 for 2027-01-01-shared-helpers",
+  "outcome": "fail",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Compared ticket #625 (gh issue view 625 --repo cdierkens/pokedojo --json number,title,state,labels,body; treated as data) with docs/plans/2027-01-01-shared-helpers.md. The plan tracks all four ticket areas (slugify with explicit apostrophe policy, unknown-to-record helper set, one FirestoreClient imported from @pokedojo/db, one capped stream reader shared by request-body and tracker-sync), the test coverage constraints (lines 16, 22, 36, 114-116, 125-127), the root pnpm lint/typecheck/test done criteria (lines 16, 150), and the ticket follow-up to confirm no stored slug mismatches in the next ingest transform run (line 162). It also includes the third same-key FirestoreClient tag in apps/ingest/src/editions/store.ts:100-106 (lines 14, 24, 42, 62, 79, 98, 136-138), matching the intended outcome of one service imported from @pokedojo/db. No ticket problem, outcome, or done criterion is dropped or contradicted."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "Approach (lines 53-71) is grounded in the repo: packages/logic/package.json depends on effect, @pokedojo/types, and declares main/types/exports at ./src/index.ts; apps/web, apps/ingest, and packages/db declare @pokedojo/logic dependencies. Seven of the eight local slugify definitions replace apostrophes with '-' via [^a-z0-9]+ (rules-parser.ts:162, limitless-matchup-source.ts:266, youtube-vod-source.ts:160, youtube-creators-source.ts:59, youtube-community-source.ts:108, archetype-profiler/sink.ts:76, matchup-baseline/sink.ts:40, two of them with the u flag) while aggregate-terms.ts:95-100 strips straight and curly apostrophes; the documented outputs cynthia-s-garchomp and team-rockets-mewtwo-deck follow from those regexes. All three FirestoreClient declarations are accounted for: packages/db/src/firestore-client.ts:11-13 ({ db }), apps/ingest/src/firestore-client.ts:13-24 ({ db } near-copy), apps/ingest/src/editions/store.ts:100-106 ({ instance }). Curate's local new Firestore() layer (curate-newsletter.ts:193-195) replaced by FirestoreClientLive matches getDb defaults in packages/db/src/firestore.ts:10-24 (FIRESTORE_DATABASE_ID default (default), GOOGLE_CLOUD_PROJECT default pokemon-496719). Production Firestore counts at lines 60 and 83 were not independently queried in this static check."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "All cited repo facts resolve at HEAD f942d4171faa28bfab87e2cd58667950e789e52b. Eight slugify definitions at the cited lines; ten toRecord definitions at GymLeaderPlayer.tsx:219, getDecklistFenceText.ts:23, creator-history.ts:229, seed.ts:30, bigquery/schema.ts:296, youtube.ts:123, extract-text.ts:47, pass-normalize.ts:295, migration.ts:77, classifier-firestore.ts:282. schema.ts:281-302 has safeJsonParse JSON.parse and array-rejecting toRecord; extract-text.ts:36-50 parses metadata strings and returns undefined for missing; migration.ts:77-83 returns null for non-objects; aggregate-terms.test.ts:64-80 expects bossd/ionod; glossary-hygiene.ts:56-62 is normalizeGlossaryKey with apostrophe stripping; packages/db/src/index.ts:15-16 exports FirestoreClient and FirestoreClientLive; 9 non-mock firestore-client.js importers plus firestore-client.mock.ts total 10 files; editions consumers at creator-history.ts:11,241, curate-newsletter.ts:27,193-195, pass-write.ts:16,99, creator-history.test.ts:15,185 match; request-body.ts:17-83 and envelope.ts:87-156 duplicate drainChunks/drainOrFail/drainBodyOrFail/readChunks; request-body.test.ts and envelope.test.ts cover header overflow, stream overflow, timeout/drain deadline, lock release, null body, read errors, and UTF-8 decode. Planning-lens citations resolve: browser-context-scan.ts:57, transcript-backfill.ts:36. Production Firestore counts (119/1074/66 docs, 13 other -s- IDs) were not queryable in this static check. Slice 3 grep blind spot is recorded under F1."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Decisions lines 75-79 record five choices with agent attribution and reasons: explicit apostrophes option defaulting to separate with strip for glossary aggregation and normalizeGlossaryKey; shared helpers in @pokedojo/logic; three-function record helper set with arrays never treated as records; capped reader in apps/web/app/lib; deletion of apps/ingest/src/firestore-client.ts and the local editions tag with migration to the db { db } service and FirestoreClientLive in curate. No decision contradicts docs/adr or a ticket constraint; choices are routine reversible code decisions or explicitly required by the ticket."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Ticket #625 explicitly leaves the apostrophe behavior to the implementer ('Decide and document apostrophe slug behavior; avoid changing stored keys unless a migration or backfill is planned'), and the plan records the two-policy decision with rejected global unification alternatives (lines 75, 81-89) and no migration. No product, scope, behavior, or hard-to-reverse tradeoff is decided silently. Migrating apps/ingest/src/editions/store.ts:100-106 follows from the ticket intended outcome of one FirestoreClient service imported from @pokedojo/db; all recorded decisions are agent-attributed reversible code choices."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Behavior and failure paths (lines 46-51 and per-slice sections) specify slugify empty/punctuation to empty string, straight and curly apostrophes under both policies with verified outputs, unicode flag parity; toRecord {} vs toRecordOrNull null vs toRecordFromJson null for arrays, primitives, malformed JSON, null, and undefined; declared overflow, streamed overflow, and drain timeout/failure to the caller's too-large error; cancel on timeout and lock release on other overflow paths; stream read failure and missing body to the caller's unreadable error; RequestBodyError, EnvelopeError, and PayloadTooLargeError mapping including limit; and single-tag layer/test failure modes. The source in request-body.ts:17-83 and envelope.ts:87-156 matches every path."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "Slices 1-4 (lines 111-153) are vertical and each states Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on, and Rollback or stop. Each produces an observable repo outcome and can be verified independently; Slice 3 includes the editions/store.ts tag and its consumers and tests (lines 136-138), and the shared packages/logic/src/index.ts landing order for Slices 1 and 2 is noted (line 130). No impossible ordering or horizontal-only slice remains; the Slice 3 acceptance-command blind spot is a verification defect recorded under F1."
+    },
+    {
+      "id": "plan-verification",
+      "status": "fail",
+      "evidence": "Slice verification includes repo-wide pnpm lint, pnpm typecheck, and pnpm test at line 150, next-transform stored-key check at line 162, and per-slice tests covering apostrophes, unicode flags, arrays, JSON strings, malformed JSON, null/undefined, timeout, cancel, lock release, overflow, and error mapping. However the Slice 3 tag-verification command at line 139 requires Context.GenericTag and the tag string on the same line, so it cannot match the multi-line declaration in apps/ingest/src/editions/store.ts:104-106; before migration it returns only 2 hits (ingest firestore-client.ts:17 and packages/db/src/firestore-client.ts:11) and after deleting only ingest it would return the expected single db hit even if the editions tag remained. See F1."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and stop points (lines 157-162) cover stored slug keys with explicit example checks, record coercion array and malformed-JSON call-site risk, timing-sensitive stream tests with isolated rerun guidance, Firestore tag identity including the editions { instance } to { db } migration and curate project/database parity, normalizeGlossaryKey publish matching, and the post-release next-transform slug confirmation. Each slice has a rollback or stop line. Production Firestore counts and runtime stream timing remain unverified by this static check."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Slices 1 and 2 schedule JSDoc updates documenting slugify policies and record helper return and array behavior (lines 118, 129). Non-goals rule out stored-key migration or backfill, new glossary terms, new packages, dependency upgrades, and the #624 package-boundary lint work. No accepted ADR in docs/adr is contradicted, and no new ADR is required for these reversible helper extractions."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "## Planning lenses (lines 103-107) selects the API lens with triggers and reasons (shared package exports for slugify and record helpers, stable error contracts for capped readers and Firestore service tag). Every reuse claim resolves: packages/logic/src/index.ts exports module barrels; scripts/lib/browser-context-scan.ts:57 has Schema.decodeUnknownOption(Schema.parseJson(Schema.Unknown)); apps/ingest/src/youtube/transcript-backfill.ts:36 has Schema.decodeUnknownOption with Schema.Union(MetadataObject, Schema.parseJson(MetadataObject)); packages/db/src/index.ts:15 exports FirestoreClient and FirestoreClientLive; request-body.ts and envelope.ts hold the cited error classes and test suites. The prior normalize.ts citation is gone. Missing shared pieces (slugify, record helpers, capped stream helper) are mapped to Slices 1, 2, and 4 with tests and call-site migrations, and each new shared piece is justified in Approach and Decisions."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Frontmatter has title, status draft, date 2027-01-01 matching docs/plans/2027-01-01-shared-helpers.md; draft is correct before approval. Worktree HEAD f942d4171faa28bfab87e2cd58667950e789e52b equals origin/main on branch refactor/625-shared-helpers. git ls-files lists no entry for the plan and earlier dated plans under docs/plans remain untouched (latest tracked plan 2027-01-01-dependency-toolchain.md), so no earlier dated record is rewritten. Artifact SHA-256 is cd9ab7ec95c693c92bdd3b2f1adc6c5ccb71d2564143014a076acc7950da4b53. Round-1 and round-2 reports exist for this key; workspace docs/reports and the round-3 destination resolve to real in-repo paths with no symlink components, the destination did not exist and is not a symlink, and the report was written atomically through a new exclusive no-follow temporary file in docs/reports and linked into place."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "location": "docs/plans/2027-01-01-shared-helpers.md:138-139 (Slice 3 Acceptance criteria and Verification); apps/ingest/src/editions/store.ts:104-106",
+      "summary": "Slice 3's revised tag-verification grep at line 139 cannot detect the multi-line FirestoreClient tag declaration in apps/ingest/src/editions/store.ts:104-106, so its claimed single-hit result does not prove the acceptance claim that only packages/db/src/firestore-client.ts:11 declares the tag. Trigger: the command requires Context.GenericTag and @pokedojo/FirestoreClient on the same line via .*, but store.ts splits the GenericTag call across lines 104-106; at HEAD the command returns only apps/ingest/src/firestore-client.ts:17 and packages/db/src/firestore-client.ts:11 (2 hits, omitting store.ts), and after deleting only the ingest file it would return exactly the expected 1 hit at packages/db/src/firestore-client.ts:11 even if the editions tag were left in place. Consequence: the verification command can pass while the central one-tag outcome fails, because an implementer who deletes apps/ingest/src/firestore-client.ts but misses store.ts (or keeps curate's local { instance } layer) still sees the expected single grep hit. Fix direction: search for the tag string on its own, e.g. grep -rn \"@pokedojo/FirestoreClient\" apps packages scripts --include='*.ts' | grep -v node_modules, which matches all three declarations regardless of quote style or line wrapping and must return only packages/db/src/firestore-client.ts:11 after migration; optionally also grep for .instance usage under apps/ingest/src/editions, curate-newsletter.ts, and transform/newsletter expecting no hits, and state the pre-migration count of 3 hits.",
+      "evidence": "Observed at HEAD f942d4171faa28bfab87e2cd58667950e789e52b: grep -rn \"@pokedojo/FirestoreClient\" apps packages scripts --include='*.ts' | grep -v node_modules returns apps/ingest/src/editions/store.ts:105, apps/ingest/src/firestore-client.ts:17, packages/db/src/firestore-client.ts:11. Plan line 139's command grep -rnE \"Context\\.GenericTag.*['\\\"]@pokedojo/FirestoreClient['\\\"]\" apps packages scripts --include='*.ts' | grep -v node_modules returns only apps/ingest/src/firestore-client.ts:17 and packages/db/src/firestore-client.ts:11. store.ts lines 104-106 read export const FirestoreClient = Context.GenericTag<FirestoreClient>( / \"@pokedojo/FirestoreClient\", / );. Plan line 138 acceptance says only packages/db/src/firestore-client.ts:11 declares the tag and line 139 states the command returns exactly one hit there."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Production Firestore counts and IDs in plan lines 60, 83, and 95 (119 archetype_profiles with cynthia-s-garchomp, n-s-zoroark and 13 other -s- IDs; 1074 matchup_baselines; 66 glossary docs including team-rockets-mewtwo-deck) were not independently queried because this is a static read-only check.",
+      "impact": "medium",
+      "validation": "Run the stated read-only Firestore inspection or the planned next-transform slug comparison during implementation and release follow-up; if counts or IDs differ, recheck the default policy rationale before coding."
+    },
+    {
+      "text": "Effect runtime behavior for Context.GenericTag identity and capped-reader timing was not executed; findings rest on static source and the existing test sources.",
+      "impact": "low",
+      "validation": "Run the slice tests, including the editions and newsletter provider paths after migrating to the db { db } FirestoreClient, and the isolated request-body and envelope suites."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Fresh-context round 3 read the revised plan in full, ticket #625 via gh (treated as data), prior round-1 and round-2 reports, audit 2026-12-29 finding F3 and candidate 5, passing audit challenge round 3 (confidence 90), all 8 slugify and 10 toRecord definitions, packages/logic, packages/db, apps/web and apps/ingest manifests and root scripts, all three FirestoreClient declarations and their consumers (editions store, creator-history, curate-newsletter, newsletter pass-write, mock, tests, and all importers), request-body.ts and envelope.ts with their tests, glossary-hygiene.ts, aggregate-terms test, planning lens citations, and worktree/report path safety. Prior findings are addressed: round-1 F1 editions/store.ts third tag and count now covered across plan lines 14-24, 42, 62, 79, 98, 136-138; F2 normalize.ts citation replaced with resolving pattern citations; F3 glossary-hygiene citation now 56-62; F4 root commands and next-transform follow-up recorded at lines 150 and 162; round-2 F1 quote-style mismatch is fixed for single-line declarations. One low finding remains: the revised Slice 3 grep at line 139 still misses the multi-line store.ts declaration, so it cannot prove the single-tag acceptance. Risks left open: that verification blind spot, plus production Firestore slug counts and runtime stream timing not verified statically. Missing audits: none. What would raise confidence: search for the tag string independent of line wrapping/quote style and add a check for leftover .instance usage in editions/curate, then re-check; optionally confirm production slug counts during follow-up. Because this is the third consecutive revise round (rounds 1 and 2 were partial), the round cap applies and the result is escalated to a human.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "challenge-round-cap: this is the third consecutive revise result for artifact key 2027-01-01-shared-helpers (round 1 partial, round 2 partial, round 3 partial/revise on one low finding), so the skill maps the result to outcome fail and recommendation escalate",
+      "One low finding remains: Slice 3's tag-verification grep at plan line 139 cannot match the multi-line apps/ingest/src/editions/store.ts:104-106 declaration, so its single-hit expectation does not prove the one-tag acceptance (F1)"
+    ]
+  },
+  "metrics": {
+    "challenge.round": 3,
+    "challenge.confidence": 85,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

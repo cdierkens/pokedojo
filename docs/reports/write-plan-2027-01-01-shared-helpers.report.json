@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2027-01-01-shared-helpers.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #625 is open, assigned to cdierkens, labeled bug and stage:plan, with ## Source artifact linking docs/audits/2026-12-29-pokedojo.md, docs/reports/audit-architecture-2026-12-29-pokedojo.report.json (pass/proceed, confidence 90, 0 missing audits), and docs/reports/challenge-artifact-audit-2026-12-29-pokedojo-round-3.report.json (pass/proceed, confidence 90, 0 findings, 0 missing audits). The audit is active and records no unaccepted gaps. Ticket worktree refactor/625-shared-helpers is clean at origin/main f942d4171faa28bfab87e2cd58667950e789e52b in .worktrees/refactor-625-shared-helpers. No prior plan existed for this ticket."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, docs/agents/issue-tracker.md, docs/agents/tracker-notes.md, audit F3 and candidate 5, all eight slugify definitions and usages, all ten toRecord definitions and call sites, packages/logic exports and dependencies, packages/db FirestoreClient exports, apps/ingest FirestoreClient and editions store/creator-history, curate-newsletter and newsletter pass-write wiring, web request-body and tracker-sync envelope stream readers and tests, and relevant context/glossary tests. Read-only Firestore production inspection confirmed both stored slug policies: archetype_profiles has 15 -s- apostrophe-separated IDs such as cynthia-s-garchomp and n-s-zoroark; matchup_baselines has 1074 docs including n-s-zoroark left-side keys; glossary has team-rockets-mewtwo-deck from the stripped policy."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "No human grilling questions remained because ticket #625 explicitly asks for one tested shared slugify with a documented apostrophe policy without stored-key changes unless migrated, one helper set for unknown-to-record coercion, removal of duplicate Firestore clients, and one shared capped stream reader. Agent-recorded reversible decisions preserve stored keys through explicit apostrophe modes (separate default and strip for glossary), place helpers in @pokedojo/logic, reject arrays in the record helpers, keep the shared stream reader in apps/web/app/lib, and migrate all three same-key FirestoreClient declarations to the db package with the { db } shape. Open questions: none."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-shared-helpers.md has frontmatter title/status active/date, Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses (API), four vertical Slices with Value/Scope/Behavior and failure paths/Acceptance criteria/Verification/Docs updates/Depends on/Rollback or stop, Risks and stop points, and Open questions. Challenge rounds 1 and 2 returned revise for findings F1 through F4 and a grep portability issue; all were addressed in plan revisions. Round 3 returned fail/escalate at confidence 85 due the three-round cap after one low-severity grep finding missed a multi-line tag declaration; the verification command was fixed to search the tag string alone and check .instance, and Chris approved the plan in direct conversation."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Plan chooses shared pure helpers in @pokedojo/logic, explicit slug policy modes preserving both production key sets without migration, three explicit record coercion helpers rejecting arrays, canonical db FirestoreClient migration including the previously hidden editions tag and curate layer, and one capped stream state machine with caller-supplied error factories preserving public errors and timing semantics. Tradeoffs, rejected single-policy and migration approaches, and post-release next-transform slug follow-up are recorded."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or hard-to-reverse architecture decision required GLOSSARY.md or ADR writes. The two slug policies are documented in the plan and belong in code JSDoc/tests; all changes remain reversible and preserve stored keys."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Production stored slug keys observed during planning remain representative; the explicit policies must reproduce existing archetype/matchup and glossary IDs without migration.",
+      "impact": "medium",
+      "validation": "Plan Slice 1 acceptance requires tests for both policies against these key shapes and Risks requires a post-release next ingest transform slug mismatch check."
+    },
+    {
+      "text": "Switching curate-newsletter from a local new Firestore() layer to db FirestoreClientLive preserves its target project and database defaults.",
+      "impact": "medium",
+      "validation": "Plan Slice 3 records the getDb defaults (FIRESTORE_DATABASE_ID default (default), GOOGLE_CLOUD_PROJECT default pokemon-496719) and requires ingest editions/newsletter tests and typechecks."
+    },
+    {
+      "text": "Malformed metadata JSON returning null or {} instead of throwing is acceptable and safer for BigQuery and glossary extraction call sites.",
+      "impact": "low",
+      "validation": "Plan Slice 2 adds record helper tests for valid JSON strings, arrays, null/undefined, primitives, and malformed JSON, plus affected module tests."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "Challenge rounds 1 and 2 statically verified helper call sites, production key evidence, all three Firestore tags including editions, capped reader behavior, repo-wide verification, and follow-up coverage with no missing audits. Round 3 mapped to fail/escalate at confidence 85 only because it was the third consecutive revise after the verification grep missed the multi-line editions tag; the plan now searches the tag string alone and checks .instance, but was not rechecked. Chris approved the plan on 2027-01-01 after being shown the cap and remediation. Implementation-time tests still need to confirm malformed JSON, Firestore layer migration, and stream timing behavior. What would raise confidence: rerun a fresh plan check after the grep fix and execute the listed test/typecheck/lint commands during implementation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approved by Chris on 2027-01-01 in direct conversation ('Approved') after the round-3 escalation brief covering the check-round cap and the fixed grep verification finding."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 4,
+    "plan.questions": 0,
+    "plan.rounds": 3,
+    "plan.confidence": 85,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}
