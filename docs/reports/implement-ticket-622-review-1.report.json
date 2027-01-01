@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "cdierkens/pokedojo#622 Run production build and server smoke check on PR CI (review 1 cleanup and test fixes)",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Active plan docs/plans/2026-12-31-pr-ci-build-smoke.md (approved 2026-12-31; challenge round 5 pass 90) and active review-1 spec docs/specs/2026-12-31-pr-ci-build-smoke-review-1.md (sha256 acb49d59469fb7b6e19f4b005a5b7c9e09df4f0c7a3325744c982cca3f7dd98d; original spec now superseded) are committed on branch fix/622-pr-ci-build-smoke at spec commit e313b973d9c17be44beb1e69ac902c0dc16926d9. Review-change round 1 partial/revise confidence 90 accepted F1-F3 within approved plan scope, so this review-fix revision needs no new human approval."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge round 5 pass/proceed confidence 90 with 0 findings and 0 missing audits. Review-1 spec challenge round 1 partial/revise confidence 86 (S1-F1 untested signal traps/bounded cleanup); fixed with signal-parent-term/INT fixtures plus timeout/elapsed assertions. Fresh review-1 spec challenge round 2 pass/proceed confidence 90 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2026-12-31-pr-ci-build-smoke-review-1-round-2.report.json."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Updated scripts/lib/smoke-web-build.test.ts first with 3 new tests and tighter F2/F3 assertions, then ran `pnpm --filter @pokedojo/scripts exec vitest run lib/smoke-web-build.test.ts` against the pre-fix script: 3 tests failed as expected (13 total): ignore-term cleanup exceeded timeout/returned null status after ~5076ms, signal-parent-term returned null status instead of 143, signal-parent-int returned 0 instead of 130; 10 existing tests passed. Implemented bounded cleanup, SIGKILL fallback, and INT/TERM traps only after showing the failures."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "After the fix, `pnpm --filter @pokedojo/scripts exec vitest run lib/smoke-web-build.test.ts lib/workflow-boundaries.test.ts` passed 18/18 tests (13 smoke tests including ignore-term ~2.5s, SIGTERM 143, SIGINT 130, and 5 workflow boundary tests). Full `pnpm test` passed 11 turbo tasks; scripts 14 files/125 tests pass with the 3 new tests. Local `bash scripts/smoke-web-build.sh /tmp/p622-out` exited 0 with /privacy returned 200 against the existing prepared production output."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "`pnpm lint` exit 0 (9 tasks successful); `pnpm typecheck` exit 0 (11 tasks successful); `pnpm test` exit 0 (11 tasks successful); `bash -n scripts/smoke-web-build.sh` exit 0; `git diff --check` clean; no lingering node server.js process found via pgrep after test runs."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Code head 97e2575a3a40b836f27500cfa6cc6f8ed03a8437 on branch fix/622-pr-ci-build-smoke, commit `fix(ci): bound smoke cleanup and tighten assertions (#622)` above review-1 spec commit e313b973d9c17be44beb1e69ac902c0dc16926d9; original implementation code head remains dd1d787dfbf2eda8a5db05e3ac0d0d9269da2310."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Review-1 fix touched only 2 files: scripts/smoke-web-build.sh (EXIT cleanup bounded with SIGTERM then up to 2s poll then SIGKILL; INT trap exit 130; TERM trap exit 143) and scripts/lib/smoke-web-build.test.ts (new ignore-term/signal-parent-term/signal-parent-int stub modes and tests; success stdout/stderr log-suppression assertions; exact preflight-message and no-early-exit assertions; per-test timeoutMs option and afterEach stub cleanup). Workflows, workflow-boundaries tests, and docs are unchanged from dd1d787. No push, PR, or merge performed."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Cleanup polls kill -0 every 0.1s for up to 2 seconds after SIGTERM then sends SIGKILL, satisfying bounded cleanup without the background-killer example from the spec; ignore-term test completes in about 2.5s under the 4.5s elapsed bound.",
+      "impact": "low",
+      "validation": "13 smoke tests pass; ignore-term test asserts elapsed under 4.5s and child/tmp cleanup; SIGTERM/SIGINT tests assert exit 143/130 and cleanup."
+    },
+    {
+      "text": "Runtime PR gate failure proof, PR CI run with Build and Smoke/Success, and post-merge deploy verification remain pending because no PR exists and nothing has been pushed.",
+      "impact": "medium",
+      "validation": "Release-change and manual QA after PR creation/merge; fresh review round 2 next."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Active review-1 spec challenge round 2 pass at confidence 90 with 0 missing audits; new tests failed 3 before implementation and targeted suite passed 18/18 after; full lint/typecheck/test pass; local smoke passed; no orphan process. Residual risks: fresh review of review-1 fix, timing assertion on slower CI (ignore-term ~2.5s under 4.5s bound), and post-PR runtime gate/post-merge verification. Missing audits: none.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 3,
+    "implement.tests_passed": 3573,
+    "implement.files_changed": 2,
+    "implement.fix_round": 1,
+    "implement.confidence": 92,
+    "implement.audits_missing": 0
+  }
+}
