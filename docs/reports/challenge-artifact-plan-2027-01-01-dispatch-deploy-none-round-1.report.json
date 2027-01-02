@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "790994adeac7064c42e43aeb270d69d84b245666",
+  "subject": "docs/plans/2027-01-01-dispatch-deploy-none.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-ticket-fit",
+      "status": "pass",
+      "evidence": "Compared ticket #667 (gh issue view 667 --repo cdierkens/pokedojo --json title,body,labels,state,url, OPEN, stage:plan) with the full plan. All ticket requirements are carried: manual main.yml workflow_dispatch with deploy_target=none skips Deploy Web, Deploy Ingest, and Deploy Infra while non-deploy checks run; explicit deploy targets and push-to-main change detection keep existing behavior; change detection cannot turn none into a deploy when before-SHA payload is missing; tests cover missing before-SHA dispatch context and normal push detection; done criteria allows a controlled dispatch or equivalent guard tests with green CI; required deploy guards and release protections stay unchanged; follow-up verifies the next normal main push still deploys affected services. No ticket requirement is contradicted, dropped, or broadened."
+    },
+    {
+      "id": "plan-approach",
+      "status": "pass",
+      "evidence": "The chosen approach adds github.event.inputs.deploy_target != 'none' at the deploy-infra, deploy-web, and deploy-ingest job boundaries and leaves detect-changes, explicit target OR clauses, check-result clauses, and deploy dependencies unchanged. This is grounded in main.yml:153-189, 230-239, 269-278, where detect-changes outputs OR with explicit targets and none is not excluded, and in live run 53041513769 where all three deploy jobs ran after Detect Changes logged the missing-before warning. Push events have no deploy_target input so the guard stays true, and explicit non-none targets are unaffected. Tradeoffs are explicit: the guard repeats in three conditions with exact-string and scenario tests, a small test-local expression evaluator is needed and kept limited with exact YAML assertions as the primary guard, and the fix does not make dispatch detection accurate or change omitted-target behavior. Five rejected alternatives are recorded with reasons."
+    },
+    {
+      "id": "plan-evidence",
+      "status": "pass",
+      "evidence": "All material citations resolve: main.yml:3-17 triggers/input choices; main.yml:153-178 detect-changes with checkout@v6 and dorny/paths-filter@v3; live run 53041513769 is workflow_dispatch on main sha 6092215 and its jobs show Deploy Infra, Deploy Web, and Deploy Ingest all success, with Detect Changes log containing \"'before' field is missing in event payload - changes will be detected from last commit\" and `git log --format= --no-renames --name-status -z -n 1`; main.yml:181-189, 230-239, 269-278 contain the cited deploy conditions without a none guard; main.yml:303-326 has the Success gate with always(), required checks, and failure-only deploy checks; scripts/lib/workflow-boundaries.test.ts:211-228 holds ALLOWED_JOB_IFS, :545-569 asserts triggers/input choices/job order, and :781-815 asserts exact deploy conditions; docs/agents/release.md:10-26 describes main CI and change-detected deploy jobs without none semantics; docs/infrastructure.md:132 uses gh workflow run main.yml -f deploy_target=none for key-rotation E2E verification; docs/reports/release-change-631.report.json lines 32 and 37 record the controlled none dispatch and deploy behavior. Test file contains 5 it() cases; baseline install and vitest execution at line 105 were not re-executed under static read-only checking."
+    },
+    {
+      "id": "plan-decisions",
+      "status": "pass",
+      "evidence": "Decisions lines 86-95 record four routine choices with attribution and reasons: direct guard on all three deploy conditions keeping other clauses unchanged, one atomic slice for workflow/test/docs so strict condition assertions never land out of sync, table-driven tests evaluating the actual deploy conditions with a limited local evaluator and no new dependency, and a release.md sentence while leaving docs/infrastructure.md unchanged. These agree with ticket #667 constraints and the existing workflow boundary test design. No applied decision contradicts docs/adr or docs/agents/release.md. Omitted-target dispatch remains unchanged and is recorded as a non-goal and risk."
+    },
+    {
+      "id": "plan-human-decisions",
+      "status": "pass",
+      "evidence": "Ticket #667 settles the problem, intended outcome, constraints, done criteria, manual QA, and follow-up: explicit deploy_target=none must skip all deploy jobs, explicit targets and push detection keep behavior, deploy guards and release protections stay intact. The plan stays inside that contract. Choices about guard placement, test evaluator, slice atomicity, and docs scope are routine and reversible; the plan raises no product, behavior, or hard-to-reverse decision for the human to settle and records omitted-target scope as explicitly rejected rather than silently assumed. Open questions is None."
+    },
+    {
+      "id": "plan-behavior-paths",
+      "status": "pass",
+      "evidence": "Behavior and systems model covers dispatch with none and all detect outputs true (all three deploy conditions false and jobs skipped before checkout/auth/build/Pulumi/Cloud Run steps), explicit all/infra/web/ingest targets, push with absent deploy_target input, non-deploy checks, and Success gate treatment of skipped deploy jobs. Failure and recovery paths cover missing before-SHA detection context, accidental single-service guard omission caught by exact and scenario tests, accidental blocking of push or explicit targets caught by scenario tests, and rollback by reverting the squash commit with no data or infrastructure state change. System boundaries name main.yml, workflow-boundaries.test.ts, and release.md. Slices repeat behavior and stop conditions."
+    },
+    {
+      "id": "plan-slices",
+      "status": "pass",
+      "evidence": "One vertical slice delivers observable operator value: a maintainer can dispatch main.yml with deploy_target=none to run checks without dev deploys even when detection reports every filter changed. It has Value, Scope, Behavior and failure paths, Acceptance criteria, Verification, Docs updates, Depends on: none, and Rollback or stop. It lands workflow guard, exact allowlist/condition updates, scenario coverage, and the release.md sentence together, is independently verifiable, and has a valid order with no impossible dependencies. Existing active plans or specs are not rewritten."
+    },
+    {
+      "id": "plan-verification",
+      "status": "pass",
+      "evidence": "Slice 1 names concrete verification: pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts, YAML parse check, pnpm lint, pnpm typecheck, pnpm test, then post-merge gh workflow run main.yml --repo cdierkens/pokedojo --ref main -f deploy_target=none with gh run view to confirm checks and Success pass and all three deploy jobs are skipped, plus confirming the next normal main push still deploys affected services. Required scenario cases are meaningful and include dispatch none with all detect outputs true skipping all three, push matching and non-matching deploy detection, explicit all/infra/web/ingest behavior, and failed required checks still blocking deploy-web and deploy-ingest. Exact condition assertions (workflow-boundaries.test.ts:211-228, 781-815) pin all three full expressions, and the Success gate skip behavior is verified in main.yml:303-326."
+    },
+    {
+      "id": "plan-risk",
+      "status": "pass",
+      "evidence": "Risks and stop points cover partial guard on one or two services (caught by scenario plus exact condition tests), guard treating absent push input as none and disabling normal deploys (push scenario tests absent input), evaluator growing beyond GitHub syntax (limited operator set and exact YAML assertions remain primary), omitted-target dispatch behavior remaining unchanged and out of scope, and stopping if local tests or CI cannot prove the guard without changing deploy protections. Rollback per slice is reverting the squash commit; no data, infrastructure state, or resource migration is involved. Stop points cover unexpected deploy steps, WIF permissions, check jobs, release protections, explicit target changes, detect-changes changes, or any deploy job/auth starting on the controlled dispatch."
+    },
+    {
+      "id": "plan-docs",
+      "status": "pass",
+      "evidence": "Slice docs update adds one sentence to docs/agents/release.md stating manual deploy_target=none dispatch runs checks without deploy jobs while explicit targets and push detection keep existing behavior, matching the current release contract omission at release.md:10-26. docs/infrastructure.md:132 dispatch remains valid and becomes safer because content E2E still runs and deploy jobs skip, so no runbook edit is needed. No domain glossary term or architecture decision is introduced; no ADR is warranted for a reversible three-condition workflow guard plus tests. Historical dated plans/specs that describe prior dispatch behavior are not current-state docs and are not rewritten."
+    },
+    {
+      "id": "plan-reuse",
+      "status": "pass",
+      "evidence": "The plan includes ## Planning lenses with one Lenses bullet: None, because this is a GitHub Actions deploy-condition guard and its workflow boundary tests and touches no UI, API, or data contract. The checklist accepts a lens plan with None and a reason. No new shared primitive, component, schema, contract, handler, or store is proposed; the only test helper is a test-local evaluator inside the existing workflow-boundaries.test.ts, justified by the plan and bounded by exact-string assertions. Existing workflow guard and release contract files are cited and reused."
+    },
+    {
+      "id": "plan-status",
+      "status": "pass",
+      "evidence": "Frontmatter has title 'Make workflow_dispatch deploy_target=none skip deploy jobs', status draft, date 2027-01-01, matching filename docs/plans/2027-01-01-dispatch-deploy-none.md. Draft is the required pre-approval status per write-plan SKILL.md; active is only after explicit human approval. git status shows only the untracked plan in worktree fix/667-dispatch-deploy at HEAD f59408b40971a43023cf92f4b9a8753e0664f7c8, so no earlier dated record is rewritten. Artifact SHA-256 is c26b9b5d9a0dd7af9746ccca5704ac00402ee4d664f873ffb9f87d0dc7c258ff. No prior report exists for key 2027-01-01-dispatch-deploy-none; docs/reports resolves to a real in-repo directory with no symlink components, and destination challenge-artifact-plan-2027-01-01-dispatch-deploy-none-round-1.report.json did not exist and is not a symlink."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The checked artifact is the untracked draft docs/plans/2027-01-01-dispatch-deploy-none.md in worktree fix/667-dispatch-deploy at HEAD f59408b40971a43023cf92f4b9a8753e0664f7c8, and status draft is correct before human approval.",
+      "impact": "low",
+      "validation": "write-plan SKILL.md requires status draft while planning or revision remains and active only after explicit approval; git status lists only this untracked plan; no earlier challenge report exists for this key."
+    },
+    {
+      "text": "The plan's baseline claim at line 105 that pnpm install --frozen-lockfile succeeded and the targeted workflow-boundaries vitest passed 5 tests was not re-run by this static read-only check; the test file defines 5 it() cases and all cited workflow and test lines resolve.",
+      "impact": "low",
+      "validation": "Run pnpm install --frozen-lockfile and pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts during implementation before changing conditions."
+    },
+    {
+      "text": "GitHub expression behavior for an absent push deploy_target input (null != 'none' is true) and Success gate handling of skipped deploy jobs are taken from the existing conditions and static workflow inspection; they are not executed on live GitHub until after implementation and merge.",
+      "impact": "low",
+      "validation": "The new scenario tests must exercise an absent deploy_target context, and the post-merge controlled dispatch plus next main push must confirm skipped and deployed outcomes."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check verified all 12 plan checklist ids against docs/plans/2027-01-01-dispatch-deploy-none.md (SHA-256 c26b9b5d9a0dd7af9746ccca5704ac00402ee4d664f873ffb9f87d0dc7c258ff), ticket #667, .github/workflows/main.yml, scripts/lib/workflow-boundaries.test.ts, docs/agents/release.md, docs/infrastructure.md, docs/reports/release-change-631.report.json, live run 53041513769 jobs and Detect Changes log, and related dated planning records. Risks left open: implementation must update the exact condition strings and evaluator and pass CI, and the controlled dispatch proving all three deploy jobs skip plus the next normal main push deploy are observed only after merge. Missing audits: none. What would raise confidence: green targeted workflow-boundaries tests after implementation and observed controlled dispatch skip plus next main push deploy behavior.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 1 passes with no findings; all 12 plan checklist checks pass, confidence 90 is at or above the default 80 threshold, no required audit is missing, no check is not_run, no high or critical finding exists, and no round cap applies.",
+      "Normal human plan approval still precedes write-spec; the artifact is clear for its gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}
