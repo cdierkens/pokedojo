@@ -10,9 +10,12 @@ import { data, Link, type LoaderFunctionArgs, useLoaderData } from "react-router
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { buildNewsletterArchive, formatEditionDate } from "~/features/newsletter/archive";
+import { NewsletterSignupPanel } from "~/features/newsletter/NewsletterSignupPanel";
 import { isDevContext } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
+
+export { newsletterSignupAction as action } from "~/features/newsletter/newsletter-signup-action.server";
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
@@ -52,13 +55,17 @@ export default function NewsletterIndex() {
 
   return (
     <div className="container mx-auto max-w-5xl px-4 py-12 sm:px-6">
-      <header className="mb-12 max-w-2xl">
+      <header className="mb-8 max-w-2xl">
         <H1>Newsletter</H1>
         <P className="mt-3">
           The Dojo Dispatch archive: weekly competitive Pokémon TCG stories, deck notes, and meta
           shifts.
         </P>
       </header>
+
+      <section aria-labelledby="newsletter-heading" className="mb-12">
+        <NewsletterSignupPanel />
+      </section>
 
       {archive.featured === null ? (
         <EmptyState

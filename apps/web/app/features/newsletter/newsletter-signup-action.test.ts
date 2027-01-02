@@ -58,7 +58,7 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
   };
 });
 
-const { action } = await import("~/routes/_index");
+const { newsletterSignupAction: action } = await import("./newsletter-signup-action.server");
 
 function post(email: string) {
   const body = new FormData();
@@ -80,7 +80,7 @@ beforeEach(() => {
   fakeState.reset();
 });
 
-describe("homepage newsletter signup action", () => {
+describe("newsletter signup action", () => {
   it("writes a trim/lowercase-normalized email to the Firestore waitlist collection", async () => {
     const result = await action(routeArgs(post("  Trainer@Example.COM  ")));
 

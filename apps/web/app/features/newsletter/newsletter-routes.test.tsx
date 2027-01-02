@@ -64,9 +64,18 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
   };
 });
 
-const { default: NewsletterIndex, loader: indexLoader } = await import("~/routes/newsletter._index");
-const { default: NewsletterDetail, loader: detailLoader } = await import(
-  "~/routes/newsletter.$editionId"
+const {
+  action: newsletterIndexAction,
+  default: NewsletterIndex,
+  loader: indexLoader,
+} = await import("~/routes/newsletter._index");
+const {
+  action: newsletterDetailAction,
+  default: NewsletterDetail,
+  loader: detailLoader,
+} = await import("~/routes/newsletter.$editionId");
+const { newsletterSignupAction } = await import(
+  "~/features/newsletter/newsletter-signup-action.server"
 );
 const { loader: sitemapLoader } = await import("~/routes/sitemap[.]xml");
 
@@ -252,7 +261,13 @@ describe("chronological archive", () => {
     expect(featuredLink).toHaveAttribute("href", "/newsletter/2026-12-19");
 
     const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
-    expect(headings).toEqual(["Latest issue", "December 2026", "November 2026", "October 2026"]);
+    expect(headings).toEqual([
+      "Get the Dojo Dispatch",
+      "Latest issue",
+      "December 2026",
+      "November 2026",
+      "October 2026",
+    ]);
 
     const december = screen.getByRole("region", { name: "December 2026" });
     expect(within(december).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
@@ -392,6 +407,51 @@ describe("issue navigation", () => {
     for (const status of ["Sent", "Sending", "Approved", "Draft", "Unpublished"]) {
       expect(screen.queryByText(status)).not.toBeInTheDocument();
     }
+  });
+});
+
+describe("newsletter signup placement", () => {
+  it("wires the shared signup action on newsletter routes", () => {
+    expect(newsletterIndexAction).toBe(newsletterSignupAction);
+    expect(newsletterDetailAction).toBe(newsletterSignupAction);
+  });
+
+  it("renders the signup form on the archive", async () => {
+    const Stub = createRoutesStub([
+      {
+        Component: NewsletterIndex,
+        loader: () => ({ editions: [], isPreview: false }),
+        path: "/newsletter",
+      },
+    ]);
+
+    render(<Stub initialEntries={["/newsletter"]} />);
+
+    const signup = await screen.findByRole("region", { name: /Get the Dojo Dispatch/i });
+    expect(within(signup).getByLabelText(/email address/i)).toHaveAttribute("type", "email");
+    expect(within(signup).getByRole("button", { name: /subscribe/i })).toBeInTheDocument();
+  });
+
+  it("renders the signup form on an issue page", async () => {
+    const Stub = createRoutesStub([
+      {
+        Component: NewsletterDetail,
+        loader: () => ({
+          edition: makeEdition(),
+          isPreview: false,
+          nextEdition: null,
+          previousEdition: null,
+        }),
+        path: "/newsletter/:editionId",
+      },
+    ]);
+
+    render(<Stub initialEntries={["/newsletter/2026-12-19"]} />);
+    await screen.findByRole("heading", { level: 1 });
+
+    const signup = screen.getByRole("region", { name: /Get the Dojo Dispatch/i });
+    expect(within(signup).getByLabelText(/email address/i)).toHaveAttribute("type", "email");
+    expect(within(signup).getByRole("button", { name: /subscribe/i })).toBeInTheDocument();
   });
 });
 
