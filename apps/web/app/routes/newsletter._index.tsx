@@ -10,9 +10,12 @@ import { data, Link, type LoaderFunctionArgs, useLoaderData } from "react-router
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { buildNewsletterArchive, formatEditionDate } from "~/features/newsletter/archive";
+import { NewsletterSignupPanel } from "~/features/newsletter/NewsletterSignupPanel";
 import { isDevContext } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
+
+export { newsletterSignupAction as action } from "~/features/newsletter/newsletter-signup-action.server";
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/", label: "Back to home" }} />;
@@ -59,6 +62,10 @@ export default function NewsletterIndex() {
           shifts.
         </P>
       </header>
+
+      <section aria-labelledby="newsletter-heading" className="mb-12">
+        <NewsletterSignupPanel />
+      </section>
 
       {archive.featured === null ? (
         <EmptyState
