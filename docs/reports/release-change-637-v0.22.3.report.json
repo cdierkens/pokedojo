@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "v0.22.3 production web release for #637 2026 Pokemon TCG Wrapped exact decklists",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md: production web releases use a human-cut lightweight vX.Y.Z tag on a main commit, triggering Release (Production) with production environment approval, typecheck/lint/unit tests, a web image tagged v0.22.3, and an all-at-once update to pokedojo-web-prod. Release notes are manual via pnpm ops release-notes draft/show/publish or no-draft, with /release-notes and /sitemap.xml checks. Rollback uses the prior v0.22.2 image or a forward fix; no schema or data migration exists."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #637 release record records review round 5 pass/proceed at confidence 96 and verification pass/proceed at confidence 95. Repository check artifacts present on origin/main: docs/reports/review-change-637-round-3.report.json (pass/proceed, confidence 94, 0 findings, 0 missing audits), docs/reports/verify-change-637.report.json (pass/proceed, confidence 94, 10 criteria verified, 0 failed, 0 missing audits), and docs/reports/challenge-artifact-release-637-round-3.report.json (pass/proceed, confidence 94, 0 findings, 0 missing audits). Ticket records explicit approval, target main 980cda7c0f40fe9f5868f51f2a5a3cf825b6af4d, dev deployment prior to v0.22.3, and prior tags v0.22.1=f9f1b775 and v0.22.2=6f05c7d4."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Release readiness round 3 passed at confidence 94 with 10/10 checklist checks, 0 findings, and 0 missing audits (docs/reports/challenge-artifact-release-637-round-3.report.json). The release plan documents target main 980cda7c, clean clone and frozen install, tag guard, production environment approval, release-notes draft/show/publish, live article checks, rollback, worktree cleanup, and the 24-hour web follow-up window ending 2027-01-01T20:51Z."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Ticket release record records explicit human release approval from Chris on 2026-12-31 ('approved!' after the v0.22.3 decision overview), authorizing tag/push, Release (Production) deploy to pokedojo-web-prod, release-notes draft and conditional publish Firestore writes, live checks, cleanup, and follow-up."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "v0.22.3 was pushed at main 980cda7c0f40fe9f5868f51f2a5a3cf825b6af4d from a clean clone using pnpm release patch after pnpm install --frozen-lockfile; the tag guard passed. Release (Production) run 53035528297 (https://github.com/cdierkens/pokedojo/actions/runs/53035528297) paused at the production environment; pending deployment 32794312722 was approved by reviewer cdierkens and completed success for Lint, Type Check, Unit Tests, and Deploy Web (prod). Release notes draft/show/publish published v0.22.3 at 2026-12-31T20:51:09.009Z with three bullets covering the Puebla label, Indianapolis 6th-place label, and exact Limitless decklist links. No ingest/infra deploy, flag, secret, or config change."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Production readback from ticket record and live follow-up recheck at 2027-01-01T20:56Z: pokedojo-web-prod latest ready revision pokedojo-web-prod-00063-6t7 serves 100% traffic Ready on image us-central1-docker.pkg.dev/pokemon-496719/pokedojo/web@sha256:40396dc71799c6006cc40170a8c77c8fadf3ddcc5cc0deb16eff8eae90d0d193. https://pokedojo.pro/articles/2026-pokemon-tcg-wrapped returned 200 (127724 bytes) with exact decklist links 29678/27612, corrected Puebla and Indianapolis labels, zero Event decklists fallback text, iframe KQ-32rHXKM8, ConfettiRain canvas, 3 tables, and calendar-year copy; dev article returned 200 (127902 bytes) with the same facts. https://pokedojo.pro/release-notes returned 200 and shows v0.22.3 with underlines for Puebla, Indianapolis, and exact Limitless bullets; sitemap includes the article URL and /release-notes. Release record records Playwright 375/1280 no page overflow and scrollable table wrappers; production revision is unchanged since that check. Cloud Run release readback had empty ERROR logs for prod/dev/ingest last 30m; follow-up logs show no 5xx/article errors, only bot 404 noise on web and two known #657 decision-trainer errors on ingest. Prior v0.22.2 image remains available for rollback; rollback not exercised. Original report file was missing from origin/main; this report was reconstructed on 2027-01-01 with explicit human approval ('Just reconstruct') from the ticket release record and live readback."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The original docs/reports/release-change-637-v0.22.3.report.json was missing from origin/main; this reconstruction is based on the detailed ticket release record and independent live re-verification, with explicit human approval.",
+      "impact": "medium",
+      "validation": "Human instruction 'Just reconstruct' on 2027-01-01; live tag, Release run, revision, article, release notes, sitemap, and logs match the ticket record."
+    },
+    {
+      "text": "The available review and verification artifacts on origin/main are round 3 and verify-change-637 with confidence 94, while the ticket release record mentions review round 5 confidence 96 and verify confidence 95; the discrepancy is recorded rather than inventing missing files.",
+      "impact": "low",
+      "validation": "docs/reports/review-change-637-round-3.report.json and verify-change-637.report.json exist and pass; ticket body is the source for the higher recorded rounds."
+    },
+    {
+      "text": "Page-overflow was verified by Playwright at 375/1280 during release; the follow-up did not rerun it because the Playwright browser binary is missing, but the production image and revision are unchanged.",
+      "impact": "low",
+      "validation": "pokedojo-web-prod-00063-6t7 image digest unchanged; release record contains 375/1280 no-overflow and scrollable table results."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Release run 53035528297 succeeded for v0.22.3; production revision 00063-6t7 is Ready and unchanged; live article, release notes, and sitemap checks pass; tags and Release runs show no new release; logs show no article errors or 5xx. This report was reconstructed after the original file was found missing; the ticket release record and live readback agree. Missing audits: none. Residual risk is the reconstruction's reliance on ticket record for original pre-release approval details and Playwright overflow evidence, both corroborated by current live state and available verification reports. What would raise confidence: merge the reconstructed report and run a fresh follow-up round."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit human release approval recorded 2026-12-31 for v0.22.3 tag, production deploy, release-notes publication, live checks, and follow-up.",
+      "Explicit human approval 2027-01-01 ('Just reconstruct') authorized reconstructing the missing release report from the ticket record and live checks."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 95,
+    "release.audits_missing": 0,
+    "release.actions": 5,
+    "release.flags_enabled": 0,
+    "release.success": 1
+  }
+}

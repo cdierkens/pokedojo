@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "skill": "production-follow-up",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #637",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-evidence",
+      "status": "pass",
+      "evidence": "Reconstructed docs/reports/release-change-637-v0.22.3.report.json is present on local docs branch docs/production-follow-up-637 at commit 0671dfea2e4fa99fc5ce913ff29c86e64e0549ef with outcome pass, recommendation proceed, confidence 95, and 0 missing audits. It was reconstructed with explicit human approval ('Just reconstruct' on 2027-01-01) from the ticket #637 release record and live readback after the original file was found missing from origin/main. The release record documents v0.22.3 tag at 980cda7c0f40fe9f5868f51f2a5a3cf825b6af4d, Release run 53035528297 success at 2026-12-31T20:44:42Z, release-notes publication at 20:51:09Z, production revision 00063-6t7, and approval by Chris on 2026-12-31. Available origin/main evidence includes passing review round 3, verify-change, and release readiness round 3 reports with 0 missing audits. Follow-up window: 24-hour web window ended 2027-01-01T20:51Z; readback at 20:56Z."
+    },
+    {
+      "id": "post-release-checks",
+      "status": "pass",
+      "evidence": "At 2027-01-01T20:56Z, production https://pokedojo.pro/articles/2026-pokemon-tcg-wrapped returned 200 (127724 bytes) and dev https://dev.pokedojo.pro/articles/2026-pokemon-tcg-wrapped returned 200 (127902 bytes). Both contain 16 occurrences of decks/list/29678 and 2 of decks/list/27612 (exact Limitless decklist links), corrected Puebla and Indianapolis labels, zero Event decklists fallback text, KQ-32rHXKM8 iframe, 1 ConfettiRain canvas, 3 tables, and calendar-year copy. Production /release-notes returned 200 (33432 bytes) and lists v0.22.3 with exact Limitless, Puebla, and Indianapolis bullets; /sitemap.xml returned 200 (9054 bytes) and includes both /articles/2026-pokemon-tcg-wrapped and /release-notes. Cloud Run pokedojo-web-prod remains pokedojo-web-prod-00063-6t7 Ready at 100% traffic on image web@sha256:40396dc71799c6006cc40170a8c77c8fadf3ddcc5cc0deb16eff8eae90d0d193, unchanged from release. pokedojo-web-dev remains pokedojo-web-dev-00275-9sr Ready at 100% traffic; pokedojo-ingest remains pokedojo-ingest-00324-68m Ready at 100% traffic. Latest Release run remains 53035528297 on 980cda7c v0.22.3 success; tags remain v0.22.0 through v0.22.3 with no new tag or Release run. Page overflow was not re-run locally because the Playwright browser binary is unavailable; production revision is unchanged since the release report's 375/1280 no-overflow and scrollable-table check."
+    },
+    {
+      "id": "success-signals",
+      "status": "pass",
+      "evidence": "Release run 53035528297 for v0.22.3 remains the latest successful Release run; production revision and image are unchanged; both article routes return 200 with exact decklist links and corrected labels; release notes v0.22.3 and sitemap entries are live; no new tag or release occurred."
+    },
+    {
+      "id": "health-signals",
+      "status": "pass",
+      "evidence": "pokedojo-web-prod, pokedojo-web-dev, and pokedojo-ingest are Ready at 100% traffic. Last-day Cloud Logging had 0 5xx entries for prod and dev; sampled ERROR entries were pre-existing bot/unknown-route 404 noise or one POST / root action noise, with no wrapped-article errors. Ingest had two known decision-trainer errors at 2027-01-01T09:00-09:04Z matching open ticket #657 (paused scheduler), unrelated to #637's web article release. No new article-related production incident observed."
+    },
+    {
+      "id": "rollout",
+      "status": "pass",
+      "evidence": "Production was served all-at-once by unchanged revision pokedojo-web-prod-00063-6t7 from the v0.22.3 release; dev/ingest revisions unchanged relative to ticket record; no feature flags introduced or changed. Release record notes cleanup-pending for two article worktrees, which remains a cleanup item and not a production rollout issue."
+    },
+    {
+      "id": "flag-cleanup",
+      "status": "pass",
+      "evidence": "No feature flags were introduced or changed by the #637 v0.22.3 release; cleanup is not required."
+    },
+    {
+      "id": "linked-issues",
+      "status": "pass",
+      "evidence": "No new production issue was found for #637. The only ingest errors correspond to existing #657 decision-trainer failures, already documented with the scheduler paused; no new linked ticket is needed for the article release."
+    },
+    {
+      "id": "ticket-closed",
+      "status": "pass",
+      "evidence": "Ticket #637 Follow-up checklist was completed, the reconstructed release report and follow-up report were linked, the blocked label was removed, and the ticket was closed with state CLOSED / stateReason COMPLETED at 2027-01-01T21:02:07Z. Readback showed project board status Done. No open follow-up items remain for #637."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The original v0.22.3 release report was missing from origin/main; it was reconstructed with explicit human approval ('Just reconstruct') from the ticket release record and independent live re-verification, and remains committed only on local docs branch docs/production-follow-up-637 until a docs push/merge is approved.",
+      "impact": "medium",
+      "validation": "Reconstructed report exists at docs/reports/release-change-637-v0.22.3.report.json on docs/production-follow-up-637 commit 0671dfe; live tag, Release run, revision, article, release-notes, sitemap, and logs agree with the record."
+    },
+    {
+      "text": "The Ingest decision-trainer 500/504 errors in the last day are pre-existing known #657 failures from the paused scheduler, not regressions from #637.",
+      "impact": "low",
+      "validation": "Ticket #657 documents the exact 09:00-09:04Z decision-trainer failures and paused scheduler; no article-related error appears."
+    },
+    {
+      "text": "The prior release-report Playwright 375/1280 overflow check remains applicable because the production revision and image are unchanged; local browser re-check was unavailable due missing Playwright browser binary.",
+      "impact": "low",
+      "validation": "pokedojo-web-prod-00063-6t7 image sha256:40396... matches the release record; no deploy happened during the window."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Live article, release-notes, sitemap, revision, tag, Release run, and log checks all pass; the production revision is unchanged; the reconstructed release report is present with pass/proceed confidence 95 and 0 missing audits; ticket closure readback is CLOSED/completed and board Done. Missing audits: none. Residual risk is that the reconstructed release report is local on a docs branch pending separate docs push/merge approval, and page-overflow was inferred from unchanged revision rather than re-run locally. What would raise confidence: approve and merge the docs branch, and run post-merge content/visual confirmation."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "followup.window_hours": 24,
+    "followup.signals_checked": 11,
+    "followup.linked_issues": 0,
+    "followup.flags_cleaned": 0,
+    "followup.confidence": 95,
+    "followup.audits_missing": 0
+  }
+}
