@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "skill": "production-follow-up",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #624",
+  "outcome": "partial",
+  "recommendation": "escalate",
+  "checks": [
+    {
+      "id": "release-evidence",
+      "status": "pass",
+      "evidence": "docs/reports/release-change-624.report.json is pass/proceed at confidence 92 with 0 findings and 0 missing audits and is present on main. Released via PR #662 squash merge 7e5d47ad0538b9bb1df622c670bbaa44cc56226c; Main CI run 53176155307 succeeded at 2027-01-01T17:59:41Z. Follow-up window started then for ingest and web-dev changes: until the next scheduled ingest source run succeeds without watermark regression and the next weekly newsletter edition completes, up to 7 days ending 2027-01-08T17:59:41Z. Ticket follow-up also requires running pnpm ops and a web build after release."
+    },
+    {
+      "id": "post-release-checks",
+      "status": "partial",
+      "evidence": "24-hour check at 2027-01-02T18:10Z. Main CI run 53176155307 is green: E2E Tests, Build and Smoke, Deploy Web, Deploy Ingest, Type Check, Lint, Unit Tests, Detect Changes, and Success succeeded; Deploy Infra skipped. Newer main runs green through latest 53312081591 (docs #623 report); seven docs-only pushes during the batch docs merge were cancelled by concurrency, no failures. Ticket follow-up passed on current main: pnpm ops status --json reports 16/16 healthy, 0 failing/stale/running; pnpm --filter web build built client and SSR production bundles successfully. Dev web current revision pokedojo-web-dev-00277-c9m and ingest pokedojo-ingest-00325-g4h are Ready; dev and prod routes /, /release-notes, /newsletter, /toolbelt/card-search, /sitemap.xml return 200; authenticated ingest /health returned 200 ok; ingest ERROR logs since release are 0. Post-release source runs completed for 15/16 sources with 0 errors and 0 failed items and no watermark gaps (limitless-meta weekly is due 2027-01-06T12:00Z). Latest newsletter edition is 2026-12-31 sent; next weekly newsletter edition is scheduled 2027-01-07T14:00Z and is still pending. Production moved to pokedojo-web-prod-00064-p9m on web:v0.23.0 only via the independent #672 release run 53251702936; no tag or release run came from #624."
+    },
+    {
+      "id": "success-signals",
+      "status": "partial",
+      "evidence": "Deploy, runtime, package-boundary, and post-release validation signals pass: Main CI 53176155307 green with both Deploy Web and Deploy Ingest success; newer main runs green except concurrency-cancelled docs pushes; pnpm ops and web production build pass on current main; dev web and ingest Ready; /health 200 ok; 15/16 sources completed post-release runs cleanly; production unchanged by #624. The remaining open success signal is the next weekly newsletter edition scheduled 2027-01-07T14:00Z, within the 7-day window ending 2027-01-08T17:59:41Z."
+    },
+    {
+      "id": "health-signals",
+      "status": "pass",
+      "evidence": "Cloud Run conditions Ready/ConfigurationsReady/RoutesReady true for pokedojo-web-dev, pokedojo-ingest, and pokedojo-web-prod; dev and prod routes return 200; authenticated ingest /health returns 200 ok; ingest ERROR logs since release are 0. pnpm ops status --json reports 16/16 healthy; 15/16 sources ran after release with no errors, failed items, or watermark gaps; existing quiet/zero-output sources remain healthy and are not release failures. No new production issue or incident was found."
+    },
+    {
+      "id": "rollout",
+      "status": "pass",
+      "evidence": "PR #662 merged as 7e5d47ad0538b9bb1df622c670bbaa44cc56226c. Main CI run 53176155307 deployed both affected services successfully: pokedojo-web-dev and pokedojo-ingest updated from the merge with package-boundary changes active; Deploy Infra skipped. Later successful dev deploys advanced to revisions 00277-c9m/00325-g4h. Package boundary enforcement and build paths work after release via pnpm ops and web build. No v* tag, production deploy, feature flag, secret, or migration came from #624."
+    },
+    {
+      "id": "flag-cleanup",
+      "status": "pass",
+      "evidence": "No feature flags were introduced or changed; nothing to clean up."
+    },
+    {
+      "id": "linked-issues",
+      "status": "pass",
+      "evidence": "No new production issue or incident was found during the 24-hour check. Existing quiet/zero-output sources are healthy and unrelated to this release. No linked ticket was opened."
+    },
+    {
+      "id": "ticket-closed",
+      "status": "partial",
+      "evidence": "Ticket #624 remains OPEN at stage:follow-up with the pnpm ops and web build follow-up and the 24-hour check checked off and current evidence recorded. Closure is blocked only on the next weekly newsletter edition and final follow-up check. Final follow-up automation aut_2d79ad835001zMIEMU2KunJb5v is scheduled for 2027-01-08T18:10Z. Report written at docs/reports/production-follow-up-624.report.json on local branch docs/production-follow-up-624 (not pushed or merged; docs PR approval separate)."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The follow-up window remains open only because the weekly newsletter edition scheduled 2027-01-07T14:00Z has not yet completed; the 7-day limit is 2027-01-08T17:59:41Z.",
+      "impact": "medium",
+      "validation": "Final follow-up automation aut_2d79ad835001zMIEMU2KunJb5v due 2027-01-08T18:10Z; latest newsletter edition is 2026-12-31 sent and next weekly run is 2027-01-07T14:00Z."
+    },
+    {
+      "text": "Post-release source runs pass for observed sources; limitless-meta has not run yet because its weekly schedule is next due 2027-01-06T12:00Z.",
+      "impact": "low",
+      "validation": "pnpm ops status --json 16/16 healthy; 15/16 sources completed runs after release with 0 errors, 0 failed items, and no watermark gaps."
+    },
+    {
+      "text": "The production revision change to v0.23.0 is an independent later release, not caused by #624.",
+      "impact": "low",
+      "validation": "Release run 53251702936 is on v0.23.0/79b9262 for #672; #624 merge 7e5d47ad has no tag or Release run; prod routes return 200."
+    }
+  ],
+  "openQuestions": [
+    "Complete the weekly newsletter edition check on 2027-01-07 and the final follow-up check on 2027-01-08, then close #624 if green or record human risk acceptance."
+  ],
+  "uncertainty": {
+    "level": "medium",
+    "basis": "All current deploy, runtime, package-boundary, ops, web-build, and observed source-run signals pass with no missing audits, but the weekly newsletter edition scheduled 2027-01-07T14:00Z still has to complete before the ingest/web-dev follow-up window can close (7-day limit 2027-01-08T17:59:41Z). Residual risk is a newsletter regression appearing later in the window. What would raise confidence: the 2027-01-07 newsletter edition generating with expected sources and a green final check.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Follow-up window remains open until the next weekly newsletter edition completes and the 7-day window ends 2027-01-08T17:59:41Z; ticket closure is blocked."
+    ]
+  },
+  "metrics": {
+    "followup.window_hours": 168,
+    "followup.signals_checked": 12,
+    "followup.linked_issues": 0,
+    "followup.flags_cleaned": 0,
+    "followup.confidence": 88,
+    "followup.audits_missing": 0
+  }
+}
