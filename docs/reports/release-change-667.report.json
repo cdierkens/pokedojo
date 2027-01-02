@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "skill": "release-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #667",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md: merging a PR to main triggers Main CI (main.yml) checks and change-detected dev deploy jobs; production web requires a separate human-cut v* tag and Release workflow with production environment approval; rollback is reverting the merge commit through a normal PR; follow-up starts when the deploy run succeeds with 24h production web window and up to 7 days for ingest/infra. This CI-only change has no production path, tag, flags, secrets, or migrations; follow-up window is minimum 24h from merge CI success, extended until next deploy-matching main push or human acceptance."
+    },
+    {
+      "id": "prerequisites",
+      "status": "pass",
+      "evidence": "Active plan docs/plans/2027-01-01-dispatch-deploy-none.md (plan challenge round 1 pass 90), active review-1 spec docs/specs/2027-01-01-dispatch-deploy-none-review-1.md (review-1 spec challenge round 2 pass 92), original spec superseded, review round 2 pass/proceed confidence 88 with one low advisory finding, validation pass/proceed confidence 93 with 5/5 criteria and 0 missing audits. Ticket #667 was stage:release, unblocked, with Chris's recorded deferral of post-merge manual QA."
+    },
+    {
+      "id": "readiness",
+      "status": "pass",
+      "evidence": "Fresh release-readiness challenge docs/reports/challenge-artifact-release-ticket-667-round-1.report.json passed all 10 release checks at confidence 90 with 0 findings and 0 missing audits. Verified live origin/main f59408b40971a43023cf92f4b9a8753e0664f7c8, clean branch head b2d16bb9c7e28ebb0e7551b07635b8414f075b4f, no existing PR, no migration/config/secret/flag/production change, and unchanged Cloud Run and Release baselines."
+    },
+    {
+      "id": "release-approval",
+      "status": "pass",
+      "evidence": "Explicit human release approval recorded in direct conversation on 2027-01-01: after the human decision overview asked 'Approve release of #667?', Chris replied 'approve' on 2027-01-01. Approval authorized push, PR creation, PR checks, squash merge with head pinning, Main CI readback, controlled deploy_target=none workflow_dispatch, Cloud Run/release readback, release report, cleanup, and follow-up scheduling; no production tag or production deploy authorized."
+    },
+    {
+      "id": "release-action",
+      "status": "pass",
+      "evidence": "Fetched origin main and confirmed 73219d... base unchanged at f59408b40971a43023cf92f4b9a8753e0664f7c8; pushed fix/667-dispatch-deploy at b2d16bb9c7e28ebb0e7551b07635b8414f075b4f; opened PR #668 https://github.com/cdierkens/pokedojo/pull/668. PR CI run 53240956978 completed success at 2027-01-02T03:20:24Z with Type Check, Lint, Unit Tests, E2E Tests, Build and Smoke, and Success all passing. Squash merged with --delete-branch --match-head-commit at 2027-01-02T03:20:39Z as 73219d607f13ba4b72582c6419b55a8b3227822b. Main CI run 53241310857 completed success at 2027-01-02T03:24:20Z: Detect Changes, Type Check, Lint, Unit Tests, E2E Tests (including content E2E), Build and Smoke, and Success success; Deploy Infra, Deploy Ingest, and Deploy Web skipped. Controlled dispatch `gh workflow run main.yml --repo cdierkens/pokedojo --ref main -f deploy_target=none` created run 53241720842 https://github.com/cdierkens/pokedojo/actions/runs/53241720842, completed success at 2027-01-02T03:28:32Z: Detect Changes log showed missing-before warning; Type Check, Lint, Unit Tests, E2E Tests, Build and Smoke, Detect Changes, and Success success; Deploy Infra, Deploy Ingest, and Deploy Web skipped with zero deploy steps. Ticket worktree .worktrees/fix-667-dispatch-deploy and local branch fix/667-dispatch-deploy removed after merge; remote branch deleted by merge --delete-branch."
+    },
+    {
+      "id": "release-result",
+      "status": "pass",
+      "evidence": "Readback: PR #668 state MERGED; origin/main is 73219d607f13ba4b72582c6419b55a8b3227822b. Main CI merge run job conclusions match expected all-checks-green and all-deploy-skipped. Controlled dispatch job conclusions match expected all-checks-green and all-deploy-skipped; Detect Changes log retained `'before' field is missing in event payload - changes will be detected from last commit`, proving the guard skipped deploy jobs under the missing-before condition. Cloud Run revisions remain unchanged at pokedojo-web-dev-00276-nl2, pokedojo-web-prod-00063-6t7, and pokedojo-ingest-00324-68m. Latest Release workflow run remains 53035528297 at v0.22.3; tags v0.22.0 through v0.22.3 unchanged. Manual QA item 1 (controlled dispatch skip) passed and is checked; item 2 (next normal deploy-matching main push deploys affected services) remains for follow-up. Follow-up automation aut_2d4723b6d001JBD1XjsbdG9hKJ scheduled for 2027-01-03T03:24:20Z (24h after merge CI success)."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Merge changed paths and controlled deploy_target=none dispatch both correctly skipped all deploy jobs without running deploy auth or deploy steps; Cloud Run revisions staying at baseline confirms no unintended deployment.",
+      "impact": "low",
+      "validation": "Main CI run 53241310857 and controlled dispatch run 53241720842 job conclusions; Cloud Run revision readback."
+    },
+    {
+      "text": "Next normal deploy-matching main push still deploys affected services; this cannot be forced safely and is tracked by follow-up automation and manual QA item 2.",
+      "impact": "medium",
+      "validation": "Follow-up automation aut_2d4723b6d001JBD1XjsbdG9hKJ due 2027-01-03T03:24:20Z; follow-up extends until next matching main push or explicit human acceptance."
+    },
+    {
+      "text": "Review round 2 advisory about scenario 14 behavioral overdetermination remains optional and does not affect production behavior.",
+      "impact": "low",
+      "validation": "Exact normalized condition assertions still pin deploy-web e2e clause; production workflow passed live merge and dispatch validation."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Release readiness round 1 passed confidence 90 with 0 findings and 0 missing audits. Explicit human release approval was recorded. PR #668 checks green; merge CI 53241310857 and controlled dispatch 53241720842 both passed with all three deploy jobs skipped; missing-before warning confirmed in dispatch Detect Changes log; Cloud Run revisions and Release/tag history unchanged. Missing audits: none. Residual risks: next deploy-matching main push deploy behavior remains unobserved until follow-up, and review advisory test sensitivity is optional. What would raise confidence: follow-up confirms the next normal deploy-matching main push runs expected affected deploy jobs successfully and keeps production unchanged."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Explicit human approval by Chris on 2027-01-01 ('approve') authorized pushing fix/667-dispatch-deploy, opening PR #668, squash merging with head pinning, Main CI readback, controlled deploy_target=none workflow_dispatch, Cloud Run/release readback, release report, cleanup, and follow-up scheduling. No production tag or production deploy was authorized."
+    ]
+  },
+  "metrics": {
+    "release.confidence": 95,
+    "release.audits_missing": 0,
+    "release.actions": 5,
+    "release.flags_enabled": 0,
+    "release.success": 1
+  }
+}
