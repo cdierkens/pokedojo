@@ -58,7 +58,8 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
   };
 });
 
-const { action } = await import("~/routes/_index");
+const { newsletterSignupAction: action } = await import("./newsletter-signup-action.server");
+const { action: homeAction } = await import("~/routes/_index");
 
 function post(email: string) {
   const body = new FormData();
@@ -80,7 +81,11 @@ beforeEach(() => {
   fakeState.reset();
 });
 
-describe("homepage newsletter signup action", () => {
+describe("newsletter signup action", () => {
+  it("wires the home route action to the shared signup action", () => {
+    expect(homeAction).toBe(action);
+  });
+
   it("writes a trim/lowercase-normalized email to the Firestore waitlist collection", async () => {
     const result = await action(routeArgs(post("  Trainer@Example.COM  ")));
 
@@ -107,6 +112,16 @@ describe("homepage newsletter signup action", () => {
     expect(result).toEqual({ error: "Enter your email address.", status: "invalid" });
     expect(fakeState.setCalls).toHaveLength(0);
   });
+
+  it.each(["a/b@example.com", "a/b/c@d.com"])(
+    "rejects slash-bearing email %s without writing",
+    async (email) => {
+      const result = await action(routeArgs(post(email)));
+
+      expect(result).toEqual({ error: "Enter a valid email address.", status: "invalid" });
+      expect(fakeState.setCalls).toHaveLength(0);
+    },
+  );
 
   it("returns a storage error without false success when the Firestore write fails", async () => {
     fakeState.failWrite(true);

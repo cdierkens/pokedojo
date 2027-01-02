@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "215081eb4237a781c7e77966e454652c925641f6",
+  "subject": "cdierkens/pokedojo#672 feat/670-newsletter-signup round-2 @ cd67f747452e9cd4f1baaae4e643937275d8c9db",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree /Users/chris/Code/Personal/pokemon/pokedojo.pro/.worktrees/feat-670-newsletter-signup is on branch feat/670-newsletter-signup at reviewed head cd67f747452e9cd4f1baaae4e643937275d8c9db. git status --porcelain --untracked-files=all was empty before review. Round 2 diff origin/main...HEAD includes the round 1 report, F1-F6 fixes, and strengthened tests."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context default lenses ran round 2 against ticket #670, the round 1 amendment, the round 1 report, and the diff: behavior and plan conformance (0 findings), architecture and maintainability (0 findings), security and data safety (0 findings), and tests and edge cases (1 finding F7: waitlist persistence test early-return skips cause-tag assertion). No risk-specific lens was added."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "A separate fresh judge read ticket #670, the round 1 report, and the diff. It confirmed all round 1 findings F1-F6 are resolved, reproduced installed effect@3.21.2 behavior showing Effect.gen throw yields Failure with Die cause while Effect.tryPromise rejection yields Failure with Fail cause, confirmed the new waitlist test passes for both at line 112 and returns early at line 113 on Die, accepted F7 as low/fix confidence high, rejected none, and returned partial/revise confidence 92."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected findings: none (0). Only one round-2 lens finding was reported and it was independently reproduced by the judge."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Behavior lens found 0 findings. F1 rejects slash-bearing emails and maps waitlist path errors, F2 skips revalidation only for signup POSTs while preserving GET/undefined default revalidation, F3-F6 test coverage matches the round 1 amendment, shared feature extraction and home behavior are unchanged, and scope is limited to the approved F1 exception in packages/db."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture lens found 0 findings. Shared feature boundary is clean, route action and shouldRevalidate exports are wired consistently on all five routes, action remains in a server-only module, revalidation helper is client-safe and matches React Router 8.3.1 formMethod normalization, addToWaitlist constructs the document reference inside Effect.tryPromise, and UI composition follows primitive-first rules."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted F7: packages/db/src/newsletter-waitlist.test.ts:112-115 checks exit._tag Failure but then returns early for any non-Fail cause, so a regression that turns a synchronous doc path error into an Effect defect (Failure with Die cause) still passes while skipping the error-type and message assertions. The older unsubscribe test has the same copied shape at lines 235-237."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "pass",
+      "evidence": "Security lens found 0 findings. Slash variants are rejected without writes after Trim; addToWaitlist maps synchronous path errors to the existing error result; all five routes expose the same public signup action with React Router CSRF protection; analytics remains payload-free; no secrets, dependencies, or DOM injection changes; non-slash invalid document IDs still fail safely to the generic storage error."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits (0). All four required lenses and the judge ran in fresh contexts against the approved ticket #670 and its round 1 amendment."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F7",
+      "severity": "low",
+      "summary": "Disposition: fix. Route: write-spec, then implement-ticket and fresh review. Assert the failure cause tag before narrowing and reading the error: add expect(exit.cause._tag).toBe(\"Fail\") after the Failure assertion in the new waitlist persistence test, and apply the same assertion to the older unsubscribe failure test if touched. This makes Failure with Die or Interrupt fail instead of passing through the early return.",
+      "evidence": "packages/db/src/newsletter-waitlist.test.ts:112-115 checks expect(exit._tag).toBe(\"Failure\") then returns early when exit._tag !== \"Failure\" || exit.cause._tag !== \"Fail\". Judge reproduced effect@3.21.2 behavior: synchronous throw inside Effect.gen yields Failure with cause Die; Effect.tryPromise rejection yields Failure with cause Fail. Both pass the first assertion and a Die cause exits through the early return. The older unsubscribe test shares the same shape at lines 235-237.",
+      "location": "packages/db/src/newsletter-waitlist.test.ts:112-115, packages/db/src/newsletter-waitlist.test.ts:235-237"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Ticket #670 and its approved round 1 amendment are the approved spec for this change.",
+      "impact": "low",
+      "validation": "Chris approved following the round 1 recommendation on 2027-01-02; issue #670 body contains the amendment."
+    },
+    {
+      "text": "F7 is a test-only change inside approved behavior and scope.",
+      "impact": "low",
+      "validation": "Fix only edits test assertions in packages/db/src/newsletter-waitlist.test.ts; production code unchanged."
+    },
+    {
+      "text": "The judge did not rerun full lint, typecheck, or test suites; implementation recorded full verification at round 2 head.",
+      "impact": "low",
+      "validation": "Pre-fix verification recorded pnpm lint 9 tasks, pnpm typecheck 12 tasks, pnpm test -- --concurrency=2 12 tasks (web 107 files / 893 tests, scripts 128 tests), web build passed, git diff --check clean."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses ran round 2 and a separate judge reproduced F7 against installed effect@3.21.2; all round 1 findings F1-F6 were verified resolved. Residual risk: only one test assertion line remains to tighten. What would raise confidence: apply the F7 assertion and run a fresh round 3 review plus full checks.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "One low-severity test-only fix finding F7 with no block or escalate disposition, no missing audits, and confidence 92 above the default threshold. This is within the three-round fix cap; round 3 is next."
+    ]
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.confidence": 92,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

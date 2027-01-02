@@ -62,11 +62,12 @@ export class UnsubscribeWaitlistError extends Data.TaggedError("UnsubscribeWaitl
 
 export function addToWaitlist(scopedDb: ScopedDb, email: string) {
   const normalizedEmail = normalizeNewsletterEmail(email);
-  const userRef = scopedDb.scopedCollection(WAITLIST_COLLECTION).doc(normalizedEmail);
 
   return Effect.tryPromise({
     catch: (error) => new Error(`Failed to add to waitlist: ${error}`),
     try: async () => {
+      const userRef = scopedDb.scopedCollection(WAITLIST_COLLECTION).doc(normalizedEmail);
+
       await userRef.set({
         email: normalizedEmail,
         isWaitlisted: true,

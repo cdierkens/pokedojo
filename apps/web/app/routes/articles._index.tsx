@@ -6,8 +6,12 @@ import { type LoaderFunctionArgs } from "react-router";
 import { data, Link, useLoaderData } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
+import { NewsletterSignupPanel } from "~/features/newsletter/NewsletterSignupPanel";
 import { parseArticleFile } from "~/lib/frontmatter";
 import { buildMeta, SITE_URL } from "~/lib/meta";
+
+export { newsletterSignupAction as action } from "~/features/newsletter/newsletter-signup-action.server";
+export { newsletterSignupShouldRevalidate as shouldRevalidate } from "~/features/newsletter/newsletter-signup-revalidation";
 
 interface ArticleMeta {
   category: string;
@@ -119,6 +123,10 @@ export default function ArticlesIndex() {
             <P>Articles will appear here once they are added to the content directory.</P>
           </div>
         )}
+
+        <section aria-labelledby="newsletter-heading" className="mt-16">
+          <NewsletterSignupPanel />
+        </section>
       </main>
     </div>
   );

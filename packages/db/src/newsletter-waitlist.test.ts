@@ -1,3 +1,4 @@
+import { Firestore } from "@google-cloud/firestore";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
@@ -90,6 +91,30 @@ describe("newsletter waitlist persistence", () => {
     expect(fake.setCalls[0]?.id).toBe("trainer@example.com");
     expect(fake.setCalls[0]?.data.email).toBe("trainer@example.com");
     expect(fake.setCalls[0]?.data.isWaitlisted).toBe(true);
+  });
+
+  it("maps a synchronous waitlist document path error to an Effect failure", async () => {
+    const firestore = new Firestore({ projectId: "test" });
+    const scopedDb: ScopedDb = {
+      db: firestore,
+      environment: "dev",
+      scopedCollection: (name) => {
+        const base = firestore.collection(name);
+        return {
+          doc: (id) => base.doc(id),
+          where: (fieldPath, opStr, value) => base.where(fieldPath, opStr, value),
+        };
+      },
+    };
+
+    const exit = await Effect.runPromiseExit(addToWaitlist(scopedDb, "a/b@example.com"));
+
+    expect(exit._tag).toBe("Failure");
+    if (exit._tag !== "Failure") return;
+    expect(exit.cause._tag).toBe("Fail");
+    if (exit.cause._tag !== "Fail") return;
+    expect(exit.cause.error).toBeInstanceOf(Error);
+    expect(String(exit.cause.error)).toContain("Failed to add to waitlist");
   });
 
   it("clears unsubscribedAt when a subscriber reactivates", async () => {
@@ -210,7 +235,9 @@ describe("newsletter waitlist persistence", () => {
     );
 
     expect(exit._tag).toBe("Failure");
-    if (exit._tag !== "Failure" || exit.cause._tag !== "Fail") return;
+    if (exit._tag !== "Failure") return;
+    expect(exit.cause._tag).toBe("Fail");
+    if (exit.cause._tag !== "Fail") return;
     expect(exit.cause.error._tag).toBe("UnsubscribeWaitlistError");
   });
 });

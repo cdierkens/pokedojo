@@ -1,8 +1,9 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Deferred, Effect } from "effect";
-import { createRoutesStub, Link } from "react-router";
-import { describe, expect, it } from "vitest";
+import { StrictMode } from "react";
+import { createRoutesStub, Link, useParams } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { NewsletterSignupResult } from "./newsletter-signup";
 
@@ -22,6 +23,10 @@ function renderForm(
 }
 
 describe("NewsletterSignupForm", () => {
+  afterEach(() => {
+    delete window.umami;
+  });
+
   it("renders a labelled email input and submit button", () => {
     renderForm(() => ({
       email: "trainer@example.com",
@@ -95,7 +100,113 @@ describe("NewsletterSignupForm", () => {
     expect(screen.queryByRole("button", { name: /subscribe/i })).not.toBeInTheDocument();
   });
 
-  it("shows an inline validation error without a success confirmation", async () => {
+  it("tracks newsletter-signup once after a successful subscription", async () => {
+    const track = vi.fn();
+    window.umami = { track };
+
+    renderForm(() => ({
+      email: "trainer@example.com",
+      status: "success",
+    }));
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/email address/i), "trainer@example.com");
+    await user.click(screen.getByRole("button", { name: /subscribe/i }));
+
+    expect(await screen.findByText(/you're subscribed/i)).toBeInTheDocument();
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track.mock.calls).toEqual([["newsletter-signup", undefined]]);
+  });
+
+  it("tracks newsletter-signup once when mounting success under StrictMode", () => {
+    const track = vi.fn();
+    window.umami = { track };
+    const Stub = createRoutesStub([
+      {
+        Component: NewsletterSignupForm,
+        id: "signup",
+        path: "/",
+      },
+    ]);
+
+    render(
+      <StrictMode>
+        <Stub
+          hydrationData={{
+            actionData: {
+              signup: { email: "trainer@example.com", status: "success" },
+            },
+          }}
+          initialEntries={["/"]}
+        />
+      </StrictMode>,
+    );
+
+    expect(screen.getByText(/you're subscribed/i)).toBeInTheDocument();
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track.mock.calls).toEqual([["newsletter-signup", undefined]]);
+  });
+
+  it("tracks each successful subscription after navigating between issues", async () => {
+    const track = vi.fn();
+    window.umami = { track };
+
+    function IssueSignup() {
+      const { editionId } = useParams();
+      const next = editionId === "one" ? "two" : "one";
+      return (
+        <>
+          <Link to={`/newsletter/${next}`}>Next issue</Link>
+          <NewsletterSignupForm />
+        </>
+      );
+    }
+
+    const Stub = createRoutesStub([
+      {
+        action: () => ({ email: "trainer@example.com", status: "success" }),
+        Component: IssueSignup,
+        path: "/newsletter/:editionId",
+      },
+    ]);
+    render(<Stub initialEntries={["/newsletter/one"]} />);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(/email address/i), "trainer@example.com");
+    await user.click(screen.getByRole("button", { name: /subscribe/i }));
+    expect(await screen.findByText(/you're subscribed/i)).toBeInTheDocument();
+    expect(track).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("link", { name: /next issue/i }));
+    await user.type(await screen.findByLabelText(/email address/i), "trainer@example.com");
+    await user.click(screen.getByRole("button", { name: /subscribe/i }));
+    expect(await screen.findByText(/you're subscribed/i)).toBeInTheDocument();
+    expect(track).toHaveBeenCalledTimes(2);
+    expect(track.mock.calls).toEqual([
+      ["newsletter-signup", undefined],
+      ["newsletter-signup", undefined],
+    ]);
+  });
+
+  it("does not track newsletter-signup when the subscription fails", async () => {
+    const track = vi.fn();
+    window.umami = { track };
+
+    renderForm(() => ({
+      error: "We couldn't subscribe you right now. Please try again in a moment.",
+      status: "error",
+    }));
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/email address/i), "trainer@example.com");
+    await user.click(screen.getByRole("button", { name: /subscribe/i }));
+
+    expect(await screen.findByText(/couldn't subscribe you/i)).toBeInTheDocument();
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("shows an inline validation error without a success confirmation or tracking", async () => {
+    const track = vi.fn();
+    window.umami = { track };
+
     renderForm(() => ({
       error: "Enter a valid email address.",
       status: "invalid",
@@ -106,6 +217,7 @@ describe("NewsletterSignupForm", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Enter a valid email address.");
     expect(screen.queryByText(/you're subscribed/i)).not.toBeInTheDocument();
+    expect(track).not.toHaveBeenCalled();
   });
 
   it("shows an inline error callout when storage fails without a success confirmation", async () => {

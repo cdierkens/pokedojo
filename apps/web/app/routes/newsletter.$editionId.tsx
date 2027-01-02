@@ -12,9 +12,13 @@ import { data, Link, useLoaderData } from "react-router";
 
 import { RouteErrorBoundary } from "~/components/route-error-boundary";
 import { findAdjacentPublishedEditions, formatEditionDate } from "~/features/newsletter/archive";
+import { NewsletterSignupPanel } from "~/features/newsletter/NewsletterSignupPanel";
 import { isDevContext } from "~/lib/feature-flags.server";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
+
+export { newsletterSignupAction as action } from "~/features/newsletter/newsletter-signup-action.server";
+export { newsletterSignupShouldRevalidate as shouldRevalidate } from "~/features/newsletter/newsletter-signup-revalidation";
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/newsletter", label: "Back to newsletter" }} />;
@@ -178,6 +182,10 @@ export default function NewsletterDetail() {
           </section>
         ))}
       </div>
+
+      <section aria-labelledby="newsletter-heading" className="mt-12">
+        <NewsletterSignupPanel />
+      </section>
 
       {previousEdition !== null || nextEdition !== null ? (
         <nav

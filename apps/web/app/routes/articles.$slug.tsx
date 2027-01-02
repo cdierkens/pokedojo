@@ -18,10 +18,14 @@ import {
   extractDecklistRefs,
   extractMarkdownCardRefs,
 } from "~/features/decklist/extractDecklistRefs";
+import { NewsletterSignupPanel } from "~/features/newsletter/NewsletterSignupPanel";
 import { parseArticleFile } from "~/lib/frontmatter";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
 import { articleJsonLd, breadcrumbJsonLd } from "~/lib/structured-data";
+
+export { newsletterSignupAction as action } from "~/features/newsletter/newsletter-signup-action.server";
+export { newsletterSignupShouldRevalidate as shouldRevalidate } from "~/features/newsletter/newsletter-signup-revalidation";
 
 interface ArticleData {
   category: string;
@@ -166,6 +170,10 @@ export default function ArticleDetail() {
             {article.content}
           </Markdown>
         </article>
+
+        <section aria-labelledby="newsletter-heading" className="mt-16">
+          <NewsletterSignupPanel />
+        </section>
 
         {/* Bottom Navigation */}
         <div className="mt-16 border-t border-border/30 pt-8">

@@ -1,5 +1,8 @@
 import { Button, Callout, Field, Input } from "@pokedojo/ui";
+import { useEffect, useRef } from "react";
 import { Form, useActionData, useNavigation } from "react-router";
+
+import { track } from "~/lib/analytics";
 
 import type { NewsletterSignupResult } from "./newsletter-signup";
 
@@ -8,6 +11,14 @@ export function NewsletterSignupForm() {
   const navigation = useNavigation();
   const isPending = navigation.state === "submitting";
   const result = isPending ? undefined : actionData;
+  const trackedResult = useRef<NewsletterSignupResult | null>(null);
+
+  useEffect(() => {
+    if (result?.status === "success" && trackedResult.current !== result) {
+      trackedResult.current = result;
+      track("newsletter-signup");
+    }
+  }, [result]);
 
   if (result?.status === "success") {
     return (

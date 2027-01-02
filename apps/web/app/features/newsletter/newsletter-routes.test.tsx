@@ -64,9 +64,18 @@ vi.mock("@pokedojo/db", async (importOriginal) => {
   };
 });
 
-const { default: NewsletterIndex, loader: indexLoader } = await import("~/routes/newsletter._index");
-const { default: NewsletterDetail, loader: detailLoader } = await import(
-  "~/routes/newsletter.$editionId"
+const {
+  action: newsletterIndexAction,
+  default: NewsletterIndex,
+  loader: indexLoader,
+} = await import("~/routes/newsletter._index");
+const {
+  action: newsletterDetailAction,
+  default: NewsletterDetail,
+  loader: detailLoader,
+} = await import("~/routes/newsletter.$editionId");
+const { newsletterSignupAction } = await import(
+  "~/features/newsletter/newsletter-signup-action.server"
 );
 const { loader: sitemapLoader } = await import("~/routes/sitemap[.]xml");
 
@@ -252,7 +261,13 @@ describe("chronological archive", () => {
     expect(featuredLink).toHaveAttribute("href", "/newsletter/2026-12-19");
 
     const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
-    expect(headings).toEqual(["Latest issue", "December 2026", "November 2026", "October 2026"]);
+    expect(headings).toEqual([
+      "Get the Dojo Dispatch",
+      "Latest issue",
+      "December 2026",
+      "November 2026",
+      "October 2026",
+    ]);
 
     const december = screen.getByRole("region", { name: "December 2026" });
     expect(within(december).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
@@ -392,6 +407,63 @@ describe("issue navigation", () => {
     for (const status of ["Sent", "Sending", "Approved", "Draft", "Unpublished"]) {
       expect(screen.queryByText(status)).not.toBeInTheDocument();
     }
+  });
+});
+
+function expectFollows(earlier: HTMLElement, later: HTMLElement) {
+  expect(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+}
+
+describe("newsletter signup placement", () => {
+  it("wires the shared signup action on newsletter routes", () => {
+    expect(newsletterIndexAction).toBe(newsletterSignupAction);
+    expect(newsletterDetailAction).toBe(newsletterSignupAction);
+  });
+
+  it("renders the signup form between the archive header and editions", async () => {
+    const Stub = createRoutesStub([
+      {
+        Component: NewsletterIndex,
+        loader: () => ({ editions: [makeEdition()], isPreview: false }),
+        path: "/newsletter",
+      },
+    ]);
+
+    render(<Stub initialEntries={["/newsletter"]} />);
+
+    const heading = await screen.findByRole("heading", { level: 1, name: "Newsletter" });
+    const signup = screen.getByRole("region", { name: /Get the Dojo Dispatch/i });
+    const latest = screen.getByRole("region", { name: /Latest issue/i });
+    expect(within(signup).getByLabelText(/email address/i)).toHaveAttribute("type", "email");
+    expect(within(signup).getByRole("button", { name: /subscribe/i })).toBeInTheDocument();
+    expectFollows(heading, signup);
+    expectFollows(signup, latest);
+  });
+
+  it("renders the signup form after issue content and before issue navigation", async () => {
+    const Stub = createRoutesStub([
+      {
+        Component: NewsletterDetail,
+        loader: () => ({
+          edition: makeEdition(),
+          isPreview: false,
+          nextEdition: makeEdition({ id: "2026-12-26" }),
+          previousEdition: makeEdition({ id: "2026-12-12" }),
+        }),
+        path: "/newsletter/:editionId",
+      },
+    ]);
+
+    render(<Stub initialEntries={["/newsletter/2026-12-19"]} />);
+    await screen.findByRole("heading", { level: 1 });
+
+    const content = screen.getByText("Meta blurb.");
+    const signup = screen.getByRole("region", { name: /Get the Dojo Dispatch/i });
+    const navigation = screen.getByRole("navigation", { name: /Issue navigation/i });
+    expect(within(signup).getByLabelText(/email address/i)).toHaveAttribute("type", "email");
+    expect(within(signup).getByRole("button", { name: /subscribe/i })).toBeInTheDocument();
+    expectFollows(content, signup);
+    expectFollows(signup, navigation);
   });
 });
 
