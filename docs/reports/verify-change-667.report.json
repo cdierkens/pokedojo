@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "skill": "verify-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #667",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Ticket worktree .worktrees/fix-667-dispatch-deploy branch fix/667-dispatch-deploy was clean (`git status --porcelain --untracked-files=all` empty) at validated full commit SHA acd9d9460733b9237375a3dfebe52920f41e39bc before report commit. Review round 2 passed at confidence 88 with 0 missing audits; reviewed head was a00e5b950917840631d7d83685e09e1b00a44096 and only the evidence report commit followed."
+    },
+    {
+      "id": "command-targeted-tests",
+      "status": "pass",
+      "evidence": "`pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts` exit 0; 1 file, 8 tests passed. Includes exact deploy condition pins, dispatch none with all detect outputs true, push/mixed/omitted/explicit target scenarios, implicit direct-needs success gating, failed-check cases, and evaluator syntax rejection."
+    },
+    {
+      "id": "command-yaml-parse",
+      "status": "pass",
+      "evidence": "`ruby -ryaml -e 'YAML.load_file(ARGV[0])' .github/workflows/main.yml` exit 0."
+    },
+    {
+      "id": "command-lint",
+      "status": "pass",
+      "evidence": "`pnpm lint` exit 0; 9 workspace lint tasks successful (cached at validated head after docs-only report commits; scripts lint fresh in review-1 implementation)."
+    },
+    {
+      "id": "command-typecheck",
+      "status": "pass",
+      "evidence": "`pnpm typecheck` exit 0; 12 workspace typecheck tasks successful (scripts typecheck fresh in review-1 implementation; cached at validated head)."
+    },
+    {
+      "id": "command-test",
+      "status": "pass",
+      "evidence": "`pnpm test` exit 0; 12 tasks successful, 3611 tests passed across workspace packages (scripts 128, web 876, ingest 1184, logic 723, db 372, types 120, ui 97, ingest-framework 95, email 12, config 4)."
+    },
+    {
+      "id": "command-diff-check",
+      "status": "pass",
+      "evidence": "`git diff --check` exit 0; no whitespace errors."
+    },
+    {
+      "id": "criterion-1",
+      "status": "pass",
+      "evidence": "Plan acceptance 'all three deploy conditions contain the none guard with existing clauses unchanged' is proven by exact normalized condition assertions at scripts/lib/workflow-boundaries.test.ts:437-446 and :1007-1036 plus targeted 8/8 pass. main.yml:186, :236, :276 each require github.event.inputs.deploy_target != 'none' while preserving ref, check, dependency, and target clauses."
+    },
+    {
+      "id": "criterion-2",
+      "status": "pass",
+      "evidence": "Plan acceptance 'dispatch deploy_target=none with all detect outputs true skips all three deploy jobs despite missing-before context' is proven by Test A at scripts/lib/workflow-boundaries.test.ts:1039-1048; targeted suite confirms infra, web, and ingest all evaluate false. Non-deploy checks and Success gate are unchanged and targeted structural tests pin them."
+    },
+    {
+      "id": "criterion-3",
+      "status": "pass",
+      "evidence": "Plan acceptance 'push change detection and explicit deploy_target values keep existing behavior' is proven by scenario table at scripts/lib/workflow-boundaries.test.ts:1050-1152 covering push all true, mixed web-only true, all false, omitted target, explicit all/infra/web/ingest, and typecheck failure; target tests 8/8 pass."
+    },
+    {
+      "id": "criterion-4",
+      "status": "pass",
+      "evidence": "Plan acceptance 'required check failures still block deploy-web/ingest and implicit success gating is modeled' is proven by failed typecheck scenarios including scenario 13 with outputs.infra=true expecting deploy-infra false and scenario 14 with failed e2e expecting deploy-infra true while web false. Review round 2 confirmed direct-needs implicit gate implementation."
+    },
+    {
+      "id": "criterion-5",
+      "status": "pass",
+      "evidence": "Plan acceptance 'no changes to deploy steps, permissions, check jobs, Success gate, release.yml, deploy-infra.yml; release contract documents none behavior' is proven by diff scope (main.yml condition lines, boundary test, release.md sentence plus docs artifacts) and review/security lens; release.yml, deploy-infra.yml, permissions, and check jobs unchanged."
+    },
+    {
+      "id": "manual-qa",
+      "status": "pass",
+      "evidence": "Ticket #667 has two inherently post-merge manual QA items: controlled workflow_dispatch with deploy_target=none showing all three deploy jobs skipped and non-deploy checks green, and next normal main push still deploying affected services. Chris accepted deferring both items to release and follow-up on 2027-01-01 ('Accepted'). Expected steps remain in the ticket checklist for release/follow-up execution."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Chris accepted deferral of the two post-merge manual QA items to release-change and production-follow-up.",
+      "impact": "medium",
+      "validation": "Deferral accepted in direct conversation on 2027-01-01 ('Accepted'); expected dispatch and next-push checks remain recorded on ticket #667."
+    },
+    {
+      "text": "The test-only evaluator advisory from review round 2 is optional and does not affect production behavior or validation pass.",
+      "impact": "low",
+      "validation": "Review round 2 passed with F1 low/advisory; exact normalized assertions remain primary structural guard."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review round 2 passed at confidence 88 with 0 missing audits. All required commands passed at validated head acd9d9460733b9237375a3dfebe52920f41e39bc: targeted 8/8, YAML parse, lint 9 tasks, typecheck 12 tasks, full 3611-test suite, diff check. Human accepted post-merge manual QA deferral. Missing audits: none. Residual risks: optional scenario 14 advisory and live controlled dispatch/next main push behavior observed only after merge. What would raise confidence: release run confirms main CI green, controlled deploy_target=none dispatch skips all three deploy jobs, and next main push deploys affected services as expected."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "verify.checks_run": 13,
+    "verify.checks_failed": 0,
+    "verify.criteria_total": 5,
+    "verify.criteria_verified": 5,
+    "verify.manual_qa_required": 0,
+    "verify.confidence": 93,
+    "verify.audits_missing": 0
+  }
+}
