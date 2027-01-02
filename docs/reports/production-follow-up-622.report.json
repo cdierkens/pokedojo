@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "skill": "production-follow-up",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #622",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-evidence",
+      "status": "pass",
+      "evidence": "docs/reports/release-change-622.report.json is pass/proceed at confidence 88 with 0 findings and 0 missing audits (merged on main). Released CI-only change via PR #652 squash merge 443e4ca8fe9cb2c642d967ec1c81dbc495866826, no production tag or image release. Follow-up window started 2027-01-01T06:06:13Z after Main CI attempt 2 with the unrelated E2E failure accepted and tracked in #653; 24-hour minimum ended 2027-01-02T06:06:13Z, extended until the next deploy-matching merge or explicit acceptance."
+    },
+    {
+      "id": "post-release-checks",
+      "status": "pass",
+      "evidence": "Checked at 2027-01-02T06:20Z. #622 merge Main CI run 53089193419 remains as recorded: Build and Smoke success, deploy jobs skipped, E2E failure tracked by #653. #653 fix merged as c6b0cde (PR #654); Main CI run 53103880516 completed success at 2027-01-01T07:06:20Z with E2E Tests, Success, and Deploy Web green. 16 Main CI runs and 17 PR CI runs created since window start were checked: all 33 Build and Smoke jobs succeeded (0 failures, durations 43-63s, average 54.2s), and every Main CI deploy job was success or skipped with zero deploy failures. First deploy-matching merge #653 deployed dev web cleanly; later deploy jobs for #623, #624, #625, #632, and #672 succeeded. No v* tag or Release run was triggered by #622; the separate v0.23.0 release run 53251702936 on 79b9262 succeeded with production at pokedojo-web-prod-00064-p9m serving web:v0.23.0, and /, /release-notes, /newsletter, /toolbelt/card-search, /sitemap.xml all return 200. Dev is Ready on pokedojo-web-dev-00277-c9m and ingest is Ready on pokedojo-ingest-00325-g4h."
+    },
+    {
+      "id": "success-signals",
+      "status": "pass",
+      "evidence": "Build and Smoke is required by PR CI and Main CI and the controlled failing-gate proof was recorded in the release. Across the follow-up window all 33 Build and Smoke runs passed and every Main CI run after the accepted #653 failure completed success with Success green. The first subsequent deploy-matching merge deployed cleanly and all later deploy jobs succeeded or were correctly skipped. No tag or release workflow was caused by #622; the later independent v0.23.0 release succeeded and production smoke routes are 200."
+    },
+    {
+      "id": "health-signals",
+      "status": "pass",
+      "evidence": "No build/smoke flakiness observed: 33/33 jobs success across 16 Main CI and 17 PR CI runs in the window, 43-63s duration. No deploy failures and no rollback needed. Cloud Run services pokedojo-web-prod, pokedojo-web-dev, and pokedojo-ingest are Ready; production serves web:v0.23.0 as web-runtime and required public routes return 200. Tags and release history remain normal, with v0.23.0 as the only release after v0.22.3. No new production issue was found."
+    },
+    {
+      "id": "rollout",
+      "status": "pass",
+      "evidence": "PR #652 merged as 443e4ca8fe9cb2c642d967ec1c81dbc495866826. #622 changed only workflows, scripts, tests, and docs, so deploy jobs skipped at merge by design. The new build/smoke job ran on all 33 PR and Main CI runs in the window, and subsequent deploy-matching merges used the updated workflows successfully, including #653, #623, #624, #625, #632, and #672."
+    },
+    {
+      "id": "flag-cleanup",
+      "status": "pass",
+      "evidence": "No feature flags were introduced or changed; nothing to clean up."
+    },
+    {
+      "id": "linked-issues",
+      "status": "pass",
+      "evidence": "#653 was opened for the unrelated #622 merge E2E strict-locator failure and tracked to a green Main CI run: fix merged as c6b0cde, Main CI 53103880516 success with E2E Tests and Success green. #653 remains OPEN at stage:follow-up for its own window ending 2027-01-02T07:06:20Z, which does not block #622. No new production issue was found during #622 follow-up."
+    },
+    {
+      "id": "ticket-closed",
+      "status": "pass",
+      "evidence": "Ticket #622 Follow-up checklist updated with window, Main CI/#653, deploy confirmation, build/smoke stability, and report evidence. Issue closed COMPLETED at 2027-01-02T06:21:59Z; readback state CLOSED, stateReason COMPLETED, labels [bug] after removing stage:follow-up. Report written at docs/reports/production-follow-up-622.report.json on local branch docs/production-follow-up-622 (not pushed or merged; docs PR approval separate)."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The extended follow-up window condition is satisfied by the first subsequent deploy-matching merge #653 and later deploy-matching merges; no explicit human deferral acceptance is needed.",
+      "impact": "low",
+      "validation": "Main CI 53103880516 Deploy Web success; later deploy jobs all success or skipped with zero failures across 16 Main CI runs since window start."
+    },
+    {
+      "text": "v0.23.0 release run 53251702936 is an independent later production release, not caused by #622.",
+      "impact": "low",
+      "validation": "Release run 53251702936 on v0.23.0/79b9262 succeeded separately; #622 merge 443e4ca has no tag or release; production and smoke routes healthy."
+    },
+    {
+      "text": "Build and Smoke flakiness observation covers runs created from 2027-01-01T06:06:13Z to 2027-01-02T06:20Z; earlier PR runs were covered by release evidence.",
+      "impact": "low",
+      "validation": "33/33 Build and Smoke jobs success (16 Main CI, 17 PR CI) with 43-63s durations."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All #622 follow-up checks passed with no missing audits: release report pass/proceed, 24-hour window elapsed, #653 fix and green Main CI verified, deploy jobs all success or skipped, 33/33 Build and Smoke jobs success, and production/public routes healthy. #653 remains open only for its own follow-up window ending 2027-01-02T07:06:20Z. What would raise confidence: #653 follow-up closure and continued Build and Smoke stability in later runs.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "followup.window_hours": 24,
+    "followup.signals_checked": 12,
+    "followup.linked_issues": 0,
+    "followup.flags_cleaned": 0,
+    "followup.confidence": 94,
+    "followup.audits_missing": 0
+  }
+}
