@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-dispatch-deploy-none.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #667 is open, assigned to cdierkens, labeled bug, priority:P2, area:infra, and stage:spec, with ## Source artifact set to None. Approved plan docs/plans/2027-01-01-dispatch-deploy-none.md has status active after Chris approved it on 2027-01-01 ('approve'). Plan challenge round 1 is pass/proceed at confidence 90 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-plan-2027-01-01-dispatch-deploy-none-round-1.report.json. No prior spec existed for this plan or ticket."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Latest plan challenge is docs/reports/challenge-artifact-plan-2027-01-01-dispatch-deploy-none-round-1.report.json with outcome pass, recommendation proceed, challenge.confidence 90, challenge.audits_missing 0, and no findings."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Read .github/workflows/main.yml, scripts/lib/workflow-boundaries.test.ts, docs/agents/release.md, docs/infrastructure.md, package manifests, scripts/eslint.config.js, packages/config/eslint.config.js, approved plan, ticket #667, and prior reports. Baseline at HEAD 5ffdbd5fe0c40ba55c2ff3b5319d32475d280259: pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts passed 5 tests. Verified exact deploy conditions at main.yml:181-189, :230-238, :269-277; allowlist at workflow-boundaries.test.ts:211-228; exact assertions at :781-815; release contract at release.md:10-26; and ESLint bans on type assertions, any, try/catch, and throw."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec defines exact changes to three files: .github/workflows/main.yml deploy-infra, deploy-web, and deploy-ingest conditions with github.event.inputs.deploy_target != 'none' after the main-ref guard; scripts/lib/workflow-boundaries.test.ts allowlist and exact-condition updates plus a flat-context expression evaluator and three new tests; docs/agents/release.md one-sentence manual dispatch note. Exact normalized condition strings, YAML block shape for deploy-infra, and guard placement for deploy-web/deploy-ingest are specified. No other workflow, step, permission, check, release, or detection change is allowed."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec lists 12 exact test cases covering updated normalized conditions; dispatch none with all detect outputs true evaluating all deploy jobs false; push all true, mixed push web-only true, and push all false; omitted dispatch target; dispatch all/infra/web/ingest with detect outputs false; typecheck failure blocking web and ingest; and evaluator rejection of unknown calls, always arguments, unterminated strings, unknown characters, and trailing tokens. Red-phase expectation is 4 failures and 4 passes before the workflow edit, then 8 passing tests in workflow-boundaries.test.ts after implementation."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec lists exact commands: pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts (8 tests after implementation), ruby -ryaml -e 'YAML.load_file(ARGV[0])' .github/workflows/main.yml, pnpm lint, pnpm typecheck, pnpm test, git diff --check, and post-merge gh workflow run main.yml --ref main -f deploy_target=none plus run/job readback and next main push confirmation."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Spec translates the approved plan into exact condition strings, test helper constraints, test cases, and verification commands. It does not decide changes to detect-changes, deploy steps, permissions, explicit target OR semantics, omitted-target dispatch, release protections, or omitted dispatch input behavior; all match the plan or are listed as stop points."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "A test-local evaluator with no unary ! and strict failure through expect.fail can evaluate the exact deploy condition syntax without new dependencies or lint violations.",
+      "impact": "medium",
+      "validation": "Spec Test C covers negative parser cases and Test B covers push/explicit target truth tables; repository lint/typecheck/test commands are required."
+    },
+    {
+      "text": "The actual controlled deploy_target=none dispatch and next normal main push can only be verified after approved release.",
+      "impact": "medium",
+      "validation": "Spec verification includes post-merge dispatch and job readback commands plus ticket manual QA and follow-up."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Spec challenge round 2 passed all 10 spec checklist checks at confidence 92 with 0 findings and 0 missing audits after round-1 findings F1-F3 were fixed. Missing audits: none. Residual risks are implementation execution, lint-compliant evaluator code, and post-merge live workflow confirmation. What would raise confidence: green 8-test workflow-boundaries suite, pnpm lint/typecheck/test, YAML parse, controlled deploy_target=none dispatch skipping all three deploy jobs, and next main push deploying affected services."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Spec approved by Chris on 2027-01-01 in direct conversation ('approved') after the human decision overview and round 2 check pass."
+    ]
+  },
+  "metrics": {
+    "spec.test_cases": 12,
+    "spec.touchpoints": 3,
+    "spec.confidence": 92,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}
