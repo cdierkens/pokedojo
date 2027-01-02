@@ -110,7 +110,9 @@ describe("newsletter waitlist persistence", () => {
     const exit = await Effect.runPromiseExit(addToWaitlist(scopedDb, "a/b@example.com"));
 
     expect(exit._tag).toBe("Failure");
-    if (exit._tag !== "Failure" || exit.cause._tag !== "Fail") return;
+    if (exit._tag !== "Failure") return;
+    expect(exit.cause._tag).toBe("Fail");
+    if (exit.cause._tag !== "Fail") return;
     expect(exit.cause.error).toBeInstanceOf(Error);
     expect(String(exit.cause.error)).toContain("Failed to add to waitlist");
   });
@@ -233,7 +235,9 @@ describe("newsletter waitlist persistence", () => {
     );
 
     expect(exit._tag).toBe("Failure");
-    if (exit._tag !== "Failure" || exit.cause._tag !== "Fail") return;
+    if (exit._tag !== "Failure") return;
+    expect(exit.cause._tag).toBe("Fail");
+    if (exit.cause._tag !== "Fail") return;
     expect(exit.cause.error._tag).toBe("UnsubscribeWaitlistError");
   });
 });
