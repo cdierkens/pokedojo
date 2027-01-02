@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "fix/667-dispatch-deploy",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed full commit SHA c0c44056fe268b83a60d63e257462b3a452e6300 on branch fix/667-dispatch-deploy at .worktrees/fix-667-dispatch-deploy against origin/main f59408b40971a43023cf92f4b9a8753e0664f7c8. git status --porcelain --untracked-files=all was clean before review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four required lenses ran in fresh contexts: behavior and plan conformance (no findings, high confidence), architecture and maintainability (one candidate finding), tests and edge cases (no findings, independently reran targeted 8/8), security and data safety (no findings)."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate judge reviewed the diff, ticket, active plan and spec, challenge reports, and all lens reports. It accepted one architecture finding as F1 low severity with fix disposition, confidence 0.85, overall review confidence 88, verdict revise/partial. No block or escalate disposition."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No lens findings were rejected. Behavior, security, and tests lenses offered no findings; the architecture lens's sole finding was accepted."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Behavior lens confirmed all three guards at main.yml:186, :236, :276, dispatch none skipping regardless of detect outputs, push and explicit/omitted target behavior preserved, check gates and Success unchanged, docs sentence matching spec, and scope limited to the three intended files plus plan/spec/reports."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Accepted F1: test-local evaluator at scripts/lib/workflow-boundaries.test.ts:153-229 evaluates raw job if expressions but omits GitHub's implicit success() gate for deploy-infra, which has needs [typecheck, lint, unit-test, detect-changes] and no status function. A future failed-check scenario with outputs.infra true could assert true while GitHub skips the job."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "Tests lens confirmed targeted workflow-boundaries suite passes 8/8, exact strings in both ALLOWED_JOB_IFS and exact-condition test, scenario table covers spec cases 3-11 including mixed push and typecheck failure, Test A covers none with all outputs true, Test C covers five fail-closed syntax cases, and no test passes for the wrong reason within current scenarios."
+    },
+    {
+      "id": "concern-security",
+      "status": "pass",
+      "evidence": "Security lens confirmed job-level false if skips all deploy auth/deploy steps on none, guard is additive only, operator precedence keeps guard as top-level conjunct, main-ref guard remains first, test evaluator fails closed via expect.fail, and release/WIF/deploy-infra protections are untouched."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audits are missing. Live controlled workflow_dispatch deploy_target=none and next main push deploy confirmation remain post-merge manual QA/follow-up per ticket #667."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "location": "scripts/lib/workflow-boundaries.test.ts:153-229, :1094-1102; .github/workflows/main.yml:181-190",
+      "summary": "Disposition: fix. The test-only condition evaluator does not model GitHub Actions' implicit success() gate for deploy-infra. Trigger: evaluating deploy-infra with needs.typecheck.result='failure' and needs.detect-changes.outputs.infra='true' returns true, while GitHub skips the job because deploy-infra needs typecheck and its if has no always()/status function. Consequence: the helper can encode the opposite of production behavior for deploy-infra in future scenarios or condition edits while tests stay green, though current workflows and tests are correct and exact condition assertions still pin structure. Fix direction: apply implicit success() gating for conditions without a status function using needs.*.result, or explicitly encode and document the gate, and add a failed-check scenario with outputs.infra=true expecting deploy-infra false. This is a test-helper correction inside approved plan and spec scope; no workflow behavior change or plan/spec gap.",
+      "evidence": "main.yml:183-190 shows deploy-infra needs [typecheck, lint, unit-test, detect-changes] and condition without always(); workflow-boundaries.test.ts:226-228 returns parseOr result directly; current failed-check scenario at :1094-1102 sets outputs.infra false, so it does not expose the missing implicit gate. Judge confidence 0.85, severity low, disposition fix."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The production workflow change and current scenario tests are behaviorally correct; only the test helper's fidelity for implicit job success gating needs correction.",
+      "impact": "low",
+      "validation": "Behavior, tests, and security lenses plus judge verified the workflow guards and current scenarios; fix adds helper gating and a regression scenario."
+    },
+    {
+      "text": "Live GitHub dispatch and next-push behavior are confirmed after merge.",
+      "impact": "medium",
+      "validation": "Ticket manual QA and follow-up remain the post-merge verification."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses and a separate judge reviewed diff, active plan/spec, challenge reports, ticket, full workflow, full test file, and docs. Targeted 8/8 tests pass at reviewed head c0c44056fe268b83a60d63e257462b3a452e6300. Missing audits: none. Residual risk: the accepted low-severity evaluator fidelity fix is not yet applied, and live dispatch/next-push behavior is only observed after release. What would raise confidence: update write-spec with the implicit-success requirement, implement the evaluator gate and failed-check/outputs.infra-true scenario, rerun checks, and complete a fresh review round."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Outcome partial/revise with one low-severity fix finding, no block or escalate disposition, confidence 88 above the threshold 80, and no missing audits.",
+      "Revise routes to write-spec and implement-ticket for the test-helper fix, followed by a fresh review round; no human escalation is required."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.confidence": 88,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

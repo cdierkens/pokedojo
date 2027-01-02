@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-plan",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/plans/2027-01-01-dispatch-deploy-none.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "ticket-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #667 is open, assigned to cdierkens, labeled bug, priority:P2, area:infra, and stage:plan, with ## Source artifact set to None. The issue asks for deploy_target=none dispatch to skip Deploy Web, Deploy Ingest, and Deploy Infra while preserving push change detection and explicit targets. Worktree branch fix/667-dispatch-deploy at .worktrees/fix-667-dispatch-deploy was clean at origin/main f59408b40971a43023cf92f4b9a8753e0664f7c8 before plan artifacts. No prior plan existed for this ticket."
+    },
+    {
+      "id": "repo-research",
+      "status": "pass",
+      "evidence": "Read AGENTS.md, docs/agents/release.md, docs/agents/issue-tracker.md, docs/agents/tracker-notes.md, docs/infrastructure.md, .github/workflows/main.yml, scripts/lib/workflow-boundaries.test.ts, docs/reports/release-change-631.report.json, and ticket #667. Verified live run 53041513769 jobs and Detect Changes log show the missing-before warning and all three deploy jobs executing. Installed dependencies with pnpm install --frozen-lockfile and ran pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts: 5 tests passed at the baseline."
+    },
+    {
+      "id": "frontier-resolved",
+      "status": "pass",
+      "evidence": "No human product decision remained beyond the ticket's explicit constraints. Routine agent decisions: add github.event.inputs.deploy_target != 'none' directly to all three deploy job conditions; leave detect-changes, push behavior, explicit target OR semantics, and omitted-target dispatch unchanged; update exact condition allowlists and add scenario tests over the actual workflow expressions; document only the explicit none behavior in docs/agents/release.md. Open questions: none."
+    },
+    {
+      "id": "plan-structure",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-dispatch-deploy-none.md has frontmatter title/status active/date, Ticket, Scope and non-goals, Behavior and systems model, Approach and tradeoffs, Decisions, Rejected alternatives, Repo facts, Planning lenses (None), one vertical Slice with Value/Scope/Behavior and failure paths/Acceptance criteria/Verification/Docs updates/Depends on/Rollback or stop, Risks and stop points, and Open questions. Fresh challenge round 1 passed all 12 plan checklist checks at confidence 90 with 0 findings and 0 missing audits (docs/reports/challenge-artifact-plan-2027-01-01-dispatch-deploy-none-round-1.report.json). Chris approved the plan on 2027-01-01 in direct conversation ('approve')."
+    },
+    {
+      "id": "approach-tradeoffs",
+      "status": "pass",
+      "evidence": "Plan chooses a direct guard at each deploy boundary because it makes explicit none authoritative even when missing before-SHA context causes paths-filter to report every filter changed, while preserving push detection and all existing explicit target and dependency clauses. It records the repeated-guard risk, test-local expression evaluator scope, omitted-input non-goal, and rejected alternatives including detect-changes output changes, skipped detect-changes job, checkout fetch-depth or base changes, a new gate job, and explicit-target behavior changes."
+    },
+    {
+      "id": "glossary-adr-writes",
+      "status": "pass",
+      "evidence": "No new domain term or hard-to-reverse architecture decision required GLOSSARY.md or ADR writes. The workflow guard and tests are reversible and documented in the plan."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Adding github.event.inputs.deploy_target != 'none' is true for push events where the input is absent and suppresses only explicit none dispatches.",
+      "impact": "medium",
+      "validation": "Plan requires scenario tests for normal push change detection and explicit infra, web, ingest, and all targets; exact normalized-string assertions lock the guard."
+    },
+    {
+      "text": "The boundary test's small expression evaluator can cover the exact deploy condition syntax without adding a dependency.",
+      "impact": "low",
+      "validation": "Plan limits the evaluator to property lookups, string equality and inequality, boolean operators, parentheses, and always(), while exact YAML assertions remain primary."
+    },
+    {
+      "text": "Post-merge controlled dispatch and the next normal main-push deploy are observed after approval and release.",
+      "impact": "medium",
+      "validation": "Plan verification and ticket manual QA/follow-up require the controlled deploy_target=none dispatch and a normal main push after merge."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh challenge round 1 passed all 12 plan checklist checks at confidence 90 with 0 findings and 0 missing audits. The plan is grounded in cited workflow conditions, passing baseline boundary tests, and live run evidence. Missing audits: none. Residual risks are implementation test execution and post-merge controlled dispatch and normal push deployment confirmation. What would raise confidence: green workflow-boundaries tests after implementation, controlled deploy_target=none dispatch showing all three deploy jobs skipped, and next main push deploying affected services as expected."
+  },
+  "humanReview": {
+    "required": true,
+    "reasons": [
+      "Plan approved by Chris on 2027-01-01 in direct conversation ('approve') after the human decision overview and round 1 check pass."
+    ]
+  },
+  "metrics": {
+    "plan.slices": 1,
+    "plan.questions": 0,
+    "plan.rounds": 1,
+    "plan.confidence": 90,
+    "plan.audits_missing": 0,
+    "plan.glossary_terms": 0,
+    "plan.adrs_written": 0
+  }
+}

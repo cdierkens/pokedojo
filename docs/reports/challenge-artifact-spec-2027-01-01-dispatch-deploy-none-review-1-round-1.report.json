@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "790994adeac7064c42e43aeb270d69d84b245666",
+  "subject": "docs/specs/2027-01-01-dispatch-deploy-none-review-1.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Read the full review-1 spec (SHA-256 911557e0763e33f7cf1760298c041cd5c8d8e595d60b666d13a584688c5d8b98) against approved plan docs/plans/2027-01-01-dispatch-deploy-none.md (status active), plan challenge round-1 pass/proceed, original spec docs/specs/2027-01-01-dispatch-deploy-none.md (spec challenge round 2 pass/proceed), review report docs/reports/review-change-667-round-1.report.json (F1 low severity, disposition fix), and ticket #667. The spec carries accepted F1 within approved plan/spec scope: it adds GitHub implicit success() job-level gating using direct needs results to the test-local evaluator, adds the failed-direct-need scenario with outputs.infra=true expected deploy-infra false, and adds a non-needed e2e failure scenario to show gate scope and deploy-web explicit check behavior. No production workflow or docs requirement is dropped, and all original spec sections are inherited unchanged."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "The review-1 spec makes no new product, scope, or behavior decision. The implicit success gate is the exact test-helper correction requested by accepted review F1 and remains inside the approved plan test-local evaluator decision (plan lines 88-95, 115-128, 130-136). It leaves workflow behavior unchanged and routes back to write-plan or the human if any production workflow, release doc, production code, or workflow behavior would need to change (spec lines 81-84)."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "fail",
+      "evidence": "Most touchpoints resolve at HEAD be88399: scripts/lib/workflow-boundaries.test.ts deployContext lines 231-255, tokenizeCondition lines 95-151, evaluateDeployCondition lines 153-229, deployJobCondition lines 257-258, expectDeployOutcome lines 260-268, listOf lines 48-52, jobMap line 279, and existing Test B table lines 1023-1107. However, the spec's touchpoint list is incomplete for its own scenario 14: current deployContext hardcodes needs.e2e-test.result to success at test line 246 and accepts only deployInfraResult, deployTarget, eventName, outputs, and typecheckResult options (lines 231-237). Spec line 56 requires needs.e2e-test.result='failure', while lines 31-32 only add the detect-changes result default and keep existing overrides unchanged, and line 46 says no other context keys change. No touchpoint says to add an e2eTestResult option or how the scenario row overrides the context. Recorded as finding F1."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "fail",
+      "evidence": "The expression evaluator context remains a flat Readonly<Record<string, string | undefined>> and token/scenario shapes are otherwise clear. The interface shape for supplying needs.e2e-test.result='failure' in scenario 14 is missing: deployContext's current options type at scripts/lib/workflow-boundaries.test.ts:231-237 has no e2e override and its returned context hardcodes a success value at line 246; spec line 46 says no other context keys change, leaving the mechanism for this required context value ambiguous. Recorded as finding F1."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Review-1 spec test cases 1-12 are inherited unchanged and new cases 13-14 are exact (lines 52-56). Case 13 push with outputs.infra=true, typecheck failure, deploy-infra skipped expects all false; before the implicit gate raw deploy-infra evaluates true from outputs.infra=true, so Test B fails as claimed. Case 14 push with outputs.infra=true, e2e-test failure, deploy-infra success expects infra true and web/ingest false, proving deploy-infra's gate checks only its direct needs [typecheck, lint, unit-test, detect-changes] while deploy-web still skips on its explicit e2e clause. Existing file has 8 it blocks at lines 589, 619, 739, 872, 909, 1012, 1023, and 1109; adding table rows keeps 8. Test C syntax rejection is unchanged and still asserts expect.fail through toThrow at lines 1109-1119. The remaining mechanical ambiguity is recorded under finding F1 rather than as a missing test assertion."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Spec lines 58-75 give valid repository commands from the worktree: pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts (scripts/package.json names @pokedojo/scripts with vitest and the file exists), pnpm lint, pnpm typecheck, pnpm test, and git diff --check. The red-phase outcome at line 66 is accurate by static inspection: after adding the two scenario rows and before adding implicit gating, only Test B fails, on scenario 13's deploy-infra expectation; Test A, exact-condition tests, PR/scheduled tests, and Test C pass, giving 1 failed and 7 passed. After the helper fix all 8 pass. Commands were not executed under this static read-only check."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 77-79 declare no workflow, runtime doc, glossary, ADR, generated file, or release note changes, which matches a test-only fix; docs/agents/release.md already contains the implementation sentence at lines 26-28. Rollback at lines 81-84 reverts the test-helper change and two scenario rows and stops if production workflow, release doc, production code, or workflow behavior would change or any existing scenario outcome changes. Updating the ticket record is tracker work, not a repo doc change."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec lines 17, 21, 29-42, and 42 restrict changes to scripts/lib/workflow-boundaries.test.ts plus the review-1 spec and reports. It adds no production module, dependency, workflow change, or docs change. The helper remains test-local and dependency-free per plan Decisions line 92 and risks line 134. The added non-needed e2e scenario is within plan/spec test scope because it guards the implicit gate against over-broad direct-need handling; no work beyond approved scope is smuggled in."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None at spec lines 86-88, and stop points at lines 81-84 correctly route back to write-plan or the human if production behavior or existing scenario outcomes need to change. The missing deployContext interface detail for scenario 14 is a mechanical touchpoint defect recorded as finding F1, not a hidden product, scope, or behavior gap. No omitted design question is left unrouted."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-6 has title Make workflow_dispatch deploy_target=none skip deploy jobs, status draft, date 2027-01-01, and Supersedes docs/specs/2027-01-01-dispatch-deploy-none.md, matching filename docs/specs/2027-01-01-dispatch-deploy-none-review-1.md. Git status at HEAD be88399 shows only the new untracked review-1 spec; original pre-existing spec and dated records are not rewritten, and draft is the pre-approval state. Artifact SHA-256 is 911557e0763e33f7cf1760298c041cd5c8d8e595d60b666d13a584688c5d8b98. No prior challenge report exists for key 2027-01-01-dispatch-deploy-none-review-1, so this is round 1. docs/reports resolves to a real in-repo directory with no symlink redirect, and the destination challenge-artifact-spec-2027-01-01-dispatch-deploy-none-review-1-round-1.report.json was absent and not a symlink before writing."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-dispatch-deploy-none-review-1.md:31-41,46,56",
+      "summary": "Touchpoint/interface gap for scenario 14: the spec requires a context with needs.e2e-test.result='failure' (line 56), but its deployContext touchpoint only adds needs.detect-changes.result='success' and keeps existing overrides unchanged (lines 31-32), Data and interface shapes says no other context keys change (line 46), and current deployContext hardcodes needs.e2e-test.result to success with no e2e option (scripts/lib/workflow-boundaries.test.ts:231-255, line 246). Trigger: implementer adds scenario row 14 using the existing helper and has no specified way to set e2e failure. Consequence: implementation must choose an unstated interface change (new deployContext option) or an unstated spread override, causing avoidable ambiguity and possible rework. Fix direction: specify the exact mechanism, such as adding an optional e2eTestResult?: 'failure' | 'success' option to deployContext with default success, or explicitly specifying that scenario 14 builds its context by spreading deployContext and overriding needs.e2e-test.result, and update Data and interface shapes to match.",
+      "evidence": "scripts/lib/workflow-boundaries.test.ts:231-237 deployContext options lack e2e override; line 246 hardcodes needs.e2e-test.result to success; spec lines 31-32 update only detect-changes result and keep existing overrides unchanged; spec line 46 says no other context keys change; spec line 56 requires needs.e2e-test.result='failure'."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The checked artifact is the untracked draft docs/specs/2027-01-01-dispatch-deploy-none-review-1.md in worktree fix/667-dispatch-deploy at HEAD be88399, and status draft is correct before human spec approval.",
+      "impact": "low",
+      "validation": "git status --porcelain --untracked-files=all lists only this new spec; original spec docs/specs/2027-01-01-dispatch-deploy-none.md is unchanged."
+    },
+    {
+      "text": "This static read-only check did not run pnpm, vitest, ruby YAML parsing, or any mutating gh command; red-phase and green-phase counts were verified by reading test code, package manifest, and workflow YAML.",
+      "impact": "low",
+      "validation": "During implementation, run pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts and confirm the 1-fail/7-pass red state and 8-pass green state."
+    },
+    {
+      "text": "GitHub Actions implicit success() gating for a job without a status function checks direct needs results, and always() in deploy-web/deploy-ingest suppresses that implicit gate; live GitHub behavior is observed only after merge.",
+      "impact": "low",
+      "validation": "Post-merge controlled workflow_dispatch with deploy_target=none and the next normal main push remaining the manual QA per ticket #667."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check verified all 10 spec checklist ids against docs/specs/2027-01-01-dispatch-deploy-none-review-1.md (SHA-256 911557e0763e33f7cf1760298c041cd5c8d8e595d60b666d13a584688c5d8b98), approved plan docs/plans/2027-01-01-dispatch-deploy-none.md, original spec and challenge round-2 report, review-change round-1 report, ticket #667, .github/workflows/main.yml, scripts/lib/workflow-boundaries.test.ts, docs/agents/release.md, and scripts/package.json. Accepted review F1 is addressed in substance by implicit direct-need success gating and two scenarios, but one low-severity touchpoint/interface gap remains: scenario 14 requires needs.e2e-test.result='failure' while deployContext has no specified override. Risks left open: implementer must resolve that interface choice and add the helper without forbidden constructs, pass CI, and live controlled dispatch plus next main push behavior are confirmed only after merge. Missing audits: none. What would raise confidence: specify the e2e override mechanism, then re-run a fresh spec check and later confirm green targeted workflow-boundaries tests plus post-merge dispatch/push observations.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 1 returns revise with one low-severity finding; confidence 86 is at or above the default 80 threshold, no check is not_run, no required audit is missing, no high or critical finding exists, and no round cap applies.",
+      "Findings route to the spec producer for a mechanical touchpoint fix and fresh check; normal human spec approval still follows a passing challenge."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 86,
+    "challenge.findings_total": 1,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

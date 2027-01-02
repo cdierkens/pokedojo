@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #667 review-1",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #667 is at stage:implement for review-1 fix. Active plan docs/plans/2027-01-01-dispatch-deploy-none.md (SHA-256 ba288d8095b02f77af8c0b240069ae33ee9cc425b69fb4111880fd4421c5c752). Active review-1 spec docs/specs/2027-01-01-dispatch-deploy-none-review-1.md (SHA-256 9ebc0afbfb497cd5cbe9f6fecfaa42ebd51d37dc27b7ee33785c8f964b969536); original spec is superseded. Review round 1 accepted F1 as a low-severity test-helper fix within approved plan/spec scope. Worktree branch fix/667-dispatch-deploy was at spec review commit bdc7f067583198ee2c589eb43566d897d2253477 before the fix."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge round 1 pass/proceed confidence 90, 0 missing audits. Original spec challenge round 2 pass/proceed confidence 92. Review-1 spec challenge round 1 returned partial/revise confidence 86 for missing e2e override mechanism; fixed by specifying e2eTestResult option. Review-1 spec challenge round 2 passed all 10 checks at confidence 92 with 0 findings and 0 missing audits."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "First added deployContext e2eTestResult/detect-changes result defaults and scenarios 13-14, then ran pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts before adding implicit success gating. Result: 8 tests, 1 failed and 7 passed. The failing test was preserves push change detection and explicit deploy targets because deploy-infra evaluated true for failed typecheck with outputs.infra=true; all other tests passed. Matches spec red phase."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "After adding conditionCallsAlways and evaluateDeployJob implicit success gating over direct needs and wiring expectDeployOutcome to it, targeted workflow-boundaries suite passed 8/8. Full pnpm test passed 3611 tests across workspace packages (scripts 128, web 876, ingest 1184, logic 723, db 372, types 120, ui 97, ingest-framework 95, email 12, config 4)."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "Final pnpm lint passed 9 tasks, pnpm typecheck passed 12 tasks, pnpm test passed 12 tasks, and git diff --check passed. An intermediate lint run caught unused deployJobCondition after refactor; evaluateDeployJob now uses deployJobCondition and final checks are green. Pre-commit hook lint/typecheck passed before commit 4cc0f4e7d58d8f35dfc25e864cc5fc59f2339e38."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Review-1 implementation code head is 4cc0f4e7d58d8f35dfc25e864cc5fc59f2339e38 (test(ci): model implicit job success in deploy boundary tests) on branch fix/667-dispatch-deploy, direct child of review-1 spec commit bdc7f067583198ee2c589eb43566d897d2253477. Only this evidence-only implement report remains after the code head."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Only scripts/lib/workflow-boundaries.test.ts changed (+49/-4): deployContext gains e2eTestResult option mapped to needs.e2e-test.result and default needs.detect-changes.result success; conditionCallsAlways uses tokenizer tokens; evaluateDeployJob applies implicit success over direct needs when condition has no always(); expectDeployOutcome uses evaluateDeployJob; two scenario rows added. No .github/workflows/main.yml, docs/agents/release.md, production code, dependency, or workflow behavior change."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "GitHub job-level implicit success() suppresses status gating when a condition calls always(), and otherwise requires direct needs to succeed.",
+      "impact": "low",
+      "validation": "Scenarios 13 and 14 prove failed direct need blocks deploy-infra while failed non-needed e2e does not, and deploy-web remains blocked by its explicit e2e clause."
+    },
+    {
+      "text": "Live controlled workflow_dispatch and next main push verification remain post-merge manual QA.",
+      "impact": "medium",
+      "validation": "Ticket manual QA/follow-up remains after release."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-1 spec is active with passing challenge round 2 confidence 92 and no missing audits. Review round 1 finding F1 was fixed test-only with red-phase 1 failed/7 passed then green 8/8 targeted; full lint, typecheck, 3611-test suite, and diff checks passed. Missing audits: none. Residual risk is fresh review confirmation and post-merge live workflow observation; what would raise confidence: review round 2 pass, CI, controlled deploy_target=none dispatch skipping all three deploy jobs, and next main push deploy confirmation."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 1,
+    "implement.tests_passed": 3611,
+    "implement.files_changed": 1,
+    "implement.fix_round": 1,
+    "implement.confidence": 95,
+    "implement.audits_missing": 0
+  }
+}

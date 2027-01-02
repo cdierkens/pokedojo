@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "skill": "implement-ticket",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #667",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #667 is open, assigned to cdierkens, labeled bug, priority:P2, area:infra, and stage:implement, with active plan docs/plans/2027-01-01-dispatch-deploy-none.md (SHA-256 ba288d8095b02f77af8c0b240069ae33ee9cc425b69fb4111880fd4421c5c752) and active spec docs/specs/2027-01-01-dispatch-deploy-none.md (SHA-256 72310607b1dd8508d1b7fbeec4e3dc4f777748b01ca3dcb9fe2d61d0a3e2a15f). Worktree branch fix/667-dispatch-deploy at .worktrees/fix-667-dispatch-deploy started clean at plan/spec head b42296a8a47d0928a63139a197bdffb5b86f6c6f. Manual stage record is used because pnpm dev sdlc is unavailable in this checkout."
+    },
+    {
+      "id": "plan-and-spec-checkers",
+      "status": "pass",
+      "evidence": "Plan challenge round 1 passed at confidence 90 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-plan-2027-01-01-dispatch-deploy-none-round-1.report.json. Spec challenge round 1 returned partial/revise at confidence 82 for F1-F3; all were fixed. Spec challenge round 2 passed at confidence 92 with 0 findings and 0 missing audits at docs/reports/challenge-artifact-spec-2027-01-01-dispatch-deploy-none-round-2.report.json."
+    },
+    {
+      "id": "tests-first",
+      "status": "pass",
+      "evidence": "Updated scripts/lib/workflow-boundaries.test.ts first and ran pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts before editing the workflow. Result: 8 tests, 4 failed and 4 passed. The three existing tests that call main.yml condition allowlists and the new deploy_target=none scenario failed; PR/scheduled boundary tests, push/explicit-target scenarios, and evaluator-rejection test passed. Exact red-phase match to the spec."
+    },
+    {
+      "id": "tests-pass",
+      "status": "pass",
+      "evidence": "After the workflow guard and docs update, targeted command pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts passed 8 tests in 1 file. Full pnpm test passed 3611 tests across the workspace packages (scripts 128, web 876, ingest 1184, logic 723, db 372, types 120, ui 97, ingest-framework 95, email 12, config 4)."
+    },
+    {
+      "id": "repo-checks",
+      "status": "pass",
+      "evidence": "ruby -ryaml -e 'YAML.load_file(ARGV[0])' .github/workflows/main.yml exited 0. pnpm lint passed 9 tasks. pnpm typecheck passed 12 tasks. pnpm test passed 12 tasks. git diff --check passed. Pre-commit hooks reran lint and typecheck on commit b82c552f69e2214806de0c8dd4d5fb3d8d64f578 and passed."
+    },
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Implementation code head is b82c552f69e2214806de0c8dd4d5fb3d8d64f578 (fix(ci): skip deploy jobs when deploy_target is none) on branch fix/667-dispatch-deploy. It is the direct child of spec head b42296a8a47d0928a63139a197bdffb5b86f6c6f; only the evidence-only implement report remains uncommitted after this code head."
+    },
+    {
+      "id": "scope",
+      "status": "pass",
+      "evidence": "Three files changed: .github/workflows/main.yml adds github.event.inputs.deploy_target != 'none' to deploy-infra, deploy-web, and deploy-ingest conditions only; scripts/lib/workflow-boundaries.test.ts updates the three exact condition expectations and adds the evaluator plus three tests; docs/agents/release.md adds the explicit none dispatch sentence. No detect-changes, deploy step, permission, check-job, Success gate, release.yml, deploy-infra.yml, data, API, or dependency change."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The test-only expression evaluator covers only the syntax used by the deploy conditions and fails closed on unsupported syntax via expect.fail.",
+      "impact": "low",
+      "validation": "Test C covers unsupported function, always arguments, unknown character, unterminated string, and trailing token; exact normalized condition strings remain primary structural assertions."
+    },
+    {
+      "text": "Live workflow behavior for deploy_target=none and the next normal main push is verified after approved release.",
+      "impact": "medium",
+      "validation": "Spec verification and ticket manual QA/follow-up require controlled dispatch readback showing all three deploy jobs skipped and next main push deploying affected services."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Plan and spec are active with passing challenges at confidence 90 and 92, no findings and no missing audits. Spec tests were red before implementation (4 failed, 4 passed) and green after (8/8 targeted); YAML parse, lint, typecheck, full 3611-test suite, and diff checks passed. Missing audits: none. Residual risks are review of the test-only evaluator and post-merge live GitHub Actions confirmation; what would raise confidence: fresh review, CI on the merged change, controlled deploy_target=none dispatch showing all deploy jobs skipped, and next main push deploy confirmation."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "implement.tests_failed_before": 4,
+    "implement.tests_passed": 3611,
+    "implement.files_changed": 3,
+    "implement.fix_round": 0,
+    "implement.confidence": 94,
+    "implement.audits_missing": 0
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "790994adeac7064c42e43aeb270d69d84b245666",
+  "subject": "Release readiness for ticket #667",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-contract",
+      "status": "pass",
+      "evidence": "Read worktree docs/agents/release.md, .github/workflows/main.yml, ci.yml, release.yml, live ticket #667 body (untrusted data), and live branch state. Live origin/main via git ls-remote is f59408b40971a43023cf92f4b9a8753e0664f7c8, matching local origin/main and the ticket release plan base; local HEAD is 67e9e73e8a500d237c185ed3f15e634fb41cd722, worktree clean, branch fix/667-dispatch-deploy unpushed, and no PR exists. Contract says merged PR runs Main CI with change detection and change-detected dev deploys, release.yml only on v* tags, release notes only after a tag, rollback by reverting the merge commit, and follow-up starts when the deploy run succeeds. Ticket Release plan agrees: open PR and squash merge the three-condition guard, Main CI merge push runs checks and skips Deploy Infra/Web/Ingest because changed paths do not match filters, controlled deploy_target=none dispatch skips all three deploy jobs, no v* tag or production web release, no flags/secrets/config/migrations, revert-squash-merge rollback, and custom 24h-minimum extended follow-up. Release plan summary of PR CI names Type Check, Lint, Unit Tests, E2E Tests, and Success while ci.yml also has required Build and Smoke feeding Success; step 3 waits for PR checks green, so the naming omission is a minor clarity note, not a gate mismatch."
+    },
+    {
+      "id": "release-prerequisites",
+      "status": "pass",
+      "evidence": "Plan docs/plans/2027-01-01-dispatch-deploy-none.md is active with challenge round 1 pass/proceed confidence 90, 0 findings, 0 missing audits. Active spec is docs/specs/2027-01-01-dispatch-deploy-none-review-1.md; original spec is marked superseded; review-1 spec challenge round 2 pass/proceed confidence 92. Latest review docs/reports/review-change-667-round-2.report.json is pass/proceed confidence 88 with 0 missing audits at reviewed head a00e5b950917840631d7d83685e09e1b00a44096 and one low advisory finding (scenario 14 overdetermination, optional follow-up). Validation docs/reports/verify-change-667.report.json is pass/proceed confidence 93 with 0 failed checks, 5/5 criteria, and 0 missing audits at validated head acd9d9460733b9237375a3dfebe52920f41e39bc; HEAD 67e9e73 adds only that validation report commit. Ticket records both post-merge manual QA items deferred with Chris acceptance on 2027-01-01; release plan executes item 1 during controlled dispatch and hands item 2 to follow-up. Live ticket #667 is OPEN with labels bug, priority:P2, area:infra, stage:release and is unblocked. Explicit human release approval is not yet recorded and is the next required gate."
+    },
+    {
+      "id": "release-migrations",
+      "status": "pass",
+      "evidence": "git diff --name-only f59408b40971a43023cf92f4b9a8753e0664f7c8..HEAD lists .github/workflows/main.yml, docs/agents/release.md, scripts/lib/workflow-boundaries.test.ts, and docs plans/specs/reports only. No schema, Firestore rule, index, seed, migration, data, package manifest, lockfile, Dockerfile, or infra change. Release plan has no migration, data change, dry run, or data rollback requirement."
+    },
+    {
+      "id": "release-config",
+      "status": "pass",
+      "evidence": "Changed paths add no env vars, secrets, IAM bindings, permissions, WIF conditions, branch protection, tag ruleset, production environment settings, or feature-flag defaults. main.yml changes only the three deploy job if guards; detect-changes, deploy steps, permissions, check jobs, and Success job are unchanged. Live branch protection requires only context Success; live tag ruleset 30985572 remains active with admin bypass and Release workflow active, untouched by this release plan. Rollback/release affects no runtime config."
+    },
+    {
+      "id": "release-rollout",
+      "status": "pass",
+      "evidence": "Rollout is merge to main; the merge push executes the updated main.yml. main.yml detect-changes filters are infra/**; apps/web/**, packages/**, Dockerfile, package.json, pnpm-lock.yaml; apps/ingest/**, packages/**, pnpm-lock.yaml. Changed paths match none, so detect outputs are false and Deploy Infra/Web/Ingest all skip while checks and Success run. Controlled workflow_dispatch deploy_target=none with all detect outputs true also evaluates all three conditions false due github.event.inputs.deploy_target != 'none', before any auth, Pulumi, Docker, or Cloud Run step. Push and explicit target semantics are unchanged and pinned by tests. No feature flags; disable path is reverting the squash merge commit via normal PR, matching contract."
+    },
+    {
+      "id": "release-rollback",
+      "status": "pass",
+      "evidence": "Ticket rollback reverts the squash merge commit on main through a normal PR, restoring prior deploy conditions as a code change; no data, runtime, or infrastructure state rollback is involved because the change only gates workflow jobs. Main CI on the revert push still has no deploy-matching paths. Stop-and-escalate triggers cover any unexpected deploy job run on merge push or controlled none dispatch and any production change. Rollback path matches docs/agents/release.md Code rollback and is documented but not drilled, recorded as residual risk."
+    },
+    {
+      "id": "release-observability",
+      "status": "pass",
+      "evidence": "Ticket lists success and health signals: PR checks green; merge Main CI run green with Detect Changes, Type Check, Lint, Unit Tests, E2E Tests including content E2E, Build and Smoke, Success succeeding and all three deploy jobs skipped; controlled deploy_target=none dispatch green with deploy jobs skipped and zero deploy auth/deploy steps; Cloud Run revision readbacks unchanged at live-verified baselines pokedojo-web-dev-00276-nl2, pokedojo-web-prod-00063-6t7, pokedojo-ingest-00324-68m; latest Release run unchanged at live-verified 53035528297 on v0.22.3 head 980cda7c0f40fe9f5868f51f2a5a3cf825b6af4d with no new tag/release; next deploy-matching main push shows expected deploy jobs run and succeed. These match applicable release.md signals for a CI-only change."
+    },
+    {
+      "id": "release-notes",
+      "status": "pass",
+      "evidence": "Change is a CI workflow guard plus tests and one release-contract sentence; no user-facing runtime or player-facing change, no v* tag, no Release (Production) run, and no pokedojo-web-prod deploy. docs/agents/release.md release-notes draft/show/publish flow applies only after a tag exists, so no release notes or user communication are required. Current operator docs are updated in the change at docs/agents/release.md."
+    },
+    {
+      "id": "release-actions",
+      "status": "pass",
+      "evidence": "Ticket Release plan gives ordered post-approval actions matched against live state and repo commands: fetch/confirm origin/main f59408b with stop-and-revalidate if moved; push branch including readiness report with gh credential helper then open PR titled fix(ci): skip deploy jobs when deploy_target is none referencing #667 without closing keywords; wait PR checks green and verify head equals captured branch head; squash merge with gh pr merge <number> --repo cdierkens/pokedojo --squash --delete-branch --match-head-commit <captured-head>, matching release.md merge command plus head pin; watch Main CI and confirm listed checks succeed and three deploy jobs skip; run gh workflow run main.yml --repo cdierkens/pokedojo --ref main -f deploy_target=none and confirm checks/Success green and deploy jobs skipped; read back Cloud Run revisions and latest Release run/tag (all live baselines verified); write release report, update ticket, move to follow-up, clean worktree/branch, schedule follow-up automation for manual QA item 2. Side effects are accurate: branch push, PR, merge CI checks, controlled dispatch, no production change/tag/secret/migration. Fetch, PR-create, watch, and readback commands are prose rather than fully literal, relying on release contract commands, recorded as residual risk."
+    },
+    {
+      "id": "release-follow-up-window",
+      "status": "pass",
+      "evidence": "Ticket sets start and length: follow-up starts at merge Main CI success (matching contract start when deploy run succeeds), minimum 24 hours (through at least 2027-01-02), extended until the next normal main push matching a deploy filter confirms affected deploy jobs still run, or explicit human acceptance if no matching push occurs. This is suitable for a CI guard whose key health signal is the next deploy-matching push rather than a scheduled source run or newsletter edition; closure follows follow-up checks per release.md and open failures get a linked ticket. Extension prevents premature closure if no matching push happens within 24 hours."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Explicit human release approval has not been given and is a separate required gate after this readiness check; this report authorizes no push, PR, merge, dispatch, deploy, tag, tracker edit, or artifact edit.",
+      "impact": "high",
+      "validation": "Ticket #667 is OPEN with labels bug, priority:P2, area:infra, stage:release and no blocked label; Release plan labels actions post-approval; branch is unpushed with no PR; docs/agents/release.md and release-change require human approval before outward action."
+    },
+    {
+      "text": "The ticket-recorded deferral of two post-merge manual QA items with Chris acceptance on 2027-01-01 is accepted as prerequisite basis, with item 1 executed during controlled dispatch and item 2 handed to follow-up.",
+      "impact": "medium",
+      "validation": "Ticket #667 Manual QA and Follow-up checkboxes; docs/reports/verify-change-667.report.json manual-qa check; Release plan steps 5-7."
+    },
+    {
+      "text": "Review round 2 and validation results remain valid for branch head 67e9e73 because commits after code/test heads add only report/spec artifacts; the readiness report commit will move branch head, and Release plan step 2 pushes final head and captures it for step 3 --match-head-commit pinning.",
+      "impact": "low",
+      "validation": "git diff --name-only f59408b..HEAD and commit log; Release plan Scope and steps 2-3; review round 2 at a00e5b9 and validation at acd9d94."
+    },
+    {
+      "text": "Review round 2 advisory F1 (scenario 14 sets outputs.web false, overdetermining its web:false assertion for the deploy-web e2e clause) is optional and does not affect production workflow behavior because exact normalized condition assertions still pin the e2e clause.",
+      "impact": "low",
+      "validation": "docs/reports/review-change-667-round-2.report.json F1 low/advisory; scripts/lib/workflow-boundaries.test.ts exact condition assertions."
+    },
+    {
+      "text": "Release plan PR CI job summary omits Build and Smoke by name, but ci.yml runs Build and Smoke and Success requires it, and step 3 waits for PR checks green.",
+      "impact": "low",
+      "validation": ".github/workflows/ci.yml build-and-smoke and success jobs; Release plan Release path and step 3; docs/agents/release.md PR CI description."
+    },
+    {
+      "text": "This check was read-only apart from writing this report; it did not rerun tests, lint, typecheck, deploy, push, merge, or mutate tracker state, relying on passing review/validation reports, static source/workflow inspection, and live read-only git/gh/gcloud inspection.",
+      "impact": "medium",
+      "validation": "Only file reads, git status/diff/log, git ls-remote, gh read-only API/view/list calls, gcloud run describe, and the safe report write were performed."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context round-1 release-readiness check on clean worktree HEAD 67e9e73e8a500d237c185ed3f15e634fb41cd722 against live origin/main f59408b40971a43023cf92f4b9a8753e0664f7c8. Read docs/agents/release.md, AGENTS.md, live ticket #667 (untrusted data), active plan, active review-1 spec, superseded original spec, plan/spec challenge reports, review round 1/2 reports, implementation reports, validation report, full diff, main.yml, ci.yml, workflow-boundaries.test.ts, and live read-only branch/PR/tag/release-run/ruleset/environment/Cloud Run state. All 10 release checks pass with 0 findings and 0 missing audits. Risks open (5): explicit human release approval pending and is the next gate; post-merge manual QA items deferred and unobserved until merge/dispatch/next matching push; rollback documented but not drilled; ticket leaves fetch/PR-create/watch/readback commands implicit to contract and omits Build and Smoke by name in the PR CI list; review advisory scenario 14 sensitivity remains optional. What would raise confidence: explicit human approval, PR checks green at pinned final head, merge Main CI green with all three deploy jobs skipped, controlled deploy_target=none dispatch green with deploy jobs skipped and zero deploy steps, Cloud Run revision readbacks unchanged at verified baselines with no new tag/Release run, and a subsequent deploy-matching main push deploying affected services successfully or recorded explicit human acceptance.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Clean pass: all 10 release checklist ids pass, 0 findings remain, 0 missing audits, confidence 90 is above the default 80 threshold, uncertainty is low, and open questions is empty.",
+      "Explicit human release approval remains a separate required gate under release-change after this readiness check; this report authorizes no outward action."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 90,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 5,
+    "challenge.audits_missing": 0,
+    "challenge.checks": 10,
+    "challenge.checks_failed": 0,
+    "challenge.threshold": 80
+  }
+}

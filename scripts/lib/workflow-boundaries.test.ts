@@ -73,6 +73,227 @@ const normalizeCondition = (value: unknown): string => {
   return normalizeWhitespace(text).replace(/\(\s+/gu, "(").replace(/\s+\)/gu, ")");
 };
 
+type ConditionToken =
+  | { type: "identifier"; value: string }
+  | { type: "lparen" }
+  | { type: "operator"; value: "!=" | "&&" | "==" | "||" }
+  | { type: "rparen" }
+  | { type: "string"; value: string };
+
+type ConditionValue = boolean | string | undefined;
+
+type DeployConditionContext = Readonly<Record<string, string | undefined>>;
+
+type DeployJobId = "deploy-infra" | "deploy-ingest" | "deploy-web";
+
+interface DeployOutcome {
+  infra: boolean;
+  ingest: boolean;
+  web: boolean;
+}
+
+const tokenizeCondition = (condition: string): ConditionToken[] => {
+  const tokens: ConditionToken[] = [];
+  let index = 0;
+  while (index < condition.length) {
+    const char = condition[index];
+    if (/\s/u.test(char)) {
+      index += 1;
+      continue;
+    }
+    if (condition.startsWith("&&", index)) {
+      tokens.push({ type: "operator", value: "&&" });
+      index += 2;
+      continue;
+    }
+    if (condition.startsWith("||", index)) {
+      tokens.push({ type: "operator", value: "||" });
+      index += 2;
+      continue;
+    }
+    if (condition.startsWith("==", index)) {
+      tokens.push({ type: "operator", value: "==" });
+      index += 2;
+      continue;
+    }
+    if (condition.startsWith("!=", index)) {
+      tokens.push({ type: "operator", value: "!=" });
+      index += 2;
+      continue;
+    }
+    if (char === "(") {
+      tokens.push({ type: "lparen" });
+      index += 1;
+      continue;
+    }
+    if (char === ")") {
+      tokens.push({ type: "rparen" });
+      index += 1;
+      continue;
+    }
+    if (char === "'") {
+      const end = condition.indexOf("'", index + 1);
+      if (end === -1) expect.fail(`Unterminated string in condition: ${condition}`);
+      tokens.push({ type: "string", value: condition.slice(index + 1, end) });
+      index = end + 1;
+      continue;
+    }
+    if (/[A-Za-z_]/u.test(char)) {
+      let end = index + 1;
+      while (end < condition.length && /[A-Za-z0-9_.-]/u.test(condition[end])) end += 1;
+      tokens.push({ type: "identifier", value: condition.slice(index, end) });
+      index = end;
+      continue;
+    }
+    expect.fail(`Unexpected character '${char}' at position ${index} in condition: ${condition}`);
+  }
+  return tokens;
+};
+
+const evaluateDeployCondition = (condition: string, context: DeployConditionContext): boolean => {
+  const tokens = tokenizeCondition(condition);
+  let position = 0;
+
+  const peek = (): ConditionToken | undefined => tokens[position];
+  const advance = (): ConditionToken | undefined => {
+    const token = tokens[position];
+    position += 1;
+    return token;
+  };
+  const isOperator = (
+    token: ConditionToken | undefined,
+    value: "!=" | "&&" | "==" | "||",
+  ): boolean => token?.type === "operator" && token.value === value;
+  const toBoolean = (value: ConditionValue): boolean =>
+    typeof value === "string" ? value.length > 0 : value === true;
+
+  function parseOr(): boolean {
+    let result = parseAnd();
+    while (isOperator(peek(), "||")) {
+      position += 1;
+      const right = parseAnd();
+      result = result || right;
+    }
+    return result;
+  }
+
+  function parseAnd(): boolean {
+    let result = toBoolean(parseComparison());
+    while (isOperator(peek(), "&&")) {
+      position += 1;
+      const right = toBoolean(parseComparison());
+      result = result && right;
+    }
+    return result;
+  }
+
+  function parseComparison(): ConditionValue {
+    const left = parsePrimary();
+    if (isOperator(peek(), "==")) {
+      position += 1;
+      return left === parsePrimary();
+    }
+    if (isOperator(peek(), "!=")) {
+      position += 1;
+      return left !== parsePrimary();
+    }
+    return left;
+  }
+
+  function parsePrimary(): ConditionValue {
+    const token = advance();
+    if (token === undefined) expect.fail(`Unexpected end of condition: ${condition}`);
+    if (token.type === "string") return token.value;
+    if (token.type === "lparen") {
+      const value = parseOr();
+      const closing = advance();
+      if (closing?.type !== "rparen") expect.fail(`Expected ')' in condition: ${condition}`);
+      return value;
+    }
+    if (token.type === "identifier") {
+      if (peek()?.type === "lparen") {
+        if (token.value !== "always") expect.fail(`Unsupported function '${token.value}' in condition: ${condition}`);
+        position += 1;
+        const closing = advance();
+        if (closing?.type !== "rparen") expect.fail(`Expected ')' after always( in condition: ${condition}`);
+        return true;
+      }
+      return context[token.value];
+    }
+    expect.fail(`Unexpected token in condition: ${condition}`);
+  }
+
+  const result = parseOr();
+  if (position !== tokens.length) expect.fail(`Unexpected trailing token in condition: ${condition}`);
+  return result;
+};
+
+const deployContext = (options: {
+  deployInfraResult?: "skipped" | "success";
+  deployTarget?: string;
+  e2eTestResult?: "failure" | "success";
+  eventName: "push" | "workflow_dispatch";
+  outputs: { infra: boolean; ingest: boolean; web: boolean };
+  typecheckResult?: "failure" | "success";
+}): DeployConditionContext => {
+  const context: Record<string, string | undefined> = {
+    "github.event_name": options.eventName,
+    "github.ref": "refs/heads/main",
+    "needs.build-and-smoke.result": "success",
+    "needs.deploy-infra.result": options.deployInfraResult ?? "skipped",
+    "needs.detect-changes.outputs.infra": String(options.outputs.infra),
+    "needs.detect-changes.outputs.ingest": String(options.outputs.ingest),
+    "needs.detect-changes.outputs.web": String(options.outputs.web),
+    "needs.detect-changes.result": "success",
+    "needs.e2e-test.result": options.e2eTestResult ?? "success",
+    "needs.lint.result": "success",
+    "needs.typecheck.result": options.typecheckResult ?? "success",
+    "needs.unit-test.result": "success",
+  };
+  if (options.deployTarget !== undefined) {
+    context["github.event.inputs.deploy_target"] = options.deployTarget;
+  }
+  return context;
+};
+
+const deployJobCondition = (doc: YamlMap, jobId: DeployJobId): string =>
+  normalizeCondition(jobMap(doc, jobId).if);
+
+const conditionCallsAlways = (condition: string): boolean => {
+  const tokens = tokenizeCondition(condition);
+  return tokens.some(
+    (token, index) =>
+      token.type === "identifier" &&
+      token.value === "always" &&
+      tokens[index + 1]?.type === "lparen",
+  );
+};
+
+const evaluateDeployJob = (
+  doc: YamlMap,
+  jobId: DeployJobId,
+  context: DeployConditionContext,
+): boolean => {
+  const job = jobMap(doc, jobId);
+  const condition = deployJobCondition(doc, jobId);
+  const rawResult = evaluateDeployCondition(condition, context);
+  if (conditionCallsAlways(condition)) return rawResult;
+  const directNeedsSucceeded = listOf(job.needs).every(
+    (need) => context[`needs.${need}.result`] === "success",
+  );
+  return rawResult && directNeedsSucceeded;
+};
+
+const expectDeployOutcome = (
+  doc: YamlMap,
+  context: DeployConditionContext,
+  expected: DeployOutcome,
+): void => {
+  expect(evaluateDeployJob(doc, "deploy-infra", context)).toBe(expected.infra);
+  expect(evaluateDeployJob(doc, "deploy-web", context)).toBe(expected.web);
+  expect(evaluateDeployJob(doc, "deploy-ingest", context)).toBe(expected.ingest);
+};
+
 const normalizeShell = (value: unknown): string =>
   String(value ?? "")
     .replace(/\r\n/gu, "\n")
@@ -215,11 +436,11 @@ const ALLOWED_JOB_IFS: Record<string, Record<string, string>> = {
   "deploy-infra.yml": { "pulumi-up": "github.ref == 'refs/heads/main'" },
   "main.yml": {
     "deploy-infra":
-      "github.ref == 'refs/heads/main' && (needs.detect-changes.outputs.infra == 'true' || github.event.inputs.deploy_target == 'infra' || github.event.inputs.deploy_target == 'all')",
+      "github.ref == 'refs/heads/main' && github.event.inputs.deploy_target != 'none' && (needs.detect-changes.outputs.infra == 'true' || github.event.inputs.deploy_target == 'infra' || github.event.inputs.deploy_target == 'all')",
     "deploy-ingest":
-      "github.ref == 'refs/heads/main' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')",
+      "github.ref == 'refs/heads/main' && github.event.inputs.deploy_target != 'none' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')",
     "deploy-web":
-      "github.ref == 'refs/heads/main' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success' && needs.build-and-smoke.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
+      "github.ref == 'refs/heads/main' && github.event.inputs.deploy_target != 'none' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success' && needs.build-and-smoke.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
     "detect-changes": "github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'",
     success: "always()",
   },
@@ -784,7 +1005,7 @@ describe("workflow boundaries", () => {
     );
     expect(listOf(deployInfra.needs)).toEqual(["typecheck", "lint", "unit-test", "detect-changes"]);
     expect(normalizeCondition(deployInfra.if)).toBe(
-      "github.ref == 'refs/heads/main' && (needs.detect-changes.outputs.infra == 'true' || github.event.inputs.deploy_target == 'infra' || github.event.inputs.deploy_target == 'all')",
+      "github.ref == 'refs/heads/main' && github.event.inputs.deploy_target != 'none' && (needs.detect-changes.outputs.infra == 'true' || github.event.inputs.deploy_target == 'infra' || github.event.inputs.deploy_target == 'all')",
     );
     assertNoDisabledOrMaskedSteps("main.yml", main);
 
@@ -799,7 +1020,7 @@ describe("workflow boundaries", () => {
       "deploy-infra",
     ]);
     expect(normalizeCondition(deployWeb.if)).toBe(
-      "github.ref == 'refs/heads/main' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success' && needs.build-and-smoke.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
+      "github.ref == 'refs/heads/main' && github.event.inputs.deploy_target != 'none' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success' && needs.build-and-smoke.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.web == 'true' || github.event.inputs.deploy_target == 'web' || github.event.inputs.deploy_target == 'all')",
     );
 
     const deployIngest = jobMap(main, "deploy-ingest");
@@ -811,7 +1032,135 @@ describe("workflow boundaries", () => {
       "deploy-infra",
     ]);
     expect(normalizeCondition(deployIngest.if)).toBe(
-      "github.ref == 'refs/heads/main' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')",
+      "github.ref == 'refs/heads/main' && github.event.inputs.deploy_target != 'none' && always() && (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') && (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') && (needs.detect-changes.outputs.ingest == 'true' || github.event.inputs.deploy_target == 'ingest' || github.event.inputs.deploy_target == 'all')",
     );
+  });
+
+  it("skips all deploy jobs for deploy_target none even when change detection reports all true", () => {
+    const main = parseWorkflow("main.yml");
+    const context = deployContext({
+      deployInfraResult: "skipped",
+      deployTarget: "none",
+      eventName: "workflow_dispatch",
+      outputs: { infra: true, ingest: true, web: true },
+    });
+    expectDeployOutcome(main, context, { infra: false, ingest: false, web: false });
+  });
+
+  it("preserves push change detection and explicit deploy targets", () => {
+    const main = parseWorkflow("main.yml");
+    const scenarios: { context: DeployConditionContext; expected: DeployOutcome }[] = [
+      {
+        context: deployContext({
+          deployInfraResult: "success",
+          eventName: "push",
+          outputs: { infra: true, ingest: true, web: true },
+        }),
+        expected: { infra: true, ingest: true, web: true },
+      },
+      {
+        context: deployContext({
+          deployInfraResult: "skipped",
+          eventName: "push",
+          outputs: { infra: false, ingest: false, web: true },
+        }),
+        expected: { infra: false, ingest: false, web: true },
+      },
+      {
+        context: deployContext({
+          deployInfraResult: "skipped",
+          eventName: "push",
+          outputs: { infra: false, ingest: false, web: false },
+        }),
+        expected: { infra: false, ingest: false, web: false },
+      },
+      {
+        context: deployContext({
+          deployInfraResult: "success",
+          eventName: "workflow_dispatch",
+          outputs: { infra: true, ingest: true, web: true },
+        }),
+        expected: { infra: true, ingest: true, web: true },
+      },
+      {
+        context: deployContext({
+          deployInfraResult: "success",
+          deployTarget: "all",
+          eventName: "workflow_dispatch",
+          outputs: { infra: false, ingest: false, web: false },
+        }),
+        expected: { infra: true, ingest: true, web: true },
+      },
+      {
+        context: deployContext({
+          deployInfraResult: "success",
+          deployTarget: "infra",
+          eventName: "workflow_dispatch",
+          outputs: { infra: false, ingest: false, web: false },
+        }),
+        expected: { infra: true, ingest: false, web: false },
+      },
+      {
+        context: deployContext({
+          deployInfraResult: "skipped",
+          deployTarget: "web",
+          eventName: "workflow_dispatch",
+          outputs: { infra: false, ingest: false, web: false },
+        }),
+        expected: { infra: false, ingest: false, web: true },
+      },
+      {
+        context: deployContext({
+          deployInfraResult: "skipped",
+          deployTarget: "ingest",
+          eventName: "workflow_dispatch",
+          outputs: { infra: false, ingest: false, web: false },
+        }),
+        expected: { infra: false, ingest: true, web: false },
+      },
+      {
+        context: deployContext({
+          deployInfraResult: "skipped",
+          eventName: "push",
+          outputs: { infra: false, ingest: true, web: true },
+          typecheckResult: "failure",
+        }),
+        expected: { infra: false, ingest: false, web: false },
+      },
+      {
+        context: deployContext({
+          deployInfraResult: "skipped",
+          eventName: "push",
+          outputs: { infra: true, ingest: false, web: false },
+          typecheckResult: "failure",
+        }),
+        expected: { infra: false, ingest: false, web: false },
+      },
+      {
+        context: deployContext({
+          deployInfraResult: "success",
+          e2eTestResult: "failure",
+          eventName: "push",
+          outputs: { infra: true, ingest: false, web: false },
+        }),
+        expected: { infra: true, ingest: false, web: false },
+      },
+    ];
+    for (const scenario of scenarios) {
+      expectDeployOutcome(main, scenario.context, scenario.expected);
+    }
+  });
+
+  it("rejects unsupported condition syntax", () => {
+    const invalidConditions = [
+      "unknown()",
+      "always('x')",
+      "'unterminated",
+      "github.ref @ 'main'",
+      "github.ref == 'main' extra",
+    ];
+    for (const condition of invalidConditions) {
+      expect(() => evaluateDeployCondition(condition, {}), condition).toThrow();
+    }
   });
 });

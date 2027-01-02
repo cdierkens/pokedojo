@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "790994adeac7064c42e43aeb270d69d84b245666",
+  "subject": "docs/specs/2027-01-01-dispatch-deploy-none.md",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Read spec lines 1-150 against approved plan docs/plans/2027-01-01-dispatch-deploy-none.md (status active) and ticket #667 (gh issue view 667 --repo cdierkens/pokedojo --json title,body,labels,state,url, OPEN, stage:spec). Spec carries all plan Slice 1 scope: guard all three deploy job conditions with github.event.inputs.deploy_target != 'none' (spec lines 25-52), update exact condition allowlist entries and exact assertions in scripts/lib/workflow-boundaries.test.ts (lines 58-67), add scenario coverage reading actual committed conditions for dispatch none with all detect outputs true, push detection, explicit all/infra/web/ingest targets, and failed required checks (lines 80-85, 95-104), and add the one-sentence docs/agents/release.md update (line 138). Non-goals and stop conditions match plan lines 26-31, 130-136; no required plan scope is dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "Spec introduces no new product, scope, or behavior decision. The only design is the test-local tokenizer/parser and flat context type in scripts/lib/workflow-boundaries.test.ts (spec lines 69-78), which plan Decisions lines 88-93 already approved as a limited evaluator with no new dependency. Guard placement, condition strings, scenario set, and release.md sentence all trace to plan lines 22-24, 88-95, 115-128 and ticket #667. Omitted-target dispatch remains unchanged as a plan non-goal (plan lines 29, 76, 135), and spec Test case 5 preserves it."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "All cited files and line ranges resolve against worktree HEAD 5ffdbd5: .github/workflows/main.yml deploy-infra lines 181-189, deploy-web lines 230-238, deploy-ingest lines 269-277 match the quoted current conditions; exact normalized strings in spec lines 29, 44, 50 match what normalizeCondition at scripts/lib/workflow-boundaries.test.ts lines 69-74 would produce from the quoted YAML shapes; test file ALLOWED_JOB_IFS main.yml deploy entries at lines 217-222 and exact assertions at lines 786-815 match spec lines 62-65; docs/agents/release.md lines 19-26 contain the main CI deploy bullet cited at spec line 138. No other condition assertions or callers of these conditions exist in the repo (grep for deploy_target across scripts, workflows, docs). No migrations or generated files are touched."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Data and interface shapes are explicit: exact normalized condition strings for all three jobs (spec lines 27-52), workflow_dispatch input remains optional choice with options none/all/infra/web/ingest and no change at main.yml lines 6-17, flat DeployConditionContext type with exact expression path keys (spec line 73), supported tokens and operator precedence including always() (lines 74-76), strict equality with missing keys resolving to undefined so absent push input passes the != 'none' guard (line 76), typed token unions and no assertions/any/throw (lines 77), and default passing context helper fields (line 78). No data model, API, schema, storage, dependency, lockfile, or generated-file change (lines 87-91). The jobMap(...).if YamlValue narrowing is left to the implementer but is a trivial mechanical detail under the no-assertion rule."
+    },
+    {
+      "id": "spec-tests",
+      "status": "fail",
+      "evidence": "Spec defines Test A and Test B and claims 7 tests total (spec lines 80-85; existing file has 5 it blocks at lines 395, 425, 545, 678, 715). Core behavior cases 2-10 cover dispatch none, push all true/all false, omitted target, explicit targets, and failed checks. Gaps: (F1) the spec mandates parser support for ! and expect.fail rejection of other function calls, unknown tokens, unterminated strings, and trailing tokens (spec lines 74-77), but no test case or Test A/B input exercises a malformed expression or !, so an implementation can omit those branches and still pass all 7 tests; (F3) no push scenario with successful checks and mixed detect outputs (for example only web true) proves non-matching deploy jobs skip while the matching job runs, so plan acceptance 'Push detection still evaluates matching deploy conditions true and non-matching ones false' is only shown for all-true, all-false, or failed-check contexts."
+    },
+    {
+      "id": "spec-verification",
+      "status": "fail",
+      "evidence": "Commands at spec lines 108-134 are valid repo commands: @pokedojo/scripts is the scripts package name with vitest, the targeted vitest path matches scripts/lib/workflow-boundaries.test.ts, Ruby YAML.load_file parses main.yml, and pnpm lint/typecheck/test and git diff --check exist; post-merge gh workflow run/list/view forms are valid. Gap (F2): line 114 expects that before implementation only 'the updated exact-condition test and Test A fail while the unchanged push and explicit-target scenarios demonstrate the evaluator works', but updating ALLOWED_JOB_IFS main.yml entries at spec lines 60-64 changes the allowlist consumed by assertAllowedConditions through assertNoDisabledOrMaskedSteps (test file lines 243-251, 362-375), so existing tests parsing main.yml also fail before the workflow guard lands: test 1 enumerates all workflow files at lines 390-420, test 4 parses main.yml at line 546 and calls assertNoDisabledOrMaskedSteps at line 573, and the exact-condition test calls it at line 789. The expected red-phase outcome is therefore inaccurate/incomplete. Commands were not executed under this static read-only check."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec line 138 gives the exact one-sentence docs/agents/release.md update after the main CI deploy bullet at release.md lines 19-26, matching plan slice docs update at plan line 126 and plan Facts line 106. Spec line 139 declares no generated files, release notes, glossary, or ADR updates; plan lines 93-95 state no glossary or ADR is warranted. Rollback and stop points at spec lines 141-146 cover reverting the implementation commit and stopping on changes to detect-changes, deploy steps, permissions, release.yml, deploy-infra.yml, Success gate, or explicit/omitted target behavior. docs/infrastructure.md:132 dispatch remains valid and the plan explicitly keeps it unchanged."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Scope matches plan Slice 1 exactly: three deploy condition guards in .github/workflows/main.yml (spec lines 23-54), exact allowlist and assertion updates plus test-local evaluator and two scenario tests in scripts/lib/workflow-boundaries.test.ts (lines 56-85), one sentence in docs/agents/release.md (line 138), and no other workflow, job, permission, dependency, or production change. The evaluator is explicitly limited, test-local, and no-dependency per plan Decisions line 92 and non-goals lines 26-31. Post-merge controlled dispatch in verification matches plan Slice 1 verification line 125. No work beyond the approved plan is smuggled in."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None (spec lines 148-150) and no hidden product, scope, or behavior gap remains un-routed. Omitted-target dispatch behavior is explicitly preserved as the plan non-goal and modeled in Test case 5 (spec line 99). The only missing items are mechanical test coverage and verification-outcome precision recorded as F1-F3, not unstated design decisions. Stop points at lines 144-146 correctly stop if the evaluator needs forbidden constructs or if deploy behavior changes."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-5 have title Make workflow_dispatch deploy_target=none skip deploy jobs, status draft, date 2027-01-01, matching filename docs/specs/2027-01-01-dispatch-deploy-none.md and approved plan title/date. Artifact is new/untracked (git status shows only ?? docs/specs/2027-01-01-dispatch-deploy-none.md), so no dated record was rewritten; status draft is the pre-approval state before human spec approval. Artifact SHA-256 is 2dd154d508ca56ccfc28e96c52ccb1b6590d9c9e03e34712d7290a2e33c001b7. No prior challenge-artifact-spec-2027-01-01-dispatch-deploy-none report exists, so this is round 1. docs, docs/reports, and the destination path resolve inside the repo with no symlink redirect, and the destination did not exist before writing."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "location": "docs/specs/2027-01-01-dispatch-deploy-none.md:69-85,93-104",
+      "summary": "The spec requires the new test-local parser to support ! and to reject other function calls, unknown tokens, unterminated strings, and trailing tokens with expect.fail (lines 74-77), but every listed test input is a valid condition currently present in main.yml or a valid scenario table row; none invokes malformed syntax or !. Trigger: an implementer omits the failure branches or mis-implements ! precedence and the suite still reports 7 passing tests. Consequence: spec-mandated parser error behavior is unverified, so malformed or unexpectedly edited conditions can fail open or mis-evaluate without a failing test. Fix: add explicit evaluator tests for an unsupported function call, unknown token, unterminated string, trailing token, and ! precedence (either within the new tests or as a third new it block, updating the 7-tests-total count), or remove ! and the unneeded error-branch requirement from the spec if only the committed condition grammar is required.",
+      "evidence": "Spec lines 74-77 mandate token set including ! and expect.fail failure cases; spec lines 80-85 define only Test A and Test B over valid main.yml conditions and scenario rows 3-10; main.yml deploy conditions at lines 184-189, 233-238, 272-277 contain no ! and are valid expressions; scripts/lib/workflow-boundaries.test.ts has 5 existing it blocks at lines 395, 425, 545, 678, 715."
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-dispatch-deploy-none.md:110-114",
+      "summary": "Verification item 1 says that before implementation the updated exact-condition test and Test A fail while unchanged push and explicit-target scenarios demonstrate the evaluator works. However updating ALLOWED_JOB_IFS main.yml entries (spec lines 60-64) changes the allowlist used by assertAllowedConditions via assertNoDisabledOrMaskedSteps for every test that parses main.yml, so test 1, test 4, and the exact-condition test already fail before the workflow edit; the observed red state will not match the stated expected outcome. Trigger: implementer applies the allowlist test updates first and runs the targeted suite. Consequence: extra failures look unexpected and can prompt incorrect edits or wasted iteration in the TDD red phase. Fix: state that updating the allowlist makes every main.yml boundary test fail through assertAllowedConditions until the workflow guard lands, or order the spec so the allowlist update is applied with the workflow edit while Test A and updated exact assertions are the red-first tests.",
+      "evidence": "scripts/lib/workflow-boundaries.test.ts assertAllowedConditions lines 243-251, assertNoDisabledOrMaskedSteps lines 362-375, test 1 enumerates and checks all workflow files including main.yml lines 390-420, test 4 parses main.yml line 546 and calls assertNoDisabledOrMaskedSteps line 573, exact-condition test parses main.yml line 741 and calls assertNoDisabledOrMaskedSteps line 789; spec lines 60-67 and 114."
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "location": "docs/specs/2027-01-01-dispatch-deploy-none.md:85,97-104",
+      "summary": "No scenario with push, successful checks, and mixed detect outputs (for example web true, infra false, ingest false) asserts a per-service tuple such as deploy-infra false, deploy-web true, deploy-ingest false. Test case 3 sets all detect outputs true, Test case 4 sets all false, and Test case 10 mixes outputs only with typecheck failure so deploy-web and deploy-ingest are false through the check clause. Trigger: an implementation cross-wires or mis-evaluates a detect output in the context helper or evaluator while exact condition strings remain correct. Consequence: the plan acceptance claim that push detection evaluates matching deploy conditions true and non-matching ones false is not directly demonstrated for a successful mixed push. Fix: add one push scenario with successful checks and a single true detect output (for example web true only, deploy-infra skipped) expecting false, true, false, and include it in Test B and the Test cases list.",
+      "evidence": "Spec Test cases lines 97-104: case 3 all detect true, case 4 all detect false, case 10 mixed outputs with typecheck failure; plan Slice 1 acceptance criterion line 124 'Push detection still evaluates matching deploy conditions true and non-matching ones false'; test file Test B is to iterate Test cases 3 through 10 at spec line 85."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Checked artifact is the untracked draft docs/specs/2027-01-01-dispatch-deploy-none.md in worktree fix/667-dispatch-deploy at HEAD 5ffdbd5, and status draft is the correct pre-approval state.",
+      "impact": "low",
+      "validation": "git status shows only the new untracked spec; no earlier dated spec record was edited; plan lifecycle in this repo moves draft to active after human approval."
+    },
+    {
+      "text": "This static read-only check did not run pnpm install, vitest, ruby YAML parsing, or any gh mutation; command validity and expected outcomes were verified by reading package scripts and repo files.",
+      "impact": "low",
+      "validation": "Run pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts during implementation and confirm the expected red and green states."
+    },
+    {
+      "text": "The test-local evaluator models absent push deploy_target as undefined and !=\"none\" as true, matching GitHub Actions null/undefined string comparison behavior for this guard; live GitHub execution is not part of pre-merge checking.",
+      "impact": "low",
+      "validation": "Scenario Test A/B cover absent and none inputs; post-merge controlled dispatch and next main push confirm live behavior."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check verified all 10 spec checklist ids against docs/specs/2027-01-01-dispatch-deploy-none.md (SHA-256 2dd154d508ca56ccfc28e96c52ccb1b6590d9c9e03e34712d7290a2e33c001b7), approved plan docs/plans/2027-01-01-dispatch-deploy-none.md, plan challenge report round 1 pass/proceed, ticket #667, .github/workflows/main.yml, scripts/lib/workflow-boundaries.test.ts, docs/agents/release.md, and repo lint config. Risks left open: parser failure semantics and operator handling are unverified until tests are added or requirements trimmed, and live GitHub behavior (skipped deploy jobs on controlled dispatch plus next main push deploy) is observed only after merge. Missing audits: none. What would raise confidence: adding parser negative/! tests and a mixed push scenario, correcting the red-phase expected outcome, then a fresh check and green targeted workflow-boundaries suite.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 1 returns revise with one medium and two low findings; confidence 82 is at or above the 80 threshold, no check is not_run, no required audit is missing, no high or critical finding exists, and no round cap applies.",
+      "Findings go to the spec producer for fixes and a fresh check round; normal human spec approval still follows a passing challenge."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 1,
+    "challenge.confidence": 82,
+    "challenge.findings_total": 3,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "fix/667-dispatch-deploy",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Reviewed full commit SHA a00e5b950917840631d7d83685e09e1b00a44096 on branch fix/667-dispatch-deploy at .worktrees/fix-667-dispatch-deploy against origin/main f59408b40971a43023cf92f4b9a8753e0664f7c8. Worktree clean before review."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four required lenses ran in fresh contexts: behavior and plan conformance no findings; architecture and maintainability no findings; security and data safety no findings; tests and edge cases one low-severity candidate finding about scenario 14 overdetermination. Targeted boundary suite independently ran 8/8 green at reviewed head."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "Separate judge verified all lens reports and repo files, confirmed round-1 F1 resolved, accepted the scenario 14 issue as F1 low severity with advisory disposition, and returned verdict pass with overall confidence 88. No block or escalate disposition."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "No lens findings were rejected. Three lenses offered no findings; the tests lens's sole candidate was factually supported and accepted as advisory."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Behavior lens confirmed all three deploy guards, none dispatch skipping, push/mixed/omitted/explicit target outcomes, check and Success gates unchanged, docs sentence, intended file scope, and round-1 implicit success fix semantics; targeted 8/8 passed."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "pass",
+      "evidence": "Architecture lens confirmed conditionCallsAlways uses tokenized identifier+paren detection, evaluateDeployJob applies implicit success over actual direct needs for deploy-infra only, deployContext shape preserves absent target behavior, exact normalized assertions remain primary guard, and no coupling/contract drift was introduced."
+    },
+    {
+      "id": "concern-tests",
+      "status": "pass",
+      "evidence": "Tests lens confirmed 8/8 targeted tests, scenario 13 meaningfully fails pre-fix, scenarios and exact assertions cover all spec cases, and F1 is only an advisory coverage note: scenario 14 sets outputs.web false so its web:false result is overdetermined and does not prove the explicit e2e clause behaviorally, though exact string assertions still pin that clause. Not blocking."
+    },
+    {
+      "id": "concern-security",
+      "status": "pass",
+      "evidence": "Security lens confirmed job-level false if skips all deploy jobs before auth/deploy steps, permissions and secrets unchanged, release/production workflows unchanged, guard is additive and fail-closed, test-helper change is stricter on missing/failed direct results, and existing structural pins remain."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No required audits missing. Live controlled workflow_dispatch deploy_target=none and next normal main push deploy confirmation remain post-merge manual QA/follow-up per ticket #667."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "location": "scripts/lib/workflow-boundaries.test.ts:1139-1147; .github/workflows/main.yml:238, :240; docs/specs/2027-01-01-dispatch-deploy-none-review-1.md:57",
+      "summary": "Disposition: advisory. Scenario 14 is overdetermined for its secondary claim that deploy-web honors its explicit e2e clause. Trigger: it sets outputs.web=false and no deploy_target with e2eTestResult=failure, so deploy-web's final OR clause is already false even if the e2e success clause were removed. Consequence: web:false passes for the wrong reason for that clause, though deploy-infra's direct-needs implicit gate claim is proven and exact normalized-string assertions still pin the e2e clause structurally. Optional fix direction: change scenario 14 outputs.web to true while keeping expected { infra: true, ingest: false, web: false }, and align the spec context and implementation-report assumption that repeated the secondary claim. Implementation matches approved review-1 spec verbatim; no production defect and no gate routing required.",
+      "evidence": "main.yml:234-240 deploy-web condition; workflow-boundaries.test.ts:1139-1147 provides outputs {infra:true, ingest:false, web:false} and e2eTestResult failure; exact condition strings at :443 and :1023 pin needs.e2e-test.result == 'success'. Judge assigned severity low, disposition advisory; optional follow-up only."
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "The production workflow behavior is correct and all round-1 fixes are effective; only optional test scenario sensitivity remains as an advisory note.",
+      "impact": "low",
+      "validation": "Behavior, architecture, security, and tests lenses plus judge verified guards, evaluator gating, and 8/8 targeted tests."
+    },
+    {
+      "text": "Live GitHub dispatch and next-push behavior are confirmed after merge.",
+      "impact": "medium",
+      "validation": "Ticket manual QA/follow-up remains post-merge."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh round-2 behavior, architecture, security, and tests lenses plus independent judge reviewed ticket, plan, active review-1 spec, original superseded spec, review round 1, implementation reports, challenge reports, full diff, full workflow, and full boundary test file. Targeted 8/8 tests passed at reviewed head. Missing audits: none. Residual risks: advisory scenario 14 overdetermination (bounded by exact string assertions) and unobserved live workflow_dispatch/next-push behavior until post-merge. What would raise confidence: optional scenario 14 outputs.web=true tweak before merge or as follow-up, plus post-merge controlled dispatch and main push readback."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "review.round": 2,
+    "review.lenses": 4,
+    "review.findings_reported": 1,
+    "review.findings_accepted": 1,
+    "review.findings_rejected": 0,
+    "review.confidence": 88,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "skill": "challenge-artifact",
+  "skillVersion": "790994adeac7064c42e43aeb270d69d84b245666",
+  "subject": "docs/specs/2027-01-01-dispatch-deploy-none-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "spec-plan-fit",
+      "status": "pass",
+      "evidence": "Read the full revised review-1 spec (SHA-256 bf2ffd47c2ec24ba95334a2920ec28a191e8aff0cee847036526d94b7bbadac7) at HEAD be88399bbef38f47264a785decf496e8c88f7435 against approved plan docs/plans/2027-01-01-dispatch-deploy-none.md (status active; plan challenge round 1 pass/proceed confidence 90), original spec docs/specs/2027-01-01-dispatch-deploy-none.md (spec challenge round 2 pass/proceed confidence 92), review report docs/reports/review-change-667-round-1.report.json (F1 low severity disposition fix, confidence 88, missing audits 0), and ticket #667. The spec carries accepted F1 inside approved plan/spec scope: implicit GitHub job-level success() gating for conditions without always() using direct needs results, two added scenario rows (13 direct-need failure with outputs.infra=true expected deploy-infra false; 14 non-needed e2e failure expected deploy-infra true), and all original requirements inherited unchanged. No plan scope dropped."
+    },
+    {
+      "id": "spec-design-decisions",
+      "status": "pass",
+      "evidence": "No new product, scope, or behavior decision is made. The implicit success gate mirrors the exact test-helper correction requested by review F1 and stays inside the approved plan's test-local evaluator decision (plan Decisions lines 88-95, Slice 1 lines 115-128, risks lines 130-136). Workflow behavior is explicitly unchanged. Spec lines 82-85 stop and route back to write-plan or the human if the fix touches production workflow, release doc, production code, or workflow behavior, or if any existing scenario changes outcome."
+    },
+    {
+      "id": "spec-touchpoints",
+      "status": "pass",
+      "evidence": "Round-1 F1 is fixed: spec lines 31, 46-47, and 56-57 specify adding optional e2eTestResult?: 'failure' | 'success' to deployContext mapped to needs.e2e-test.result with default success, replacing the current hardcoded success at scripts/lib/workflow-boundaries.test.ts:246 (deployContext lines 231-255). Spec line 31 also adds needs.detect-changes.result='success' default, required because deploy-infra.needs is [typecheck, lint, unit-test, detect-changes] at .github/workflows/main.yml:183 and the job-level helper checks every direct need. Current touchpoints resolve at HEAD be88399: tokenizeCondition lines 95-151, evaluateDeployCondition lines 153-229, deployJobCondition lines 257-258, expectDeployOutcome lines 260-268, listOf lines 48-52, jobMap line 279, existing Test B table lines 1023-1107 with typecheck failure row at lines 1094-1102, and 8 it blocks at lines 589, 619, 739, 872, 909, 1012, 1023, 1109. Adding two table rows after the existing typecheck failure row keeps 8 tests."
+    },
+    {
+      "id": "spec-shapes",
+      "status": "pass",
+      "evidence": "Shapes are explicit. DeployConditionContext stays Readonly<Record<string, string | undefined>> (spec line 46; test line 85). Default context adds needs.detect-changes.result='success' (line 46) and needs.e2e-test.result maps from e2eTestResult option defaulting to success (line 47), while deploy-infra default remains skipped and scenario expected tuple stays {infra, ingest, web} booleans (line 48). Helper detection of always() uses tokenization and identifier-then-lparen tokens, not substring search (line 32). Job-level helper semantics are exact: read normalized if via deployJobCondition, evaluate raw with evaluateDeployCondition, skip implicit gate when condition calls always(), otherwise require every direct need from listOf(jobMap(doc, jobId).needs) to have context['needs.<need>.result']==='success' (lines 33-37). No workflow input, output, permission, or data shape changes."
+    },
+    {
+      "id": "spec-tests",
+      "status": "pass",
+      "evidence": "Test cases 1-12 remain inherited unchanged. New case 13 (spec line 55) constructs deployContext with eventName push, outputs {infra:true, ingest:false, web:false}, typecheckResult failure, deployInfraResult skipped; with old raw evaluator deploy-infra evaluates true from outputs.infra=true while expected all false, so it fails before implementation and passes only with the direct-need success gate. New case 14 (line 57) uses e2eTestResult failure, deployInfraResult success, outputs.infra=true, expected {infra:true, ingest:false, web:false}; it guards against an over-broad gate that checks non-needed e2e-test while deploy-web still evaluates false from its explicit e2e check clause. Simulating all 9 existing table rows plus cases 13-14 under the specified helper yields the stated expected outcomes, so no existing scenario changes. Test C syntax rejection stays unchanged (spec line 38; test lines 1109-1120). Red-phase expectation of 1 fail and 7 pass after adding rows before the helper is accurate: only Test B row 13 fails; rows 14 and all other tests pass pre-helper. File keeps 8 it blocks."
+    },
+    {
+      "id": "spec-verification",
+      "status": "pass",
+      "evidence": "Verification commands at spec lines 61-76 are valid repository commands from .worktrees/fix-667-dispatch-deploy: scripts/package.json names @pokedojo/scripts with vitest and the targeted path lib/workflow-boundaries.test.ts; root pnpm lint, typecheck, test and git diff --check apply. Expected green result 8 tests passed matches adding two rows to the existing 8-test file. Red-phase statement line 67 (1 failed, 7 passed) was verified by static evaluation of the two new rows under the current raw evaluator. Post-fix fresh multi-lens review round 2 plus target verification lines 76 follows repo workflow. Commands were not executed under this static read-only check."
+    },
+    {
+      "id": "spec-docs",
+      "status": "pass",
+      "evidence": "Spec lines 78-80 declare no workflow, runtime doc, glossary, ADR, generated file, or release note changes, matching a test-only review fix; docs/agents/release.md already contains the implementation sentence at lines 26-28. Rollback at lines 82-85 reverts the test-helper change and two scenario rows and stops if production workflow, release doc, production code, or workflow behavior would change or any existing scenario outcome changes. Ticket review/spec record update is tracker work, not a repo doc change."
+    },
+    {
+      "id": "spec-scope",
+      "status": "pass",
+      "evidence": "Spec lines 17, 21, 29-42, and 42 restrict this review fix to scripts/lib/workflow-boundaries.test.ts plus the untracked review-1 spec and reports. It adds no production module, dependency, workflow change, or docs change. The helper remains test-local and dependency-free per plan Decisions line 92 and risks line 134. Scenario 14 is a mechanical guard on the implicit gate's direct-need scope, not work beyond the plan."
+    },
+    {
+      "id": "spec-gaps",
+      "status": "pass",
+      "evidence": "Open gaps is None at spec lines 87-89. Round-1 finding F1 is resolved with an exact deployContext option and shape update, not hidden. Stop points at lines 82-85 correctly route back to write-plan or the human if production behavior or existing scenario outcomes need to change. No omitted product, scope, or behavior question remains unrouted."
+    },
+    {
+      "id": "spec-status",
+      "status": "pass",
+      "evidence": "Frontmatter lines 1-6 has title Make workflow_dispatch deploy_target=none skip deploy jobs, status draft, date 2027-01-01, and Supersedes docs/specs/2027-01-01-dispatch-deploy-none.md, matching filename docs/specs/2027-01-01-dispatch-deploy-none-review-1.md. Git status at HEAD be88399bbef38f47264a785decf496e8c88f7435 shows only the untracked review-1 spec and round-1 report; original spec and other dated records are unchanged and draft is the pre-approval state. Artifact SHA-256 is bf2ffd47c2ec24ba95334a2920ec28a191e8aff0cee847036526d94b7bbadac7. Prior review-1 round 1 was partial/revise, so this is round 2 and no round cap applies. docs/reports resolves to a real in-repo directory with no symlink redirect, and the round-2 destination was absent and not a symlink before writing."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The checked artifact is the untracked draft docs/specs/2027-01-01-dispatch-deploy-none-review-1.md in worktree fix/667-dispatch-deploy at HEAD be88399bbef38f47264a785decf496e8c88f7435, and status draft is correct before human spec approval.",
+      "impact": "low",
+      "validation": "git status --porcelain --untracked-files=all lists only this new spec and the round-1 report; original spec docs/specs/2027-01-01-dispatch-deploy-none.md is unchanged."
+    },
+    {
+      "text": "This static read-only check did not run pnpm, vitest, ruby YAML parsing, or mutating gh commands; red-phase and green-phase counts and scenario outcomes were verified by reading test code, the workflow YAML, and package manifests.",
+      "impact": "low",
+      "validation": "During implementation, run pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts and confirm the 1-fail/7-pass red state and 8-pass green state."
+    },
+    {
+      "text": "GitHub Actions implicit success() gating for deploy-infra checks its direct needs [typecheck, lint, unit-test, detect-changes] results, and always() in deploy-web/deploy-ingest suppresses the implicit gate; live GitHub behavior is observed only after merge.",
+      "impact": "low",
+      "validation": "Post-merge controlled workflow_dispatch with deploy_target=none and the next normal main push remain the manual QA and follow-up in ticket #667."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Fresh-context static check verified all 10 spec checklist ids against docs/specs/2027-01-01-dispatch-deploy-none-review-1.md (SHA-256 bf2ffd47c2ec24ba95334a2920ec28a191e8aff0cee847036526d94b7bbadac7), approved plan docs/plans/2027-01-01-dispatch-deploy-none.md, original spec and challenge round-2 report, plan challenge round-1 report, review-change round-1 report, ticket #667, .github/workflows/main.yml, scripts/lib/workflow-boundaries.test.ts, docs/agents/release.md, and scripts/package.json. Round-1 finding F1 (missing e2eTestResult option for scenario 14) is fixed in spec lines 31, 46-47, and 56-57, and adding the detect-changes result default covers deploy-infra direct-need gating. No remaining supported findings. Risks left open: implementation must add the helper and two rows without forbidden constructs and pass CI, and live controlled dispatch plus next main push behavior are confirmed only after merge. Missing audits: none. What would raise confidence: green targeted workflow-boundaries suite with 8 passing tests after implementation, pnpm lint/typecheck/test green, and post-merge controlled dispatch readback plus next main push deploy confirmation.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "Round 2 passes with no findings: all 10 spec checklist checks pass, confidence 92 is at or above the default 80 threshold, no check is not_run, no required audit is missing, no high or critical finding exists, and the previous partial/revise round is not consecutive with this pass so no round cap applies.",
+      "Normal human spec approval still precedes implement-ticket; the artifact is clear for its spec gate."
+    ]
+  },
+  "metrics": {
+    "challenge.round": 2,
+    "challenge.confidence": 92,
+    "challenge.findings_total": 0,
+    "challenge.risks_open": 2,
+    "challenge.audits_missing": 0
+  }
+}
