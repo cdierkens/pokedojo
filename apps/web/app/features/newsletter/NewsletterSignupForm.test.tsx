@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Deferred, Effect } from "effect";
+import { StrictMode } from "react";
 import { createRoutesStub, Link, useParams } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -113,7 +114,36 @@ describe("NewsletterSignupForm", () => {
 
     expect(await screen.findByText(/you're subscribed/i)).toBeInTheDocument();
     expect(track).toHaveBeenCalledTimes(1);
-    expect(track.mock.calls[0]?.[0]).toBe("newsletter-signup");
+    expect(track.mock.calls).toEqual([["newsletter-signup", undefined]]);
+  });
+
+  it("tracks newsletter-signup once when mounting success under StrictMode", () => {
+    const track = vi.fn();
+    window.umami = { track };
+    const Stub = createRoutesStub([
+      {
+        Component: NewsletterSignupForm,
+        id: "signup",
+        path: "/",
+      },
+    ]);
+
+    render(
+      <StrictMode>
+        <Stub
+          hydrationData={{
+            actionData: {
+              signup: { email: "trainer@example.com", status: "success" },
+            },
+          }}
+          initialEntries={["/"]}
+        />
+      </StrictMode>,
+    );
+
+    expect(screen.getByText(/you're subscribed/i)).toBeInTheDocument();
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track.mock.calls).toEqual([["newsletter-signup", undefined]]);
   });
 
   it("tracks each successful subscription after navigating between issues", async () => {
@@ -151,6 +181,10 @@ describe("NewsletterSignupForm", () => {
     await user.click(screen.getByRole("button", { name: /subscribe/i }));
     expect(await screen.findByText(/you're subscribed/i)).toBeInTheDocument();
     expect(track).toHaveBeenCalledTimes(2);
+    expect(track.mock.calls).toEqual([
+      ["newsletter-signup", undefined],
+      ["newsletter-signup", undefined],
+    ]);
   });
 
   it("does not track newsletter-signup when the subscription fails", async () => {
@@ -169,7 +203,10 @@ describe("NewsletterSignupForm", () => {
     expect(track).not.toHaveBeenCalled();
   });
 
-  it("shows an inline validation error without a success confirmation", async () => {
+  it("shows an inline validation error without a success confirmation or tracking", async () => {
+    const track = vi.fn();
+    window.umami = { track };
+
     renderForm(() => ({
       error: "Enter a valid email address.",
       status: "invalid",
@@ -180,6 +217,7 @@ describe("NewsletterSignupForm", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Enter a valid email address.");
     expect(screen.queryByText(/you're subscribed/i)).not.toBeInTheDocument();
+    expect(track).not.toHaveBeenCalled();
   });
 
   it("shows an inline error callout when storage fails without a success confirmation", async () => {

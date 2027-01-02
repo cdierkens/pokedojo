@@ -410,37 +410,45 @@ describe("issue navigation", () => {
   });
 });
 
+function expectFollows(earlier: HTMLElement, later: HTMLElement) {
+  expect(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+}
+
 describe("newsletter signup placement", () => {
   it("wires the shared signup action on newsletter routes", () => {
     expect(newsletterIndexAction).toBe(newsletterSignupAction);
     expect(newsletterDetailAction).toBe(newsletterSignupAction);
   });
 
-  it("renders the signup form on the archive", async () => {
+  it("renders the signup form between the archive header and editions", async () => {
     const Stub = createRoutesStub([
       {
         Component: NewsletterIndex,
-        loader: () => ({ editions: [], isPreview: false }),
+        loader: () => ({ editions: [makeEdition()], isPreview: false }),
         path: "/newsletter",
       },
     ]);
 
     render(<Stub initialEntries={["/newsletter"]} />);
 
-    const signup = await screen.findByRole("region", { name: /Get the Dojo Dispatch/i });
+    const heading = await screen.findByRole("heading", { level: 1, name: "Newsletter" });
+    const signup = screen.getByRole("region", { name: /Get the Dojo Dispatch/i });
+    const latest = screen.getByRole("region", { name: /Latest issue/i });
     expect(within(signup).getByLabelText(/email address/i)).toHaveAttribute("type", "email");
     expect(within(signup).getByRole("button", { name: /subscribe/i })).toBeInTheDocument();
+    expectFollows(heading, signup);
+    expectFollows(signup, latest);
   });
 
-  it("renders the signup form on an issue page", async () => {
+  it("renders the signup form after issue content and before issue navigation", async () => {
     const Stub = createRoutesStub([
       {
         Component: NewsletterDetail,
         loader: () => ({
           edition: makeEdition(),
           isPreview: false,
-          nextEdition: null,
-          previousEdition: null,
+          nextEdition: makeEdition({ id: "2026-12-26" }),
+          previousEdition: makeEdition({ id: "2026-12-12" }),
         }),
         path: "/newsletter/:editionId",
       },
@@ -449,9 +457,13 @@ describe("newsletter signup placement", () => {
     render(<Stub initialEntries={["/newsletter/2026-12-19"]} />);
     await screen.findByRole("heading", { level: 1 });
 
+    const content = screen.getByText("Meta blurb.");
     const signup = screen.getByRole("region", { name: /Get the Dojo Dispatch/i });
+    const navigation = screen.getByRole("navigation", { name: /Issue navigation/i });
     expect(within(signup).getByLabelText(/email address/i)).toHaveAttribute("type", "email");
     expect(within(signup).getByRole("button", { name: /subscribe/i })).toBeInTheDocument();
+    expectFollows(content, signup);
+    expectFollows(signup, navigation);
   });
 });
 
