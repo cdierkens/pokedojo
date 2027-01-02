@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "skill": "production-follow-up",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #653",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-evidence",
+      "status": "pass",
+      "evidence": "docs/reports/release-change-653.report.json is pass/proceed at confidence 92 with 0 findings and 0 missing audits and is present on main (also at branch docs/release-653 commit f1331d66a43c142757ab3d2995dc4f6fc58dd2ac). Released test-only fix via PR #654 squash merge c6b0cde6cf35053c78a133235d415d39ece9e93c; no production tag or image release authorized; Main CI deployed dev web only. Follow-up window started 2027-01-01T07:06:20Z when Main CI run 53103880516 succeeded and 24 hours ended 2027-01-02T07:06:20Z."
+    },
+    {
+      "id": "post-release-checks",
+      "status": "pass",
+      "evidence": "Checked at 2027-01-02T07:20Z. Main CI run 53103880516 on c6b0cde succeeded at 2027-01-01T07:06:20Z: Build and Smoke success, E2E Tests success (content scenario-player), Deploy Web success, Deploy Infra and Deploy Ingest skipped, Success green. 15 Main CI runs and 16 PR CI runs created after window start all completed success with no failures. Dev web currently serves revision pokedojo-web-dev-00277-c9m with 100% traffic on image web:79b9262 using web-runtime, Ready/ConfigurationsReady/RoutesReady true; /, /release-notes, /newsletter, and /toolbelt/card-search return 200 on dev. Dev error logs since window start are bot route scans with no permission errors observed. Production was unchanged by #653; the later independent v0.23.0 release run 53251702936 on 79b9262 moved prod to pokedojo-web-prod-00064-p9m on web:v0.23.0, Ready, and prod /, /release-notes, /newsletter, /toolbelt/card-search, /sitemap.xml return 200. Tag v0.23.0 points at 79b9262, not c6b0cde, and no Release run was triggered by #653."
+    },
+    {
+      "id": "success-signals",
+      "status": "pass",
+      "evidence": "The Scenario Player board-state content E2E failed on #622 merge and passed on Main CI run 53103880516 after #653 merged; Success gate green. All 15 newer Main CI runs and 16 newer PR CI runs succeeded, covering Build and Smoke and E2E stability. Dev Deploy Web succeeded in 53103880516 and subsequent dev deploys advanced cleanly to revision 00277-c9m; production release history shows only the separate independent v0.23.0 release after v0.22.3."
+    },
+    {
+      "id": "health-signals",
+      "status": "pass",
+      "evidence": "No Main CI or PR CI failures since #653 merge. Cloud Run conditions Ready/ConfigurationsReady/RoutesReady true for pokedojo-web-dev, pokedojo-web-prod, and pokedojo-ingest; dev and prod required routes return 200; dev error logs are bot 404 scans and show no permission errors. Production moved to v0.23.0 only through the independent #672 release, not through #653. No rollback or new issue needed."
+    },
+    {
+      "id": "rollout",
+      "status": "pass",
+      "evidence": "PR #654 merged as c6b0cde6cf35053c78a133235d415d39ece9e93c. Main CI run 53103880516 deployed dev web successfully and kept Deploy Infra/Ingest skipped; later successful dev deploys reached revision pokedojo-web-dev-00277-c9m. Ticket worktree and branch cleanup was recorded in the release report. No production tag, production deploy, secret, flag, or migration came from #653."
+    },
+    {
+      "id": "flag-cleanup",
+      "status": "pass",
+      "evidence": "No feature flags were introduced or changed; nothing to clean up."
+    },
+    {
+      "id": "linked-issues",
+      "status": "pass",
+      "evidence": "#653 resolved the follow-up defect from #622 merge run 53089193419 and its green Main CI run 53103880516 also satisfied #622 deferred deploy confirmation; #622 is CLOSED. No new linked production issue was found during #653 follow-up."
+    },
+    {
+      "id": "ticket-closed",
+      "status": "pass",
+      "evidence": "Ticket #653 Follow-up checklist updated with window, Main CI, dev health, and report evidence. Issue closed COMPLETED at 2027-01-02T07:21:25Z; readback state CLOSED, stateReason COMPLETED, labels [bug, priority:P2, area:web] after removing stage:follow-up. Report written at docs/reports/production-follow-up-653.report.json on local branch docs/production-follow-up-653 (not pushed or merged; docs PR approval separate)."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "No tag or release run was caused by #653; the later v0.23.0 release run 53251702936 belongs to #672 on 79b9262 and is independent.",
+      "impact": "low",
+      "validation": "git ls-remote shows v0.23.0 at 79b9262; release run 53251702936 is on v0.23.0/79b9262; Main CI 53103880516 on c6b0cde had no tag or release run."
+    },
+    {
+      "text": "Dev health was verified at the current later revision 00277-c9m because the #653 deploy revision 00272-mbk was superseded by later successful dev deploys.",
+      "impact": "low",
+      "validation": "Cloud Run dev current revision 00277-c9m Ready with 100% traffic; dev routes /, /release-notes, /newsletter, /toolbelt/card-search 200; later Main CI deploys all success."
+    },
+    {
+      "text": "The dev error log sample since the window start contains bot route scans and no permission errors; no release regression was observed.",
+      "impact": "low",
+      "validation": "gcloud logging sampled 20 ERROR entries for pokedojo-web-dev since 2027-01-01T07:06:20Z, all bot path 404 scan errors."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "All #653 follow-up checks passed with no missing audits: release report pass/proceed, 24-hour window elapsed, Main CI E2E/Success/Build and Smoke/Deploy Web green, 15 newer Main CI and 16 newer PR CI runs all success, dev and prod revisions healthy, public routes 200, and no tag or release caused by #653. Residual uncertainty is normal later production drift, currently healthy on v0.23.0. What would raise confidence: continued green Main CI and dev/prod health observations.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "followup.window_hours": 24,
+    "followup.signals_checked": 11,
+    "followup.linked_issues": 0,
+    "followup.flags_cleaned": 0,
+    "followup.confidence": 94,
+    "followup.audits_missing": 0
+  }
+}
