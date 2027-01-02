@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "skill": "production-follow-up",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #631",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-evidence",
+      "status": "pass",
+      "evidence": "docs/reports/release-change-631.report.json is present on origin/main and is pass/proceed at confidence 90 with 0 missing audits. It records the workflow split release merged as 6092215a195057d2e851c6160ba0637024bd64b1 at 2026-12-31T21:21:56Z and Main CI run 53040355815 success at 2026-12-31T21:30:57Z, with 24-hour web follow-up ending 2027-01-01T21:30:57Z. Ticket #631 release record and follow-up checklist agree with the report; prior human acceptance of deferred fork PR/runtime and #602/#604 closure observations remains recorded."
+    },
+    {
+      "id": "post-release-checks",
+      "status": "pass",
+      "evidence": "Scheduled Checks workflow is active and produced scheduled run 53173777523 on main 7c84fcaf at 2027-01-01T17:32:05Z, completed success at 17:32:33Z with Set Catalog Drift succeeding in 27s; no run appeared at the expected 09:17Z slot and no failed scheduled run exists. Main CI since #631 merge had one known content E2E failure 53089193419 on 443e4ca8 (04:35-06:06Z) fixed by #653/main CI 53103880516 success at 07:06:20Z; all other main CI runs through window end were green, latest 53201603969 success at 21:28:54Z. Cloud Run pokedojo-web-dev-00276-nl2 and pokedojo-ingest-00324-68m are Ready at 100% traffic and healthy (later approved deploys superseded release-time 00270-s4n/00320-ldk); dev and prod sites return 200; pokedojo-web-prod-00063-6t7 is unchanged at 100% traffic. Latest Release run remains 53035528297 v0.22.3 and tags remain v0.22.0 through v0.22.3. #602 and #604 are CLOSED with disposition comments; #591 and #605 remain OPEN."
+    },
+    {
+      "id": "success-signals",
+      "status": "pass",
+      "evidence": "Workflow split is live: CI (PR-only secret-free), Main CI (476098982), Scheduled Checks (476098984), Deploy Infrastructure (Manual), and Release (Production) are registered and active. Scheduled Checks run succeeded; Main CI remained green after the known #653 content E2E fix; dev web/ingest are healthy; production is untouched and no new tag or Release run fired. Controlled dispatch run 53041513769 succeeded with dev web/ingest deployed and production unchanged, preserving baseline paths-filter behavior."
+    },
+    {
+      "id": "health-signals",
+      "status": "pass",
+      "evidence": "Cloud Run pokedojo-web-dev, pokedojo-ingest, and pokedojo-web-prod are Ready at 100% traffic. https://dev.pokedojo.pro/ returned 200 (31529 bytes) and https://pokedojo.pro/ returned 200 (31351 bytes). Last-day dev logs show only bot/unknown-route 404 noise and one POST / root action error; ingest logs show two known #657 decision-trainer failures, unrelated to #631; no workflow-split regression or 5xx observed. Main CI failure 53089193419 was the known #653 Scenario Player content E2E strict-locator issue and is fixed in later main runs."
+    },
+    {
+      "id": "rollout",
+      "status": "pass",
+      "evidence": "Workflow split rolled out all-at-once in merge 6092215; release-time dev revisions pokedojo-web-dev-00270-s4n and pokedojo-ingest-00320-ldk were later superseded by approved deploys and remain healthy in current revisions. Production revision pokedojo-web-prod-00063-6t7 is unchanged. Ticket worktree ci/631-fork-safe-pr-ci and local branch were already removed per release record; no cleanup is pending for #631."
+    },
+    {
+      "id": "flag-cleanup",
+      "status": "pass",
+      "evidence": "No feature flags were introduced or changed by #631; release.flags_enabled is 0 and no flag cleanup is required."
+    },
+    {
+      "id": "linked-issues",
+      "status": "pass",
+      "evidence": "No new production incident was found. The only main CI failure in the window corresponds to existing #653, already tracked with its own follow-up. Follow-up candidate for separate handling: workflow_dispatch deploy_target=none still ran Deploy Web, Deploy Ingest, and Deploy Infra because dorny/paths-filter treated the last commit as changed with missing before-SHA payload (run 53041513769 succeeded; Deploy Infra Verify Cloud Run images unchanged passed; production untouched)."
+    },
+    {
+      "id": "ticket-closed",
+      "status": "pass",
+      "evidence": "Ticket #631 follow-up checklist and Production follow-up record were updated, stage:follow-up label removed, and the ticket was closed with state CLOSED / stateReason COMPLETED at 2027-01-01T21:37:21Z. Readback showed project board status Done. No follow-up items remain open for #631."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "No Scheduled Checks run appeared at the expected 09:17Z cron slot; the first observed scheduled run was at 17:32:05Z and succeeded. This is treated as a GitHub schedule delay rather than a workflow failure because the workflow executed successfully on schedule event and no failed run exists.",
+      "impact": "low",
+      "validation": "Scheduled run 53173777523 event=schedule completed success with Set Catalog Drift job success; workflow is active in gh workflow list. Watch the next 09:17Z slot for timing."
+    },
+    {
+      "text": "The one Main CI failure in the window (53089193419 on 443e4ca8) was the known #653 content E2E strict-locator issue, fixed by #653/main CI 53103880516; later main runs through the window end were green.",
+      "impact": "low",
+      "validation": "#653 is tracked separately with its own follow-up; main CI 53103880516 and subsequent runs 53122323393 through 53201603969 passed."
+    },
+    {
+      "text": "Deferred fork PR runtime observation was explicitly accepted by Chris on 2026-12-31 (reply Accept) and no actual fork PR was exercised; #602/#604 closure dispositions and #591/#605 open states are recorded in the tracker.",
+      "impact": "medium",
+      "validation": "Ticket validation/release record and comments on #602/#604 confirm acceptance and dispositions; #602/#604 readback CLOSED, #591/#605 readback OPEN."
+    },
+    {
+      "text": "Controlled dispatch with deploy_target=none ran deploy jobs because of paths-filter missing before-SHA base behavior; all jobs succeeded, images remained verified unchanged for infra, dev revisions redeployed, and production was untouched.",
+      "impact": "low",
+      "validation": "Dispatch run 53041513769 success; release report and ticket record document preserved baseline behavior; follow-up candidate recorded."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Release report is pass with 0 missing audits; scheduled workflow ran and succeeded; all main CI runs after the known #653 fix were green through the window end; dev/ingest/web-prod revisions healthy; production revision, tags, and Release runs unchanged; #602/#604 closed with dispositions; #591/#605 open; deferred fork PR/runtime acceptance remains recorded. Missing audits: none. Residual risks: 09:17Z schedule slot did not produce a run and should be watched next cycle; fork PR runtime remains untested by human acceptance; dispatch deploy_target=none paths-filter behavior is a follow-up candidate; #653 follow-up remains open separately. What would raise confidence: next Scheduled Checks run on time, fork PR runtime exercise, and fixing dispatch deploy-target gating.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "followup.window_hours": 24,
+    "followup.signals_checked": 12,
+    "followup.linked_issues": 0,
+    "followup.flags_cleaned": 0,
+    "followup.confidence": 90,
+    "followup.audits_missing": 0
+  }
+}
