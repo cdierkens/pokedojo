@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Deferred, Effect } from "effect";
 import { createRoutesStub, Link } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { NewsletterSignupResult } from "./newsletter-signup";
 
@@ -22,6 +22,10 @@ function renderForm(
 }
 
 describe("NewsletterSignupForm", () => {
+  afterEach(() => {
+    delete window.umami;
+  });
+
   it("renders a labelled email input and submit button", () => {
     renderForm(() => ({
       email: "trainer@example.com",
@@ -93,6 +97,39 @@ describe("NewsletterSignupForm", () => {
     expect(await screen.findByText(/you're subscribed/i)).toBeInTheDocument();
     expect(screen.getByText(/look out for the next dojo dispatch issue/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /subscribe/i })).not.toBeInTheDocument();
+  });
+
+  it("tracks newsletter-signup once after a successful subscription", async () => {
+    const track = vi.fn();
+    window.umami = { track };
+
+    renderForm(() => ({
+      email: "trainer@example.com",
+      status: "success",
+    }));
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/email address/i), "trainer@example.com");
+    await user.click(screen.getByRole("button", { name: /subscribe/i }));
+
+    expect(await screen.findByText(/you're subscribed/i)).toBeInTheDocument();
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track.mock.calls[0]?.[0]).toBe("newsletter-signup");
+  });
+
+  it("does not track newsletter-signup when the subscription fails", async () => {
+    const track = vi.fn();
+    window.umami = { track };
+
+    renderForm(() => ({
+      error: "We couldn't subscribe you right now. Please try again in a moment.",
+      status: "error",
+    }));
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/email address/i), "trainer@example.com");
+    await user.click(screen.getByRole("button", { name: /subscribe/i }));
+
+    expect(await screen.findByText(/couldn't subscribe you/i)).toBeInTheDocument();
+    expect(track).not.toHaveBeenCalled();
   });
 
   it("shows an inline validation error without a success confirmation", async () => {
