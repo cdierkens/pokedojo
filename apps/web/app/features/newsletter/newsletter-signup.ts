@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-export const NEWSLETTER_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const NEWSLETTER_EMAIL_PATTERN = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/;
 
 export const NewsletterSignupSchema = Schema.Struct({
   email: Schema.Trim.pipe(

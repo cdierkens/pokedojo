@@ -113,6 +113,16 @@ describe("newsletter signup action", () => {
     expect(fakeState.setCalls).toHaveLength(0);
   });
 
+  it.each(["a/b@example.com", "a/b/c@d.com"])(
+    "rejects slash-bearing email %s without writing",
+    async (email) => {
+      const result = await action(routeArgs(post(email)));
+
+      expect(result).toEqual({ error: "Enter a valid email address.", status: "invalid" });
+      expect(fakeState.setCalls).toHaveLength(0);
+    },
+  );
+
   it("returns a storage error without false success when the Firestore write fails", async () => {
     fakeState.failWrite(true);
 
