@@ -25,6 +25,7 @@ import { runLoader } from "~/lib/run-effect";
 import { articleJsonLd, breadcrumbJsonLd } from "~/lib/structured-data";
 
 export { newsletterSignupAction as action } from "~/features/newsletter/newsletter-signup-action.server";
+export { newsletterSignupShouldRevalidate as shouldRevalidate } from "~/features/newsletter/newsletter-signup-revalidation";
 
 interface ArticleData {
   category: string;

@@ -11,6 +11,7 @@ import { parseArticleFile } from "~/lib/frontmatter";
 import { buildMeta, SITE_URL } from "~/lib/meta";
 
 export { newsletterSignupAction as action } from "~/features/newsletter/newsletter-signup-action.server";
+export { newsletterSignupShouldRevalidate as shouldRevalidate } from "~/features/newsletter/newsletter-signup-revalidation";
 
 interface ArticleMeta {
   category: string;

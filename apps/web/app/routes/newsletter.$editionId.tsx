@@ -18,6 +18,7 @@ import { buildMeta, SITE_URL } from "~/lib/meta";
 import { runLoader } from "~/lib/run-effect";
 
 export { newsletterSignupAction as action } from "~/features/newsletter/newsletter-signup-action.server";
+export { newsletterSignupShouldRevalidate as shouldRevalidate } from "~/features/newsletter/newsletter-signup-revalidation";
 
 export function ErrorBoundary() {
   return <RouteErrorBoundary backTo={{ href: "/newsletter", label: "Back to newsletter" }} />;
