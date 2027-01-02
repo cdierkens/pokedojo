@@ -81,7 +81,7 @@
     "postcss": "^8.5.15",
     "storybook": "^8.6.18",
     "tailwindcss": "catalog:",
-    "tailwindcss-react-aria-components": "1",
+    "tailwindcss-react-aria-components": "2",
     "tsx": "^4.22.3",
     "typescript": "catalog:",
     "vite": "catalog:",
