@@ -23,7 +23,9 @@ production web release.
   deploy jobs: `Deploy Web` (`pokedojo-web-dev`), `Deploy Ingest`
   (`pokedojo-ingest`), `Deploy Infra` (`pulumi up --stack dev`). `Deploy Web`
   depends on the build/smoke job; deploy jobs and manual deploy dispatch only
-  run on `refs/heads/main`.
+  run on `refs/heads/main`. Manual dispatch with `deploy_target=none` runs the
+  non-deploy checks without any deploy job; explicit deploy targets and push
+  change detection keep their existing selection behavior.
 - Catalog drift (`set-catalog-check`) requires Firestore credentials and runs
   only in the daily `scheduled-checks.yml` workflow, not PR CI or the `Success`
   branch-protection requirement.

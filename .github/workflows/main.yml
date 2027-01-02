@@ -182,7 +182,8 @@ jobs:
     name: Deploy Infra
     needs: [typecheck, lint, unit-test, detect-changes]
     if: |
-      github.ref == 'refs/heads/main' && (
+      github.ref == 'refs/heads/main' &&
+      github.event.inputs.deploy_target != 'none' && (
         needs.detect-changes.outputs.infra == 'true' ||
         github.event.inputs.deploy_target == 'infra' ||
         github.event.inputs.deploy_target == 'all'
@@ -232,6 +233,7 @@ jobs:
     needs: [typecheck, lint, unit-test, e2e-test, build-and-smoke, detect-changes, deploy-infra]
     if: |
       github.ref == 'refs/heads/main' &&
+      github.event.inputs.deploy_target != 'none' &&
       always() &&
       (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success' && needs.e2e-test.result == 'success' && needs.build-and-smoke.result == 'success') &&
       (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
@@ -271,6 +273,7 @@ jobs:
     needs: [typecheck, lint, unit-test, detect-changes, deploy-infra]
     if: |
       github.ref == 'refs/heads/main' &&
+      github.event.inputs.deploy_target != 'none' &&
       always() &&
       (needs.typecheck.result == 'success' && needs.lint.result == 'success' && needs.unit-test.result == 'success') &&
       (needs.deploy-infra.result == 'success' || needs.deploy-infra.result == 'skipped') &&
