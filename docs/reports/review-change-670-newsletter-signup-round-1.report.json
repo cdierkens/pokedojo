@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "skill": "review-change",
+  "skillVersion": "215081eb4237a781c7e77966e454652c925641f6",
+  "subject": "cdierkens/pokedojo#672 feat/670-newsletter-signup round-1 @ 5dbb0397a1f42cc316dd7e157d54833278ab36de",
+  "outcome": "partial",
+  "recommendation": "revise",
+  "checks": [
+    {
+      "id": "head-match",
+      "status": "pass",
+      "evidence": "Worktree /Users/chris/Code/Personal/pokemon/pokedojo.pro/.worktrees/feat-670-newsletter-signup is on branch feat/670-newsletter-signup at reviewed head 5dbb0397a1f42cc316dd7e157d54833278ab36de. git status --porcelain --untracked-files=all was empty before review and before writing this report. Diff origin/main...HEAD touches 13 web feature, route, and test files across commits 52705c78, 20079cab, 5dbb0397."
+    },
+    {
+      "id": "lenses-run",
+      "status": "pass",
+      "evidence": "Four fresh-context default lenses ran against ticket #670 and the full diff: behavior and plan conformance (clean, 0 findings); architecture and maintainability (1 finding: post-action loader revalidation); tests and edge cases (4 findings: Strict Mode guard not exercised, payload-free call not asserted, invalid-submit no-event assertion missing, placement order not asserted and populated grid path skipped); security and data safety (1 finding: slash-bearing email path defect and nested waitlist documents). All four required lenses ran; no risk-specific lens was added."
+    },
+    {
+      "id": "judge",
+      "status": "pass",
+      "evidence": "A separate fresh-context judge read ticket #670 and the diff and independently verified the Firestore path behavior in the installed @google-cloud/firestore package, the post-action revalidation and loading-state behavior in installed React Router 8.3.1 source, and the test-gap assertions line by line. It merged no duplicates, rejected none of the six candidate findings, assigned F1 medium/fix, F2 medium/fix, and F3-F6 low/fix, and returned verdict partial, recommendation revise, confidence 86."
+    },
+    {
+      "id": "judge-rejections",
+      "status": "pass",
+      "evidence": "Rejected findings: none (0). Every reported finding was independently reproduced or confirmed from the diff, installed packages, or exact test assertions."
+    },
+    {
+      "id": "concern-behavior-plan",
+      "status": "pass",
+      "evidence": "Behavior and plan conformance lens returned 0 findings. It verified the shared feature extraction, unchanged home panel behavior, all five route action exports, correct placement of every signup panel, inline form submission behavior, once-per-success tracking with distinct-result re-tracking, no out-of-scope source changes, and passing web tests, typecheck, targeted lint, and build. The production build strips the server-only signup action from client route chunks."
+    },
+    {
+      "id": "concern-architecture",
+      "status": "fail",
+      "evidence": "Accepted F2: each signup route action returns plain data without shouldRevalidate, so React Router reruns content loaders after every POST. On articles.$slug this reruns Firestore CardSearch.getByRefs; on newsletter.$editionId it reruns getEdition and listEditions; index routes reread article files. During revalidation navigation.state is loading, not submitting, so the form re-enables briefly; a loader failure after a successful write hides the success state behind ErrorBoundary."
+    },
+    {
+      "id": "concern-tests",
+      "status": "fail",
+      "evidence": "Accepted F3-F6: removing the trackedResult guard still passes because the success test has no Strict Mode double effect or rerender; the payload-free requirement is unguarded because tests only inspect argument 0; the invalid-submit path installs no umami spy; and placement tests assert region presence without document order and never render a populated /articles grid."
+    },
+    {
+      "id": "concern-security-data-safety",
+      "status": "fail",
+      "evidence": "Accepted F1: NEWSLETTER_EMAIL_PATTERN allows /, normalizeNewsletterEmail only trims and lowercases, and addToWaitlist calls base.doc(normalizedEmail) before Effect.tryPromise. a/b@example.com throws synchronously inside Effect.gen and becomes an uncaught defect returning 500; a/b/c@d.com resolves to waitlist/a/b/c@d.com and writes a nested document. The logic predates this branch but is moved verbatim into the shared action and exposed on four additional public routes. Other security checks were clean: CSRF protection remains, analytics is payload-free, no secrets or dependencies changed, and IDs remain unique per page."
+    },
+    {
+      "id": "missing-audits",
+      "status": "pass",
+      "evidence": "No missing audits (0). This is a direct issue-spec workflow with human-approved ticket #670; no separate plan or spec checker reports exist for this change. All four required review lenses and the separate judge ran with fresh contexts."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "summary": "Disposition: fix. Route: write-spec amendment with explicit scope approval for validation and storage touchpoints, then implement-ticket and fresh review. Email validation permits slashes, and addToWaitlist constructs the Firestore document reference before Effect.tryPromise. A single-slash email a/b@example.com causes a synchronous Firestore path throw inside Effect.gen that Effect.catchAll misses, returning a 500; a/b/c@d.com writes a nested document under waitlist. Fix direction: reject slash-bearing document IDs in the email validation or guard the waitlist document id, and construct the document reference inside Effect.tryPromise so path failures map to the existing error result.",
+      "evidence": "NEWSLETTER_EMAIL_PATTERN ^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$ matches a/b@example.com and a/b/c@d.com; normalizeNewsletterEmail only trims and lowercases; addToWaitlist at packages/db/src/firestore.ts:63-65 calls base.doc(normalizedEmail) before Effect.tryPromise. Judge reproduced Firestore SDK behavior: one slash throws a documentPath error synchronously, two slashes resolve to waitlist/a/b/c@d.com. Judge reproduced Effect behavior: synchronous throw inside Effect.gen followed by Effect.catchAll rejects with an uncaught defect. Shared action exposes this on /, /newsletter, /newsletter/:editionId, /articles, and /articles/:slug.",
+      "location": "apps/web/app/features/newsletter/newsletter-signup-action.server.ts:12-31, apps/web/app/features/newsletter/newsletter-signup.ts:3-9, packages/db/src/firestore.ts:63-65"
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "summary": "Disposition: fix. Route: write-spec, then implement-ticket and fresh review. Signup route actions trigger full loader revalidation on every POST. Add a shared shouldRevalidate export on each participating route that returns false when formMethod is POST and defaultShouldRevalidate otherwise, so issue and article navigation still reloads content. Fix direction: skip loader revalidation only for signup POSTs and cover the behavior.",
+      "evidence": "React Router 8.3.1 awaits loadRouteData before returning action data and sets navigation state to loading during revalidation. None of _index.tsx, newsletter._index.tsx, newsletter.$editionId.tsx, articles._index.tsx, or articles.$slug.tsx export shouldRevalidate. Loaders perform Firestore CardSearch.getByRefs, getEdition/listEditions, and filesystem article reads. Only root.tsx and account_.tracker.tsx override shouldRevalidate today.",
+      "location": "apps/web/app/routes/_index.tsx, apps/web/app/routes/newsletter._index.tsx, apps/web/app/routes/newsletter.$editionId.tsx, apps/web/app/routes/articles._index.tsx, apps/web/app/routes/articles.$slug.tsx"
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "summary": "Disposition: fix. Route: write-spec, then implement-ticket and fresh review. The ref guard against duplicate tracking is not exercised by tests. Wrap the success render in StrictMode or rerender with the identical success object and assert one event; keep the distinct-result navigation test.",
+      "evidence": "NewsletterSignupForm.test.tsx:102-117 renders outside StrictMode, never rerenders after success, and submits once, so removing trackedResult from NewsletterSignupForm.tsx:16-21 still leaves the test green.",
+      "location": "apps/web/app/features/newsletter/NewsletterSignupForm.test.tsx:102-117"
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "summary": "Disposition: fix. Route: write-spec, then implement-ticket and fresh review. Tests inspect only track argument 0, so adding a payload property would not fail. Assert the full call equals [\"newsletter-signup\"] or that the second argument is undefined in both tracking tests.",
+      "evidence": "NewsletterSignupForm.test.tsx:115-116 checks only track.mock.calls[0]?.[0]; no test asserts the second argument.",
+      "location": "apps/web/app/features/newsletter/NewsletterSignupForm.test.tsx:115-116"
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "summary": "Disposition: fix. Route: write-spec, then implement-ticket and fresh review. Invalid submission has no no-event assertion. Install the umami track spy in the invalid test and assert track was not called.",
+      "evidence": "The invalid test at NewsletterSignupForm.test.tsx:172-183 never sets window.umami; afterEach deletes it, so a regression tracking non-error results passes.",
+      "location": "apps/web/app/features/newsletter/NewsletterSignupForm.test.tsx:172-183"
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "summary": "Disposition: fix. Route: write-spec, then implement-ticket and fresh review. Placement tests assert region presence rather than document order and never render a populated /articles grid. Assert DOM order against neighboring elements and add a populated-grid placement render; include adjacent editions so the issue navigation boundary exists.",
+      "evidence": "expectSignupForm in article-signup-placement.test.tsx:21-60 checks only presence; the articles index test passes articles: []. newsletter-routes.test.tsx:419-455 passes editions: [] or nextEdition/previousEdition null, so placement relative to archive, issue navigation, article grid, article body, and back link is unguarded.",
+      "location": "apps/web/app/features/articles/article-signup-placement.test.tsx:21-60, apps/web/app/features/newsletter/newsletter-routes.test.tsx:419-455"
+    }
+  ],
+  "assumptions": [
+    {
+      "text": "Ticket #670 is the approved spec for this change in the direct issue-spec workflow.",
+      "impact": "low",
+      "validation": "Issue #670 was approved by Chris before implementation; no separate plan or spec checker reports exist for this small direct ticket."
+    },
+    {
+      "text": "F1 fixes a pre-existing validation defect in logic moved into the shared action, but fixing it expands scope into email validation and waitlist document handling.",
+      "impact": "medium",
+      "validation": "Fix requires updating the email validation and addToWaitlist document construction, from packages/db or the action boundary, plus tests; the original spec said no waitlist storage changes."
+    },
+    {
+      "text": "The judge did not rerun full lint, typecheck, or test suites; the implementation already recorded passing full checks at the reviewed head.",
+      "impact": "low",
+      "validation": "Implementation verification recorded pnpm lint, pnpm typecheck, pnpm test -- --concurrency=2, web tests, typecheck, build, targeted lint, SSR smoke, and clean diff at head 5dbb0397."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Four fresh lenses and a separate judge reviewed diff origin/main...5dbb0397, ticket #670, and surrounding source and tests. Judge reproduced the Firestore and Effect behaviors for F1, verified installed React Router revalidation and loading-state behavior for F2, and confirmed F3-F6 directly against the test assertions. Residual risks: browser E2E was unavailable locally because the Chromium headless shell is missing; production Firestore security rules and deployed IAM behavior for nested waitlist paths were not tested; the judge did not rerun full suites. What would raise confidence: apply and test the fixes, verify F1 and F2 with focused tests, and run a fresh review round with full verification.",
+    "calibration": "uncalibrated"
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": [
+      "No critical, block, or escalate finding, no missing audit, and confidence 86 is above the default threshold. F1 is medium/fix and requires a spec amendment before implementation because it touches validation and storage outside the original scope, which can be approved at the normal revise handoff."
+    ]
+  },
+  "metrics": {
+    "review.round": 1,
+    "review.lenses": 4,
+    "review.findings_reported": 6,
+    "review.findings_accepted": 6,
+    "review.findings_rejected": 0,
+    "review.confidence": 86,
+    "review.audits_missing": 0,
+    "review.escalations": 0
+  }
+}
