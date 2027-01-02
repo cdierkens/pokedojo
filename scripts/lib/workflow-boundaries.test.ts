@@ -231,6 +231,7 @@ const evaluateDeployCondition = (condition: string, context: DeployConditionCont
 const deployContext = (options: {
   deployInfraResult?: "skipped" | "success";
   deployTarget?: string;
+  e2eTestResult?: "failure" | "success";
   eventName: "push" | "workflow_dispatch";
   outputs: { infra: boolean; ingest: boolean; web: boolean };
   typecheckResult?: "failure" | "success";
@@ -243,7 +244,8 @@ const deployContext = (options: {
     "needs.detect-changes.outputs.infra": String(options.outputs.infra),
     "needs.detect-changes.outputs.ingest": String(options.outputs.ingest),
     "needs.detect-changes.outputs.web": String(options.outputs.web),
-    "needs.e2e-test.result": "success",
+    "needs.detect-changes.result": "success",
+    "needs.e2e-test.result": options.e2eTestResult ?? "success",
     "needs.lint.result": "success",
     "needs.typecheck.result": options.typecheckResult ?? "success",
     "needs.unit-test.result": "success",
@@ -257,14 +259,39 @@ const deployContext = (options: {
 const deployJobCondition = (doc: YamlMap, jobId: DeployJobId): string =>
   normalizeCondition(jobMap(doc, jobId).if);
 
+const conditionCallsAlways = (condition: string): boolean => {
+  const tokens = tokenizeCondition(condition);
+  return tokens.some(
+    (token, index) =>
+      token.type === "identifier" &&
+      token.value === "always" &&
+      tokens[index + 1]?.type === "lparen",
+  );
+};
+
+const evaluateDeployJob = (
+  doc: YamlMap,
+  jobId: DeployJobId,
+  context: DeployConditionContext,
+): boolean => {
+  const job = jobMap(doc, jobId);
+  const condition = deployJobCondition(doc, jobId);
+  const rawResult = evaluateDeployCondition(condition, context);
+  if (conditionCallsAlways(condition)) return rawResult;
+  const directNeedsSucceeded = listOf(job.needs).every(
+    (need) => context[`needs.${need}.result`] === "success",
+  );
+  return rawResult && directNeedsSucceeded;
+};
+
 const expectDeployOutcome = (
   doc: YamlMap,
   context: DeployConditionContext,
   expected: DeployOutcome,
 ): void => {
-  expect(evaluateDeployCondition(deployJobCondition(doc, "deploy-infra"), context)).toBe(expected.infra);
-  expect(evaluateDeployCondition(deployJobCondition(doc, "deploy-web"), context)).toBe(expected.web);
-  expect(evaluateDeployCondition(deployJobCondition(doc, "deploy-ingest"), context)).toBe(expected.ingest);
+  expect(evaluateDeployJob(doc, "deploy-infra", context)).toBe(expected.infra);
+  expect(evaluateDeployJob(doc, "deploy-web", context)).toBe(expected.web);
+  expect(evaluateDeployJob(doc, "deploy-ingest", context)).toBe(expected.ingest);
 };
 
 const normalizeShell = (value: unknown): string =>
@@ -1099,6 +1126,24 @@ describe("workflow boundaries", () => {
           typecheckResult: "failure",
         }),
         expected: { infra: false, ingest: false, web: false },
+      },
+      {
+        context: deployContext({
+          deployInfraResult: "skipped",
+          eventName: "push",
+          outputs: { infra: true, ingest: false, web: false },
+          typecheckResult: "failure",
+        }),
+        expected: { infra: false, ingest: false, web: false },
+      },
+      {
+        context: deployContext({
+          deployInfraResult: "success",
+          e2eTestResult: "failure",
+          eventName: "push",
+          outputs: { infra: true, ingest: false, web: false },
+        }),
+        expected: { infra: true, ingest: false, web: false },
       },
     ];
     for (const scenario of scenarios) {
