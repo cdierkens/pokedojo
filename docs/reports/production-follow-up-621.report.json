@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "skill": "production-follow-up",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "ticket #621",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "release-evidence",
+      "status": "pass",
+      "evidence": "Read docs/agents/release.md, AGENTS.md, ticket #621, docs/reports/release-change-621.report.json, and docs/reports/release-change-v0.22.1.report.json. Both release reports are pass/proceed at confidence 94 with 0 missing audits. PR #633 merged squash at 2026-12-31T15:42:53Z as 3b6148539c05ff83971db5612d0fa7170b5df4cb; main CI run 52992873009 succeeded at 2026-12-31T15:49:55Z with Deploy Web; v0.22.1 tag on f9f1b7755e44e8d32963e8c67079bf288ddedbf8 released through Release (Production) run 53001046732, which succeeded at 2026-12-31T16:43:44Z; release notes v0.22.1 were published at 2026-12-31T16:44:59.513Z. The stated follow-up windows were 24 hours from deploy success: dev ended 2027-01-01T15:49:55Z and production ended 2027-01-01T16:43:44Z. Both windows elapsed before the 2027-01-01T19:45Z readback. Ticket #621 was at stage:follow-up with no open manual QA."
+    },
+    {
+      "id": "post-release-checks",
+      "status": "pass",
+      "evidence": "Live readback at 2027-01-01T19:45Z: pokedojo-web-dev latest ready revision pokedojo-web-dev-00275-9sr serves 100% traffic Ready on image web@sha256:a633e69ddbd672b515a63c0b8544f4ef61c96d4e2c28401df60f9e710cfc85d7; pokedojo-web-prod latest ready revision pokedojo-web-prod-00063-6t7 serves 100% traffic Ready on image web@sha256:40396dc71799c6006cc40170a8c77c8fadf3ddcc5cc0deb16eff8eae90d0d193, service account web-runtime; pokedojo-web-dev-00275-9sr and pokedojo-web-prod-00063-6t7 both use web-runtime. The exact #621 release revisions (pokedojo-web-dev-00260-bxf and pokedojo-web-prod-00059-lsp) were superseded by later approved deployments; commit 3b6148539c05ff83971db5612d0fa7170b5df4cb is an ancestor of current origin/main f1c4ff46384d1660aa7f4e6d3cb9df4aed6b8319 and v0.22.3 tag 980cda7c0f40fe9f5868f51f2a5a3cf825b6af4d. Live endpoints: https://dev.pokedojo.pro/ HTTP 200 (31529 bytes); https://pokedojo.pro/ HTTP 200 (31351 bytes); https://pokedojo.pro/release-notes HTTP 200 (33432 bytes) and https://dev.pokedojo.pro/release-notes HTTP 200 (33616 bytes) still contain the v0.22.1 entry and published Newsletter bullet; https://pokedojo.pro/sitemap.xml HTTP 200 (9054 bytes) includes https://pokedojo.pro/release-notes. Live auth smoke with a fresh real Firebase anonymous ID token: dev and prod POST /auth/session returned 204 with empty body, Cache-Control no-store, and pokedojo-auth cookie HttpOnly, Secure, SameSite=Lax, Path=/, Max-Age=1209600; Admin verifySessionCookie matched the same uid and anonymous provider. DELETE /auth/session returned 204 with empty body, no-store, and cleared cookie (Max-Age=0, same flags). Oversized 17 KiB JSON POST /auth/session returned 413 Payload Too Large with Cache-Control no-store on both dev and prod. Main CI runs after release through latest 53187188369 (f1c4ff4, success 2027-01-01T19:26:02Z) all passed; Release runs for v0.22.1, v0.22.2, and v0.22.3 all succeeded; tags remain v0.22.0 through v0.22.3."
+    },
+    {
+      "id": "success-signals",
+      "status": "pass",
+      "evidence": "The deploy runs are green and the services are serving: main CI 52992873009 included Deploy Web at 15:49:55Z, Release run 53001046732 succeeded at 16:43:44Z, and current dev and prod revisions are Ready on 100% traffic. Required routes return 200, production release notes retain v0.22.1, sitemap includes /release-notes, and both environments pass live auth POST/DELETE plus oversize 413 checks."
+    },
+    {
+      "id": "health-signals",
+      "status": "pass",
+      "evidence": "Cloud Run services pokedojo-web-prod and pokedojo-web-dev both report Ready True with 100% traffic. Cloud Logging for the last day shows 0 5xx request logs and 0 auth/session errors on both services. Error-severity logs were sampled up to 250 per service and were pre-existing bot/unknown-route 404 noise (for example /wp-admin/install.php, /xmlrpc.php, and PHP scanner paths) plus one POST request to / without an action; none relate to the session exchange or #621."
+    },
+    {
+      "id": "rollout",
+      "status": "pass",
+      "evidence": "Rollout was all-at-once via the approved release paths: PR #633 to main CI deployed the dev web change, and v0.22.1 deployed the production web change; later approved releases v0.22.2 and v0.22.3 superseded those revisions while retaining commit 3b6148539c05ff83971db5612d0fa7170b5df4cb. No feature flags were introduced or changed, and no data migration exists. Ticket worktree fix/621-session-json-cap and its branch were already removed/cleaned; no runtime behavior is waiting on rollout or cleanup."
+    },
+    {
+      "id": "flag-cleanup",
+      "status": "pass",
+      "evidence": "No feature flags were introduced or changed by the #621 release; the release reports record release.flags_enabled 0. No flag cleanup is required."
+    },
+    {
+      "id": "linked-issues",
+      "status": "pass",
+      "evidence": "No production issue or incident was found during the follow-up windows or readback. The remaining Cloud Run ERROR entries are pre-existing bot/unknown-route 404 noise and not a #621 regression. No linked production issue ticket was opened."
+    },
+    {
+      "id": "ticket-closed",
+      "status": "pass",
+      "evidence": "Ticket #621 Follow-up checklist items for the dev and production 24-hour windows were checked with evidence; a Production follow-up record with this report path was appended; stage:follow-up label was removed; board status was moved to Done. Closed with state COMPLETED at 2027-01-01T19:48:25Z; gh issue readback returned state CLOSED, stateReason COMPLETED, and project item status Done. No ticket remains open."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "The exact dev and production revisions deployed for #621 were superseded during the 24-hour follow-up window by later approved v0.22.2/v0.22.3 and main releases; current prod and dev revisions include the #621 commit and were verified live.",
+      "impact": "low",
+      "validation": "git merge-base checks confirm 3b614853 is an ancestor of v0.22.3 and current origin/main; current revisions are Ready and live auth/413 smoke checks pass."
+    },
+    {
+      "text": "Cloud Logging ERROR evidence was capped at 250 entries per service over the last day; all sampled entries were bot/unknown-route 404 noise and there were no 5xx or auth/session errors.",
+      "impact": "low",
+      "validation": "Separate filtered queries for auth/session errors and httpRequest.status>=500 returned no rows; repeated check after smoke."
+    },
+    {
+      "text": "The production follow-up report is committed locally on docs/production-follow-up-621 and has not been pushed or merged; docs branch approval remains separate.",
+      "impact": "low",
+      "validation": "Report exists under docs/reports on the local docs branch; ticket body links the expected path; no push performed."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Release reports pass with 0 missing audits; CI, release, and deploy runs succeeded; both follow-up windows elapsed; current dev and prod revisions are Ready and serving; live auth POST/DELETE and oversize 413 checks passed; release notes v0.22.1 and sitemap remain healthy; no 5xx or auth/session errors; no linked production issue; ticket closure readback is CLOSED. Missing audits: none. Residual risk is limited to later releases changing the serving runtime after the #621 deployment, which the live checks cover. What would raise confidence further: a longer post-release observation window or an exercised rollback drill, neither required by the release contract."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "followup.window_hours": 24,
+    "followup.signals_checked": 11,
+    "followup.linked_issues": 0,
+    "followup.flags_cleaned": 0,
+    "followup.confidence": 95,
+    "followup.audits_missing": 0
+  }
+}
