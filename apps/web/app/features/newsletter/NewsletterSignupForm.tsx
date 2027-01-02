@@ -11,11 +11,11 @@ export function NewsletterSignupForm() {
   const navigation = useNavigation();
   const isPending = navigation.state === "submitting";
   const result = isPending ? undefined : actionData;
-  const trackedSuccess = useRef(false);
+  const trackedResult = useRef<NewsletterSignupResult | null>(null);
 
   useEffect(() => {
-    if (result?.status === "success" && !trackedSuccess.current) {
-      trackedSuccess.current = true;
+    if (result?.status === "success" && trackedResult.current !== result) {
+      trackedResult.current = result;
       track("newsletter-signup");
     }
   }, [result]);

@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Deferred, Effect } from "effect";
-import { createRoutesStub, Link } from "react-router";
+import { createRoutesStub, Link, useParams } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { NewsletterSignupResult } from "./newsletter-signup";
@@ -114,6 +114,43 @@ describe("NewsletterSignupForm", () => {
     expect(await screen.findByText(/you're subscribed/i)).toBeInTheDocument();
     expect(track).toHaveBeenCalledTimes(1);
     expect(track.mock.calls[0]?.[0]).toBe("newsletter-signup");
+  });
+
+  it("tracks each successful subscription after navigating between issues", async () => {
+    const track = vi.fn();
+    window.umami = { track };
+
+    function IssueSignup() {
+      const { editionId } = useParams();
+      const next = editionId === "one" ? "two" : "one";
+      return (
+        <>
+          <Link to={`/newsletter/${next}`}>Next issue</Link>
+          <NewsletterSignupForm />
+        </>
+      );
+    }
+
+    const Stub = createRoutesStub([
+      {
+        action: () => ({ email: "trainer@example.com", status: "success" }),
+        Component: IssueSignup,
+        path: "/newsletter/:editionId",
+      },
+    ]);
+    render(<Stub initialEntries={["/newsletter/one"]} />);
+    const user = userEvent.setup();
+
+    await user.type(screen.getByLabelText(/email address/i), "trainer@example.com");
+    await user.click(screen.getByRole("button", { name: /subscribe/i }));
+    expect(await screen.findByText(/you're subscribed/i)).toBeInTheDocument();
+    expect(track).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("link", { name: /next issue/i }));
+    await user.type(await screen.findByLabelText(/email address/i), "trainer@example.com");
+    await user.click(screen.getByRole("button", { name: /subscribe/i }));
+    expect(await screen.findByText(/you're subscribed/i)).toBeInTheDocument();
+    expect(track).toHaveBeenCalledTimes(2);
   });
 
   it("does not track newsletter-signup when the subscription fails", async () => {
