@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "skill": "write-spec",
+  "skillVersion": "a79368c0518a38d76bb0a5e18b07e71d9a91889c",
+  "subject": "docs/specs/2027-01-01-dispatch-deploy-none-review-1.md",
+  "outcome": "pass",
+  "recommendation": "proceed",
+  "checks": [
+    {
+      "id": "plan-prerequisites",
+      "status": "pass",
+      "evidence": "Ticket #667 remains open with active plan docs/plans/2027-01-01-dispatch-deploy-none.md (approved by Chris 2027-01-01, plan challenge round 1 pass/proceed confidence 90). Original spec docs/specs/2027-01-01-dispatch-deploy-none.md is marked superseded after this review-1 revision exists. Worktree branch fix/667-dispatch-deploy is at evidence-report head be88399bbef38f47264a785decf496e8c88f7435."
+    },
+    {
+      "id": "plan-checker",
+      "status": "pass",
+      "evidence": "Latest plan challenge remains docs/reports/challenge-artifact-plan-2027-01-01-dispatch-deploy-none-round-1.report.json with pass/proceed confidence 90, 0 findings, 0 missing audits."
+    },
+    {
+      "id": "repo-grounding",
+      "status": "pass",
+      "evidence": "Read review report docs/reports/review-change-667-round-1.report.json, original spec, approved plan, scripts/lib/workflow-boundaries.test.ts, .github/workflows/main.yml, and docs/agents/release.md. Verified current deployContext hardcodes needs.e2e-test.result success and deploy-infra has no status function and direct needs [typecheck, lint, unit-test, detect-changes]."
+    },
+    {
+      "id": "code-touchpoints",
+      "status": "pass",
+      "evidence": "Spec changes only scripts/lib/workflow-boundaries.test.ts: deployContext adds needs.detect-changes.result default and e2eTestResult option mapped to needs.e2e-test.result default success; adds token-based always() detection and job-level implicit success gating over direct needs; updates expectDeployOutcome; adds two scenario rows. No workflow, production code, docs, or dependency change."
+    },
+    {
+      "id": "test-cases",
+      "status": "pass",
+      "evidence": "Spec inherits cases 1-12 unchanged and adds case 13 (failed typecheck direct need with outputs.infra true expects deploy-infra false) and case 14 (failed non-needed e2e with outputs.infra true expects deploy-infra true, web false, ingest false). File keeps 8 Vitest tests; red phase expected 1 failed and 7 passed before helper update, then 8 passed after."
+    },
+    {
+      "id": "verification-commands",
+      "status": "pass",
+      "evidence": "Spec lists targeted pnpm --filter @pokedojo/scripts exec vitest run lib/workflow-boundaries.test.ts (8 tests), pnpm lint, pnpm typecheck, pnpm test, git diff --check, and fresh review round 2 before target validation."
+    },
+    {
+      "id": "no-design-decisions",
+      "status": "pass",
+      "evidence": "Spec is a test-helper correction for accepted review F1 within approved plan and spec behavior. It adds no workflow behavior, no new dependency, and no plan gap; direct-need success semantics match GitHub job-level implicit success for deploy-infra while always() on deploy-web/ingest preserves explicit clauses."
+    }
+  ],
+  "findings": [],
+  "assumptions": [
+    {
+      "text": "Implicit success gating only considers direct job needs, so an e2e failure does not block deploy-infra but does block deploy-web.",
+      "impact": "low",
+      "validation": "Cases 13 and 14 cover both failed direct need and failed non-needed check."
+    },
+    {
+      "text": "Review-1 spec is a review-fix revision inside approved plan and spec behavior and requires no new human approval when its challenge passes.",
+      "impact": "low",
+      "validation": "Review report F1 is low severity test-helper fidelity only; challenge round 2 passed confidence 92."
+    }
+  ],
+  "openQuestions": [],
+  "uncertainty": {
+    "level": "low",
+    "basis": "Review-1 spec challenge round 1 returned partial/revise at confidence 86 for missing e2e override mechanism; it was specified explicitly. Round 2 passed all 10 checks at confidence 92 with 0 findings and 0 missing audits. Missing audits: none. Residual risk is implementation of the test helper and post-merge live workflow confirmation. What would raise confidence: green 8-test boundary suite after implementation, lint/typecheck/test, then controlled deploy_target=none dispatch and next main push deploy readback."
+  },
+  "humanReview": {
+    "required": false,
+    "reasons": []
+  },
+  "metrics": {
+    "spec.test_cases": 14,
+    "spec.touchpoints": 1,
+    "spec.confidence": 92,
+    "spec.audits_missing": 0,
+    "spec.gaps": 0
+  }
+}

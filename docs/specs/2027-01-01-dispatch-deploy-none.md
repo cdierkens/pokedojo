@@ -1,6 +1,6 @@
 ---
 title: Make workflow_dispatch deploy_target=none skip deploy jobs
-status: active
+status: superseded
 date: 2027-01-01
 ---
 
